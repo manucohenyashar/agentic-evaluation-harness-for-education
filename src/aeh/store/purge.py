@@ -220,6 +220,8 @@ _COHORT_PURGE_ORDER: tuple[str, ...] = (
     # B8: the operator's parked-paper decisions reference `submission` (and carry the
     # operator's note), so they go before it.
     "quarantine_decision",
+    # #988: the recorded answer facts name the document and the paper, so they go first.
+    "answer_fact",
     "unresolved_token", "token_cluster", "document_region", "document", "submission",
     # #531 (FR-CONSOLE-27): what an upload delivered — file names and blob addresses of a
     # cohort's scans, purged with the cohort.
@@ -281,6 +283,8 @@ _PURGE_DELETES: Mapping[str, Statement] = {
     # #531: the upload record names the cohort's scan files and their blobs.
     "upload_part": Statement("DELETE FROM upload_part"),
     "quarantine_decision": Statement("DELETE FROM quarantine_decision"),
+    # #988: what was established about each of a student's answers.
+    "answer_fact": Statement("DELETE FROM answer_fact"),
     "cohort": Statement("DELETE FROM cohort"),
 }
 
@@ -346,6 +350,8 @@ _PURGE_BLOB_HASH_SCANS: Mapping[str, Statement] = {
     "upload_part": Statement("SELECT * FROM upload_part"),
     # B8: decision rows hold the operator's note and a student ref, no blob address.
     "quarantine_decision": Statement("SELECT * FROM quarantine_decision"),
+    # #988: `areas` names the page pictures compared, so the blob sweep reads it.
+    "answer_fact": Statement("SELECT * FROM answer_fact"),
     "unresolved_token": Statement("SELECT * FROM unresolved_token"),
     "token_cluster": Statement("SELECT * FROM token_cluster"),
     "document_region": Statement("SELECT * FROM document_region"),

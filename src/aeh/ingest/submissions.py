@@ -27,6 +27,7 @@ from .errors import (
 )
 from .identity import (INLINE_MARKER, MARKER, V3_PASS, resolve_identity, strip_markers,
                        triage_finding, written_identity)
+from .answer_facts import AnswerEvaluation, evaluate_answers, record_answer_facts
 from .schema import INGEST_STATEMENTS
 from .records import IngestReport
 
@@ -452,7 +453,13 @@ class SubmissionIngestionMixin:
                     "below the floor", submission_id, len(low_regions),
                 )
 
+        answers = self._evaluate_answers(
+            document_id, package_version, package_catalog,
+            intake_successful=self._intake_successful(gates, ingest_status, quarantined))
+
         with self._handle.transaction() as tx:
+            if answers is not None:
+                record_answer_facts(tx, submission_id, answers, self._now())
             tx.execute(INGEST_STATEMENTS["update_submission_gates"],
                        submission_id=submission_id,
                        v0=gates["v0"], v1=gates["v1"], v2=gates["v2"],
@@ -480,8 +487,9 @@ class SubmissionIngestionMixin:
             findings.append({"gate": "v4", "cohort": cohort_id,
                              "finding": breaker["finding"]})
         LOGGER.info(
-            "ingested submission %s status=%s gates=%s findings=%d",
+            "ingested submission %s status=%s gates=%s findings=%d answers=%s",
             submission_id, ingest_status, gates, len(findings),
+            answers.summary() if answers is not None else None,
         )
         detail = {"findings": findings, "v2_failures": v2_failures,
                   "neutralized": neutralized, "rasters": raster_detail.get(
@@ -493,6 +501,9 @@ class SubmissionIngestionMixin:
                   # FR-INGEST-14: both descriptions and their comparison, per region.
                   "second_descriptions": raster_detail.get("second_descriptions", []),
                   "second_description_pass": raster_detail.get("second_description_pass")}
+        if answers is not None:
+            # FR-INGEST-42: how many answers are in each state and why, as counts only.
+            detail["answer_facts"] = answers.summary()
         if self._residency is not None:
             # The F11 seam (#222): a slot on a result is never bare — the
             # report carries the slot's stage detail (holder, waiter count)
@@ -504,6 +515,24 @@ class SubmissionIngestionMixin:
             detail=detail,
             v4_signals=v4_signals,
         )
+
+    @staticmethod
+    def _intake_successful(gates: dict[str, str], ingest_status: str,
+                           quarantined: bool) -> bool:
+        """Whether the paper passed every gate, so its facts may confirm a blank."""
+        return (not quarantined and ingest_status in ("ok", "low_confidence_ocr")
+                and all(gates[gate] == "pass" for gate in ("v0", "v1", "v2", "v3"))
+                and gates["v4"] == "match")
+
+    def _evaluate_answers(self, document_id: DocumentId | None, package_version: str,
+                          package_catalog: Any | None, *,
+                          intake_successful: bool) -> AnswerEvaluation | None:
+        """The paper's answer evidence (FR-INGEST-42), or None when there is nothing to evaluate:
+        no transcript, or no package to name the questions."""
+        if document_id is None or package_catalog is None:
+            return None
+        return evaluate_answers(self._handle, self._blobs, document_id, package_version,
+                                package_catalog, intake_successful=intake_successful)
 
     # -- V4: assessment match, recorded signals, the cohort breaker (FR-INGEST-25..28) ---------------
     #

@@ -778,6 +778,7 @@ All are optional. The default is the production value. They exist so a slower co
 | `HARNESS_INGEST_OCR_CONF_FLOOR` | Reading confidence below which a paper is flagged | 0.70 |
 | `HARNESS_INGEST_V4_SEMANTIC_FLOOR` | How much a paper's words must overlap the test's questions | 0.10 |
 | `HARNESS_INGEST_RETAIN_PAGE_RASTERS` | Keep the page pictures | on |
+| `HARNESS_INGEST_BLANK_RULE` | Let a paper's empty answer areas be confirmed as not answered. Try it on real scans first | off |
 | `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` | Console upload read size (not scan ingestion) | 4 MiB |
 | `HARNESS_AUTHOR_DOC_MAX_BYTES` | Largest teacher-authored document accepted for package drafting | 10 MiB |
 | `HARNESS_AUTHOR_PREVIEW_MAX_DECOMPRESSED_BYTES` | Most a teacher document may unpack to while it is previewed | 200 MiB |
