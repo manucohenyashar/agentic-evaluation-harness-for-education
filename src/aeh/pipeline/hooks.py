@@ -6,6 +6,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.agg import (
     EvenPanelError,
     MORE_GRADERS_UNAVAILABLE,
@@ -303,6 +304,7 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
             escalates = bool(getattr(decision, "escalate", False)) and not is_jev_final(score)
             seatless = False
             with handle.cohort.transaction() as tx:
+                guard_run_write(tx, handle.run_id)
                 write_score(tx, handle.run_id, cell.submission_id, score, signals)
                 if escalates:
                     # `seats`: how many judge models the run can really serve (panel, then the

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.pkg import is_composite, PKG_STATEMENTS
 
 from .constants import (
@@ -141,6 +142,7 @@ class FinalizationMixin:
         named = self._grades_by_state(run, cohort)
         settled_at = self._clock()
         with cohort.transaction() as tx:
+            guard_run_write(tx, run_id, after_results=True)
             current = [
                 dict(row)
                 for row in cohort.query(

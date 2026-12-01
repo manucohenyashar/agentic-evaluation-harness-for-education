@@ -272,3 +272,112 @@ _ORCH_RUN_CONFIG = Migration(
 
 
 TIER_MIGRATIONS[Tier.COHORT] = TIER_MIGRATIONS[Tier.COHORT] + (_ORCH_RUN_CONFIG,)
+
+
+# --- Tier C: run control (#992, FR-ORCH-46..49) ---------------------------------------------------
+
+#: This migration's number. The next free one in the tier; a parallel change that merges first
+#: takes it, and this one (with its `COMPLETE_SCHEMA_VERSIONS` pin) moves up.
+RUN_CONTROL_VERSION = 40
+
+#: - `run_lifecycle`: one row per managed run. No row is created for an existing run, so no
+#:   historical run is given an owner it never had.
+#: - `run_command`: each command's receipt, under its own id.
+#: - `run_attempt`: each claim of a unit by a driver generation. The partial unique index makes a
+#:   second live attempt at one unit impossible.
+#: - `run_transition`: each effective lifecycle change, in revision order, without content.
+_ORCH_RUN_CONTROL: tuple[Statement, ...] = (
+    Statement(
+        """
+        CREATE TABLE run_lifecycle (
+            run_id             TEXT    NOT NULL PRIMARY KEY REFERENCES run(run_id),
+            revision           INTEGER NOT NULL CHECK (revision >= 1),
+            state              TEXT    NOT NULL CHECK (state IN (
+                'queued', 'running', 'finishing', 'pausing', 'stopping', 'cancelling', 'paused',
+                'stopped', 'interrupted', 'blocked', 'results_ready', 'failed', 'cancelled')),
+            phase              TEXT    NOT NULL CHECK (phase IN ('scoring', 'finishing')),
+            reason             TEXT,
+            config_digest      TEXT    NOT NULL,
+            generation         INTEGER NOT NULL,
+            owner_id           TEXT,
+            owner_token        TEXT,
+            lease_expires_at   TEXT,
+            last_heartbeat_at  TEXT,
+            last_progress_at   TEXT,
+            idle_since         TEXT,
+            active_step        TEXT,
+            step_deadline_at   TEXT,
+            wait_condition     TEXT,
+            wait_deadline_at   TEXT,
+            pickup_deadline_at TEXT,
+            drain_deadline_at  TEXT,
+            checkpoint         TEXT,
+            result_revision    TEXT,
+            state_entered_at   TEXT    NOT NULL,
+            started_at         TEXT,
+            ended_at           TEXT
+        )
+        """
+    ),
+    Statement(
+        """
+        CREATE TABLE run_command (
+            command_id        TEXT    NOT NULL PRIMARY KEY,
+            run_id            TEXT    NOT NULL REFERENCES run(run_id),
+            action            TEXT    NOT NULL,
+            payload_digest    TEXT    NOT NULL,
+            expected_revision INTEGER NOT NULL,
+            outcome           TEXT    NOT NULL CHECK (outcome IN
+                ('accepted', 'refused', 'conflict')),
+            reason            TEXT,
+            state             TEXT    NOT NULL,
+            revision          INTEGER NOT NULL,
+            recorded_at       TEXT    NOT NULL
+        )
+        """
+    ),
+    Statement(
+        """
+        CREATE TABLE run_attempt (
+            attempt_token    TEXT    NOT NULL PRIMARY KEY,
+            run_id           TEXT    NOT NULL REFERENCES run(run_id),
+            work_id          TEXT    NOT NULL,
+            generation       INTEGER NOT NULL,
+            stage            TEXT    NOT NULL,
+            state            TEXT    NOT NULL
+                CHECK (state IN ('active', 'done', 'failed', 'requeued', 'revoked')),
+            claimed_at       TEXT    NOT NULL,
+            step_deadline_at TEXT    NOT NULL,
+            ended_at         TEXT
+        )
+        """
+    ),
+    Statement(
+        "CREATE UNIQUE INDEX uq_run_attempt_active ON run_attempt(work_id) "
+        "WHERE state = 'active'"
+    ),
+    Statement(
+        "CREATE INDEX idx_run_attempt_active ON run_attempt(run_id, step_deadline_at) "
+        "WHERE state = 'active'"
+    ),
+    Statement(
+        """
+        CREATE TABLE run_transition (
+            run_id      TEXT    NOT NULL REFERENCES run(run_id),
+            revision    INTEGER NOT NULL,
+            from_state  TEXT    NOT NULL,
+            to_state    TEXT    NOT NULL,
+            phase       TEXT    NOT NULL,
+            reason      TEXT,
+            recorded_at TEXT    NOT NULL,
+            PRIMARY KEY (run_id, revision)
+        )
+        """
+    ),
+)
+
+
+TIER_MIGRATIONS[Tier.COHORT] = TIER_MIGRATIONS[Tier.COHORT] + (
+    Migration(version=RUN_CONTROL_VERSION, name="orch_run_control",
+              statements=_ORCH_RUN_CONTROL),
+)

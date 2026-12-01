@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.pkg import PackageCatalog
 
 from .errors import DeterministicError
@@ -144,6 +145,7 @@ class KeyCorrectionMixin:
             )
         if changed:
             with cohort_handle.transaction() as tx:
+                guard_run_write(tx, target_run["run_id"], after_results=True)
                 for submission_id, criterion_row, outcome, points in changed:
                     tx.execute(
                         DET_STATEMENTS["upsert_rederived_score"],

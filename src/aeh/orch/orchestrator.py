@@ -19,6 +19,8 @@ from .reports import SweepPlan
 from .package_checks import _cohort_keys_on_filesystem
 from .executors import PackageCatalogProtocol, RunHandle
 from .run_lifecycle import RunLifecycleMixin
+from .run_commands import RunCommandsMixin
+from .run_control_types import Attempt
 from .costs import CostsMixin
 from .enumeration import EnumerationMixin
 from .run_preview import RunPreviewMixin
@@ -29,7 +31,7 @@ from .composition import CompositionMixin
 from .reporting import ReportingMixin
 
 
-class Orchestrator(RunLifecycleMixin, CostsMixin, EnumerationMixin, RunPreviewMixin, LeasingMixin, EscalationMixin, DispatchMixin, CompositionMixin, ReportingMixin):
+class Orchestrator(RunLifecycleMixin, RunCommandsMixin, CostsMixin, EnumerationMixin, RunPreviewMixin, LeasingMixin, EscalationMixin, DispatchMixin, CompositionMixin, ReportingMixin):
     """Manages a grading run's work: creates the run, creates its work units, leases them to
     workers, widens judge panels, and moves the run through its states (§3.7).
 
@@ -147,6 +149,9 @@ class Orchestrator(RunLifecycleMixin, CostsMixin, EnumerationMixin, RunPreviewMi
         #: run row's frozen `model_pins`. The ledger is the truth; this only keeps a small
         #: JSON read from repeating per unit on the enumeration hot path.
         self._extractor_versions: dict[str, str] = {}
+        #: A managed run's attempts this process is dispatching, by run and work id. Only their
+        #: holder uses them: the ledger decides whether each is still live.
+        self._dispatch_attempts: dict[str, dict[str, Attempt]] = {}
 
     def _invalidate_order_cache(self, run_id: str) -> None:
         """Clear the cached dispatch order for one run (NFR-ORCH-01).

@@ -7,28 +7,31 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from decimal import Decimal
-from typing import Any, Sequence
+from typing import Any, Iterator, Sequence
 
 from aeh.prov import BuildChangedError, call_context, ProviderUnavailableError, RateLimitedError
-from aeh.store import store_metrics
+from aeh.store import guard_run_write, store_metrics
 
 from .constants import _JSON_SEPARATORS, STAGE_DETERMINISTIC, STAGE_EXTRACT, STAGE_SCORE
-from .errors import WorkLedgerError
+from .errors import StaleAttemptError, WorkLedgerError
 from .statements import ORCH_STATEMENTS
 from .settings import (
     BACKPRESSURE_DIVISOR_DEFAULT,
     BACKPRESSURE_DIVISOR_ENV,
     CONCURRENCY_REDUCTION_DEFAULT,
     CONCURRENCY_REDUCTION_ENV,
-    DISPATCH_OWNER,
     DISPATCH_WALK_BATCH_DEFAULT,
     DISPATCH_WALK_BATCH_ENV,
+    DISPATCH_OWNER,
     _env_int,
     OOM_DROP_THRESHOLD_DEFAULT,
     OOM_DROP_THRESHOLD_ENV,
 )
 from .reports import ProgressReport
+from .run_control_settings import run_control_intervals
+from .run_fencing import bind_authority, check_authority, current_authority, is_managed
 from .executors import (
     _accrue_completion,
     GovernedProvider,
@@ -51,7 +54,9 @@ class DispatchMixin:
         """
         cohort, run_row = self._find_run(run_id)
         state: dict[str, Any] | None = None
-        if self._dispatches():
+        if self._dispatches() and (
+                current_authority(run_id) is not None or not is_managed(cohort.query, run_id)):
+            # A managed run is dispatched only by its driver; anyone else gets the report.
             state = self._dispatch_state(run_row)
             self._dispatch_pass(cohort, run_row, state)
         report = self._progress_report(cohort, run_row, run_id, state)
@@ -168,8 +173,8 @@ class DispatchMixin:
         completed_total = 0
         while completed_total < walk_batch:
             batch = list(
-                self.lease(
-                    DISPATCH_OWNER,
+                self._dispatch_units(
+                    run_row["run_id"],
                     STAGE_EXTRACT,
                     min(walk_batch - completed_total, effective),
                 )
@@ -193,10 +198,45 @@ class DispatchMixin:
         # across the transport and nothing a rate-limited provider could block —
         # the ledger transition IS the stage's dispatch, the way the extraction
         # payload is the owning stage's to persist (#68 onward).
-        for unit in self.lease(DISPATCH_OWNER, STAGE_DETERMINISTIC, walk_batch):
-            self.complete(unit.work_id)
-        judged = list(self.lease(DISPATCH_OWNER, STAGE_SCORE, effective))
+        for unit in self._dispatch_units(run_row["run_id"], STAGE_DETERMINISTIC, walk_batch):
+            self.complete(unit.work_id, attempt=self._dispatch_attempt(unit))
+        judged = list(self._dispatch_units(run_row["run_id"], STAGE_SCORE, effective))
         self._run_model_batch(cohort, run_row, state, judged, effective)
+
+    def _dispatch_units(self, run_id: str, stage: str, n: int) -> Sequence[Any]:
+        """This pass's units of ONE run: claimed under the driver's generation when the run is
+        managed, leased otherwise (FR-ORCH-49)."""
+        authority = current_authority(run_id)
+        if authority is None:
+            return self.lease(DISPATCH_OWNER, stage, n, run_id=run_id)
+        attempts = self.claim(
+            (authority.cohort_id, run_id), authority.generation, stage, n)
+        self._dispatch_attempts[run_id] = {a.work_id: a for a in attempts}
+        return [a.unit for a in attempts]
+
+    def _dispatch_attempt(self, unit: Any) -> Any:
+        """The attempt this process holds on a unit; None when its run is unmanaged."""
+        return self._dispatch_attempts.get(getattr(unit, "run_id", None), {}).get(
+            getattr(unit, "work_id", None))
+
+    @contextmanager
+    def _attempt_of(self, unit: Any) -> Iterator[None]:
+        """Bind a managed unit's attempt to this thread and re-check it before the model is
+        asked: a claim that was revoked while it waited is not sent (design §4.8.5)."""
+        attempt = self._dispatch_attempt(unit)
+        if attempt is None:
+            yield
+            return
+        with self.attempting(attempt):
+            self._recheck_authority(attempt.run_key.run_id)
+            yield
+
+    def _recheck_authority(self, run_id: str) -> None:
+        """Refuse, before a model call, work whose ownership or attempt has ended."""
+        authority = current_authority(run_id)
+        if authority is None:
+            return
+        check_authority(self._store.cohort(authority.cohort_id).query, run_id, authority)
 
     def _assemble_dispatch_payload(self, unit: Any) -> Any:
         """Build the fixed request for one unit's stage (FR-ORCH-20).
@@ -276,7 +316,8 @@ class DispatchMixin:
             raise ValueError(
                 f"governed_provider({run_id!r}) needs a provider: none was passed and this "
                 "orchestrator was built without one")
-        return GovernedProvider(inner, self._dispatch_state(run_row))
+        return GovernedProvider(inner, self._dispatch_state(run_row),
+                                before_call=lambda: self._recheck_authority(run_id))
 
     def _run_model_batch(
         self,
@@ -299,7 +340,12 @@ class DispatchMixin:
         completed = 0
 
         executor = self._stage_executor(state)
-        governed = GovernedProvider(self._provider, state)
+        lease = getattr(current_authority(run_row["run_id"]), "lease", None)
+        governed = GovernedProvider(
+            self._provider, state,
+            before_call=lambda: self._recheck_authority(run_row["run_id"]))
+        stale: list[StaleAttemptError] = []
+        waits: list[float] = []
         paused: list[BaseException] = []
 
         run_unit = executor.execute  # bound first — see `_PreparedExecutor.execute`
@@ -308,6 +354,8 @@ class DispatchMixin:
             cohort_id, run_id = run_row["cohort_id"], run_row["run_id"]
         except (KeyError, IndexError, TypeError):
             cohort_id = run_id = None
+
+        authority = current_authority(run_row["run_id"])
 
         def invoke(unit: Any) -> Any:
             # The executor owns what a unit means; the counters are wrapped around the
@@ -318,7 +366,8 @@ class DispatchMixin:
             with call_context(cohort_id=cohort_id, run_id=run_id,
                               work_id=getattr(unit, "work_id", None),
                               submission_id=getattr(unit, "submission_id", None),
-                              criterion_id=getattr(unit, "criterion_id", None)):
+                              criterion_id=getattr(unit, "criterion_id", None)), \
+                    bind_authority(authority), self._attempt_of(unit):
                 return run_unit(unit, governed)
 
         # For the transport seam, assembly still completes for the WHOLE batch before the
@@ -331,8 +380,13 @@ class DispatchMixin:
             for unit, future in submitted:
                 try:
                     answer = future.result()
+                except StaleAttemptError as error:
+                    # The attempt ended while its call was out: its answer is not recorded and
+                    # its unit is already back where the ledger wants it.
+                    stale.append(error)
+                    continue
                 except RateLimitedError as error:
-                    self._absorb_rate_limit(state, error)
+                    waits.append(self._absorb_rate_limit(state, error))
                     requeue_list.append(unit.work_id)
                     continue
                 except MemoryError:
@@ -367,12 +421,26 @@ class DispatchMixin:
                         time.monotonic() - started
                     ) * 1000.0
                     state["residency"]["swap_started"] = None
-                self.complete(unit.work_id)
+                self.complete(unit.work_id, attempt=self._dispatch_attempt(unit))
                 completed += 1
+        if requeue_list and lease is not None and (waits or oomed):
+            # Declared before the units go back, so the run is never idle without a reason:
+            # the provider asked for a delay, and the next pass is due within it.
+            self.declare_wait(lease, "provider_backoff",
+                              max(waits, default=0.0) + run_control_intervals().no_headway_s)
+        if paused and lease is not None:
+            # Accepted while the attempts are still admitted, so the run drains into this pause
+            # and its reason rather than reading as one that made no headway.
+            self.pause(run_row["run_id"], cause=paused.pop(0))
+            paused.clear()
         if requeue_list:
             self._requeue_units(cohort, run_row["run_id"], requeue_list)
         if paused:
             self.pause(run_row["run_id"], cause=paused[0])
+        if stale and lease is not None:
+            # Either only those attempts ended, and the run goes on, or the whole ownership
+            # did, and this raises the reason.
+            self._recheck_authority(run_row["run_id"])
         for judge, ooms in oomed.items():
             self._oom_remedy(cohort, run_row, state, judge, ooms=len(ooms))
         if (requeue_list or oomed) and not state["reduced_this_pass"]:
@@ -395,14 +463,16 @@ class DispatchMixin:
 
     def _absorb_rate_limit(
         self, state: dict[str, Any], error: RateLimitedError
-    ) -> None:
+    ) -> float:
         """Count one rate-limited call and wait as its `Retry-After` asks (FR-PROV-07).
 
         The honouring here is the dispatch's own half of §9.13: the wait the provider
         asked for accrues to the run's counter and the unit defers to a later pass at
         a reduced cap — the back-off is the deferral, not a sleep inside the dispatch
-        loop (a loop that sleeps holds its worker hostage to the provider's clock).
+        loop (a loop that sleeps holds its worker hostage to the provider's clock). Returns the
+        wait asked for, 0.0 when none was.
         """
+        asked = 0.0
         with state["lock"]:
             state["rate_limited_calls"] += 1
             state["transport_retries"] += 1
@@ -410,7 +480,9 @@ class DispatchMixin:
                 r"retry-after:\s*([0-9]*\.?[0-9]+)", str(error), re.IGNORECASE
             )
             if match:
-                state["rate_limit_wait_s"] += float(match.group(1))
+                asked = float(match.group(1))
+                state["rate_limit_wait_s"] += asked
+        return asked
 
     def _oom_remedy(
         self,
@@ -458,6 +530,7 @@ class DispatchMixin:
         record = dict(record) if isinstance(record, dict) else {}
         record["arms"] = list(reduced)
         with cohort.transaction() as tx:
+            guard_run_write(tx, run_row["run_id"])
             tx.execute(
                 ORCH_STATEMENTS["record_reduced_panel"],
                 panel_config=json.dumps(

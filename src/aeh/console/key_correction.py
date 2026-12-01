@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.grade import GradingService
 from aeh.pkg import PackageCatalog
 from aeh.det import DeterministicEvaluator
@@ -137,6 +138,7 @@ class KeyCorrectionMixin:
                 f"{report.panel_units_enqueued} panel judgment(s) enqueued"
             )
             with cohort.transaction() as tx:
+                guard_run_write(tx, run_id, after_results=True)
                 tx.execute(
                     "UPDATE run SET package_version_id = :version WHERE run_id = :run_id",
                     version=new_version,

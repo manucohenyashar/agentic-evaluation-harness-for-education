@@ -6,6 +6,7 @@ import uuid
 from types import SimpleNamespace
 from typing import Any, Mapping
 
+from aeh.store import guard_run_write
 from .settings import _EDIT_VIEWS
 from .errors import LabelProvenanceError, ReviewError
 from .schema import REVIEW_STATEMENTS
@@ -315,6 +316,7 @@ class ActionsMixin:
         from aeh.agg import record_review
 
         with self._store.cohort(cohort_id).transaction() as tx:
+            guard_run_write(tx, str(run_id), teacher_action=True)
             record_review(tx, str(run_id), item.submission_id, item.criterion_id,
                           str(band), points)
 

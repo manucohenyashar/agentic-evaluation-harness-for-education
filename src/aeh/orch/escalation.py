@@ -6,6 +6,8 @@ import json
 import warnings
 from typing import Any, Callable, Sequence
 
+from aeh.store import guard_run_write
+
 from .constants import STAGE_SCORE
 from .errors import EscalationPlanError, WorkLedgerError
 from .statements import ORCH_STATEMENTS
@@ -221,6 +223,7 @@ class EscalationMixin:
         and `FR-ORCH-09`'s same-transaction guarantee is a parameter, not a promise.
         """
         run_id = row["run_id"]
+        guard_run_write(tx, run_id)
         arms = self._panel_arms(row["panel_config"])
         budget = _run_knob(
             row, ESCALATION_BUDGET_ENV, ESCALATION_BUDGET_RECORD_KEY, ORCH_ESCALATION_BUDGET
@@ -464,6 +467,7 @@ class EscalationMixin:
         widened by another path — the random arm draws the same (run, submission,
         criterion) — inserts nothing rather than scoring one judge twice.
         """
+        guard_run_write(tx, row["run_id"])
         inserted = 0
         for judge in additions:
             _, params = self._unit(

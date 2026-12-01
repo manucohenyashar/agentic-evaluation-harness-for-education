@@ -6,6 +6,7 @@ import json
 import sqlite3
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.det.constants import BAND_CORRECT
 from aeh.ingest.identity import pseudonymize_name, redact_identity_head
 from aeh.orch import ORCH_MAX_ATTEMPTS, ORCH_STATEMENTS, _cohort_keys_on_filesystem, _env_int
@@ -357,6 +358,7 @@ class SynthesisWorker:
         False when the key already holds a row."""
         try:
             with cohort.transaction() as tx:
+                guard_run_write(tx, run_id)
                 tx.execute(
                     SYNTH_STATEMENTS["insert_narrative"],
                     narrative_id=narrative_work_id(

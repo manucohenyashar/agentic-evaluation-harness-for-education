@@ -1,0 +1,139 @@
+"""The SQL of run control: the lifecycle row, command receipts, attempts and transitions."""
+
+from __future__ import annotations
+
+from aeh.store import Statement
+
+RUN_CONTROL_STATEMENTS: dict[str, Statement] = {
+    # The whole lifecycle in one statement, so a read never mixes two commits. One run row by
+    # primary key, its lifecycle row by primary key, and its ACTIVE attempts through the partial
+    # index: a poll does not scan the run's units.
+    "select_lifecycle": Statement(
+        "SELECT r.run_id, r.cohort_id, r.status AS run_status, "
+        "r.started_at AS run_started_at, r.completed_at AS run_completed_at, "
+        "r.package_version_id, r.backend_profile, r.provider_config, r.run_config, "
+        "l.revision, l.state, l.phase, l.reason, l.config_digest, l.generation, l.owner_id, "
+        "l.owner_token, l.lease_expires_at, l.last_heartbeat_at, l.last_progress_at, l.idle_since, "
+        "l.active_step, l.step_deadline_at, l.wait_condition, l.wait_deadline_at, "
+        "l.pickup_deadline_at, l.drain_deadline_at, l.checkpoint, l.result_revision, "
+        "l.state_entered_at, l.started_at, l.ended_at, "
+        "(SELECT COUNT(*) FROM run_attempt a WHERE a.run_id = r.run_id "
+        "AND a.state = 'active') AS active_attempts, "
+        "(SELECT MIN(a.step_deadline_at) FROM run_attempt a WHERE a.run_id = r.run_id "
+        "AND a.state = 'active') AS first_step_deadline_at, "
+        "(SELECT MAX(a.step_deadline_at) FROM run_attempt a WHERE a.run_id = r.run_id "
+        "AND a.state = 'active') AS last_step_deadline_at "
+        "FROM run r LEFT JOIN run_lifecycle l ON l.run_id = r.run_id "
+        "WHERE r.run_id = :run_id"
+    ),
+    "select_managed": Statement("SELECT 1 FROM run_lifecycle WHERE run_id = :run_id"),
+    "select_unit_run": Statement("SELECT run_id FROM work_unit WHERE work_id = :work_id"),
+    # A run no command manages, with a current grade for every submission it holds work for.
+    # Read only to project such a run's status; never on a managed run's poll.
+    "select_ungraded_submission": Statement(
+        "SELECT w.submission_id FROM work_unit w LEFT JOIN submission_grade g "
+        "ON g.run_id = w.run_id AND g.submission_id = w.submission_id AND g.is_current = 1 "
+        "WHERE w.run_id = :run_id AND g.submission_id IS NULL LIMIT 1"
+    ),
+    "select_any_grade": Statement(
+        "SELECT 1 FROM submission_grade WHERE run_id = :run_id AND is_current = 1 LIMIT 1"
+    ),
+    "upsert_lifecycle": Statement(
+        "INSERT INTO run_lifecycle (run_id, revision, state, phase, reason, config_digest, "
+        "generation, owner_id, owner_token, lease_expires_at, last_heartbeat_at, "
+        "last_progress_at, idle_since, active_step, step_deadline_at, wait_condition, wait_deadline_at, "
+        "pickup_deadline_at, drain_deadline_at, checkpoint, result_revision, "
+        "state_entered_at, started_at, ended_at) "
+        "VALUES (:run_id, :revision, :state, :phase, :reason, :config_digest, :generation, "
+        ":owner_id, :owner_token, :lease_expires_at, :last_heartbeat_at, :last_progress_at, :idle_since, "
+        ":active_step, :step_deadline_at, :wait_condition, :wait_deadline_at, "
+        ":pickup_deadline_at, :drain_deadline_at, :checkpoint, :result_revision, "
+        ":state_entered_at, :started_at, :ended_at) "
+        "ON CONFLICT (run_id) DO UPDATE SET revision = excluded.revision, "
+        "state = excluded.state, phase = excluded.phase, reason = excluded.reason, "
+        "generation = excluded.generation, owner_id = excluded.owner_id, "
+        "owner_token = excluded.owner_token, lease_expires_at = excluded.lease_expires_at, "
+        "last_heartbeat_at = excluded.last_heartbeat_at, "
+        "last_progress_at = excluded.last_progress_at, idle_since = excluded.idle_since, "
+        "active_step = excluded.active_step, "
+        "step_deadline_at = excluded.step_deadline_at, "
+        "wait_condition = excluded.wait_condition, "
+        "wait_deadline_at = excluded.wait_deadline_at, "
+        "pickup_deadline_at = excluded.pickup_deadline_at, "
+        "drain_deadline_at = excluded.drain_deadline_at, checkpoint = excluded.checkpoint, "
+        "result_revision = excluded.result_revision, "
+        "state_entered_at = excluded.state_entered_at, started_at = excluded.started_at, "
+        "ended_at = excluded.ended_at"
+    ),
+    "insert_transition": Statement(
+        "INSERT INTO run_transition (run_id, revision, from_state, to_state, phase, reason, "
+        "recorded_at) VALUES (:run_id, :revision, :from_state, :to_state, :phase, :reason, "
+        ":recorded_at)"
+    ),
+    "select_receipt": Statement(
+        "SELECT command_id, run_id, action, payload_digest, outcome, reason, state, revision, "
+        "recorded_at FROM run_command WHERE command_id = :command_id"
+    ),
+    "insert_receipt": Statement(
+        "INSERT INTO run_command (command_id, run_id, action, payload_digest, "
+        "expected_revision, outcome, reason, state, revision, recorded_at) "
+        "VALUES (:command_id, :run_id, :action, :payload_digest, :expected_revision, "
+        ":outcome, :reason, :state, :revision, :recorded_at)"
+    ),
+    "insert_attempt": Statement(
+        "INSERT INTO run_attempt (attempt_token, run_id, work_id, generation, stage, state, "
+        "claimed_at, step_deadline_at) VALUES (:attempt_token, :run_id, :work_id, "
+        ":generation, :stage, 'active', :claimed_at, :step_deadline_at)"
+    ),
+    "select_attempt": Statement(
+        "SELECT run_id, work_id, generation, state, step_deadline_at FROM run_attempt "
+        "WHERE attempt_token = :attempt_token"
+    ),
+    "close_attempt": Statement(
+        "UPDATE run_attempt SET state = :state, ended_at = :ended_at "
+        "WHERE attempt_token = :attempt_token AND state = 'active'"
+    ),
+    "requeue_active_units": Statement(
+        "UPDATE work_unit SET status = 'pending', lease_owner = NULL, "
+        "lease_expires_ticks = NULL, lease_expires_at = NULL "
+        "WHERE status = 'leased' AND work_id IN (SELECT work_id FROM run_attempt "
+        "WHERE run_id = :run_id AND state = 'active')"
+    ),
+    # Adoption only: the unscoped leases a run held before its first command.
+    "requeue_leased_units": Statement(
+        "UPDATE work_unit SET status = 'pending', lease_owner = NULL, "
+        "lease_expires_ticks = NULL, lease_expires_at = NULL "
+        "WHERE run_id = :run_id AND status = 'leased'"
+    ),
+    "revoke_active_attempts": Statement(
+        "UPDATE run_attempt SET state = 'revoked', ended_at = :ended_at "
+        "WHERE run_id = :run_id AND state = 'active'"
+    ),
+    # A worker's own retry of a unit it still holds: counted, and quarantined at the ceiling.
+    "record_strike": Statement(
+        "UPDATE work_unit SET "
+        "status = CASE WHEN attempts + 1 >= :max_attempts THEN 'quarantined' "
+        "ELSE status END, attempts = attempts + 1, last_error = :last_error "
+        "WHERE work_id = :work_id AND status = 'leased'"
+    ),
+    "mirror_run_status": Statement(
+        "UPDATE run SET status = :status, pause_reason = :pause_reason, "
+        "completed_at = :completed_at WHERE run_id = :run_id"
+    ),
+    "mirror_run_acquired": Statement(
+        "UPDATE run SET status = 'running', pause_reason = NULL, completed_at = NULL, "
+        "started_at = COALESCE(started_at, :started_at) "
+        "WHERE run_id = :run_id AND status IN ('pending', 'running', 'paused')"
+    ),
+    "mirror_run_pause_reason": Statement(
+        "UPDATE run SET pause_reason = :pause_reason WHERE run_id = :run_id"
+    ),
+    "mirror_control": Statement(
+        "INSERT INTO run_control (control_id, run_id, action, reason, requested_at, "
+        "applied_at) VALUES (:control_id, :run_id, :action, :reason, :at, :at)"
+    ),
+    "apply_open_controls": Statement(
+        "UPDATE run_control SET applied_at = :applied_at "
+        "WHERE run_id = :run_id AND applied_at IS NULL"
+    ),
+}

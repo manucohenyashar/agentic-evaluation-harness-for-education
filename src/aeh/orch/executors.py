@@ -62,11 +62,17 @@ class GovernedProvider:
     for an attribute this class never heard of still finds the real provider's.
     """
 
-    def __init__(self, provider: Any, state: dict[str, Any]) -> None:
+    def __init__(
+        self, provider: Any, state: dict[str, Any], before_call: Any = None,
+    ) -> None:
         self._provider = provider
         self._state = state
+        #: Run before every call: refuses one whose run or attempt ended (design §4.8.5).
+        self._before_call = before_call
 
     def complete(self, payload: Any, model_ref: Any = None, params: Any = None) -> Any:
+        if self._before_call is not None:
+            self._before_call()
         lock = self._state["lock"]
         with lock:
             self._state["in_flight_calls"] += 1

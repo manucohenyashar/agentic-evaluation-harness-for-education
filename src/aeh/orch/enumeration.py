@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from aeh.store import guard_run_write
+
 from .constants import (
     IDENTITY_TRIAGE_V3_OUTCOMES,
     SCORING_MODEL_BASE_DEPTH,
@@ -14,6 +16,7 @@ from .constants import (
 )
 from .work_units import _row_evaluation_mode, UnitProvenance
 from .errors import BrokenLineageError
+from .run_fencing import current_authority, is_managed
 from .statements import ORCH_STATEMENTS
 from .settings import (
     ENUM_COMMIT_BATCH_DEFAULT,
@@ -95,6 +98,7 @@ class EnumerationMixin:
         inserted = 0
         for start in range(0, len(pending), batch):
             with cohort.transaction() as tx:
+                guard_run_write(tx, run_id)
                 for _, params in pending[start:start + batch]:
                     # The existing-set read and this write are separated by design —
                     # the single-writer queue serializes them — and INSERT OR IGNORE is
@@ -400,6 +404,9 @@ class EnumerationMixin:
         for key in self._cohort_keys():
             cohort = self._store.cohort(key)
             for row in cohort.query(ORCH_STATEMENTS["select_open_runs"]):
+                if current_authority(row["run_id"]) is None and is_managed(
+                        cohort.query, row["run_id"]):
+                    continue  # only its driver enumerates a managed run
                 cohort_id = row["cohort_id"]
                 if cohort_id not in admissible_by_cohort:
                     admissible_by_cohort[cohort_id] = any(

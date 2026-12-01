@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.pkg import PackageCatalog
 from aeh.store import Store
 
@@ -73,6 +74,7 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             submission_id, catalog=catalog,
         )
         with cohort_handle.transaction() as tx:
+            guard_run_write(tx, run_id)
             tx.execute(
                 DET_STATEMENTS["upsert_det_criterion_score"],
                 run_id=run_id,
@@ -190,6 +192,7 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
                             tally["chosen"].get(option_id, 0) + 1
                         )
         with cohort_handle.transaction() as tx:
+            guard_run_write(tx, run_id)
             for submission_id, criterion, outcome, points in scored:
                 tx.execute(
                     DET_STATEMENTS["upsert_det_criterion_score"],

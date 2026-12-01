@@ -409,6 +409,14 @@ def _validity_stage_safely(store: Any, run_id: str, handle: Any) -> StageTrace:
 # --- recovery (issue #365, FR-PIPE-07) ------------------------------------------------------
 
 
+def _recoverable(orchestrator: Any, handle: Any) -> bool:
+    """Whether a complete run's grades are this pass's to settle: a managed run's are only once
+    its results are ready. Until then its driver prepares them (FR-ORCH-49)."""
+    if not orchestrator.is_managed_run(handle.run_id):
+        return True
+    return orchestrator.status((handle.cohort_id, handle.run_id)).state == "results_ready"
+
+
 def recover(
     store: Any, *, clock: Any = None, extractor: Any = None, synthesizer: Any = None,
 ) -> RecoveryReport:
@@ -471,6 +479,8 @@ def recover(
     # it writes work units for a run nobody started (TC-PIPE-07 arm (d), by row counts).
     resumed: list[str] = []
     for handle in orchestrator.runs(("running", "paused")):
+        if orchestrator.is_managed_run(handle.run_id):
+            continue  # resumed by a command and its driver, never by this pass (FR-ORCH-48)
         if current_profile and handle.backend_profile and (
             handle.backend_profile != current_profile
         ):
@@ -504,6 +514,8 @@ def recover(
         # with no scores at all is left alone; a second recover finds every grade current.
         if not grading.has_criterion_scores(handle.run_id):
             continue
+        if not _recoverable(orchestrator, handle):
+            continue
         if _grades_all_final(grading, handle.run_id) and not grading.has_ungraded_scores(
                 handle.run_id):
             continue
@@ -516,6 +528,8 @@ def recover(
     promoted: list[str] = []
     failed: list[str] = []
     for handle in orchestrator.runs(("complete",)):
+        if not _recoverable(orchestrator, handle):
+            continue
         try:
             outcome = promote_administration(store, handle.run_id, "recover", clock=clock)
         except Exception as error:  # noqa: BLE001 - one run's promotion never stops the sweep

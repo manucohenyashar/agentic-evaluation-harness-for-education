@@ -6,6 +6,7 @@ import json
 import uuid
 from typing import Any, Mapping
 
+from aeh.store import guard_run_write
 from .constants import STATE_FINAL, STATE_INCOMPLETE, STATE_PROVISIONAL
 from .stored_rows import _amendment_map, _row_value, _with_amendments
 from .schema import GRADE_STATEMENTS
@@ -109,6 +110,7 @@ class AmendmentMixin:
                 and prior["state"] == STATE_PROVISIONAL
             ):
                 with cohort.transaction() as tx:
+                    guard_run_write(tx, run_id, teacher_action=True)
                     tx.execute(
                         GRADE_STATEMENTS["settle_current"],
                         run_id=run_id,
@@ -135,6 +137,7 @@ class AmendmentMixin:
         revision = int(prior["revision"]) + 1
         settled_at = prior["finalized_at"] or now_raw
         with cohort.transaction() as tx:
+            guard_run_write(tx, run_id, teacher_action=True)
             tx.execute(
                 GRADE_STATEMENTS["demote_current"],
                 run_id=run_id,
