@@ -12,7 +12,8 @@ revision:
   the form has them, read each with a stated confidence at or above the floor, and called each
   empty without writing down any content;
 * the paper carries nothing the reader left unattributed: no untagged drawing or mark, and no
-  untagged words the form's page does not print (a listed student's name or id on the name line excepted);
+  untagged words the form's page does not print (a listed student's name or id on
+  the name line excepted);
 * the local image check found the form on every page, no mark inside the areas, and no mark on
   any page outside the answer areas and the name field (`area_check.py`).
 
@@ -363,7 +364,8 @@ def _form_of(document: Any, rows: Sequence[Any], declared: Sequence[str],
 def _untagged_words(document: Any, rows: Sequence[Any], declared: Sequence[str],
                     names: frozenset[str] = frozenset()) -> dict[int, Counter[str]]:
     """What the reader wrote down on each page outside every declared question's regions, split
-    at spaces. A name line is left out only when it is exactly a listed name or id: anything else written there may be an answer."""
+    at spaces. A name line is left out only when it is exactly a listed name or id:
+    anything else written there may be an answer."""
     positions = {(page["blob_hash"], page["page_no"]): position
                  for position, page in _pages(document).items()}
 

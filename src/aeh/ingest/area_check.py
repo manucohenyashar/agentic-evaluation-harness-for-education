@@ -7,8 +7,9 @@ needs scaling or turning does not match well enough and is refused). A pixel lig
 than anything the clean page has within a small margin of it is a possible mark, on shading and
 ruling as on bare paper; and no tile of the page may gain or lose more ink than a small allowance
 (`max_altered_px`), which is where writing that hugs the print shows. Writing smaller than that
-allowance and lying on the print itself cannot be seen: the pilot (design §4.8.9) sizes it. It answers
-with a named reason whenever it cannot tell, never with a guess. Pillow is imported on first use,
+allowance and lying on the print itself cannot be seen: the pilot (design §4.8.9) sizes it.
+
+The check answers with a named reason whenever it cannot tell, never with a guess. Pillow is imported on first use,
 as the rasterizer does, so the fast tier needs no image library.
 """
 
