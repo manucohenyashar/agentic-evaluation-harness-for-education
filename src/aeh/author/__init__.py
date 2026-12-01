@@ -34,6 +34,21 @@ from .extraction import AUTHOR_TRANSCRIBE_TEMPLATE_V, AuthoringDocument, PageTex
 from .grades import AUTHOR_GRADES_TEMPLATE_V
 from .intake import check_document, document_text, log_intake, normalize_document, \
     normalize_documents, normalized_from_authoring
+from .preview import inspect_source
+from .preview_types import (
+    PreviewBlock,
+    PreviewBlockKind,
+    PreviewCell,
+    PreviewPage,
+    PreviewStats,
+    PreviewWarning,
+    PreviewWarningCode,
+    SourceDisposition,
+    SourceLimitClass,
+    SourcePreview,
+    SourceReasonCode,
+    UnsupportedConstruct,
+)
 from .progress import commit_artifacts
 from .inventory import AUTHOR_INVENTORY_TEMPLATE_V, slugify_package_id
 from .rubric import AUTHOR_RUBRIC_TEMPLATE_V
@@ -48,9 +63,14 @@ from .settings import (
     DEFAULT_TRANSCRIBE,
     DOC_MAX_BYTES_ENV,
     EVALUATIVE_TERMS_ENV,
+    PREVIEW_MAX_DECOMPRESSED_BYTES_ENV,
+    PREVIEW_MAX_ELEMENTS_ENV,
+    PREVIEW_MAX_PAGES_ENV,
+    PREVIEW_MAX_SECONDS_ENV,
     TIMEOUT_ENV,
     TRANSCRIBE_ENV,
     AuthoringSettings,
+    SourceLimits,
 )
 from .types import (
     AuthoringCancel,
@@ -113,7 +133,27 @@ __all__ = [
     "document_text",
     "normalized_from_authoring",
     "log_intake",
+    # the structured source preview (FR-AUTHOR-35/36/39): the read that says what a source
+    # holds and whether it can be used, and the typed data it answers in
+    "inspect_source",
+    "SourceLimits",
+    "SourcePreview",
+    "SourceDisposition",
+    "SourceReasonCode",
+    "SourceLimitClass",
+    "PreviewBlock",
+    "PreviewBlockKind",
+    "PreviewCell",
+    "PreviewPage",
+    "PreviewStats",
+    "PreviewWarning",
+    "PreviewWarningCode",
+    "UnsupportedConstruct",
     # the knob vocabulary (seam 3)
+    "PREVIEW_MAX_DECOMPRESSED_BYTES_ENV",
+    "PREVIEW_MAX_PAGES_ENV",
+    "PREVIEW_MAX_ELEMENTS_ENV",
+    "PREVIEW_MAX_SECONDS_ENV",
     "ATTEMPTS_ENV",
     "TIMEOUT_ENV",
     "TRANSCRIBE_ENV",

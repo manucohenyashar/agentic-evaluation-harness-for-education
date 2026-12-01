@@ -52,6 +52,18 @@ DOC_MAX_BYTES_ENV = "HARNESS_AUTHOR_DOC_MAX_BYTES"
 DEFAULT_DOC_MAX_BYTES = 10 * 1024 * 1024
 DOC_MAX_BYTES_CEILING = 100 * 1024 * 1024
 
+#: The source preview's own bounds (§4.8.2), beside the size ceiling above. The size ceiling
+#: says how big a file may be; these say what inspecting one may cost. All four are
+#: provisional local defaults: the design leaves the numbers to be measured per platform.
+PREVIEW_MAX_DECOMPRESSED_BYTES_ENV = "HARNESS_AUTHOR_PREVIEW_MAX_DECOMPRESSED_BYTES"
+DEFAULT_PREVIEW_MAX_DECOMPRESSED_BYTES = 200 * 1024 * 1024
+PREVIEW_MAX_PAGES_ENV = "HARNESS_AUTHOR_PREVIEW_MAX_PAGES"
+DEFAULT_PREVIEW_MAX_PAGES = 200
+PREVIEW_MAX_ELEMENTS_ENV = "HARNESS_AUTHOR_PREVIEW_MAX_ELEMENTS"
+DEFAULT_PREVIEW_MAX_ELEMENTS = 1_000_000
+PREVIEW_MAX_SECONDS_ENV = "HARNESS_AUTHOR_PREVIEW_MAX_SECONDS"
+DEFAULT_PREVIEW_MAX_SECONDS = 60.0
+
 
 #: The descriptor lint's extra words (FR-AUTHOR-34: `AUTHOR_EVALUATIVE_TERMS` "extended by
 #: configuration"): comma-separated, read at call time, case-insensitive. The built-in words
@@ -175,4 +187,51 @@ def resolve_doc_max_bytes(explicit: int | None = None) -> int:
             "positive number of bytes per teacher document, at most "
             f"{DOC_MAX_BYTES_CEILING} ({DOC_MAX_BYTES_CEILING // (1024 * 1024)} MB)."
         )
+    return value
+
+
+@dataclass(frozen=True)
+class SourceLimits:
+    """The bounds on inspecting one source (§4.8.2). Like `AuthoringSettings`, every field
+    left out falls back to its default, and a set environment variable wins over both.
+    `max_elements` counts what a source expands into: package entries, XML elements, PDF
+    objects, text lines, preview blocks and cells."""
+
+    max_bytes: int | None = None
+    max_decompressed_bytes: int | None = None
+    max_pages: int | None = None
+    max_elements: int | None = None
+    max_seconds: float | None = None
+
+    def effective(self) -> "SourceLimits":
+        """Every limit resolved and validated (CT-CONF-04)."""
+        return SourceLimits(
+            max_bytes=resolve_doc_max_bytes(self.max_bytes),
+            max_decompressed_bytes=_resolve_limit(
+                PREVIEW_MAX_DECOMPRESSED_BYTES_ENV, self.max_decompressed_bytes,
+                DEFAULT_PREVIEW_MAX_DECOMPRESSED_BYTES, int),
+            max_pages=_resolve_limit(
+                PREVIEW_MAX_PAGES_ENV, self.max_pages, DEFAULT_PREVIEW_MAX_PAGES, int),
+            max_elements=_resolve_limit(
+                PREVIEW_MAX_ELEMENTS_ENV, self.max_elements,
+                DEFAULT_PREVIEW_MAX_ELEMENTS, int),
+            max_seconds=_resolve_limit(
+                PREVIEW_MAX_SECONDS_ENV, self.max_seconds,
+                DEFAULT_PREVIEW_MAX_SECONDS, float),
+        )
+
+
+def _resolve_limit(name: str, explicit: float | None, default: float,
+                   parse: type[int] | type[float]) -> float:
+    raw = os.environ.get(name)
+    try:
+        if raw is not None and raw.strip():
+            value = parse(raw.strip())
+        else:
+            value = default if explicit is None else explicit
+    except ValueError:
+        raise ConfigurationError(f"{name}={raw!r} is not a number.") from None
+    if not 0 < value < float("inf"):
+        raise ConfigurationError(
+            f"{name}={value} is outside its legal range: it must be a positive number.")
     return value
