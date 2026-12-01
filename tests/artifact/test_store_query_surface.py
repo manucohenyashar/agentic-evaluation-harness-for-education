@@ -441,7 +441,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.ingest.assessment_match:418",
     "aeh.ingest.uploads:19",
     # #988: an answer's recorded evidence, one declared INSERT per question.
-    "aeh.ingest.answer_facts:717",
+    "aeh.ingest.answer_facts:715",
     # B8: the operator's parked-paper decision (aeh.ingest.decisions) — the assignment of a
     # nameless paper to a roster student and the append-only decision row, both declared
     # INGEST_STATEMENTS with keyword parameters, in the caller's transaction.

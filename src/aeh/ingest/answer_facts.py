@@ -12,7 +12,7 @@ revision:
   the form has them, read each with a stated confidence at or above the floor, and called each
   empty without writing down any content;
 * the paper carries nothing the reader left unattributed: no untagged drawing or mark, and no
-  untagged words the form's page does not print (the student's own listed name excepted);
+  untagged words the form's page does not print (a listed student's name or id on the name line excepted);
 * the local image check found the form on every page, no mark inside the areas, and no mark on
   any page outside the answer areas and the name field (`area_check.py`).
 
@@ -361,18 +361,14 @@ def _form_of(document: Any, rows: Sequence[Any], declared: Sequence[str],
 
 
 def _untagged_words(document: Any, rows: Sequence[Any], declared: Sequence[str],
-                    names: Sequence[frozenset[str]] = ()) -> dict[int, Counter[str]]:
+                    names: frozenset[str] = frozenset()) -> dict[int, Counter[str]]:
     """What the reader wrote down on each page outside every declared question's regions, split
-    at spaces. A name line is left out only when all of it is one listed student's name or id:
-    anything else written there may be an answer."""
+    at spaces. A name line is left out only when it is exactly a listed name or id: anything else written there may be an answer."""
     positions = {(page["blob_hash"], page["page_no"]): position
                  for position, page in _pages(document).items()}
 
     def without_name(match: re.Match[str]) -> str:
-        written = set(re.findall(r"\w+", match["written"].casefold()))
-        symbols = re.sub(r"[\w\s.,'-]", "", match["written"])
-        accounted = not symbols and any(written <= name for name in names)
-        return " " if accounted else match[0]
+        return " " if " ".join(match["written"].casefold().split()) in names else match[0]
 
     words: dict[int, Counter[str]] = {}
     for row in rows:
@@ -439,8 +435,9 @@ def _reading(row: Any, entry: Mapping[str, Any] | None) -> str:
 
 
 def _is_unattributed(row: Any) -> bool:
-    """Whether a region outside the declared questions may be some question's work: a drawing, a mark, or text the
-    reader saw struck out or could not read. Plain untagged text is compared with the form's."""
+    """Whether a region outside the declared questions may be some question's work: a drawing,
+    a mark, or text the reader saw struck out or could not read. Plain untagged text is compared
+    with the form's."""
     content = row["content"] or ""
     if (row["element_kind"] == row["question_id"]
             or row["element_kind"] not in ("text", "graphic")):
@@ -619,9 +616,10 @@ def _has_unprinted_words(handle: Any, form: _Form, document: Any, rows: Sequence
                          declared: Sequence[str]) -> bool:
     """Whether the reader wrote down anything outside the questions' regions that the form does
     not print on that page."""
-    names = [frozenset(re.findall(r"\w+", f"{row['full_name'] or ''} {row['student_ref']}"
-                                  .casefold()))
-             for row in handle.query(INGEST_STATEMENTS["select_roster_words"])]
+    names = frozenset(
+        " ".join(str(value).casefold().split())
+        for row in handle.query(INGEST_STATEMENTS["select_roster_words"])
+        for value in (row["full_name"], row["student_ref"]) if value and str(value).strip())
     return any(words - form.words.get(position, Counter())
                for position, words in
                _untagged_words(document, rows, declared, names).items())
