@@ -68,7 +68,9 @@ class Budget:
 
     def spend_deflated(self, data: bytes) -> bool:
         """Spend what `data` inflates to, one chunk at a time, keeping none of it. Returns
-        whether the data was whole."""
+        whether the data was whole; only its checksum may be missing, as readers accept."""
+        if not data:
+            return True
         member = zlib.decompressobj()
         try:
             for start in range(0, len(data), CHUNK_BYTES):
@@ -78,6 +80,26 @@ class Budget:
                     pending = member.unconsumed_tail
                 if member.eof:
                     return True
+        except zlib.error:
+            pass
+        return self._all_blocks_present(data)
+
+    def _all_blocks_present(self, data: bytes) -> bool:
+        """Whether a deflate stream reaches its final block, leaving the checksum aside."""
+        if len(data) < 2 or data[0] & 0x0F != 8 or int.from_bytes(data[:2], "big") % 31:
+            return False
+        member = zlib.decompressobj(-zlib.MAX_WBITS)
+        try:
+            for start in range(2, len(data), CHUNK_BYTES):
+                pending = data[start:start + CHUNK_BYTES]
+                while pending and not member.eof:
+                    self.check_time()
+                    member.decompress(pending, CHUNK_BYTES)
+                    pending = member.unconsumed_tail
+                if member.eof:
+                    # A checksum that is there and wrong is damage.
+                    unread = max(0, len(data) - start - CHUNK_BYTES)
+                    return unread + len(member.unused_data) < 4
         except zlib.error:
             pass
         return False

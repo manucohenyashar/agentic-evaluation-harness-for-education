@@ -42,14 +42,16 @@ def text_blocks(data: bytes, budget: Budget,
     warnings: list[PreviewWarning] = []
     if fallback is not None:
         warnings.append(PreviewWarning("encoding_fallback", fallback.message))
-        # Only a fallback decoding replaces characters; U+FFFD in a UTF-8 file is the
-        # teacher's own character.
+    # Only a fallback decoding replaces characters; U+FFFD in a UTF-8 file is the teacher's
+    # own character. A NUL never is: it is how a misread encoding shows.
+    unread = "\x00" if fallback is None else "\ufffd"
+    if unread in text:
         warnings.extend(
             PreviewWarning(
                 "characters_replaced",
                 "Some characters here could not be read. Save the file as UTF-8 text and "
                 "choose it again.", block=block.ordinal)
-            for block in blocks if "�" in block.text)
+            for block in blocks if unread in block.text)
     previous = None
     for block in blocks:
         # One warning per run of list items, one per heading or table.

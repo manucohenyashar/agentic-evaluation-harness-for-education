@@ -34,6 +34,9 @@ _XREF_TARGET = re.compile(rb"\s{0,8}(?:xref|\d{1,10}\s+\d{1,5}\s+obj)")
 _IMAGE_MAGIC = {"/DCTDecode": (b"\xff\xd8",), "/DCT": (b"\xff\xd8",),
                 "/JPXDecode": (b"\x00\x00\x00\x0cjP", b"\xff\x4f\xff\x51")}
 
+#: By object number: whether an object already measured is a whole stream.
+_Sound = dict[tuple[int, int], bool]
+
 _quiet: ContextVar[bool] = ContextVar("aeh_preview_quiet", default=False)
 
 
@@ -78,15 +81,14 @@ def _read(data: bytes, budget: Budget) -> tuple[
     blocks: list[PreviewBlock] = []
     inventory: list[PreviewPage] = []
     warnings: list[PreviewWarning] = []
-    measured: dict[tuple[int, int], bool] = {}
+    sound: _Sound = {}
     damaged: list[int] = []
     for number, page in enumerate(pages, start=1):
         budget.check_time()
-        whole = _spend_page_streams(page, budget, measured)
+        _spend_page_streams(page, budget, sound)
         text = _page_text(page, budget)
-        if text is None or not whole:
+        if not _is_whole(page, budget, sound):
             damaged.append(number)
-        text = text or ""
         budget.spend_bytes(len(text.encode("utf-8", "surrogatepass")))
         inventory.append(PreviewPage(page=number, has_text=bool(text.strip())))
         if text.strip():
@@ -98,7 +100,8 @@ def _read(data: bytes, budget: Budget) -> tuple[
                 "page_not_read",
                 f"Page {number} has {amount} machine-readable text; it needs the page "
                 "reader when the draft is made.", page=number))
-    if not any(page.has_text for page in inventory) and (not intact or damaged):
+    if not any(page.has_text for page in inventory) and (
+            not intact or len(damaged) == len(inventory)):
         # No text because the file is damaged, which is not the same as a scan.
         raise SourceCorrupt
     warnings.extend(
@@ -173,9 +176,9 @@ def _classified(error: Exception) -> Exception:
     return SourceCorrupt()
 
 
-def _page_text(page: Any, budget: Budget) -> str | None:
-    """The page's text layer; None when it cannot be read. One bad page does not condemn the
-    document, exactly as the draft's own extraction treats it."""
+def _page_text(page: Any, budget: Budget) -> str:
+    """The page's text layer, empty when it cannot be read: the draft's own extraction treats
+    it so too. Whether the page is damaged is decided from its streams (`_is_whole`)."""
 
     def on_operator(*_: Any) -> None:
         budget.check_time()
@@ -189,7 +192,7 @@ def _page_text(page: Any, budget: Budget) -> str | None:
         if isinstance(refusal, SourceOverLimit):
             budget.check_time()  # when both bounds are past, the clock is the one to name
             raise refusal from error
-        text = None
+        text = ""
     budget.check_time()  # the extractor may have swallowed the visitor's own stop
     return text
 
@@ -211,40 +214,78 @@ def _spend_object_streams(reader: Any, budget: Budget) -> None:
             raise SourceCorrupt
 
 
-def _spend_page_streams(page: Any, budget: Budget,
-                        measured: dict[tuple[int, int], bool]) -> bool:
-    """Every stream text extraction can reach through the page, and whether all of them are
-    whole. Pictures are recognized, not decoded. An object shared between pages is measured
-    once, and damage to it counts against every page that names it."""
-    whole = True
+def _spend_page_streams(page: Any, budget: Budget, sound: _Sound) -> None:
+    """Spend every stream text extraction can reach through the page. Pictures are
+    recognized, not decoded. `sound` keeps the verdict on each object, so one shared between
+    pages is measured once."""
     pending = [dict.get(page, "/Contents"), page.get("/Resources")]
     while pending:
         value = pending.pop()
         if hasattr(value, "idnum"):
             key = (value.idnum, value.generation)
-            if key in measured:
-                whole = whole and measured[key]
+            if key in sound:
                 continue
-            measured[key] = True
-            try:
-                value = value.get_object()
-            except Exception as error:  # noqa: BLE001 - an unreadable object is damage
-                raise _classified(error) from error
-            sound = value is not None and type(value).__name__ != "NullObject"
-            if sound and hasattr(value, "get_data"):
-                sound = (_is_picture(value) if value.get("/Subtype") == "/Image"
-                         else _spend_stream(value, budget))
-            measured[key] = sound
-            whole = whole and sound
+            sound[key] = False
+            value = _resolved(value)
+            if hasattr(value, "get_data"):
+                sound[key] = (_is_picture(value) if value.get("/Subtype") == "/Image"
+                              else _spend_stream(value, budget))
         budget.spend_elements()
         if isinstance(value, dict):
             if value.get("/Subtype") == "/Image":
                 continue
-            # `dict.items` leaves references unresolved, so `measured` can stop a cycle.
+            # `dict.items` leaves references unresolved, so `sound` can stop a cycle.
             pending.extend(item for key, item in dict.items(value) if key != "/Parent")
         elif isinstance(value, list):
             pending.extend(list.__iter__(value))
-    return whole
+
+
+def _is_whole(page: Any, budget: Budget, sound: _Sound) -> bool:
+    """Whether what the page draws is there: its content streams, the forms it names, and at
+    least one of the pictures it names. Damage anywhere else (a font, a colour profile, a
+    reference nothing uses) does not decide what the page shows."""
+    streams = dict.get(page, "/Contents")
+    streams = _resolved(streams)
+    contents = list.__iter__(streams) if isinstance(streams, list) else [
+        dict.get(page, "/Contents")]
+    if not all(_verdict(item, sound) for item in contents if item is not None):
+        return False
+    pictures: list[bool] = []
+    pending = [page.get("/Resources")]
+    visited: set[tuple[int, int]] = set()
+    while pending:
+        resources = _resolved(pending.pop())
+        named = _resolved(dict.get(resources, "/XObject")) if isinstance(
+            resources, dict) else None
+        for reference in dict.values(named) if isinstance(named, dict) else ():
+            budget.spend_elements()
+            if not hasattr(reference, "idnum"):
+                continue
+            key = (reference.idnum, reference.generation)
+            if key in visited:
+                continue
+            visited.add(key)
+            value = _resolved(reference)
+            if isinstance(value, dict) and value.get("/Subtype") == "/Form":
+                if not _verdict(reference, sound):
+                    return False
+                pending.append(dict.get(value, "/Resources"))
+            else:
+                pictures.append(_verdict(reference, sound))
+    return any(pictures) or not pictures
+
+
+def _verdict(reference: Any, sound: _Sound) -> bool:
+    if not hasattr(reference, "idnum"):
+        return hasattr(reference, "get_data")
+    return sound.get((reference.idnum, reference.generation), False)
+
+
+def _resolved(value: Any) -> Any:
+    try:
+        return value.get_object() if hasattr(value, "idnum") else value
+    except Exception as error:  # noqa: BLE001 - an unreadable object is damage
+        raise _classified(error) from error
 
 
 def _is_picture(stream: Any) -> bool:
@@ -253,7 +294,7 @@ def _is_picture(stream: Any) -> bool:
     filters = _filters(stream)
     raw = stream._data  # noqa: SLF001 - see `_spend_stream`
     if filters and filters[0] in _IMAGE_MAGIC:
-        return raw.startswith(_IMAGE_MAGIC[filters[0]])
+        return raw.lstrip(b"\t\n\r ").startswith(_IMAGE_MAGIC[filters[0]])
     if filters and filters[0] in ("/FlateDecode", "/Fl"):
         try:
             return bool(zlib.decompressobj().decompress(raw[:CHUNK_BYTES], CHUNK_BYTES))
@@ -265,6 +306,8 @@ def _is_picture(stream: Any) -> bool:
 def _filters(stream: Any) -> list[str]:
     declared = stream.get("/Filter")
     declared = declared.get_object() if declared is not None else []
+    if type(declared).__name__ == "NullObject":
+        return []  # an explicit null is the same as no filter
     return [str(item) for item in (declared if isinstance(declared, list) else [declared])]
 
 

@@ -41,15 +41,15 @@ _SILENT = frozenset((
     "w:lastRenderedPageBreak", "w:fldChar", "w:instrText", "w:delText",
     "w:delInstrText", "w:annotationRef", "w:footnoteRef", "w:endnoteRef", "w:separator",
     "w:continuationSeparator"))
-_LITERAL = {"w:tab": "\t", "w:ptab": "\t", "w:cr": "\n", "w:noBreakHyphen": "‑",
-            "w:softHyphen": "­"}
+_LITERAL = {"w:tab": "\t", "w:ptab": "\t", "w:cr": "\n", "w:noBreakHyphen": chr(0x2011),
+            "w:softHyphen": chr(0x00AD)}
 _MARKED = {"m:oMath": "equation", "m:oMathPara": "equation",
            "w:footnoteReference": "footnote", "w:endnoteReference": "endnote",
            "w:commentReference": "comment", "w:sym": "symbol",
            "w:altChunk": "embedded_document", "w:object": "embedded_object"}
 
 #: Drawn shapes, in both drawing vocabularies. (`?` is a namespace the parser does not name.)
-_SHAPES = frozenset(("?:wsp", "?:sp", "?:cxnSp", "v:shape", "v:rect", "v:roundrect",
+_SHAPES = frozenset(("?:wsp", "?:sp", "?:cxnSp", "a:sp", "a:cxnSp", "v:shape", "v:rect", "v:roundrect",
                      "v:oval", "v:line", "v:polyline", "v:curve", "v:arc"))
 
 #: The `Requires` prefixes, as Word writes them, of alternatives the preview can read.
