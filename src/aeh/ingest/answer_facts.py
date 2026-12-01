@@ -91,7 +91,7 @@ _UNSETTLED_READINGS = (SELECTION_UNRESOLVED, CONTRADICTORY_READING)
 _STUDENT_LINE = re.compile(r"^\s*Student:", re.MULTILINE)
 
 #: The header lines every sheet fills in or repeats: not answer text.
-_HEADER_LINE = re.compile(r"^[ \t]*(?:Student|Assessment)\b[^\n]*$", re.MULTILINE)
+_HEADER_LINE = re.compile(r"^[ \t]*(?:Student|Assessment)\b(?: ID| ref)?[ 	]*:[^\n]*$", re.MULTILINE)
 
 _REGION = re.compile(re.escape(REGION_OPEN) + r"(?P<header>[^>]*?)-->(?P<body>.*?)"
                      + re.escape(REGION_CLOSE), re.DOTALL)
