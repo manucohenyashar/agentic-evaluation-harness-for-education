@@ -27,8 +27,7 @@ _PAGE_KEYS = frozenset((
 #: What an annotation keeps: its look and its place. Never an action, a target or a file.
 _ANNOTATION_KEYS = frozenset((
     "/Type", "/Subtype", "/Rect", "/F", "/AP", "/AS", "/Border", "/BS", "/BE", "/C", "/IC",
-    "/CA", "/ca", "/BM", "/OC", "/QuadPoints", "/InkList", "/L", "/LE", "/Vertices", "/RD",
-    "/DA", "/MK", "/FT", "/Ff"))
+    "/CA", "/ca", "/BM", "/OC", "/QuadPoints", "/InkList", "/L", "/LE", "/Vertices", "/RD"))
 #: Annotations that only act, or that show nothing until somebody opens them.
 _UNDRAWN_ANNOTATIONS = ("/Popup", "/Link", "/FileAttachment")
 #: Filters whose decoded size can be measured without a picture decoder.
@@ -102,9 +101,14 @@ def _inert_annotations(page: Any, budget: Budget) -> Any:
         if not isinstance(annotation, dict) or (
                 annotation.get("/Subtype") in _UNDRAWN_ANNOTATIONS):
             continue
-        kept.append(DictionaryObject({
+        inert = DictionaryObject({
             NameObject(key): value for key, value in dict.items(annotation)
-            if key in _ANNOTATION_KEYS}))
+            if key in _ANNOTATION_KEYS})
+        if inert.get("/Subtype") == "/Widget":
+            # pdfium draws form fields only with its form engine running. As a stamp the
+            # field shows the same appearance and is nothing more than a picture.
+            inert[NameObject("/Subtype")] = NameObject("/Stamp")
+        kept.append(inert)
     return kept
 
 
