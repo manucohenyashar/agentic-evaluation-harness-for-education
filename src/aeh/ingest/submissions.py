@@ -292,11 +292,13 @@ class SubmissionIngestionMixin:
         if not quarantined:
             evidence = self._evaluate_answers(
                 document_id, package_version, package_catalog, intake_successful=True)
-        blank_regions: frozenset[str] = frozenset()
-        # An area the reader could not find makes the form incomplete: no blank on it is admitted.
-        if evidence is not None and not any(
-                region["content_state"] == "absent" for region in regions):
-            blank_regions = evidence.confirmed_region_ids()
+        # The proof the gates may rest on: that of a complete form only. An answer nothing is
+        # known about, or an area the reader could not find, leaves the paper to the gates as
+        # they stand.
+        proof = evidence if (
+            evidence is not None and evidence.is_complete_with_blanks()
+            and not any(region["content_state"] == "absent" for region in regions)) else None
+        blank_regions = proof.confirmed_region_ids() if proof is not None else frozenset()
         blank_marks_admitted = 0
 
         if document_id is not None and not quarantined:
@@ -414,7 +416,7 @@ class SubmissionIngestionMixin:
         else:
             outcome, v4_signals = self._v4_evaluate(
                 stored_markdown, regions, package_version, package_catalog,
-                identity_matched, student_ref, evidence=evidence)
+                identity_matched, student_ref, proof=proof)
             gates["v4"] = outcome
             if outcome in ("uncertain", "mismatch"):
                 # Both outcomes halt scoring (FR-INGEST-25): quarantined, with the

@@ -299,18 +299,18 @@ class AssessmentMatchMixin:
                      package_version: str, package_catalog: Any,
                      identity_matched: bool | None,
                      student_ref: str | None = None, *,
-                     evidence: AnswerEvaluation | None = None) -> tuple[str, dict]:
+                     proof: AnswerEvaluation | None = None) -> tuple[str, dict]:
         """Compute the four V4 signals and apply the declared decision rule. Returns the
-        three-valued outcome and the signals record for the submission. `evidence` is what the
-        paper proves about its empty answers (FR-INGEST-44); without it nothing is taken as
-        empty."""
+        three-valued outcome and the signals record for the submission. `proof` is the answer
+        evidence of a complete form with proved empty areas (FR-INGEST-44); without it nothing
+        is taken as empty."""
         identifier, identifier_detail = self._v4_identifier_signal(
             markdown, package_catalog)
         structural, structural_detail = self._v4_structural_signal(
             regions, package_version, package_catalog)
         semantic, semantic_detail = self._v4_semantic_signal(
             markdown, regions, package_version, package_catalog)
-        without_prose = self._v4_without_prose(regions, evidence)
+        without_prose = self._v4_without_prose(regions, proof)
         assessment_named = identifier == "match" and structural == "match"
         if without_prose and assessment_named and semantic == "mismatch":
             # The paper names this assessment and is this assessment's form, so the low overlap
@@ -348,12 +348,12 @@ class AssessmentMatchMixin:
 
     @staticmethod
     def _v4_without_prose(regions: Sequence[Any],
-                          evidence: AnswerEvaluation | None) -> bool:
+                          proof: AnswerEvaluation | None) -> bool:
         """Whether the paper is a complete form with proved empty areas and no answer prose at
         all (FR-INGEST-44): the semantic signal then has no answers to compare, and what it
         measures over the printed text says nothing about the student's work. A proved empty area
         means every page matched the class's clean form."""
-        return (evidence is not None and evidence.is_complete_with_blanks()
+        return (proof is not None and proof.is_complete_with_blanks()
                 and not any(
                     row["region_kind"] == "transcribed_text"
                     and row["content_state"] == "present"
