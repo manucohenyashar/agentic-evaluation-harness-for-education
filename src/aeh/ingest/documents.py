@@ -36,6 +36,7 @@ from .errors import IngestDuplicateError, IngestError, IngestGapError, IngestOrd
 from .rasterizer import PageImage
 from .schema import INGEST_STATEMENTS
 from .assembly import _natural_key, _parse_fiducial, _parse_page_number
+from .answer_facts import answer_area_entries
 from .regions import _evaluative_offences, _mark_untrusted_content, _parse_regions
 
 
@@ -417,6 +418,9 @@ class DocumentIngestionMixin:
         # The Markdown is assembled from the FINAL transcripts (B3).
         markdown = self._assemble([record["transcript"] for record in ordered])
         content_hash = hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+        located_areas = answer_area_entries(all_regions, {
+            (record["blob_hash"], record["page_no"]): position
+            for position, record in enumerate(ordered, start=1)})
         provenance = {
             # FR-INGEST-14: the pass's summary and each region's outcome, frozen at
             # ingest (the verdict included), so M-INTEG reads what ingest decided.
@@ -435,6 +439,9 @@ class DocumentIngestionMixin:
                  "raster_hash": record.get("raster_hash")}
                 for position, record in enumerate(ordered)
             ],
+            # FR-INGEST-42: the located answer areas, frozen with the revision they were read
+            # from. Absent when the reader located none.
+            **({"answer_areas": located_areas} if located_areas else {}),
         }
         with self._handle.transaction() as tx:
             # The parent row first: document_region's FK points at it.

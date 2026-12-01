@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 import logging
 import os
+from dataclasses import dataclass
+from typing import Any
 
 from .errors import IngestError
 
@@ -391,3 +393,118 @@ def _configured_max_tokens() -> int:
         return int(raw)
     except ValueError as error:
         raise IngestError(f"{MAX_TOKENS_ENV}={raw!r} is not an integer.") from error
+
+
+# --- positive evidence of a blank answer (#988, FR-INGEST-42) -------------------------------------
+
+#: Whether the blank-evidence rule may confirm an empty answer area. The production value is OFF:
+#: design §4.8.9 requires the thresholds below to be piloted on handwritten forms and imperfect
+#: scans before the rule is enabled. Off, every answer the reader calls empty is `indeterminate`.
+BLANK_RULE_ENV = "HARNESS_INGEST_BLANK_RULE"
+
+
+DEFAULT_BLANK_RULE = False
+
+
+#: How far (gray levels, 0..255) a pixel may differ from the paper before it counts as a possible
+#: mark. Small on purpose: a faint pencil stroke must count.
+BLANK_FAINT_DELTA_ENV = "HARNESS_INGEST_BLANK_FAINT_DELTA"
+
+
+#: How much darker than the paper a pixel must be to count as print when the form is matched.
+BLANK_PRINT_DELTA_ENV = "HARNESS_INGEST_BLANK_PRINT_DELTA"
+
+
+#: How far (pixels) a sheet may be displaced from the clean form.
+BLANK_MAX_SHIFT_ENV = "HARNESS_INGEST_BLANK_MAX_SHIFT_PX"
+
+
+#: How far (pixels) around the form's print a difference is still the print itself.
+BLANK_PRINT_MARGIN_ENV = "HARNESS_INGEST_BLANK_PRINT_MARGIN_PX"
+
+
+#: The share of the form's print that must be found on the sheet, on the page and in each area.
+BLANK_MIN_MATCH_ENV = "HARNESS_INGEST_BLANK_MIN_MATCH"
+
+
+#: How many possible-mark pixels an area (or the page outside its areas) may hold.
+BLANK_MAX_MARK_ENV = "HARNESS_INGEST_BLANK_MAX_MARK_PX"
+
+
+#: The share of an answer area its own print may cover before writing cannot be told from it.
+BLANK_MAX_FURNITURE_ENV = "HARNESS_INGEST_BLANK_MAX_FURNITURE"
+
+
+#: The lowest gray level paper may have for a page to count as readable.
+BLANK_MIN_BACKGROUND_ENV = "HARNESS_INGEST_BLANK_MIN_BACKGROUND"
+
+
+#: How far (pixels) an edge of the reader's box may lie from the form's answer area.
+BLANK_BOX_TOLERANCE_ENV = "HARNESS_INGEST_BLANK_BOX_TOLERANCE_PX"
+
+
+#: The largest share of a page the form's name field may take.
+BLANK_MAX_IDENTITY_ENV = "HARNESS_INGEST_BLANK_MAX_IDENTITY"
+
+
+@dataclass(frozen=True)
+class BlankEvidenceThresholds:
+    """The thresholds one evaluation ran under, pinned on every fact it wrote. The defaults are
+    strict and not yet piloted (design §4.8.9): they err towards `indeterminate`."""
+
+    faint_delta: int = 4
+    print_delta: int = 96
+    max_shift_px: int = 24
+    print_margin_px: int = 2
+    min_match: float = 0.95
+    max_mark_px: int = 0
+    max_furniture: float = 0.5
+    min_background: int = 200
+    box_tolerance_px: int = 40
+    max_identity: float = 0.15
+    ocr_conf_floor: float = DEFAULT_OCR_CONF_FLOOR
+
+
+def _blank_rule_enabled() -> bool:
+    """Whether the rule may confirm a blank, read from its knob at call time."""
+    raw = os.environ.get(BLANK_RULE_ENV)
+    if not raw:
+        return DEFAULT_BLANK_RULE
+    lowered = raw.strip().lower()
+    if lowered in ("1", "true", "yes", "on"):
+        return True
+    if lowered in ("0", "false", "no", "off"):
+        return False
+    raise IngestError(f"{BLANK_RULE_ENV}={raw!r} is not a boolean.")
+
+
+def _blank_evidence_thresholds() -> BlankEvidenceThresholds:
+    """The thresholds in force, each read from its knob at call time. A malformed or out-of-range
+    value is refused: a threshold that quietly meant something else could confirm a blank."""
+    defaults = BlankEvidenceThresholds()
+
+    def number(env: str, default: float, low: float, high: float, kind: type) -> Any:
+        raw = os.environ.get(env)
+        if not raw:
+            return default
+        try:
+            value = kind(raw)
+        except ValueError as error:
+            raise IngestError(f"{env}={raw!r} is not a number.") from error
+        if not low <= value <= high:
+            raise IngestError(f"{env}={raw!r} is outside {low}..{high}.")
+        return value
+
+    return BlankEvidenceThresholds(
+        faint_delta=number(BLANK_FAINT_DELTA_ENV, defaults.faint_delta, 0, 64, int),
+        print_delta=number(BLANK_PRINT_DELTA_ENV, defaults.print_delta, 32, 254, int),
+        max_shift_px=number(BLANK_MAX_SHIFT_ENV, defaults.max_shift_px, 0, 200, int),
+        print_margin_px=number(BLANK_PRINT_MARGIN_ENV, defaults.print_margin_px, 0, 20, int),
+        min_match=number(BLANK_MIN_MATCH_ENV, defaults.min_match, 0.5, 1.0, float),
+        max_mark_px=number(BLANK_MAX_MARK_ENV, defaults.max_mark_px, 0, 10_000, int),
+        max_furniture=number(BLANK_MAX_FURNITURE_ENV, defaults.max_furniture, 0.0, 1.0, float),
+        min_background=number(BLANK_MIN_BACKGROUND_ENV, defaults.min_background, 1, 255, int),
+        box_tolerance_px=number(
+            BLANK_BOX_TOLERANCE_ENV, defaults.box_tolerance_px, 0, 1_000, int),
+        max_identity=number(BLANK_MAX_IDENTITY_ENV, defaults.max_identity, 0.0, 1.0, float),
+        ocr_conf_floor=_ocr_conf_floor())

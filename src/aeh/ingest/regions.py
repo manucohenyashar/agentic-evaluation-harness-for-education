@@ -303,6 +303,11 @@ def _parse_regions(transcript: str, source_hash: str, page_no: int,
             # mapped to an option or to an incorrect answer.
             selection=(None if kind != "selection_mark" else mark_option),
             supersedes_previous=supersedes,
+            # What an answer area's evidence needs as the reader wrote it (FR-INGEST-42): the
+            # stored row keeps a filled-in confidence and a normalized mark state.
+            area_box=crop_box,
+            conf_declared=ocr_conf is not None,
+            selection_declared=declared_state,
             # The declared question when the region names one, the question in force
             # otherwise — never `element_kind`, which carries the question id only when it
             # was declared and a generic kind the rest of the time.
@@ -410,6 +415,8 @@ def _fold_option_marks(regions: list[dict], position_start: int) -> list[dict]:
             selection=selection,
             folded_boxes=len(run),
         )
+        if len(run) > 1:
+            mark["area_box"] = None  # one option's box is not the whole answer area
         folded.append(mark)
     for offset, region in enumerate(folded):
         region.pop("_declared_selection_state", None)

@@ -9,7 +9,7 @@ id prefix keeps every class reader out of it, CT-CALIB-18), over the same papers
 The papers are not read again: re-reading would spend a second transcription and could read a
 page differently, and then the two passes would not be scoring the same answers. What this
 module copies is what intake wrote — each paper, its documents and their regions (plus the
-unresolved tokens that keep a region's integrity signal) — with every id kept, so a paper's
+unresolved tokens that keep a region's integrity signal, and the recorded answer facts) — with every id kept, so a paper's
 score under R1 joins its score under R0 by submission id. The cohort row and its class list
 belong to M-ORCH and are created by the caller before the copy.
 
@@ -81,6 +81,20 @@ COPY_STATEMENTS: dict[str, Statement] = {
         "INSERT INTO unresolved_token (token, region_id, document_id) VALUES (:token, "
         ":region_id, :document_id)"
     ),
+    # FR-INGEST-42: what was recorded about each answer, for the same revision of each paper.
+    "select_answer_facts": Statement(
+        "SELECT fact_id, document_id, submission_id, package_version_id, question_id, subpart, "
+        "position, state, reason, source_digest, region_ids, areas, form_document_id, "
+        "evidence_rule_version, thresholds, recorded_at FROM answer_fact ORDER BY fact_id"
+    ),
+    "insert_answer_fact": Statement(
+        "INSERT INTO answer_fact (fact_id, document_id, submission_id, package_version_id, "
+        "question_id, subpart, position, state, reason, source_digest, region_ids, areas, "
+        "form_document_id, evidence_rule_version, thresholds, recorded_at) VALUES (:fact_id, "
+        ":document_id, :submission_id, :package_version_id, :question_id, :subpart, :position, "
+        ":state, :reason, :source_digest, :region_ids, :areas, :form_document_id, "
+        ":evidence_rule_version, :thresholds, :recorded_at)"
+    ),
 }
 
 
@@ -120,6 +134,7 @@ def copy_read_papers(source: Any, target: Any, *, source_cohort_id: str,
         COPY_STATEMENTS["select_documents"])])
     regions = [dict(row) for row in source.query(COPY_STATEMENTS["select_regions"])]
     tokens = [dict(row) for row in source.query(COPY_STATEMENTS["select_unresolved_tokens"])]
+    facts = [dict(row) for row in source.query(COPY_STATEMENTS["select_answer_facts"])]
     with target.transaction() as tx:
         for row in submissions:
             tx.execute(COPY_STATEMENTS["insert_submission"], cohort_id=target_cohort_id, **row)
@@ -129,6 +144,8 @@ def copy_read_papers(source: Any, target: Any, *, source_cohort_id: str,
             tx.execute(COPY_STATEMENTS["insert_region"], **row)
         for row in tokens:
             tx.execute(COPY_STATEMENTS["insert_unresolved_token"], **row)
+        for row in facts:
+            tx.execute(COPY_STATEMENTS["insert_answer_fact"], **row)
     return len(submissions)
 
 

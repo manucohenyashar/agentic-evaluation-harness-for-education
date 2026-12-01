@@ -87,6 +87,8 @@ INGEST_OWNED_TABLES = frozenset({
     "upload_part",
     # B8: the operator's parked-paper decision trail, recorded through M-INGEST.
     "quarantine_decision",
+    # #988 (FR-INGEST-42): what intake established about each answer.
+    "answer_fact",
 })
 
 #: The score-bearing tables the module must never touch (CT-INGEST-09/17): the

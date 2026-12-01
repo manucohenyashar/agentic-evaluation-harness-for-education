@@ -185,6 +185,7 @@ All are optional. Production values are the defaults; they exist so a slower mac
 | `HARNESS_INGEST_OCR_CONF_FLOOR` | Reading confidence below which a paper is flagged `low_confidence_ocr` | 0.70 |
 | `HARNESS_INGEST_V4_SEMANTIC_FLOOR` | How much a paper's words must overlap the test's questions (right-test check) | 0.10 |
 | `HARNESS_INGEST_RETAIN_PAGE_RASTERS` | Keep the page pictures | on |
+| `HARNESS_INGEST_BLANK_RULE` | Let a paper's empty answer areas be confirmed as not answered. Try it on real scans first | off |
 | `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` | Upload read size | 4 MiB |
 
 A malformed value is refused with the variable's name in the message. Some are checked at the start (`HARNESS_PIPE_*`, the profile and cost settings); others are checked when first used (the `HARNESS_INGEST_*` and `HARNESS_CONSOLE_*` knobs, and the retry settings when the provider is built). So a typo can show up late: check the first minutes of a run.

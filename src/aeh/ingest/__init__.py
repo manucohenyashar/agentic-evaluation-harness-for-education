@@ -31,6 +31,8 @@ Files:
     submissions.py   ingesting one submission through the validation ladder
     assessment_match.py  V4: does the paper match the assessment it claims to be?
     aggregates.py    the cohort's run-level ingestion signals
+    answer_facts.py  each answer's recorded evidence: answered, confirmed blank or not known
+    area_check.py    the local image check of an answer area against the clean test paper
     ingestor.py      `Ingestor`, the gateway itself
 
 Detailed design notes (the full original module description): `docs/code-notes/ingest.md`.
@@ -41,7 +43,9 @@ from __future__ import annotations
 import time
 
 from .settings import (
+    BLANK_RULE_ENV,
     BLANK_TOLERANCE_ENV,
+    BlankEvidenceThresholds,
     DEFAULT_BLANK_TOLERANCE,
     DEFAULT_DIVERGENCE_HALT,
     DEFAULT_DPI,
@@ -162,10 +166,34 @@ from .clusters import TokenClustersMixin
 from .submissions import SubmissionIngestionMixin
 from .assessment_match import AssessmentMatchMixin
 from .aggregates import RunAggregatesMixin
+from .answer_facts import (
+    ANSWERED,
+    ANSWER_STATES,
+    AnswerArea,
+    AnswerEvaluation,
+    AnswerFact,
+    BLANK_EVIDENCE_RULE,
+    CONFIRMED_BLANK,
+    INDETERMINATE,
+    answer_facts,
+    evaluate_answers,
+    evidence_rule_version,
+)
 from .ingestor import Ingestor
 
 
 __all__ = [
+    "ANSWERED",
+    "ANSWER_STATES",
+    "AnswerArea",
+    "AnswerEvaluation",
+    "AnswerFact",
+    "BLANK_EVIDENCE_RULE",
+    "CONFIRMED_BLANK",
+    "INDETERMINATE",
+    "answer_facts",
+    "evaluate_answers",
+    "evidence_rule_version",
     "copy_read_papers",
     "PaperCorrectionError",
     "park_second_paper",

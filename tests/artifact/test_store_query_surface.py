@@ -418,13 +418,13 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # (#144's re-pin: `select_document_head` gained its `markdown` column, one
     # statement line grown to two above every site; the statements are the same
     # fifteen. Re-read from the walker, never hand-unioned.)
-    "aeh.ingest.documents:452",
-    "aeh.ingest.documents:441",
-    "aeh.ingest.documents:475",
+    "aeh.ingest.documents:459",
+    "aeh.ingest.documents:448",
+    "aeh.ingest.documents:482",
     "aeh.ingest.revision:254",
     "aeh.ingest.revision:277",
     "aeh.ingest.revision:304",
-    "aeh.ingest.submissions:54",
+    "aeh.ingest.submissions:55",
     # #355's per-kind split (FR-INGEST-36): `resolve_selection_region` writes a matched
     # option's selection and state together, and `update_region_text` (below) replaces the
     # content of a region that resolved to no declared option — both declared statements,
@@ -434,12 +434,14 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.ingest.clusters:113",
     "aeh.ingest.clusters:131",
     "aeh.ingest.clusters:136",
-    "aeh.ingest.submissions:230",
-    "aeh.ingest.submissions:456",
-    "aeh.ingest.submissions:468",
+    "aeh.ingest.submissions:231",
+    "aeh.ingest.submissions:463",
+    "aeh.ingest.submissions:475",
     "aeh.ingest.assessment_match:395",
     "aeh.ingest.assessment_match:418",
     "aeh.ingest.uploads:19",
+    # #988: an answer's recorded evidence, one declared INSERT per question.
+    "aeh.ingest.answer_facts:635",
     # B8: the operator's parked-paper decision (aeh.ingest.decisions) — the assignment of a
     # nameless paper to a roster student and the append-only decision row, both declared
     # INGEST_STATEMENTS with keyword parameters, in the caller's transaction.
@@ -459,13 +461,14 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.ingest.corrections:129",
     "aeh.orch.cohorts:241",
     "aeh.orch.cohorts:267",
-    "aeh.store.discard:162",
-    "aeh.store.discard:163",
     "aeh.store.discard:165",
-    "aeh.store.discard:170",
-    "aeh.store.discard:171",
-    "aeh.store.discard:172",
-    "aeh.store.discard:229",
+    "aeh.store.discard:166",
+    "aeh.store.discard:167",
+    "aeh.store.discard:169",
+    "aeh.store.discard:174",
+    "aeh.store.discard:175",
+    "aeh.store.discard:176",
+    "aeh.store.discard:233",
     # The pkg sites are #230's line numbers (the verbatim revision copy and the
     # copied-counts statement shifted the module; the tripwire diff being the
     # line move plus one net-new site). Lines moved again with #91's module-level
@@ -593,10 +596,11 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.pkg.setup_records:484",
     # #887: a class's read papers copied into the calibration cohort its R1 pass runs in
     # (`COPY_STATEMENTS`, every column named, keyword parameters).
-    "aeh.ingest.copies:125",
-    "aeh.ingest.copies:127",
-    "aeh.ingest.copies:129",
-    "aeh.ingest.copies:131",
+    "aeh.ingest.copies:140",
+    "aeh.ingest.copies:142",
+    "aeh.ingest.copies:144",
+    "aeh.ingest.copies:146",
+    "aeh.ingest.copies:148",
     "aeh.pkg.in_memory:67",
     "aeh.pkg.in_memory:153",
     "aeh.pkg.in_memory:376",

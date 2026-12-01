@@ -109,6 +109,9 @@ _PAPER_STATEMENTS: dict[str, Statement] = {
     "delete_document_tokens": Statement(
         "DELETE FROM unresolved_token WHERE document_id = :document_id"
     ),
+    "delete_document_answer_facts": Statement(
+        "DELETE FROM answer_fact WHERE document_id = :document_id"
+    ),
     "delete_document_regions": Statement(
         "DELETE FROM document_region WHERE document_id = :document_id"
     ),
@@ -160,6 +163,7 @@ def _documents_of(handle: Any, statement: Statement, **params: Any) -> list[str]
 def _delete_documents(tx: Any, documents: list[str]) -> None:
     for document_id in documents:
         tx.execute(_PAPER_STATEMENTS["delete_document_tokens"], document_id=document_id)
+        tx.execute(_PAPER_STATEMENTS["delete_document_answer_facts"], document_id=document_id)
         tx.execute(_PAPER_STATEMENTS["delete_document_regions"], document_id=document_id)
     for document_id in documents:
         tx.execute(_PAPER_STATEMENTS["delete_document"], document_id=document_id)

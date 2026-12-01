@@ -34,9 +34,11 @@ from .clusters import TokenClustersMixin
 from .submissions import SubmissionIngestionMixin
 from .assessment_match import AssessmentMatchMixin
 from .aggregates import RunAggregatesMixin
+from .answer_facts import AnswerFactsMixin
 
 
-class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenClustersMixin, SubmissionIngestionMixin, AssessmentMatchMixin, RunAggregatesMixin):
+class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenClustersMixin, SubmissionIngestionMixin, AssessmentMatchMixin, RunAggregatesMixin,
+               AnswerFactsMixin):
     """The ingestion gateway for one cohort: `Ingestor(cohort_handle, blobs, provider, model_ref,
     params, rasterizer)`. Every model call goes through M-PROV and every PDF decode through the
     rasterizer; it writes one document row per logical document and one region row per region the
