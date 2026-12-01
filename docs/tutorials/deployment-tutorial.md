@@ -780,6 +780,10 @@ All are optional. The default is the production value. They exist so a slower co
 | `HARNESS_INGEST_RETAIN_PAGE_RASTERS` | Keep the page pictures | on |
 | `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` | Console upload read size (not scan ingestion) | 4 MiB |
 | `HARNESS_AUTHOR_DOC_MAX_BYTES` | Largest teacher-authored document accepted for package drafting | 10 MiB |
+| `HARNESS_AUTHOR_PREVIEW_MAX_DECOMPRESSED_BYTES` | Most a teacher document may unpack to while it is previewed | 200 MiB |
+| `HARNESS_AUTHOR_PREVIEW_MAX_PAGES` | Most pages a previewed PDF may have | 200 |
+| `HARNESS_AUTHOR_PREVIEW_MAX_ELEMENTS` | Most parts (elements, blocks, cells) a previewed document may hold | 1,000,000 |
+| `HARNESS_AUTHOR_PREVIEW_MAX_SECONDS` | Longest a preview may take | 60 |
 | `HARNESS_ROSTER_IMPORT_MAX_BYTES` | Largest roster import accepted | 2 MiB |
 
 A wrong value is refused with the variable's name in the message. Some are checked at the start; others only when first used. So a typo can show up late: watch the first minutes of a run.

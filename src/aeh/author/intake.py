@@ -142,21 +142,34 @@ def _preflight(path: Path, max_bytes: int) -> tuple[bytes, str]:
     suffix = path.suffix.lower()
     source_format = _SUFFIX_FORMATS.get(suffix)
     if source_format is None:
-        raise DocumentRefusedError(
-            UNSUPPORTED_SENTENCE, path.name,
-            detail=f"unsupported extension {suffix!r}; expected one of .docx, .txt, .pdf")
+        raise _unsupported(path.name, suffix)
     try:
         data = path.read_bytes()
     except OSError as error:
         raise DocumentRefusedError(
             UNREADABLE_SENTENCE, path.name,
             detail=f"the file could not be read: {type(error).__name__}: {error}") from error
+    check_bytes(path.name, data, source_format, max_bytes)
+    return data, source_format
+
+
+def _unsupported(name: str, claimed: str | None) -> DocumentRefusedError:
+    return DocumentRefusedError(
+        UNSUPPORTED_SENTENCE, name,
+        detail=f"unsupported extension {claimed!r}; expected one of .docx, .txt, .pdf")
+
+
+def check_bytes(name: str, data: bytes, source_format: str | None, max_bytes: int) -> None:
+    """The envelope over bytes already in memory: `_preflight` without the file, so the
+    source preview refuses exactly what the draft's intake refuses."""
+    if source_format is None:
+        raise _unsupported(name, source_format)
     if not data:
         raise DocumentRefusedError(
-            NO_TEXT_SENTENCE, path.name, detail="the file is empty (0 bytes)")
+            NO_TEXT_SENTENCE, name, detail="the file is empty (0 bytes)")
     if len(data) > max_bytes:
         raise DocumentRefusedError(
-            _oversize_sentence(max_bytes), path.name,
+            _oversize_sentence(max_bytes), name,
             detail=f"the file is {len(data)} bytes; the limit is {max_bytes}")
     if data.startswith(_OLE_MAGIC):
         # Both a legacy `.doc` and Word's password-protected `.docx` are OLE compound
@@ -172,31 +185,30 @@ def _preflight(path: Path, max_bytes: int) -> tuple[bytes, str]:
                              b"P\x00a\x00c\x00k\x00a\x00g\x00e\x00")
         if encrypted_package in data or b"EncryptedPackage" in data:
             raise DocumentRefusedError(
-                PASSWORD_SENTENCE, path.name,
+                PASSWORD_SENTENCE, name,
                 detail="an OLE compound file carrying an encrypted package")
         raise DocumentRefusedError(
-            LEGACY_DOC_SENTENCE, path.name,
+            LEGACY_DOC_SENTENCE, name,
             detail="OLE compound-file magic D0CF11E0 (the legacy .doc container)")
     if source_format == "doc":
         # Not OLE, so it is not a legacy Word document at all — whatever it is, it is not
         # what its name says.
         raise DocumentRefusedError(
-            MISMATCH_SENTENCE, path.name,
+            MISMATCH_SENTENCE, name,
             detail=f"the bytes start with {data[:4].hex()}; a .doc is an OLE compound file")
     if source_format == "docx" and not data.startswith(_ZIP_MAGIC):
         raise DocumentRefusedError(
-            MISMATCH_SENTENCE, path.name,
+            MISMATCH_SENTENCE, name,
             detail=f"the bytes start with {data[:4].hex()}; a .docx is a zip archive")
     if source_format == "pdf" and not data.startswith(_PDF_MAGIC):
         raise DocumentRefusedError(
-            MISMATCH_SENTENCE, path.name,
+            MISMATCH_SENTENCE, name,
             detail=f"the bytes start with {data[:4].hex()}; a .pdf starts with %PDF")
     if source_format == "txt" and (data.startswith(_ZIP_MAGIC)
                                    or data.startswith(_PDF_MAGIC)):
         raise DocumentRefusedError(
-            MISMATCH_SENTENCE, path.name,
+            MISMATCH_SENTENCE, name,
             detail=f"the bytes start with {data[:4].hex()}; a .txt is plain text")
-    return data, source_format
 
 
 def _human_bytes(size: int) -> str:
