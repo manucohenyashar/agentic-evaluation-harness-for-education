@@ -24,6 +24,7 @@ module issues only the declared statements below, keyword-parameterized (FR-STOR
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -99,8 +100,8 @@ _DECISION_STATEMENTS = {
     ),
     # `assign_identity_parked_paper` (FR-CALIB-17): the gates a release reads, and the release.
     "select_submission_gates": Statement(
-        "SELECT v0_integrity, v1_pages, v2_structure, v3_identity, v4_match, quarantined "
-        "FROM submission WHERE submission_id = :submission_id"
+        "SELECT v0_integrity, v1_pages, v2_structure, v3_identity, v4_match, quarantined, "
+        "v4_signals FROM submission WHERE submission_id = :submission_id"
     ),
     "release_assigned_submission": Statement(
         "UPDATE submission SET ingest_status = 'ok', quarantined = 0 "
@@ -238,6 +239,11 @@ def assign_identity_parked_paper(handle: Any, submission_id: str, student_ref: s
         raise QuarantineDecisionError(
             "this paper was parked for a reason other than its student's name (its pages, its "
             "questions or its test), so it is not released. Nothing was written.")
+    if "blank_proof" in json.loads(gates["v4_signals"] or "{}"):
+        # Its questions passed only on proof of empty areas, which a failed intake withdraws.
+        raise QuarantineDecisionError(
+            "this paper has answers left empty that were never confirmed, because its student was "
+            "not matched, so it is not released. Nothing was written.")
     check_assignment(handle, submission_id, student_ref)
     with handle.transaction() as tx:
         decision_id = record_quarantine_decision(

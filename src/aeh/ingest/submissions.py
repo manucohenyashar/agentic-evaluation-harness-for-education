@@ -416,7 +416,7 @@ class SubmissionIngestionMixin:
         else:
             outcome, v4_signals = self._v4_evaluate(
                 stored_markdown, regions, package_version, package_catalog,
-                identity_matched, student_ref, proof=proof)
+                identity_matched, student_ref, evidence=evidence, complete=proof is not None)
             gates["v4"] = outcome
             if outcome in ("uncertain", "mismatch"):
                 # Both outcomes halt scoring (FR-INGEST-25): quarantined, with the
@@ -443,6 +443,10 @@ class SubmissionIngestionMixin:
                         regions, stored_markdown)
             if proposal is not None:
                 v4_signals["proposal_id"] = proposal["proposal_id"]
+        if blank_marks_admitted or "code" in v4_signals.get("semantic", {}):
+            # Kept with the paper: a gate passed on proof that stands only if every gate does
+            # (`assign_identity_parked_paper` reads it).
+            v4_signals["blank_proof"] = {"marks_admitted": blank_marks_admitted}
 
         # FR-INGEST-29's `low_confidence_ocr` outcome (#221): a transcription
         # whose reading confidence dipped below the floor is AVAILABLE, flagged
@@ -577,9 +581,9 @@ class SubmissionIngestionMixin:
     #   identifier=mismatch AND structural=mismatch AND semantic=mismatch        → mismatch
     #   otherwise — any single dissent, no unanimity against                     → uncertain
     # Case (e) of the table (no identifier, structural match, semantic match) is
-    # therefore `match`. The one exception is a complete form with proved empty areas and no
-    # answer prose (FR-INGEST-44, `_v4_without_prose`): its `match` needs the identifier and
-    # the structure both, and a low overlap alone is then no dissent. `roster_context` is
+    # therefore `match`. The one exception is a paper with a proved empty area and no answer
+    # prose (FR-INGEST-44, `_v4_without_prose`): its `match` needs the identifier and the
+    # structure both, and on a complete form a low overlap is then no dissent. `roster_context` is
     # computed and recorded but never decisive: the student who handed in the wrong paper is
     # still on the roster, so roster agreement corroborates and disagreement is already V3's
     # finding — the plan's table gives it no column, and inventing one would change pinned

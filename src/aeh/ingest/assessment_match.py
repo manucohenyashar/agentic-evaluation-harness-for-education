@@ -299,20 +299,21 @@ class AssessmentMatchMixin:
                      package_version: str, package_catalog: Any,
                      identity_matched: bool | None,
                      student_ref: str | None = None, *,
-                     proof: AnswerEvaluation | None = None) -> tuple[str, dict]:
+                     evidence: AnswerEvaluation | None = None,
+                     complete: bool = False) -> tuple[str, dict]:
         """Compute the four V4 signals and apply the declared decision rule. Returns the
-        three-valued outcome and the signals record for the submission. `proof` is the answer
-        evidence of a complete form with proved empty areas (FR-INGEST-44); without it nothing
-        is taken as empty."""
+        three-valued outcome and the signals record for the submission. `evidence` is what the
+        paper proves about its empty answers, and `complete` whether nothing on it is left
+        unknown (FR-INGEST-44); without them nothing is taken as empty."""
         identifier, identifier_detail = self._v4_identifier_signal(
             markdown, package_catalog)
         structural, structural_detail = self._v4_structural_signal(
             regions, package_version, package_catalog)
         semantic, semantic_detail = self._v4_semantic_signal(
             markdown, regions, package_version, package_catalog)
-        without_prose = self._v4_without_prose(regions, proof)
+        without_prose = self._v4_without_prose(regions, evidence)
         assessment_named = identifier == "match" and structural == "match"
-        if without_prose and assessment_named and semantic == "mismatch":
+        if complete and without_prose and assessment_named and semantic == "mismatch":
             # The paper names this assessment and is this assessment's form, so the low overlap
             # is the missing answers, not another test. The measured score stays on record.
             semantic = "absent"
@@ -348,12 +349,12 @@ class AssessmentMatchMixin:
 
     @staticmethod
     def _v4_without_prose(regions: Sequence[Any],
-                          proof: AnswerEvaluation | None) -> bool:
-        """Whether the paper is a complete form with proved empty areas and no answer prose at
-        all (FR-INGEST-44): the semantic signal then has no answers to compare, and what it
+                          evidence: AnswerEvaluation | None) -> bool:
+        """Whether the paper has a proved empty area and no answer prose at all
+        (FR-INGEST-44): the semantic signal then has no answers to compare, and what it
         measures over the printed text says nothing about the student's work. A proved empty area
         means every page matched the class's clean form."""
-        return (proof is not None and proof.is_complete_with_blanks()
+        return (evidence is not None and bool(evidence.confirmed_region_ids())
                 and not any(
                     row["region_kind"] == "transcribed_text"
                     and row["content_state"] == "present"
