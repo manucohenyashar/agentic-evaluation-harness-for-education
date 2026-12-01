@@ -17,6 +17,7 @@ from .settings import (
     V4_BREAKER_RATE_ENV,
     V4_SEMANTIC_FLOOR_ENV,
 )
+from .answer_facts import AnswerEvaluation
 from .identity import redact_identity_head
 from .markup import UNTRUSTED_CLOSE
 from .descriptions import _v4_lexical_affinity
@@ -297,15 +298,25 @@ class AssessmentMatchMixin:
     def _v4_evaluate(self, markdown: str, regions: Sequence[Any],
                      package_version: str, package_catalog: Any,
                      identity_matched: bool | None,
-                     student_ref: str | None = None) -> tuple[str, dict]:
+                     student_ref: str | None = None, *,
+                     evidence: AnswerEvaluation | None = None) -> tuple[str, dict]:
         """Compute the four V4 signals and apply the declared decision rule. Returns the
-        three-valued outcome and the signals record for the submission."""
+        three-valued outcome and the signals record for the submission. `evidence` is what the
+        paper proves about its empty answers (FR-INGEST-44); without it nothing is taken as
+        empty."""
         identifier, identifier_detail = self._v4_identifier_signal(
             markdown, package_catalog)
         structural, structural_detail = self._v4_structural_signal(
             regions, package_version, package_catalog)
         semantic, semantic_detail = self._v4_semantic_signal(
             markdown, regions, package_version, package_catalog)
+        without_prose = self._v4_without_prose(regions, evidence)
+        assessment_named = identifier == "match" and structural == "match"
+        if without_prose and assessment_named and semantic == "mismatch":
+            # The paper names this assessment and is this assessment's form, so the low overlap
+            # is the missing answers, not another test. The measured score stays on record.
+            semantic = "absent"
+            semantic_detail = {**semantic_detail, "code": "no_answer_prose"}
         roster = ("matched" if identity_matched else
                   "unresolved" if identity_matched is not None else "not_run")
         signals: dict = {
@@ -324,6 +335,9 @@ class AssessmentMatchMixin:
             outcome = "mismatch"
         elif "mismatch" in decisive:
             outcome = "uncertain"
+        elif without_prose and not assessment_named:
+            # Nothing the student wrote says which test this is, so the paper must name it.
+            outcome = "uncertain"
         else:
             outcome = "match"
         if outcome == "uncertain":
@@ -331,6 +345,21 @@ class AssessmentMatchMixin:
                               student_ref)
         signals["outcome"] = outcome
         return outcome, signals
+
+    @staticmethod
+    def _v4_without_prose(regions: Sequence[Any],
+                          evidence: AnswerEvaluation | None) -> bool:
+        """Whether the paper is a complete form with proved empty areas and no answer prose at
+        all (FR-INGEST-44): the semantic signal then has no answers to compare, and what it
+        measures over the printed text says nothing about the student's work. A proved empty area
+        means every page matched the class's clean form."""
+        return (evidence is not None and evidence.is_complete_with_blanks()
+                and not any(
+                    row["region_kind"] == "transcribed_text"
+                    and row["content_state"] == "present"
+                    and row["element_kind"] not in ("text", "graphic")
+                    and (row["content"] or row["description"] or "").strip()
+                    for row in regions))
 
     def _v4_build_proposal(self, regions: Sequence[Any],
                            markdown: str) -> dict:

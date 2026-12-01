@@ -524,6 +524,17 @@ class AnswerEvaluation:
     rule_enabled: bool
     answers: tuple[EvaluatedAnswer, ...]
 
+    def confirmed_region_ids(self) -> frozenset[str]:
+        """The answer regions of the questions proved empty."""
+        return frozenset(region_id for answer in self.answers
+                         if answer.state == CONFIRMED_BLANK for region_id in answer.region_ids)
+
+    def is_complete_with_blanks(self) -> bool:
+        """Whether some answer is proved empty and every other one has content: nothing about
+        the paper is left unknown."""
+        states = {answer.state for answer in self.answers}
+        return CONFIRMED_BLANK in states and INDETERMINATE not in states
+
     def summary(self) -> dict[str, Any]:
         """Counts by state and reason, for the stage detail and the log: no ids, no text."""
         return {
