@@ -151,7 +151,8 @@ class _Inspection:
                 finding=_SCANNED_PDF if scanned else None, blocks=tuple(blocks),
                 page_count=len(pages), pages=tuple(pages), warnings=tuple(warnings))
         blocks, warnings = text_blocks(self.data, self.budget)
-        if not any(block.text.strip() for block in blocks):
+        if not any(char.isprintable() and not char.isspace()
+                   for block in blocks for char in block.text):
             return self._refused(_EMPTY)
         return self._preview("readable", blocks=tuple(blocks), warnings=tuple(warnings))
 

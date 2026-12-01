@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from .intake import _anchor, _bounded, _decode_text, _heading_candidate, _is_bullet
-from .preview_budget import Budget
+from .preview_budget import Budget, SourceCorrupt
 from .preview_types import PreviewBlock, PreviewCell, PreviewWarning
 
 _LINE_BREAK = re.compile(r"(\r\n|\r|\n)")
@@ -20,6 +20,10 @@ _GUESSED = {
     "table": "We guessed that these lines are a table",
 }
 
+#: How common binary files start. Decoding one gives characters, but nobody's text.
+_BINARY_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"\x1f\x8b",
+                 b"7z\xbc\xaf\x27\x1c", b"Rar!\x1a\x07", b"\x7fELF", b"II*\x00", b"MM\x00*")
+
 Line = tuple[str, str]  # a line's characters, and the line break that ends it
 
 
@@ -27,8 +31,13 @@ def text_blocks(data: bytes, budget: Budget,
                 ) -> tuple[list[PreviewBlock], list[PreviewWarning]]:
     """A TXT source's blocks and warnings. Joining `text + break_after` over the blocks gives
     the decoded text back exactly."""
-    text, fallback = _decode_text("", data)
+    if data.startswith(_BINARY_MAGIC):
+        raise SourceCorrupt
     budget.spend_bytes(len(data))
+    text, fallback = _decode_text("", data)
+    if fallback is not None and "\x00" in text:
+        # Not UTF-8, and no encoding accounts for its NULs: these are not characters.
+        raise SourceCorrupt
     blocks = partition_text(text, budget, page=None, first_ordinal=0, full_rules=True)
     warnings: list[PreviewWarning] = []
     if fallback is not None:

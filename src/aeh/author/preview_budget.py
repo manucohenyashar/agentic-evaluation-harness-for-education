@@ -61,9 +61,14 @@ class Budget:
         if count > self.limits.max_pages:
             raise SourceOverLimit("pages")
 
-    def spend_deflated(self, data: bytes) -> None:
-        """Spend what `data` inflates to, one chunk at a time, keeping none of it. Damaged
-        data counts as far as it goes: the reader that needs it reports the damage."""
+    def spend_text(self, text: str) -> str:
+        """Spend text the preview built itself (a table repeats its cells'), and return it."""
+        self.spend_bytes(len(text))
+        return text
+
+    def spend_deflated(self, data: bytes) -> bool:
+        """Spend what `data` inflates to, one chunk at a time, keeping none of it. Returns
+        whether the data was whole."""
         member = zlib.decompressobj()
         try:
             for start in range(0, len(data), CHUNK_BYTES):
@@ -72,6 +77,7 @@ class Budget:
                     self.spend_bytes(len(member.decompress(pending, CHUNK_BYTES)))
                     pending = member.unconsumed_tail
                 if member.eof:
-                    return
+                    return True
         except zlib.error:
-            return
+            pass
+        return False

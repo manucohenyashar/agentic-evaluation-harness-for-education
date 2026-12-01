@@ -80,6 +80,10 @@ def open_package(data: bytes, budget: Budget) -> dict[str, bytes]:
             if any(entry.flag_bits & 0x1 for entry in entries):
                 raise PasswordProtected
             for entry in entries:
+                # Other methods cannot be decompressed a bounded piece at a time, and Word
+                # writes neither of them.
+                if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                    raise SourceCorrupt
                 keep = _is_wanted(entry.filename)
                 if keep and entry.filename in parts:
                     raise SourceCorrupt  # two bodies: no way to say which is the document

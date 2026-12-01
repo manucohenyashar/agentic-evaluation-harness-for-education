@@ -10,6 +10,9 @@ from .preview_ooxml import Node
 _HEADING_NAME = re.compile(r"heading ([1-9])", re.I)
 _HEADING_ID = re.compile(r"Heading([1-9])")
 
+#: How far a style's `basedOn` chain is followed. Real chains are a handful long.
+_MAX_CHAIN = 64
+
 
 def number_of(value: str | None) -> int | None:
     """A non-negative integer attribute; None when it is absent or is not one."""
@@ -51,7 +54,8 @@ class Styles:
     def _chain(self, style: str | None) -> Iterator[Node]:
         current = style if style in self._nodes else self._default
         visited: set[str | None] = set()
-        while current in self._nodes and current not in visited:
+        while (current in self._nodes and current not in visited
+               and len(visited) < _MAX_CHAIN):
             visited.add(current)
             node = self._nodes[current]
             yield node

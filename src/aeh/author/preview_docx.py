@@ -48,6 +48,13 @@ _MARKED = {"m:oMath": "equation", "m:oMathPara": "equation",
            "w:commentReference": "comment", "w:sym": "symbol",
            "w:altChunk": "embedded_document", "w:object": "embedded_object"}
 
+#: Drawn shapes, in both drawing vocabularies. (`?` is a namespace the parser does not name.)
+_SHAPES = frozenset(("?:wsp", "?:sp", "?:cxnSp", "v:shape", "v:rect", "v:roundrect",
+                     "v:oval", "v:line", "v:polyline", "v:curve", "v:arc"))
+
+#: The `Requires` prefixes, as Word writes them, of alternatives the preview can read.
+_UNDERSTOOD = frozenset(("wps", "wpg", "wpc", "wp14", "w14", "w15", "a14", "v"))
+
 #: Constructs that say something about the layout but hold nothing to read.
 _NO_CONTENT = frozenset(("page_break", "section_break", "tracked_deletion", "comment",
                          "cell_span"))
@@ -181,10 +188,10 @@ class _Cell:
     sink: _Sink
     row_span: int = 1
 
-    def freeze(self) -> PreviewCell:
-        return PreviewCell(row=self.row, column=self.column, text=self.sink.text(),
-                           row_span=self.row_span, col_span=self.col_span,
-                           blocks=tuple(self.sink.blocks))
+    def freeze(self, budget: Budget) -> PreviewCell:
+        return PreviewCell(row=self.row, column=self.column,
+                           text=budget.spend_text(self.sink.text()), row_span=self.row_span,
+                           col_span=self.col_span, blocks=tuple(self.sink.blocks))
 
 
 class _Table:
@@ -283,11 +290,12 @@ class _Walk:
         for row in _unwrapped(node.children, "w:tr"):
             self.budget.spend_elements()
             self._row(row, table, sink)
-        rows = tuple(tuple(cell.freeze() for cell in row) for row in table.rows)
+        rows = tuple(tuple(cell.freeze(self.budget) for cell in row) for row in table.rows)
         self._add(sink, PreviewBlock(
             kind="table", ordinal=table.ordinal, rows=rows,
-            text="\n".join("\t".join(cell.text.replace("\n", " ") for cell in row)
-                           for row in rows)))
+            text=self.budget.spend_text(
+                "\n".join("\t".join(cell.text.replace("\n", " ") for cell in row)
+                          for row in rows))))
         for construct, place in table.notes:
             self._unsupported(construct, sink, within=table.ordinal, place=place)
 
@@ -298,9 +306,12 @@ class _Walk:
         if properties is not None:
             column = min(number_of(properties.value("w:gridBefore")) or 0, MAX_COLUMN_SPAN)
             if properties.child("w:del") is not None:
-                table.notes.append(("tracked_deletion", (table.ordinal, row_index, None)))
+                table.notes.append(
+                    ("tracked_deletion", sink.place or (table.ordinal, row_index, None)))
+                return
         cells: list[_Cell] = []
         still_open: dict[int, _Cell] = {}
+        covered = False  # whether the previous cell belongs to a merge from above
         for cell_node in _unwrapped(node.children, "w:tc"):
             # Inside a cell or a text box, warnings keep pointing at the outermost place.
             place = sink.place or (table.ordinal, row_index, column)
@@ -309,15 +320,20 @@ class _Walk:
             merge_down = properties.child("w:vMerge") if properties is not None else None
             merge_across = properties.child("w:hMerge") if properties is not None else None
             above = table.open_cells.get(column)
-            if cells and _continues(merge_across):
-                cells[-1].col_span += span
+            if properties is not None and properties.child("w:cellDel") is not None:
+                table.notes.append(("tracked_deletion", place))
+                covered = False
+            elif _continues(merge_across) and (covered or cells):
+                if not covered:
+                    cells[-1].col_span += span
                 _note_hidden(cell_node, place, table)
             elif above is not None and _continues(merge_down):
                 above.row_span += 1
                 still_open[column] = above
-                span = above.col_span
+                covered = True
                 _note_hidden(cell_node, place, table)
             else:
+                covered = False
                 cell = _Cell(row_index, column, span, _Sink(place))
                 cells.append(cell)
                 if merge_down is not None:
@@ -380,6 +396,11 @@ class _Walk:
                 yield _Mark("chart")
             elif tag == "dgm:relIds":
                 yield _Mark("diagram")
+            elif tag.endswith(":txBody"):
+                yield _Mark("shape")  # a drawing's own text, which is not document text
+            elif tag in _SHAPES:
+                inner = list(self._visuals(child, alternative))
+                yield from inner or [_Mark("shape")]
             else:
                 branch = _branch(child) if tag == "mc:AlternateContent" else child
                 if branch is not None:
@@ -424,8 +445,9 @@ class _Walk:
         if content is not None:
             inner = _Sink(place)
             self.flow(content.children, inner)
-            sink.blocks[ordinal] = replace(sink.blocks[ordinal], text=inner.text(),
-                                           blocks=tuple(inner.blocks))
+            sink.blocks[ordinal] = replace(
+                sink.blocks[ordinal], text=self.budget.spend_text(inner.text()),
+                blocks=tuple(inner.blocks))
 
     def _warn(self, code: str, message: str, place: Place) -> None:
         block, row, column = place
@@ -447,8 +469,13 @@ def _opened(node: Node) -> list[Node] | None:
 
 
 def _branch(node: Node) -> Node | None:
-    """One form of a construct stored twice: the modern one, else its fallback."""
-    return node.child("mc:Choice") or node.child("mc:Fallback")
+    """One form of a construct stored more than once: the first the preview understands,
+    else the fallback, else whatever there is."""
+    for choice in node.children:
+        if choice.tag == "mc:Choice" and _UNDERSTOOD.issuperset(
+                choice.get("Requires").split()):
+            return choice
+    return node.child("mc:Fallback") or node.child("mc:Choice")
 
 
 def _unwrapped(nodes: list[Node], tag: str) -> Iterator[Node]:
