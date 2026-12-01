@@ -9,8 +9,8 @@ ruling as on bare paper; and no tile of the page may gain or lose more ink than 
 (`max_altered_px`), which is where writing that hugs the print shows. Writing smaller than that
 allowance and lying on the print itself cannot be seen: the pilot (design §4.8.9) sizes it.
 
-The check answers with a named reason whenever it cannot tell, never with a guess. Pillow is imported on first use,
-as the rasterizer does, so the fast tier needs no image library.
+The check answers with a named reason whenever it cannot tell, never with a guess. Pillow is
+imported on first use, as the rasterizer does, so the fast tier needs no image library.
 """
 
 from __future__ import annotations

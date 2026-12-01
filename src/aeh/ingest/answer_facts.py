@@ -34,7 +34,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import uuid
 from collections import Counter
 from dataclasses import asdict, dataclass
 from typing import Any, Mapping, Sequence
@@ -707,6 +706,12 @@ def _check_pages(form: _Form, pages: Mapping[int, Mapping[str, Any]], blobs: Any
 # --- recording and reading ---------------------------------------------------------------------------
 
 
+def _fact_id(evaluation: AnswerEvaluation, question_id: str) -> str:
+    """A fact's id, fixed by what it is about: this revision, package version and question."""
+    about = json.dumps([evaluation.document_id, evaluation.package_version_id, question_id, None])
+    return f"fact-{hashlib.sha256(about.encode('utf-8')).hexdigest()[:24]}"
+
+
 def record_answer_facts(tx: Any, submission_id: str, evaluation: AnswerEvaluation,
                         recorded_at: str) -> None:
     """Record an evaluation's facts in the caller's transaction, the one that records the paper's
@@ -715,7 +720,7 @@ def record_answer_facts(tx: Any, submission_id: str, evaluation: AnswerEvaluatio
     thresholds = json.dumps(asdict(evaluation.thresholds), sort_keys=True)
     for position, answer in enumerate(evaluation.answers):
         tx.execute(INGEST_STATEMENTS["insert_answer_fact"],
-                   fact_id=f"fact-{uuid.uuid4().hex[:12]}",
+                   fact_id=_fact_id(evaluation, answer.question_id),
                    document_id=evaluation.document_id,
                    submission_id=submission_id,
                    package_version_id=evaluation.package_version_id,
