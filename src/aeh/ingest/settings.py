@@ -461,7 +461,7 @@ class BlankEvidenceThresholds:
     max_furniture: float = 0.5
     min_background: int = 200
     box_tolerance_px: int = 40
-    max_identity: float = 0.15
+    max_identity: float = 0.05
     ocr_conf_floor: float = DEFAULT_OCR_CONF_FLOOR
 
 

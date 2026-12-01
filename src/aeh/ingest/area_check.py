@@ -3,8 +3,10 @@ form, and does it carry any mark the clean form does not?
 
 The check compares two rendered pages: the class's clean test paper and the student's sheet. It
 works in the sheet's pixels: the clean page is moved onto the sheet (a shift only; a page that
-needs scaling or turning does not match well enough and is refused), its printed matter is masked,
-and every remaining pixel that differs from the paper is counted as a possible mark. It answers
+needs scaling or turning does not match well enough and is refused). A pixel lighter or darker
+than anything the clean page has within a small margin of it is a possible mark, on shading and
+ruling as on bare paper; and no tile of the page may hold more or less ink than the clean page
+has there, which is where writing that hugs the print shows. It answers
 with a named reason whenever it cannot tell, never with a guess. Pillow is imported on first use,
 as the rasterizer does, so the fast tier needs no image library.
 """
@@ -78,10 +80,53 @@ def _count(mask: Any) -> int:
     return mask.histogram()[255]
 
 
-def _moved(mask: Any, size: tuple[int, int], shift: tuple[int, int]) -> Any:
+def _shrunk(gray: Any, pixels: int) -> Any:
+    from PIL import ImageFilter
+
+    return gray.filter(ImageFilter.MinFilter(2 * pixels + 1)) if pixels else gray
+
+
+def _levels_moved(gray: Any, by: int) -> Any:
+    return gray.point([min(255, max(0, level + by)) for level in range(256)])
+
+
+def _departs(sheet: Any, expected: Any, margin: int, delta: int) -> Any:
+    """White where the sheet is lighter or darker than everything the form has within `margin`
+    pixels, by more than `delta`."""
+    from PIL import ImageChops
+
+    darker = ImageChops.subtract(_shrunk(expected, margin), sheet)
+    lighter = ImageChops.subtract(sheet, _grown(expected, margin))
+    return ImageChops.lighter(darker, lighter).point(
+        [255 if level > delta else 0 for level in range(256)])
+
+
+#: The side of the tiles in which the sheet's ink is weighed against the form's.
+_TILE_PX = 64
+
+
+def _ink_altered(form_ink: Any, sheet_ink: Any, bounds: tuple[int, int, int, int],
+                 tolerance: float) -> bool:
+    """Whether some tile of `bounds` holds more or less ink than the form has there."""
+    from PIL import ImageStat
+
+    left, top, right, bottom = bounds
+    for y in range(top, bottom, _TILE_PX):
+        for x in range(left, right, _TILE_PX):
+            tile = (x, y, min(x + _TILE_PX, right), min(y + _TILE_PX, bottom))
+            expected = ImageStat.Stat(form_ink.crop(tile)).sum[0]
+            actual = ImageStat.Stat(sheet_ink.crop(tile)).sum[0]
+            if abs(actual - expected) > tolerance * expected:
+                # Faint texture within the per-pixel tolerance is not an alteration.
+                if abs(actual - expected) > _TILE_PX * 2:
+                    return True
+    return False
+
+
+def _moved(mask: Any, size: tuple[int, int], shift: tuple[int, int], fill: int = 0) -> Any:
     from PIL import Image
 
-    canvas = Image.new("L", size, 0)
+    canvas = Image.new("L", size, fill)
     canvas.paste(mask, shift)
     return canvas
 
@@ -90,12 +135,6 @@ def _overlap(left: Any, right: Any) -> Any:
     from PIL import ImageChops
 
     return ImageChops.darker(left, right)
-
-
-def _without(mask: Any, removed: Any) -> Any:
-    from PIL import ImageChops
-
-    return ImageChops.subtract(mask, removed)
 
 
 def _best_shift(form_print: Any, sheet_print: Any, limit: int) -> tuple[int, int]:
@@ -144,8 +183,8 @@ def check_page(form_png: bytes, sheet_png: bytes, areas: Sequence[Box],
     from PIL import ImageDraw
 
     form, sheet = _gray(form_png), _gray(sheet_png)
-    if any(width * height > thresholds.max_identity * form.width * form.height
-           for _, _, width, height in identity_zones):
+    if (sum(width * height for _, _, width, height in identity_zones)
+            > thresholds.max_identity * form.width * form.height):
         return PageCheck(FORM_NOT_REGISTRABLE)  # a "name field" that could hide an answer
     limit, margin = thresholds.max_shift_px, thresholds.print_margin_px
     if abs(form.width - sheet.width) > limit or abs(form.height - sheet.height) > limit:
@@ -169,23 +208,30 @@ def check_page(form_png: bytes, sheet_png: bytes, areas: Sequence[Box],
 
     furniture = _grown(_moved(_differs(form, form_paper, thresholds.faint_delta),
                               sheet.size, shift), margin)
-    marks = _without(_differs(sheet, sheet_paper, thresholds.faint_delta), furniture)
+    expected = _moved(_levels_moved(form, sheet_paper - form_paper), sheet.size, shift,
+                      fill=sheet_paper)
+    marks = _departs(sheet, expected, margin, thresholds.faint_delta)
+    form_ink, sheet_ink = (
+        page.point([max(0, sheet_paper - level) for level in range(256)])
+        for page in (expected, sheet))
     reasons = tuple(
-        _area_reason(_bounds(box, shift, margin), form_print, found, sheet_print, furniture,
-                     marks, thresholds)
+        _area_reason(_bounds(box, shift, margin), form_print, found, form_ink, sheet_ink,
+                     furniture, marks, thresholds)
         for box in areas)
 
-    elsewhere = marks.copy()
-    draw = ImageDraw.Draw(elsewhere)
-    for box in (*areas, *identity_zones):
-        left, top, right, bottom = _bounds(box, shift, margin)
-        draw.rectangle((left, top, right - 1, bottom - 1), fill=0)
-    stray = STRAY_MARKS if _count(elsewhere) > thresholds.max_mark_px else None
-    return PageCheck(stray, reasons)
+    for layer in (marks, form_ink, sheet_ink):
+        draw = ImageDraw.Draw(layer)
+        for box in (*areas, *identity_zones):
+            left, top, right, bottom = _bounds(box, shift, margin)
+            draw.rectangle((left, top, right - 1, bottom - 1), fill=0)
+    if (_count(marks) > thresholds.max_mark_px
+            or _ink_altered(form_ink, sheet_ink, (0, 0, *sheet.size), 1.0 - thresholds.min_match)):
+        return PageCheck(STRAY_MARKS, reasons)
+    return PageCheck(None, reasons)
 
 
 def _area_reason(bounds: tuple[int, int, int, int], form_print: Any, found: Any,
-                 sheet_print: Any, furniture: Any, marks: Any,
+                 form_ink: Any, sheet_ink: Any, furniture: Any, marks: Any,
                  thresholds: BlankEvidenceThresholds) -> str | None:
     left, top, right, bottom = bounds
     if left < 1 or top < 1 or right > marks.width - 1 or bottom > marks.height - 1:
@@ -203,10 +249,6 @@ def _area_reason(bounds: tuple[int, int, int, int], form_print: Any, found: Any,
         return FURNITURE_NOT_SEPARABLE
     if _count(marks.crop(bounds)) > thresholds.max_mark_px:
         return AREA_MARKED
-    # Writing on top of the print is masked with it; it shows as print that grew.
-    for quarter in _quarters(bounds):
-        expected = _count(form_print.crop(quarter))
-        if (_count(sheet_print.crop(quarter)) - expected
-                > (1.0 - thresholds.min_match) * expected):
-            return FURNITURE_ALTERED
+    if _ink_altered(form_ink, sheet_ink, bounds, 1.0 - thresholds.min_match):
+        return FURNITURE_ALTERED
     return None

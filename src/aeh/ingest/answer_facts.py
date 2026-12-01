@@ -11,6 +11,8 @@ revision:
 * the sheet has the form's pages, and the reader located every one of the question's areas where
   the form has them, read each with a stated confidence at or above the floor, and called each
   empty without writing down any content;
+* the paper carries nothing the reader left unattributed: no untagged drawing or mark, and no
+  untagged words the form's page does not print (the name and test-name lines excepted);
 * the local image check found the form on every page, no mark inside the areas, and no mark on
   any page outside the answer areas and the name field (`area_check.py`).
 
@@ -39,7 +41,8 @@ from typing import Any, Mapping, Sequence
 from aeh.store import STATEMENTS, TIER_MIGRATIONS, Migration, Statement, Tier
 
 from .area_check import Box, PageCheck, check_page
-from .markup import STRUCK_OPEN, SUPERSEDED_PREFIX
+from .markup import REGION_CLOSE, REGION_OPEN, STRUCK_OPEN, SUPERSEDED_PREFIX
+from .regions import _parse_region_attributes
 from .schema import INGEST_STATEMENTS
 from .settings import (
     BlankEvidenceThresholds,
@@ -86,6 +89,12 @@ SOURCE_MISMATCH = "source_mismatch"
 _UNSETTLED_READINGS = (SELECTION_UNRESOLVED, CONTRADICTORY_READING)
 
 _STUDENT_LINE = re.compile(r"^\s*Student:", re.MULTILINE)
+
+#: The header lines every sheet fills in or repeats: not answer text.
+_HEADER_LINE = re.compile(r"^[ \t]*(?:Student|Assessment)\b[^\n]*$", re.MULTILINE)
+
+_REGION = re.compile(re.escape(REGION_OPEN) + r"(?P<header>[^>]*?)-->(?P<body>.*?)"
+                     + re.escape(REGION_CLOSE), re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -258,6 +267,7 @@ def source_digest(document: Any) -> str:
         "content": hashlib.sha256((document["markdown"] or "").encode("utf-8")).hexdigest(),
         "pages": sorted(([page.get("position"), page.get("blob_hash"), page.get("page_no"),
                           page.get("raster_hash")] for page in pages), key=str),
+        "areas": _provenance(document).get("answer_areas", []),
     }
     return hashlib.sha256(json.dumps(source, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -280,6 +290,7 @@ class _Form:
     areas: Mapping[str, tuple[tuple[int, Box], ...]]
     rasters: Mapping[int, str]
     identity: Mapping[int, tuple[Box, ...]]
+    words: Mapping[int, Counter[str]]
 
 
 def _box(entry: Mapping[str, Any]) -> Box | None:
@@ -310,7 +321,9 @@ def _form_of(document: Any, rows: Sequence[Any], declared: Sequence[str],
     entries = {entry["region_id"]: entry for entry in _entries(document, "answer")}
     areas: dict[str, list[tuple[int, Box]]] = {}
     for row in rows:
-        if row["content_state"] != "blank" or row["element_kind"] in ("text", "graphic"):
+        # Everything tagged with a question must be one of its empty areas: a drawing space the
+        # reader called anything else would be an area nobody checks.
+        if row["element_kind"] not in declared and row["question_id"] != row["element_kind"]:
             continue
         entry = entries.get(row["region_id"])
         box = _box(entry) if entry is not None else None
@@ -321,7 +334,10 @@ def _form_of(document: Any, rows: Sequence[Any], declared: Sequence[str],
     if set(areas) != set(declared):
         return None
     identity: dict[int, list[Box]] = {}
-    for entry in _entries(document, "identity"):
+    name_fields = _entries(document, "identity")
+    if len(name_fields) > 1:
+        return None
+    for entry in name_fields:
         box = _box(entry)
         if box is None or not _confident(entry, thresholds):
             return None
@@ -339,7 +355,22 @@ def _form_of(document: Any, rows: Sequence[Any], declared: Sequence[str],
         document_id=document["document_id"],
         areas={question: tuple(placements) for question, placements in areas.items()},
         rasters={position: page["raster_hash"] for position, page in pages.items()},
-        identity={position: tuple(boxes) for position, boxes in identity.items()})
+        identity={position: tuple(boxes) for position, boxes in identity.items()},
+        words=_untagged_words(document, rows))
+
+
+def _untagged_words(document: Any, rows: Sequence[Any]) -> dict[int, Counter[str]]:
+    """The words the reader left untagged on each page, without the header lines."""
+    positions = {(page["blob_hash"], page["page_no"]): position
+                 for position, page in _pages(document).items()}
+    words: dict[int, Counter[str]] = {}
+    for row in rows:
+        if row["element_kind"] != "text":
+            continue
+        position = positions.get((row["source_hash"], row["page_index"]), 0)
+        text = _HEADER_LINE.sub(" ", row["content"] or "")
+        words.setdefault(position, Counter()).update(re.findall(r"\w+", text.casefold()))
+    return words
 
 
 def _registered_form(handle: Any, declared: Sequence[str],
@@ -374,6 +405,9 @@ def _reading(row: Any, entry: Mapping[str, Any] | None) -> str:
     content = (row["content"] or "").strip()
     if row["content_state"] == "absent":
         return AREA_ABSENT
+    if (row["content_state"] == "blank" and row["region_kind"] != "selection_mark"
+            and entry is not None and entry.get("selection_declared") is not None):
+        return CONTRADICTORY_READING
     if row["retraction"] is not None or STRUCK_OPEN in content or SUPERSEDED_PREFIX in content:
         return RETRACTED_CONTENT
     if row["region_kind"] == "selection_mark":
@@ -394,13 +428,27 @@ def _reading(row: Any, entry: Mapping[str, Any] | None) -> str:
 
 
 def _is_unattributed(row: Any) -> bool:
-    """Whether an untagged region that follows a question's regions may be that question's work:
-    a drawing, a mark, or text the reader saw struck out or could not read. Plain untagged text is
-    the printed page."""
+    """Whether an untagged region may be some question's work: a drawing, a mark, or text the
+    reader saw struck out or could not read. Plain untagged text is compared with the form's."""
     content = row["content"] or ""
     return (row["region_kind"] != "transcribed_text" or row["retraction"] is not None
             or STRUCK_OPEN in content or SUPERSEDED_PREFIX in content
             or "<unresolved>" in content)
+
+
+def _unrecorded_marks(markdown: str) -> set[str | None]:
+    """The questions of the regions the parser records no row for: an empty body and no stated
+    content state. Such a region says the reader saw something there. None stands for one that
+    names no question and is not plain text."""
+    found: set[str | None] = set()
+    for match in _REGION.finditer(markdown):
+        attributes = _parse_region_attributes(match.group("header"))
+        if match.group("body").strip() or "state" in attributes:
+            continue
+        question = attributes.get("question_id")
+        if question or attributes.get("kind", "transcribed_text") != "transcribed_text":
+            found.add(question or None)
+    return found
 
 
 @dataclass(frozen=True)
@@ -413,12 +461,14 @@ class _ReaderView:
 
 
 def _reader_view(question: str, rows: Sequence[Any],
-                 entries: Mapping[str, Mapping[str, Any]]) -> _ReaderView:
+                 entries: Mapping[str, Mapping[str, Any]],
+                 unrecorded: set[str | None]) -> _ReaderView:
     tagged = [row for row in rows if row["element_kind"] == question]
-    followers = [row for row in rows
-                 if row["question_id"] == question and row["element_kind"] != question]
+    untagged = [row for row in rows if row["element_kind"] != row["question_id"]]
     region_ids = tuple(row["region_id"] for row in tagged)
     readings = [_reading(row, entries.get(row["region_id"])) for row in tagged]
+    if question in unrecorded:
+        readings.append(CONTRADICTORY_READING)
     for unsettled in _UNSETTLED_READINGS:
         if unsettled in readings:
             return _ReaderView(unsettled, region_ids)
@@ -427,7 +477,8 @@ def _reader_view(question: str, rows: Sequence[Any],
     for reading in readings:
         if reading != _EMPTY:
             return _ReaderView(reading, region_ids)
-    if any(_is_unattributed(row) for row in followers):
+    # Anywhere on the paper: which question an unattributed drawing answers is not known.
+    if None in unrecorded or any(_is_unattributed(row) for row in untagged):
         return _ReaderView(UNATTRIBUTED_CONTENT, region_ids)
     if not readings:
         return _ReaderView(AREA_NOT_LOCATED, region_ids)
@@ -484,12 +535,14 @@ def evaluate_answers(handle: Any, blobs: Any, document_id: str, package_version:
                      package_catalog: Any, *, intake_successful: bool) -> AnswerEvaluation:
     """Decide every declared question's state on a stored document revision. It reads the stored
     rows and page pictures only, calls no model and writes nothing. A failed intake confirms no
-    blank, and neither does any failure in here."""
+    blank, and neither does a failure to check the evidence."""
     declared = declared_questions(package_catalog, package_version)
     document = handle.query(INGEST_STATEMENTS["select_document"], document_id=document_id)[0]
     rows = handle.query(INGEST_STATEMENTS["select_regions"], document_id=document_id)
     entries = {entry["region_id"]: entry for entry in _entries(document, "answer")}
-    views = {question: _reader_view(question, rows, entries) for question in declared}
+    unrecorded = _unrecorded_marks(document["markdown"] or "")
+    views = {question: _reader_view(question, rows, entries, unrecorded)
+             for question in declared}
     candidates = [question for question in declared if views[question].verdict is None]
 
     thresholds, enabled, form = BlankEvidenceThresholds(), False, None
@@ -503,6 +556,8 @@ def evaluate_answers(handle: Any, blobs: Any, document_id: str, package_version:
         elif candidates:
             form = _registered_form(handle, declared, thresholds)
             proofs = (dict.fromkeys(candidates, FORM_NOT_REGISTERED) if form is None else
+                      dict.fromkeys(candidates, UNATTRIBUTED_CONTENT)
+                      if _has_unprinted_words(form, document, rows) else
                       _prove_empty(candidates, form, document, entries, views, blobs,
                                    thresholds))
     except Exception as error:  # noqa: BLE001 -- any failure is "not known", never a blank
@@ -543,6 +598,12 @@ def _areas_of(region_ids: Sequence[str], entries: Mapping[str, Mapping[str, Any]
             region_id=region_id, position=int(entry["position"]), page_no=int(entry["page_no"]),
             source_hash=entry["source_hash"], raster_hash=page.get("raster_hash"), box=box))
     return tuple(areas)
+
+
+def _has_unprinted_words(form: _Form, document: Any, rows: Sequence[Any]) -> bool:
+    """Whether the reader wrote down untagged words the form does not print on that page."""
+    return any(words - form.words.get(position, Counter())
+               for position, words in _untagged_words(document, rows).items())
 
 
 def _prove_empty(candidates: Sequence[str], form: _Form, document: Any,

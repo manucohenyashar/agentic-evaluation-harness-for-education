@@ -307,7 +307,8 @@ def _parse_regions(transcript: str, source_hash: str, page_no: int,
             # stored row keeps a filled-in confidence and a normalized mark state.
             area_box=crop_box,
             conf_declared=ocr_conf is not None,
-            selection_declared=declared_state,
+            selection_declared=declared_state or attributes.get("selection")
+            or attributes.get("selection_state"),
             # The declared question when the region names one, the question in force
             # otherwise — never `element_kind`, which carries the question id only when it
             # was declared and a generic kind the rest of the time.
