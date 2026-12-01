@@ -2,8 +2,8 @@
 
 `pypdf` finds the page, the same parser the page inventory comes from, and writes it alone
 into a new file that holds what the page draws and nothing that acts: no actions, scripts,
-attachments, form or links. That file is measured against the limits, and only then given to
-`pdfium`. So the picture can only be of the page asked for, and an oversized one is refused
+attachments, form or links. What it draws is measured and checked (`render_drawn.py`), and
+only then given to `pdfium`. So the picture can only be of the page asked for, and an oversized one is refused
 before it is decoded.
 """
 
@@ -16,8 +16,8 @@ from typing import Any
 
 from .preview_budget import Budget, PasswordProtected, SourceCorrupt, SourceOverLimit
 from .preview_pdf import (
-    _classified, _filters, _index_is_intact, _is_picture, _is_whole, _open, _quiet_parser,
-    _resolved, _Sound, _spend_object_streams, _spend_stream)
+    _classified, _index_is_intact, _open, _quiet_parser, _resolved, _spend_object_streams)
+from .render_drawn import check_drawn, is_damage
 from .render_errors import InvalidPage, LayoutUnavailable, RenderOverLimit
 
 #: What a page keeps in the file that is drawn: where it draws, and with what.
@@ -30,12 +30,7 @@ _ANNOTATION_KEYS = frozenset((
     "/CA", "/ca", "/BM", "/OC", "/QuadPoints", "/InkList", "/L", "/LE", "/Vertices", "/RD"))
 #: Annotations that only act, or that show nothing until somebody opens them.
 _UNDRAWN_ANNOTATIONS = ("/Popup", "/Link", "/FileAttachment")
-#: Filters whose decoded size can be measured without a picture decoder.
-_PLAIN_FILTERS = frozenset((
-    "/ASCII85Decode", "/A85", "/ASCIIHexDecode", "/AHx", "/FlateDecode", "/Fl",
-    "/LZWDecode", "/LZW", "/RunLengthDecode", "/RL"))
-_JPEG_FILTERS = (["/DCTDecode"], ["/DCT"])
-_COMPONENTS = {"/DeviceRGB": 3, "/DeviceCMYK": 4}
+_MAX_FIELD_DEPTH = 32
 
 
 @dataclass(frozen=True)
@@ -45,6 +40,8 @@ class DrawnPage:
     height: int
     page_count: int
     repaired: bool
+    unchecked_pictures: bool
+    unshown_fields: bool
 
 
 def render_pdf_page(data: bytes, page_no: int, dpi: int, budget: Budget) -> DrawnPage:
@@ -56,7 +53,9 @@ def render_pdf_page(data: bytes, page_no: int, dpi: int, budget: Budget) -> Draw
             raise InvalidPage
         try:
             _spend_object_streams(reader, budget)
-            single = _single_page_file(reader, pages[page_no - 1], budget)
+            page = pages[page_no - 1]
+            unshown = _has_unshown_fields(page)
+            single, checked = _single_page_file(reader, page, budget)
         except (LayoutUnavailable, RenderOverLimit, PasswordProtected, SourceCorrupt,
                 SourceOverLimit, MemoryError):
             raise
@@ -65,13 +64,14 @@ def render_pdf_page(data: bytes, page_no: int, dpi: int, budget: Budget) -> Draw
     budget.check_time()
     png, width, height = _rasterize(single, dpi, budget)
     budget.check_time()
-    return DrawnPage(png, width, height, len(pages), repaired=not intact)
+    return DrawnPage(png, width, height, len(pages), repaired=not intact,
+                     unchecked_pictures=not checked, unshown_fields=unshown)
 
 
 # -- the page on its own, without anything active ------------------------------------------------
 
 
-def _single_page_file(reader: Any, page: Any, budget: Budget) -> bytes:
+def _single_page_file(reader: Any, page: Any, budget: Budget) -> tuple[bytes, bool]:
     from pypdf import PdfWriter
     from pypdf.generic import NameObject
     annotations = _inert_annotations(page, budget)
@@ -85,10 +85,15 @@ def _single_page_file(reader: Any, page: Any, budget: Budget) -> bytes:
     if layers is not None:
         # Which layers show is part of how the page looks.
         writer._root_object[NameObject("/OCProperties")] = layers.clone(writer)  # noqa: SLF001
-    _require_whole_page(writer, alone, budget)
+    try:
+        checked = check_drawn(alone, budget)
+    except Exception as error:  # noqa: BLE001 - narrowed by `is_damage`
+        if is_damage(error):
+            raise LayoutUnavailable("page_damaged") from error
+        raise
     out = io.BytesIO()
     writer.write(out)
-    return out.getvalue()
+    return out.getvalue(), checked
 
 
 def _inert_annotations(page: Any, budget: Budget) -> Any:
@@ -112,62 +117,20 @@ def _inert_annotations(page: Any, budget: Budget) -> Any:
     return kept
 
 
-def _require_whole_page(writer: Any, page: Any, budget: Budget) -> None:
-    """Every stream in the file is measured, and everything the page draws is there."""
-    sound: _Sound = {}
-    pixels = 0
-    for number, value in enumerate(writer._objects, start=1):  # noqa: SLF001
-        budget.spend_elements()
-        if not hasattr(value, "get_data"):
+def _has_unshown_fields(page: Any) -> bool:
+    """Whether a form field on the page holds a value but no picture of it."""
+    listed = _resolved(dict.get(page, "/Annots"))
+    for item in list.__iter__(listed) if isinstance(listed, list) else ():
+        field = _resolved(item)
+        if not isinstance(field, dict) or field.get("/Subtype") != "/Widget" or "/AP" in field:
             continue
-        if "/F" in value:
-            raise LayoutUnavailable("page_damaged")  # its data is in another file
-        if value.get("/Subtype") == "/Image":
-            pixels += _image_pixels(value)
-            if pixels > budget.limits.max_image_pixels:
-                raise RenderOverLimit("image_pixels")
-            whole = _is_whole_picture(value, budget)
-            if not whole:
-                raise LayoutUnavailable("page_damaged")
-        else:
-            whole = _spend_stream(value, budget)
-        sound[number, 0] = whole
-    if not _is_whole(page, budget, sound):
-        raise LayoutUnavailable("page_damaged")
-
-
-def _image_pixels(image: Any) -> int:
-    """The picture's size: what it declares, or what its data says when that is more."""
-    declared = int(image.get("/Width", 0)) * int(image.get("/Height", 0))
-    if _filters(image) not in (*_JPEG_FILTERS, ["/JPXDecode"]):
-        return declared
-    from PIL import Image
-    Image.MAX_IMAGE_PIXELS = None  # the limit decides, and only the header is read here
-    try:
-        with Image.open(io.BytesIO(image._data),  # noqa: SLF001
-                        formats=("JPEG", "JPEG2000")) as found:
-            return max(declared, found.width * found.height)
-    except Exception as error:  # noqa: BLE001 - not a picture after all
-        raise LayoutUnavailable("page_damaged") from error
-
-
-def _is_whole_picture(image: Any, budget: Budget) -> bool:
-    """Whether the picture's data is all there, as far as that shows without drawing it."""
-    filters = _filters(image)
-    raw = image._data  # noqa: SLF001 - the undecoded bytes have no public accessor
-    if not set(filters) <= _PLAIN_FILTERS:
-        if filters in _JPEG_FILTERS and b"\xff\xd9" not in raw:
-            return False
-        if filters[:1] in (["/FlateDecode"], ["/Fl"]):
-            return budget.spend_deflated(raw)  # the picture format inside it stays closed
-        return _is_picture(image)
-    before = budget.decompressed_bytes
-    if not _spend_stream(image, budget):
-        return False
-    bits = 1 if image.get("/ImageMask") else int(image.get("/BitsPerComponent", 1))
-    components = _COMPONENTS.get(str(image.get("/ColorSpace")), 1)
-    row = (int(image.get("/Width", 0)) * bits * components + 7) // 8
-    return budget.decompressed_bytes - before >= row * int(image.get("/Height", 0))
+        for _ in range(_MAX_FIELD_DEPTH):
+            if "/V" in field:
+                return True
+            field = _resolved(dict.get(field, "/Parent"))
+            if not isinstance(field, dict):
+                break
+    return False
 
 
 # -- drawing it --------------------------------------------------------------------------------

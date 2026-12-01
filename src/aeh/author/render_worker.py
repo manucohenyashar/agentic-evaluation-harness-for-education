@@ -84,4 +84,6 @@ def _answer(request: dict[str, Any], data: bytes) -> tuple[dict[str, Any], bytes
 def _drawn(request: dict[str, Any], page: DrawnPage) -> tuple[dict[str, Any], bytes]:
     return {"error": None, "page": request["page"], "width": page.width,
             "height": page.height, "page_count": page.page_count,
-            "repaired": page.repaired}, page.png
+            "repaired": page.repaired,
+            "unchecked_pictures": page.unchecked_pictures,
+            "unshown_fields": page.unshown_fields}, page.png

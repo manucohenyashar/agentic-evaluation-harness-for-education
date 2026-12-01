@@ -100,6 +100,9 @@ def _run(request: RenderRequest, scratch: Path | None) -> WorkerReply:
         worker.close()
     if drawing.passed:
         return _TIMED_OUT
+    if worker.hit_memory_limit:
+        # pdfium leaves out what it had no memory for and reports success.
+        return _OUT_OF_MEMORY
     if exit_code == 0:
         return _parsed(answer)
     return _OUT_OF_MEMORY if exit_code == _OUT_OF_MEMORY_EXIT else _FAILED
@@ -156,6 +159,7 @@ class _Worker:
 
     def __init__(self, request: RenderRequest) -> None:
         self._job = None
+        self.hit_memory_limit = False
         if _ON_WINDOWS:
             from .windows_job import WindowsJob
             self._job = WindowsJob(
@@ -209,6 +213,7 @@ class _Worker:
         self.end()
         self._process.wait()
         if self._job:
+            self.hit_memory_limit = self._job.hit_memory_limit()
             self._job.close()
         for pipe in (self._process.stdin, self._process.stdout):
             try:

@@ -66,8 +66,14 @@ _CONVERTED_LIMITATIONS = (
     "This is a converted copy of your Word file, not the original. Fonts, spacing and page "
     "breaks can differ, and some drawings or equations may look different or be missing.",
     "To see the exact pages, open your file in Word, or save it as a PDF and choose that.")
-_REPAIRED = ("Parts of this file are damaged. Check that every page is here, or save a fresh "
-             "copy and choose that.")
+_NOTES = {
+    "unchecked_pictures": "This page has a scan in a format we can't fully check. Compare it "
+                          "with your file.",
+    "unshown_fields": "Some filled-in form fields on this page may not be shown. Check them in "
+                      "your file.",
+    "repaired": "Parts of this file are damaged. Check that every page is here, or save a "
+                "fresh copy and choose that.",
+}
 
 
 class _Slots:
@@ -177,8 +183,9 @@ class _Rendition:
                 or size[0] * size[1] > self.limits.max_raster_pixels):
             return self._unavailable("renderer_failed")
         converted = self.format == "docx"
-        notes = _CONVERTED_LIMITATIONS if converted else (
-            (_REPAIRED,) if status.get("repaired") else ())
+        notes = (*(_CONVERTED_LIMITATIONS if converted else ()),
+                 *(note for flag, note in _NOTES.items() if status.get(flag)
+                   and not (converted and flag == "repaired")))
         return RasterPage(
             digest=self.digest, page=self.page, image=reply.image, media_type="image/png",
             width=size[0], height=size[1], page_count=count, limitations=notes,
