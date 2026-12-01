@@ -43,6 +43,11 @@ from .preview_types import (
     PreviewStats,
     PreviewWarning,
     PreviewWarningCode,
+    RasterCause,
+    RasterError,
+    RasterLimitClass,
+    RasterPage,
+    RasterRepresentation,
     SourceDisposition,
     SourceLimitClass,
     SourcePreview,
@@ -50,6 +55,7 @@ from .preview_types import (
     UnsupportedConstruct,
 )
 from .progress import commit_artifacts
+from .rendition import render_source_page
 from .inventory import AUTHOR_INVENTORY_TEMPLATE_V, slugify_package_id
 from .rubric import AUTHOR_RUBRIC_TEMPLATE_V
 from .questions import GapQuestion, check_gap_answer, gap_question, missing_points
@@ -62,11 +68,18 @@ from .settings import (
     DEFAULT_TIMEOUT_S,
     DEFAULT_TRANSCRIBE,
     DOC_MAX_BYTES_ENV,
+    DOCX_RENDERER_ENV,
     EVALUATIVE_TERMS_ENV,
     PREVIEW_MAX_DECOMPRESSED_BYTES_ENV,
     PREVIEW_MAX_ELEMENTS_ENV,
     PREVIEW_MAX_PAGES_ENV,
     PREVIEW_MAX_SECONDS_ENV,
+    RENDITION_DPI_ENV,
+    RENDITION_MAX_CONCURRENT_ENV,
+    RENDITION_MAX_IMAGE_PIXELS_ENV,
+    RENDITION_MAX_MEMORY_BYTES_ENV,
+    RENDITION_MAX_RASTER_PIXELS_ENV,
+    RENDITION_START_SECONDS_ENV,
     TIMEOUT_ENV,
     TRANSCRIBE_ENV,
     AuthoringSettings,
@@ -149,7 +162,21 @@ __all__ = [
     "PreviewWarning",
     "PreviewWarningCode",
     "UnsupportedConstruct",
+    # one page of a source as a picture, on request (FR-AUTHOR-37/38)
+    "render_source_page",
+    "RasterCause",
+    "RasterError",
+    "RasterLimitClass",
+    "RasterPage",
+    "RasterRepresentation",
     # the knob vocabulary (seam 3)
+    "DOCX_RENDERER_ENV",
+    "RENDITION_MAX_RASTER_PIXELS_ENV",
+    "RENDITION_MAX_IMAGE_PIXELS_ENV",
+    "RENDITION_MAX_MEMORY_BYTES_ENV",
+    "RENDITION_MAX_CONCURRENT_ENV",
+    "RENDITION_DPI_ENV",
+    "RENDITION_START_SECONDS_ENV",
     "PREVIEW_MAX_DECOMPRESSED_BYTES_ENV",
     "PREVIEW_MAX_PAGES_ENV",
     "PREVIEW_MAX_ELEMENTS_ENV",

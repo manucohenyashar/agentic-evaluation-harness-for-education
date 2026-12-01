@@ -784,7 +784,14 @@ All are optional. The default is the production value. They exist so a slower co
 | `HARNESS_AUTHOR_PREVIEW_MAX_DECOMPRESSED_BYTES` | Most a teacher document may unpack to while it is previewed | 200 MiB |
 | `HARNESS_AUTHOR_PREVIEW_MAX_PAGES` | Most pages a previewed PDF may have | 200 |
 | `HARNESS_AUTHOR_PREVIEW_MAX_ELEMENTS` | Most parts (elements, blocks, cells) a previewed document may hold | 1,000,000 |
-| `HARNESS_AUTHOR_PREVIEW_MAX_SECONDS` | Longest a preview may take | 60 |
+| `HARNESS_AUTHOR_PREVIEW_MAX_SECONDS` | Longest a preview, or drawing one of its pages, may take | 60 |
+| `HARNESS_AUTHOR_RENDITION_MAX_RASTER_PIXELS` | Largest page picture, in pixels | 40,000,000 |
+| `HARNESS_AUTHOR_RENDITION_MAX_IMAGE_PIXELS` | Most pixels in the pictures a drawn page uses, taken together | 64,000,000 |
+| `HARNESS_AUTHOR_RENDITION_MAX_MEMORY_BYTES` | Most memory drawing a page may take | 1 GiB |
+| `HARNESS_AUTHOR_RENDITION_MAX_CONCURRENT` | Most pages drawn at once | 2 |
+| `HARNESS_AUTHOR_RENDITION_DPI` | Resolution a previewed page is drawn at | 150 |
+| `HARNESS_AUTHOR_RENDITION_START_SECONDS` | Longest the page-drawing process may take to start | 30 |
+| `HARNESS_AUTHOR_DOCX_RENDERER` | Local program that turns a Word file into a PDF for the page view, as a JSON array: its full path, then fixed arguments. The input and output paths are added at the end. It must work offline and run no macros. It gets an empty profile and a deadline, but the harness does not block its network access. | none (Word files have no page view) |
 | `HARNESS_ROSTER_IMPORT_MAX_BYTES` | Largest roster import accepted | 2 MiB |
 
 A wrong value is refused with the variable's name in the message. Some are checked at the start; others only when first used. So a typo can show up late: watch the first minutes of a run.
