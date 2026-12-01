@@ -431,6 +431,10 @@ BLANK_MIN_MATCH_ENV = "HARNESS_INGEST_BLANK_MIN_MATCH"
 BLANK_MAX_MARK_ENV = "HARNESS_INGEST_BLANK_MAX_MARK_PX"
 
 
+#: How much ink (in fully dark pixels) a small tile of the page may gain or lose against the form.
+BLANK_MAX_ALTERED_ENV = "HARNESS_INGEST_BLANK_MAX_ALTERED_PX"
+
+
 #: The share of an answer area its own print may cover before writing cannot be told from it.
 BLANK_MAX_FURNITURE_ENV = "HARNESS_INGEST_BLANK_MAX_FURNITURE"
 
@@ -455,9 +459,10 @@ class BlankEvidenceThresholds:
     faint_delta: int = 4
     print_delta: int = 96
     max_shift_px: int = 24
-    print_margin_px: int = 2
+    print_margin_px: int = 1
     min_match: float = 0.95
     max_mark_px: int = 0
+    max_altered_px: int = 6
     max_furniture: float = 0.5
     min_background: int = 200
     box_tolerance_px: int = 40
@@ -502,6 +507,8 @@ def _blank_evidence_thresholds() -> BlankEvidenceThresholds:
         print_margin_px=number(BLANK_PRINT_MARGIN_ENV, defaults.print_margin_px, 0, 20, int),
         min_match=number(BLANK_MIN_MATCH_ENV, defaults.min_match, 0.5, 1.0, float),
         max_mark_px=number(BLANK_MAX_MARK_ENV, defaults.max_mark_px, 0, 10_000, int),
+        max_altered_px=number(
+            BLANK_MAX_ALTERED_ENV, defaults.max_altered_px, 0, 10_000, int),
         max_furniture=number(BLANK_MAX_FURNITURE_ENV, defaults.max_furniture, 0.0, 1.0, float),
         min_background=number(BLANK_MIN_BACKGROUND_ENV, defaults.min_background, 1, 255, int),
         box_tolerance_px=number(

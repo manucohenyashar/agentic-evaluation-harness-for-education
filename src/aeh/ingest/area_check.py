@@ -5,8 +5,9 @@ The check compares two rendered pages: the class's clean test paper and the stud
 works in the sheet's pixels: the clean page is moved onto the sheet (a shift only; a page that
 needs scaling or turning does not match well enough and is refused). A pixel lighter or darker
 than anything the clean page has within a small margin of it is a possible mark, on shading and
-ruling as on bare paper; and no tile of the page may hold more or less ink than the clean page
-has there, which is where writing that hugs the print shows. It answers
+ruling as on bare paper; and no tile of the page may gain or lose more ink than a small allowance
+(`max_altered_px`), which is where writing that hugs the print shows. Writing smaller than that
+allowance and lying on the print itself cannot be seen: the pilot (design §4.8.9) sizes it. It answers
 with a named reason whenever it cannot tell, never with a guess. Pillow is imported on first use,
 as the rasterizer does, so the fast tier needs no image library.
 """
@@ -106,20 +107,23 @@ _TILE_PX = 64
 
 
 def _ink_altered(form_ink: Any, sheet_ink: Any, bounds: tuple[int, int, int, int],
-                 tolerance: float) -> bool:
-    """Whether some tile of `bounds` holds more or less ink than the form has there."""
-    from PIL import ImageStat
+                 thresholds: BlankEvidenceThresholds) -> bool:
+    """Whether some tile of `bounds` gained or lost ink against the form. Gains and losses are
+    weighed apart, so print that scanned lighter cannot hide a stroke beside it. The allowance is
+    the smaller of a share of the tile's print and a fixed number of fully dark pixels."""
+    from PIL import ImageChops, ImageStat
 
+    changes = (ImageChops.subtract(sheet_ink, form_ink), ImageChops.subtract(form_ink, sheet_ink))
     left, top, right, bottom = bounds
     for y in range(top, bottom, _TILE_PX):
         for x in range(left, right, _TILE_PX):
             tile = (x, y, min(x + _TILE_PX, right), min(y + _TILE_PX, bottom))
-            expected = ImageStat.Stat(form_ink.crop(tile)).sum[0]
-            actual = ImageStat.Stat(sheet_ink.crop(tile)).sum[0]
-            if abs(actual - expected) > tolerance * expected:
-                # Faint texture within the per-pixel tolerance is not an alteration.
-                if abs(actual - expected) > _TILE_PX * 2:
-                    return True
+            printed = ImageStat.Stat(form_ink.crop(tile)).sum[0]
+            # At least half a dark pixel: less is the rounding of a clean copy.
+            allowed = max(128.0, min((1.0 - thresholds.min_match) * printed,
+                                     255.0 * thresholds.max_altered_px))
+            if any(ImageStat.Stat(change.crop(tile)).sum[0] > allowed for change in changes):
+                return True
     return False
 
 
@@ -225,7 +229,7 @@ def check_page(form_png: bytes, sheet_png: bytes, areas: Sequence[Box],
             left, top, right, bottom = _bounds(box, shift, margin)
             draw.rectangle((left, top, right - 1, bottom - 1), fill=0)
     if (_count(marks) > thresholds.max_mark_px
-            or _ink_altered(form_ink, sheet_ink, (0, 0, *sheet.size), 1.0 - thresholds.min_match)):
+            or _ink_altered(form_ink, sheet_ink, (0, 0, *sheet.size), thresholds)):
         return PageCheck(STRAY_MARKS, reasons)
     return PageCheck(None, reasons)
 
@@ -249,6 +253,6 @@ def _area_reason(bounds: tuple[int, int, int, int], form_print: Any, found: Any,
         return FURNITURE_NOT_SEPARABLE
     if _count(marks.crop(bounds)) > thresholds.max_mark_px:
         return AREA_MARKED
-    if _ink_altered(form_ink, sheet_ink, bounds, 1.0 - thresholds.min_match):
+    if _ink_altered(form_ink, sheet_ink, bounds, thresholds):
         return FURNITURE_ALTERED
     return None

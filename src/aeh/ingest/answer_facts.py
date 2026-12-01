@@ -12,7 +12,7 @@ revision:
   the form has them, read each with a stated confidence at or above the floor, and called each
   empty without writing down any content;
 * the paper carries nothing the reader left unattributed: no untagged drawing or mark, and no
-  untagged words the form's page does not print (the name and test-name lines excepted);
+  untagged words the form's page does not print (the student's own listed name excepted);
 * the local image check found the form on every page, no mark inside the areas, and no mark on
   any page outside the answer areas and the name field (`area_check.py`).
 
@@ -90,8 +90,8 @@ _UNSETTLED_READINGS = (SELECTION_UNRESOLVED, CONTRADICTORY_READING)
 
 _STUDENT_LINE = re.compile(r"^\s*Student:", re.MULTILINE)
 
-#: The header lines every sheet fills in or repeats: not answer text.
-_HEADER_LINE = re.compile(r"^[ \t]*(?:Student|Assessment)\b(?: ID| ref)?[ 	]*:[^\n]*$", re.MULTILINE)
+#: The line a student writes their name on: the label, then what was written.
+_NAME_LINE = re.compile(r"^[ \t]*Student(?: ID| ref)?[ \t]*:(?P<written>[^\n]*)$", re.MULTILINE)
 
 _REGION = re.compile(re.escape(REGION_OPEN) + r"(?P<header>[^>]*?)-->(?P<body>.*?)"
                      + re.escape(REGION_CLOSE), re.DOTALL)
@@ -201,6 +201,7 @@ _FACT_STATEMENTS = {
         ":state, :reason, :source_digest, :region_ids, :areas, :form_document_id, "
         ":evidence_rule_version, :thresholds, :recorded_at)"
     ),
+    "select_roster_words": Statement("SELECT student_ref, full_name FROM roster"),
     "select_answer_facts": Statement(
         "SELECT fact_id, document_id, submission_id, package_version_id, question_id, subpart, "
         "state, reason, source_digest, region_ids, areas, evidence_rule_version "
@@ -356,20 +357,30 @@ def _form_of(document: Any, rows: Sequence[Any], declared: Sequence[str],
         areas={question: tuple(placements) for question, placements in areas.items()},
         rasters={position: page["raster_hash"] for position, page in pages.items()},
         identity={position: tuple(boxes) for position, boxes in identity.items()},
-        words=_untagged_words(document, rows))
+        words=_untagged_words(document, rows, declared))
 
 
-def _untagged_words(document: Any, rows: Sequence[Any]) -> dict[int, Counter[str]]:
-    """The words the reader left untagged on each page, without the header lines."""
+def _untagged_words(document: Any, rows: Sequence[Any], declared: Sequence[str],
+                    names: Sequence[frozenset[str]] = ()) -> dict[int, Counter[str]]:
+    """What the reader wrote down on each page outside every declared question's regions, split
+    at spaces. A name line is left out only when all of it is one listed student's name or id:
+    anything else written there may be an answer."""
     positions = {(page["blob_hash"], page["page_no"]): position
                  for position, page in _pages(document).items()}
+
+    def without_name(match: re.Match[str]) -> str:
+        written = set(re.findall(r"\w+", match["written"].casefold()))
+        symbols = re.sub(r"[\w\s.,'-]", "", match["written"])
+        accounted = not symbols and any(written <= name for name in names)
+        return " " if accounted else match[0]
+
     words: dict[int, Counter[str]] = {}
     for row in rows:
-        if row["element_kind"] != "text":
+        if row["element_kind"] in declared:
             continue
         position = positions.get((row["source_hash"], row["page_index"]), 0)
-        text = _HEADER_LINE.sub(" ", row["content"] or "")
-        words.setdefault(position, Counter()).update(re.findall(r"\w+", text.casefold()))
+        text = _NAME_LINE.sub(without_name, row["content"] or "")
+        words.setdefault(position, Counter()).update(text.casefold().split())
     return words
 
 
@@ -428,9 +439,12 @@ def _reading(row: Any, entry: Mapping[str, Any] | None) -> str:
 
 
 def _is_unattributed(row: Any) -> bool:
-    """Whether an untagged region may be some question's work: a drawing, a mark, or text the
+    """Whether a region outside the declared questions may be some question's work: a drawing, a mark, or text the
     reader saw struck out or could not read. Plain untagged text is compared with the form's."""
     content = row["content"] or ""
+    if (row["element_kind"] == row["question_id"]
+            or row["element_kind"] not in ("text", "graphic")):
+        return True  # tagged as something the package does not declare
     return (row["region_kind"] != "transcribed_text" or row["retraction"] is not None
             or STRUCK_OPEN in content or SUPERSEDED_PREFIX in content
             or "<unresolved>" in content)
@@ -445,7 +459,7 @@ def _unrecorded_marks(markdown: str) -> set[str | None]:
         attributes = _parse_region_attributes(match.group("header"))
         if match.group("body").strip() or "state" in attributes:
             continue
-        question = attributes.get("question_id")
+        question = attributes.get("question_id") or attributes.get("element_kind")
         if question or attributes.get("kind", "transcribed_text") != "transcribed_text":
             found.add(question or None)
     return found
@@ -462,9 +476,8 @@ class _ReaderView:
 
 def _reader_view(question: str, rows: Sequence[Any],
                  entries: Mapping[str, Mapping[str, Any]],
-                 unrecorded: set[str | None]) -> _ReaderView:
+                 unrecorded: set[str | None], declared: Sequence[str]) -> _ReaderView:
     tagged = [row for row in rows if row["element_kind"] == question]
-    untagged = [row for row in rows if row["element_kind"] != row["question_id"]]
     region_ids = tuple(row["region_id"] for row in tagged)
     readings = [_reading(row, entries.get(row["region_id"])) for row in tagged]
     if question in unrecorded:
@@ -478,7 +491,9 @@ def _reader_view(question: str, rows: Sequence[Any],
         if reading != _EMPTY:
             return _ReaderView(reading, region_ids)
     # Anywhere on the paper: which question an unattributed drawing answers is not known.
-    if None in unrecorded or any(_is_unattributed(row) for row in untagged):
+    if (unrecorded - set(declared)
+            or any(_is_unattributed(row) for row in rows
+                   if row["element_kind"] not in declared)):
         return _ReaderView(UNATTRIBUTED_CONTENT, region_ids)
     if not readings:
         return _ReaderView(AREA_NOT_LOCATED, region_ids)
@@ -541,7 +556,7 @@ def evaluate_answers(handle: Any, blobs: Any, document_id: str, package_version:
     rows = handle.query(INGEST_STATEMENTS["select_regions"], document_id=document_id)
     entries = {entry["region_id"]: entry for entry in _entries(document, "answer")}
     unrecorded = _unrecorded_marks(document["markdown"] or "")
-    views = {question: _reader_view(question, rows, entries, unrecorded)
+    views = {question: _reader_view(question, rows, entries, unrecorded, declared)
              for question in declared}
     candidates = [question for question in declared if views[question].verdict is None]
 
@@ -557,7 +572,7 @@ def evaluate_answers(handle: Any, blobs: Any, document_id: str, package_version:
             form = _registered_form(handle, declared, thresholds)
             proofs = (dict.fromkeys(candidates, FORM_NOT_REGISTERED) if form is None else
                       dict.fromkeys(candidates, UNATTRIBUTED_CONTENT)
-                      if _has_unprinted_words(form, document, rows) else
+                      if _has_unprinted_words(handle, form, document, rows, declared) else
                       _prove_empty(candidates, form, document, entries, views, blobs,
                                    thresholds))
     except Exception as error:  # noqa: BLE001 -- any failure is "not known", never a blank
@@ -600,10 +615,16 @@ def _areas_of(region_ids: Sequence[str], entries: Mapping[str, Mapping[str, Any]
     return tuple(areas)
 
 
-def _has_unprinted_words(form: _Form, document: Any, rows: Sequence[Any]) -> bool:
-    """Whether the reader wrote down untagged words the form does not print on that page."""
+def _has_unprinted_words(handle: Any, form: _Form, document: Any, rows: Sequence[Any],
+                         declared: Sequence[str]) -> bool:
+    """Whether the reader wrote down anything outside the questions' regions that the form does
+    not print on that page."""
+    names = [frozenset(re.findall(r"\w+", f"{row['full_name'] or ''} {row['student_ref']}"
+                                  .casefold()))
+             for row in handle.query(INGEST_STATEMENTS["select_roster_words"])]
     return any(words - form.words.get(position, Counter())
-               for position, words in _untagged_words(document, rows).items())
+               for position, words in
+               _untagged_words(document, rows, declared, names).items())
 
 
 def _prove_empty(candidates: Sequence[str], form: _Form, document: Any,
