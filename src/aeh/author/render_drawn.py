@@ -138,7 +138,9 @@ class _Walk:
         shading = _resolved(value)
         if not isinstance(shading, dict):
             raise LayoutUnavailable("page_damaged")
-        pending = [shading, dict.get(shading, "/Function")]
+        self.pictures.check_space(dict.get(shading, "/ColorSpace"))
+        pending = [shading, *([dict.get(shading, "/Function")] if "/Function" in shading
+                              else [])]
         for _ in range(1000):
             if not pending:
                 return
@@ -147,6 +149,8 @@ class _Walk:
                 pending.extend(list.__iter__(item))
             elif hasattr(item, "get_data"):
                 self.whole_stream(item)
+            elif item is None or type(item).__name__ == "NullObject":
+                raise LayoutUnavailable("page_damaged")
             elif isinstance(item, dict) and item.get("/FunctionType") == 3:
                 pending.append(dict.get(item, "/Functions"))
         raise SourceOverLimit("elements")
@@ -178,6 +182,10 @@ class _Walk:
         if hasattr(encoding, "get_data"):
             self._once(encoding)
 
+    def _space(self, named: dict, name: str, resources: dict, depth: int) -> None:
+        if name in named:  # a device space has no entry
+            self.pictures.check_space(dict.get(named, name))
+
     def _once(self, value: Any) -> None:
         stream = _resolved(value)
         if id(stream) not in self.depths:
@@ -185,12 +193,12 @@ class _Walk:
             self.whole_stream(stream)
 
     _use = {"/XObject": _xobject, "/Pattern": _pattern, "/Shading": _shading,
-            "/ExtGState": _graphics_state, "/Font": _font}
+            "/ExtGState": _graphics_state, "/Font": _font, "/ColorSpace": _space}
 
 
 #: The operators that draw with something by name, and where the name is looked up.
 _NAMING = {b"Do": "/XObject", b"scn": "/Pattern", b"SCN": "/Pattern", b"sh": "/Shading",
-           b"gs": "/ExtGState", b"Tf": "/Font"}
+           b"gs": "/ExtGState", b"Tf": "/Font", b"cs": "/ColorSpace", b"CS": "/ColorSpace"}
 
 
 def _dictionary(value: Any) -> dict:

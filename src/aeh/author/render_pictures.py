@@ -24,6 +24,11 @@ _ENDINGS = (b"\x00" * 4096, b"\x5a\xa5" * 2048)
 _INLINE_KEYS = {"/W": "/Width", "/H": "/Height", "/BPC": "/BitsPerComponent",
                 "/CS": "/ColorSpace", "/F": "/Filter", "/IM": "/ImageMask",
                 "/DP": "/DecodeParms", "/D": "/Decode", "/I": "/Interpolate"}
+_INLINE_FILTERS = {"/AHx": "/ASCIIHexDecode", "/A85": "/ASCII85Decode", "/LZW": "/LZWDecode",
+                   "/Fl": "/FlateDecode", "/RL": "/RunLengthDecode",
+                   "/CCF": "/CCITTFaxDecode", "/DCT": "/DCTDecode"}
+#: Deeper than colour spaces are ever built from one another.
+_MAX_SPACE_DEPTH = 8
 
 
 class PictureCheck:
@@ -42,6 +47,8 @@ class PictureCheck:
         self._seen.add(id(image))
         if "/F" in image:
             raise LayoutUnavailable("page_damaged")  # its data is in another file
+        if "/ColorSpace" in image:
+            self.check_space(dict.get(image, "/ColorSpace"))
         self._check(image, _components(image.get("/ColorSpace")))
         for key in ("/SMask", "/Mask"):
             mask = _resolved(dict.get(image, key))
@@ -50,16 +57,38 @@ class PictureCheck:
             elif mask is None and key in image:
                 raise LayoutUnavailable("page_damaged")
 
+    def check_space(self, space: Any, depth: int = 0) -> None:
+        """The data a colour space is made of: a palette, a profile, its tint function."""
+        value = _resolved(space)
+        if space is not None and (value is None or type(value).__name__ == "NullObject"):
+            raise LayoutUnavailable("page_damaged")
+        if depth > _MAX_SPACE_DEPTH:
+            raise LayoutUnavailable("page_damaged")
+        if hasattr(value, "get_data"):
+            if id(value) not in self._seen:
+                self._seen.add(id(value))
+                if "/F" in value or not _spend_stream(value, self.budget):
+                    raise LayoutUnavailable("page_damaged")
+        elif isinstance(value, list):
+            for item in list.__iter__(value):
+                self.check_space(item, depth + 1)
+        elif isinstance(value, dict) and value.get("/FunctionType") == 3:
+            self.check_space(dict.get(value, "/Functions"), depth + 1)
+
     def check_inline(self, settings: Any, data: bytes, resources: dict) -> None:
-        from pypdf.generic import EncodedStreamObject, NameObject
+        from pypdf.generic import ArrayObject, EncodedStreamObject, NameObject
         image = EncodedStreamObject()
         for key, value in settings.items():
             image[NameObject(_INLINE_KEYS.get(key, key))] = value
+        # pypdf does not know every short name when it stands alone.
+        image[NameObject("/Filter")] = ArrayObject(
+            NameObject(_INLINE_FILTERS.get(name, name)) for name in _filters(image))
         image._data = data  # noqa: SLF001 - as pypdf's own reader sets it
         space = image.get("/ColorSpace")
         named = _resolved(dict.get(resources, "/ColorSpace"))
         if isinstance(named, dict) and str(space) in named:
-            space = named[str(space)]
+            space = dict.get(named, str(space))
+        self.check_space(space)
         self._check(image, _components(space))
 
     def _check(self, image: Any, components: int) -> None:
@@ -73,7 +102,8 @@ class PictureCheck:
             data = zlib.decompressobj().decompress(data)
             filters = filters[1:]
         if set(filters) <= _PLAIN:
-            bits = 1 if image.get("/ImageMask") else int(image.get("/BitsPerComponent", 8))
+            mask = image.get("/ImageMask")
+            bits = 1 if getattr(mask, "value", mask) is True else int(image.get("/BitsPerComponent", 8))
             before = self.budget.decompressed_bytes
             whole = _spend_stream(image, self.budget)
             size = self.budget.decompressed_bytes - before

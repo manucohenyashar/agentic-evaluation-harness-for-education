@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,6 +32,7 @@ _ANNOTATION_KEYS = frozenset((
 #: Annotations that only act, or that show nothing until somebody opens them.
 _UNDRAWN_ANNOTATIONS = ("/Popup", "/Link", "/FileAttachment")
 _MAX_FIELD_DEPTH = 32
+_DRAWS_TEXT = re.compile(rb"\b(?:Tj|TJ|Do)\b|['\"]")
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,7 @@ def render_pdf_page(data: bytes, page_no: int, dpi: int, budget: Budget) -> Draw
         try:
             _spend_object_streams(reader, budget)
             page = pages[page_no - 1]
-            unshown = _has_unshown_fields(page)
+            unshown = _has_unshown_fields(reader, page)
             single, checked = _single_page_file(reader, page, budget)
         except (LayoutUnavailable, RenderOverLimit, PasswordProtected, SourceCorrupt,
                 SourceOverLimit, MemoryError):
@@ -117,20 +119,40 @@ def _inert_annotations(page: Any, budget: Budget) -> Any:
     return kept
 
 
-def _has_unshown_fields(page: Any) -> bool:
-    """Whether a form field on the page holds a value but no picture of it."""
+def _has_unshown_fields(reader: Any, page: Any) -> bool:
+    """Whether the page has a filled-in field or a typed note whose text may not be drawn."""
+    form = _resolved(reader.trailer["/Root"].get("/AcroForm"))
+    stale = isinstance(form, dict) and "true" in str(form.get("/NeedAppearances", "")).lower()
     listed = _resolved(dict.get(page, "/Annots"))
     for item in list.__iter__(listed) if isinstance(listed, list) else ():
-        field = _resolved(item)
-        if not isinstance(field, dict) or field.get("/Subtype") != "/Widget" or "/AP" in field:
+        annotation = _resolved(item)
+        if not isinstance(annotation, dict):
             continue
-        for _ in range(_MAX_FIELD_DEPTH):
-            if "/V" in field:
-                return True
-            field = _resolved(dict.get(field, "/Parent"))
-            if not isinstance(field, dict):
-                break
+        kind = annotation.get("/Subtype")
+        written = _has_value(annotation) if kind == "/Widget" else (
+            kind == "/FreeText" and bool(annotation.get("/Contents")))
+        if written and (stale or not _shows_something(annotation)):
+            return True
     return False
+
+
+def _has_value(field: Any) -> bool:
+    for _ in range(_MAX_FIELD_DEPTH):
+        if "/V" in field:
+            return bool(str(field.get("/V")).strip())
+        field = _resolved(dict.get(field, "/Parent"))
+        if not isinstance(field, dict):
+            return False
+    return False
+
+
+def _shows_something(annotation: Any) -> bool:
+    """Whether its appearance draws text or another form. A button's states always count."""
+    looks = _resolved(dict.get(annotation, "/AP"))
+    normal = _resolved(dict.get(looks, "/N")) if isinstance(looks, dict) else None
+    if not hasattr(normal, "get_data"):
+        return isinstance(normal, dict)
+    return _DRAWS_TEXT.search(normal.get_data()) is not None
 
 
 # -- drawing it --------------------------------------------------------------------------------
