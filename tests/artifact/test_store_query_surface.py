@@ -946,13 +946,13 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.orch.run_commands:806",
     "aeh.orch.run_commands:809",
     "aeh.orch.run_fencing:377",
-    "aeh.orch.run_deletion:126",
-    "aeh.orch.run_deletion:134",
-    "aeh.orch.run_deletion:135",
-    "aeh.orch.run_deletion:159",
-    "aeh.orch.run_deletion:167",
-    "aeh.orch.run_deletion:195",
-    "aeh.orch.run_deletion:197",
+    "aeh.orch.run_deletion:122",
+    "aeh.orch.run_deletion:130",
+    "aeh.orch.run_deletion:131",
+    "aeh.orch.run_deletion:155",
+    "aeh.orch.run_deletion:163",
+    "aeh.orch.run_deletion:191",
+    "aeh.orch.run_deletion:193",
 })
 
 def test_sec_15_every_database_execute_site_is_one_somebody_has_looked_at():

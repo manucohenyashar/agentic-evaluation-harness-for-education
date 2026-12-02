@@ -195,41 +195,4 @@ RUN_DELETION_STATEMENTS: dict[str, Statement] = {
         "SELECT DISTINCT m.name AS name FROM sqlite_master m, pragma_table_info(m.name) p "
         "WHERE m.type = 'table' AND p.name IN ('run_id', 'work_id')"
     ),
-    # The disposable run-owned rows, children before parents. Nothing here is keyed by a paper,
-    # a document, a roster entry or a package: those outlive every run.
-    "delete_run_evidence": Statement(
-        "DELETE FROM evidence WHERE work_id IN "
-        "(SELECT work_id FROM work_unit WHERE run_id = :run_id)"
-    ),
-    "delete_run_verdict": Statement(
-        "DELETE FROM verdict WHERE work_id IN "
-        "(SELECT work_id FROM work_unit WHERE run_id = :run_id)"
-    ),
-    "delete_run_decision_prescreen": Statement(
-        "DELETE FROM decision_prescreen WHERE run_id = :run_id"),
-    "delete_run_criterion_score": Statement(
-        "DELETE FROM criterion_score WHERE run_id = :run_id"),
-    "delete_run_submission_grade": Statement(
-        "DELETE FROM submission_grade WHERE run_id = :run_id"),
-    "delete_run_narrative": Statement("DELETE FROM narrative WHERE run_id = :run_id"),
-    "delete_run_review_queue": Statement("DELETE FROM review_queue WHERE run_id = :run_id"),
-    "delete_run_cell_phase": Statement("DELETE FROM cell_phase WHERE run_id = :run_id"),
-    "delete_run_escalation_request": Statement(
-        "DELETE FROM escalation_request WHERE run_id = :run_id"),
-    "delete_run_circuit_breaker": Statement(
-        "DELETE FROM circuit_breaker WHERE run_id = :run_id"),
-    "delete_run_run_control": Statement("DELETE FROM run_control WHERE run_id = :run_id"),
-    "delete_run_blind_draft": Statement("DELETE FROM blind_draft WHERE run_id = :run_id"),
-    "delete_run_blind_draw_seat": Statement(
-        "DELETE FROM blind_draw_seat WHERE run_id = :run_id"),
-    "delete_run_blind_draw": Statement("DELETE FROM blind_draw WHERE run_id = :run_id"),
-    "delete_run_run_attempt": Statement("DELETE FROM run_attempt WHERE run_id = :run_id"),
-    "delete_run_run_command": Statement("DELETE FROM run_command WHERE run_id = :run_id"),
-    "delete_run_run_transition": Statement(
-        "DELETE FROM run_transition WHERE run_id = :run_id"),
-    "delete_run_run_lifecycle": Statement(
-        "DELETE FROM run_lifecycle WHERE run_id = :run_id"),
-    "delete_run_run_release": Statement("DELETE FROM run_release WHERE run_id = :run_id"),
-    "delete_run_work_unit": Statement("DELETE FROM work_unit WHERE run_id = :run_id"),
-    "delete_run_run": Statement("DELETE FROM run WHERE run_id = :run_id"),
 }

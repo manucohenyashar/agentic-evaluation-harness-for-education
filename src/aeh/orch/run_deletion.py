@@ -21,6 +21,7 @@ from typing import Any
 
 from aeh.store import RunReleaseRefusedError
 from aeh.store.run_fence import register_release_guard
+from aeh.store.run_purge import RUN_PURGE_DELETES, RUN_PURGE_ORDER
 
 from .errors import RunDeletedError, WorkLedgerError
 from .run_control_statements import RUN_CONTROL_STATEMENTS, RUN_DELETION_STATEMENTS
@@ -33,14 +34,9 @@ from .run_fencing import LOGGER, Lifecycle, Projection, count_event, run_presenc
 #: validation promotion. `legacy` is written only by the schema and by adoption.
 RELEASE_KINDS = ("release", "export", "finalization", "promotion")
 
-#: The run's disposable rows, in the order they are deleted (children before parents). Each
-#: name is a `delete_run_<name>` statement.
-DELETION_ORDER = (
-    "evidence", "verdict", "decision_prescreen", "criterion_score", "submission_grade",
-    "narrative", "review_queue", "cell_phase", "escalation_request", "circuit_breaker",
-    "run_control", "blind_draft", "blind_draw_seat", "blind_draw", "run_attempt", "run_command",
-    "run_transition", "run_lifecycle", "run_release", "work_unit", "run",
-)
+#: The run's disposable rows, in the order they are deleted (children before parents). The
+#: statements are M-STORE's (`aeh.store.run_purge`): it owns every irreversible delete.
+DELETION_ORDER = RUN_PURGE_ORDER
 
 #: Run-scoped tables a deletion keeps: the tombstone is what remains of the run.
 KEPT_ON_DELETION = frozenset({"run_tombstone"})
@@ -131,7 +127,7 @@ def delete_rows(tx: Any, run_id: str) -> dict[str, int]:
     for table in DELETION_ORDER:
         if table not in scoped:
             continue
-        tx.execute(RUN_DELETION_STATEMENTS[f"delete_run_{table}"], run_id=run_id)
+        tx.execute(RUN_PURGE_DELETES[table], run_id=run_id)
         counts[table] = int(tx.execute(RUN_DELETION_STATEMENTS["select_changes"])[0]["n"])
     return counts
 
