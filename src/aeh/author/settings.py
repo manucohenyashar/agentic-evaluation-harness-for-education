@@ -13,6 +13,7 @@ the per-file size ceiling intake enforces on teacher documents.
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass
 
@@ -63,6 +64,32 @@ PREVIEW_MAX_ELEMENTS_ENV = "HARNESS_AUTHOR_PREVIEW_MAX_ELEMENTS"
 DEFAULT_PREVIEW_MAX_ELEMENTS = 1_000_000
 PREVIEW_MAX_SECONDS_ENV = "HARNESS_AUTHOR_PREVIEW_MAX_SECONDS"
 DEFAULT_PREVIEW_MAX_SECONDS = 60.0
+
+#: What drawing one page may cost (NFR-AUTHOR-09), on top of the preview's bounds. The time
+#: bound is the preview's own; here it is hard, because the drawing runs in a worker process
+#: that is ended at the deadline. Provisional like the four above.
+RENDITION_MAX_RASTER_PIXELS_ENV = "HARNESS_AUTHOR_RENDITION_MAX_RASTER_PIXELS"
+DEFAULT_RENDITION_MAX_RASTER_PIXELS = 40_000_000
+RENDITION_MAX_IMAGE_PIXELS_ENV = "HARNESS_AUTHOR_RENDITION_MAX_IMAGE_PIXELS"
+DEFAULT_RENDITION_MAX_IMAGE_PIXELS = 64_000_000
+RENDITION_MAX_MEMORY_BYTES_ENV = "HARNESS_AUTHOR_RENDITION_MAX_MEMORY_BYTES"
+DEFAULT_RENDITION_MAX_MEMORY_BYTES = 1024 * 1024 * 1024
+RENDITION_MAX_CONCURRENT_ENV = "HARNESS_AUTHOR_RENDITION_MAX_CONCURRENT"
+DEFAULT_RENDITION_MAX_CONCURRENT = 2
+
+#: The resolution a page is drawn at.
+RENDITION_DPI_ENV = "HARNESS_AUTHOR_RENDITION_DPI"
+DEFAULT_RENDITION_DPI = 150
+
+#: How long the worker may take to start, apart from the time spent on the document: a busy
+#: machine must not make a document look slow.
+RENDITION_START_SECONDS_ENV = "HARNESS_AUTHOR_RENDITION_START_SECONDS"
+DEFAULT_RENDITION_START_SECONDS = 30.0
+
+#: The local program that turns a DOCX into a PDF, as a JSON array: the program and its fixed
+#: arguments. It is run with the input path and the output path appended, and must be offline
+#: and run no macros. Unset (the default) means a DOCX has no fixed-layout rendition.
+DOCX_RENDERER_ENV = "HARNESS_AUTHOR_DOCX_RENDERER"
 
 
 #: The descriptor lint's extra words (FR-AUTHOR-34: `AUTHOR_EVALUATIVE_TERMS` "extended by
@@ -192,7 +219,7 @@ def resolve_doc_max_bytes(explicit: int | None = None) -> int:
 
 @dataclass(frozen=True)
 class SourceLimits:
-    """The bounds on inspecting one source (§4.8.2). Like `AuthoringSettings`, every field
+    """The bounds on inspecting one source or drawing its pages (§4.8.2). Like `AuthoringSettings`, every field
     left out falls back to its default, and a set environment variable wins over both.
     `max_elements` counts what a source expands into: package entries, XML elements, PDF
     objects, text lines, preview blocks and cells."""
@@ -202,6 +229,10 @@ class SourceLimits:
     max_pages: int | None = None
     max_elements: int | None = None
     max_seconds: float | None = None
+    max_raster_pixels: int | None = None
+    max_image_pixels: int | None = None
+    max_memory_bytes: int | None = None
+    max_concurrent: int | None = None
 
     def effective(self) -> "SourceLimits":
         """Every limit resolved and validated (CT-CONF-04)."""
@@ -218,7 +249,53 @@ class SourceLimits:
             max_seconds=_resolve_limit(
                 PREVIEW_MAX_SECONDS_ENV, self.max_seconds,
                 DEFAULT_PREVIEW_MAX_SECONDS, float),
+            max_raster_pixels=_resolve_limit(
+                RENDITION_MAX_RASTER_PIXELS_ENV, self.max_raster_pixels,
+                DEFAULT_RENDITION_MAX_RASTER_PIXELS, int),
+            max_image_pixels=_resolve_limit(
+                RENDITION_MAX_IMAGE_PIXELS_ENV, self.max_image_pixels,
+                DEFAULT_RENDITION_MAX_IMAGE_PIXELS, int),
+            max_memory_bytes=_resolve_limit(
+                RENDITION_MAX_MEMORY_BYTES_ENV, self.max_memory_bytes,
+                DEFAULT_RENDITION_MAX_MEMORY_BYTES, int),
+            max_concurrent=_resolve_limit(
+                RENDITION_MAX_CONCURRENT_ENV, self.max_concurrent,
+                DEFAULT_RENDITION_MAX_CONCURRENT, int),
         )
+
+
+@dataclass(frozen=True)
+class RenditionSettings:
+    """How a page is drawn, as the environment says: everything that is not a limit."""
+
+    dpi: int
+    start_seconds: float
+    docx_renderer: tuple[str, ...]
+
+    @classmethod
+    def from_environment(cls) -> "RenditionSettings":
+        return cls(
+            dpi=_resolve_limit(RENDITION_DPI_ENV, None, DEFAULT_RENDITION_DPI, int),
+            start_seconds=_resolve_limit(
+                RENDITION_START_SECONDS_ENV, None, DEFAULT_RENDITION_START_SECONDS, float),
+            docx_renderer=_resolve_docx_renderer())
+
+
+def _resolve_docx_renderer() -> tuple[str, ...]:
+    raw = (os.environ.get(DOCX_RENDERER_ENV) or "").strip()
+    if not raw:
+        return ()
+    try:
+        command = json.loads(raw)
+    except ValueError:
+        command = None
+    if (not isinstance(command, list) or not command
+            or not all(isinstance(part, str) and part for part in command)
+            or not os.path.isabs(command[0])):
+        raise ConfigurationError(
+            f"{DOCX_RENDERER_ENV} must be a JSON array of strings: the program's absolute "
+            "path, then its fixed arguments.")
+    return tuple(command)
 
 
 def _resolve_limit(name: str, explicit: float | None, default: float,

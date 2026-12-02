@@ -45,6 +45,24 @@ SourceReasonCode = Literal[
 SourceLimitClass = Literal["bytes", "decompressed_bytes", "pages", "elements", "time"]
 
 
+#: Why a page request has no picture (CT-AUTHOR-32). A source that does not match its digest
+#: is `layout_unavailable`, like any other whose layout cannot be shown.
+RasterError = Literal["invalid_page", "layout_unavailable", "limit_exceeded"]
+
+#: What is behind a `layout_unavailable`.
+RasterCause = Literal[
+    "digest_mismatch", "no_page_layout", "renderer_not_configured", "active_content",
+    "password_protected", "corrupt", "page_damaged", "renderer_failed", "worker_unavailable"]
+
+#: Which bound a `limit_exceeded` page request hit.
+RasterLimitClass = Literal[
+    "bytes", "decompressed_bytes", "pages", "elements", "time", "raster_pixels",
+    "image_pixels", "memory", "concurrency"]
+
+#: What a picture shows: a page of the source itself, or of a copy converted from it.
+RasterRepresentation = Literal["source_page", "converted_page"]
+
+
 @dataclass(frozen=True)
 class PreviewWarning:
     """One thing the preview guessed or could not show, and where. `block` is the ordinal of
@@ -140,3 +158,29 @@ class SourcePreview:
     next_step: str | None = None
     limit: SourceLimitClass | None = None
     stats: PreviewStats = PreviewStats(0, 0, 0)
+
+
+@dataclass(frozen=True)
+class RasterPage:
+    """One page as a picture, or why there is none: `image` is set exactly when `error` is not.
+
+    `digest` is the SHA-256 of the bytes given, which no rendition replaces; `page` is the
+    1-based page asked for. A picture carries what it shows (`representation`, and `label` and
+    `limitations` in the teacher's words); a failure carries `reason` and `next_step`.
+    """
+
+    digest: str
+    page: int
+    error: RasterError | None = None
+    cause: RasterCause | None = None
+    limit: RasterLimitClass | None = None
+    reason: str | None = None
+    next_step: str | None = None
+    image: bytes | None = None
+    media_type: str | None = None
+    width: int | None = None
+    height: int | None = None
+    page_count: int | None = None
+    representation: RasterRepresentation | None = None
+    label: str | None = None
+    limitations: tuple[str, ...] = ()
