@@ -194,6 +194,53 @@ def seed_answer_region(
     return region_id
 
 
+def seed_confirmed_blank(
+    store: Any,
+    cohort_id: str,
+    submission_id: str,
+    question_id: str,
+    package_version_id: str,
+    *,
+    document_id: str | None = None,
+) -> str:
+    """Make a blank answer a CONFIRMED blank (design §4.8.4, #990): the paper admitted (through
+    intake `ok`, not quarantined, matched) and a recorded `confirmed_blank` fact for the question
+    on its head document, under the run's package version, with the digest the document has.
+
+    Since #990 a blank region alone routes; only this evidence lets M-DET score the typed zero.
+    Seed it after the document's regions: the digest covers the document as it then stands.
+    Returns the fact id."""
+    from aeh.ingest import INGEST_STATEMENTS
+    from aeh.ingest.answer_facts import BLANK_EVIDENCE_RULE, source_digest
+
+    document_id = document_id or f"doc-{submission_id}"
+    fact_id = f"fact-{submission_id}-{question_id}"
+    handle = store.cohort(cohort_id)
+    document = handle.query(INGEST_STATEMENTS["select_document"], document_id=document_id)[0]
+    with handle.transaction() as tx:
+        tx.execute(
+            "UPDATE submission SET ingest_status = 'ok', quarantined = 0, v3_identity = 'pass' "
+            "WHERE submission_id = :s",
+            s=submission_id,
+        )
+        tx.execute(
+            "INSERT INTO answer_fact (fact_id, document_id, submission_id, package_version_id, "
+            "question_id, subpart, position, state, reason, source_digest, region_ids, areas, "
+            "form_document_id, evidence_rule_version, thresholds, recorded_at) VALUES (:f, :d, "
+            ":s, :v, :q, NULL, 0, 'confirmed_blank', NULL, :digest, '[]', '[]', NULL, :rule, "
+            "'{}', :at)",
+            f=fact_id,
+            d=document_id,
+            s=submission_id,
+            v=package_version_id,
+            q=question_id,
+            digest=source_digest(document),
+            rule=BLANK_EVIDENCE_RULE,
+            at=_STAMP,
+        )
+    return fact_id
+
+
 def seed_selection_answers(
     store: Any,
     cohort_id: str,

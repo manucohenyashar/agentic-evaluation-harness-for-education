@@ -102,9 +102,11 @@ SITUATION_TABLE: tuple[SituationCell, ...] = (
     SituationCell("5", "absent", None, None, SINGLE_KEY,
                   band="unresolved", state="unresolved_selection", routing="triage",
                   credit=0.0, reason="absent_region", selection_read=None),
+    # Cell 6, revised by design §4.8.4 (FR-DET-14, #990): a bare empty reading routes; the
+    # only blank that scores is `score_nonresponse`'s typed zero from recorded facts.
     SituationCell("6", "blank", None, None, SINGLE_KEY,
-                  band="incorrect", state="final", routing="auto", credit=0.0,
-                  reason="blank_legitimate_zero", selection_read=None),
+                  band="unresolved", state="unresolved_selection", routing="triage",
+                  credit=0.0, reason="blank_unconfirmed", selection_read=None),
     SituationCell("7", "present", "resolved", ("B", "D"), MULTI_KEY,
                   multi_select=True, partial_credit="all_or_nothing",
                   band="correct", state="final", routing="auto", credit=1.0,

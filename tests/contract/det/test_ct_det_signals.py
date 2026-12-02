@@ -44,6 +44,7 @@ from tests.support.det_vocabulary import (
     seed_det_package,
     seed_head_document,
     seed_answer_region,
+    seed_confirmed_blank,
 )
 from aeh.conf import resolve_run_config
 from aeh.orch import Orchestrator
@@ -88,6 +89,8 @@ def _seed_two_question_world(store):
         seed_answer_region(store, "c-det-signals", f"doc-{s}", "Q1", **kwargs)
     for s, kwargs in q2:
         seed_answer_region(store, "c-det-signals", f"doc-{s}", "Q2", **kwargs)
+    # Since #990 (§4.8.4) only a recorded confirmed blank counts as a blank.
+    seed_confirmed_blank(store, "c-det-signals", "S6", "Q1", version)
 
     resolved = resolve_run_config(
         edge_cfg(), CohortRef(cohort_id="c-det-signals", consent_class="synthetic")
