@@ -433,22 +433,22 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.ingest.clusters:131",
     "aeh.ingest.clusters:136",
     "aeh.ingest.submissions:231",
-    "aeh.ingest.submissions:463",
-    "aeh.ingest.submissions:475",
-    "aeh.ingest.assessment_match:395",
-    "aeh.ingest.assessment_match:418",
+    "aeh.ingest.submissions:491",
+    "aeh.ingest.submissions:503",
+    "aeh.ingest.assessment_match:425",
+    "aeh.ingest.assessment_match:448",
     "aeh.ingest.uploads:19",
     # #988: an answer's recorded evidence, one declared INSERT per question.
-    "aeh.ingest.answer_facts:722",
+    "aeh.ingest.answer_facts:733",
     # B8: the operator's parked-paper decision (aeh.ingest.decisions) — the assignment of a
     # nameless paper to a roster student and the append-only decision row, both declared
     # INGEST_STATEMENTS with keyword parameters, in the caller's transaction.
-    "aeh.ingest.decisions:200",
-    "aeh.ingest.decisions:202",
+    "aeh.ingest.decisions:201",
+    "aeh.ingest.decisions:203",
     # #886 (FR-CALIB-17): `assign_identity_parked_paper`'s release of a paper parked only at
     # the identity check, the declared `release_assigned_submission`, keyword-parameterized,
     # in the same transaction as its `assigned` decision.
-    "aeh.ingest.decisions:246",
+    "aeh.ingest.decisions:252",
     # The teacher-corrections delta (FR-CONSOLE-64..68, FR-INGEST-41): a matched paper moved to
     # its student and recorded (reassign_paper), a second paper for one student parked
     # (park_second_paper), a listed name corrected and a mistaken entry removed (M-ORCH), and
