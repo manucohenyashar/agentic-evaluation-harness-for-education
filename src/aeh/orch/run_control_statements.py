@@ -150,6 +150,10 @@ RUN_DELETION_STATEMENTS: dict[str, Statement] = {
         "SELECT run_id, command_id, payload_digest, revision, actor_context, deleted_at "
         "FROM run_tombstone WHERE run_id = :run_id"
     ),
+    # A deleted run's Delete receipt lives only here, so command ids stay unique past deletion.
+    "select_tombstone_by_command": Statement(
+        "SELECT run_id, revision FROM run_tombstone WHERE command_id = :command_id"
+    ),
     "insert_tombstone": Statement(
         "INSERT INTO run_tombstone (run_id, command_id, payload_digest, revision, "
         "actor_context, deleted_at) VALUES (:run_id, :command_id, :payload_digest, :revision, "

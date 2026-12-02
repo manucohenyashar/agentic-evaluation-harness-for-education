@@ -54,6 +54,12 @@ def tombstone_of(read: Any, run_id: str) -> Any | None:
     return rows[0] if rows else None
 
 
+def tombstone_by_command(read: Any, command_id: str) -> Any | None:
+    """The tombstone a Delete with this command id left, whichever run it deleted."""
+    rows = read(RUN_DELETION_STATEMENTS["select_tombstone_by_command"], command_id=command_id)
+    return rows[0] if rows else None
+
+
 def refuse_if_deleted(read: Any, run_id: str) -> None:
     """Raise `RunDeletedError` when the run's tombstone exists."""
     tomb = tombstone_of(read, run_id)

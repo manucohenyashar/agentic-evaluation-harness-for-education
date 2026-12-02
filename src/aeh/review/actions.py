@@ -6,7 +6,7 @@ import uuid
 from types import SimpleNamespace
 from typing import Any, Mapping
 
-from aeh.store import guard_run_write
+from aeh.store import RunReleaseRefusedError, guard_run_write, release_run_output
 from .settings import _EDIT_VIEWS
 from .errors import LabelProvenanceError, ReviewError
 from .schema import REVIEW_STATEMENTS
@@ -405,6 +405,16 @@ class ActionsMixin:
                 f"label {label.label_id!r} records no band; Tier D's label table "
                 "carries a band for every label, so an action without one is refused"
             )
+        cohort_id = self._writable_cohort()
+        if cohort_id is not None:
+            # FR-ORCH-51: a label is a cross-tier promotion of the run's results. Protect the run
+            # in its cohort first, so a Delete either won already (refused here, nothing reaches
+            # Tier D) or can no longer remove the run whose label Tier D now keeps.
+            try:
+                release_run_output(self._store.cohort(cohort_id), run_id, artifact="labels",
+                                   revision="current", kind="promotion")
+            except RunReleaseRefusedError as refused:
+                raise ReviewError("this grading run was deleted; nothing was recorded") from refused
         handle = self._store.durable()
         with handle.transaction() as tx:
             tx.execute(

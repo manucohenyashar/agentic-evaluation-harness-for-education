@@ -35,7 +35,7 @@ from .run_control_types import (
 )
 from .run_deletion import (
     deletable, delete_refusal, delete_rows, mark_legacy_release, receipt_after_deletion,
-    record_release, refuse_if_deleted, tombstone_of, write_tombstone,
+    record_release, refuse_if_deleted, tombstone_by_command, tombstone_of, write_tombstone,
 )
 from .run_fencing import (
     LIFECYCLE_COLUMNS, LOGGER, Lifecycle, Projection, RunAuthority, bind_authority,
@@ -182,8 +182,16 @@ class RunCommandsMixin:
                 tomb = tombstone_of(tx.execute, key.run_id)
                 earlier = () if tomb is not None else tx.execute(
                     RUN_CONTROL_STATEMENTS["select_receipt"], command_id=command_id)
+                reused = None if tomb is not None or earlier else tombstone_by_command(
+                    tx.execute, command_id)
                 if tomb is not None:
                     receipt = receipt_after_deletion(tomb, key, action, command_id, digest, now)
+                elif reused is not None:
+                    # The id deleted another run: reusing it is a conflict, recorded nowhere.
+                    seen = project(self._lifecycle(tx.execute, key), now)
+                    receipt = CommandReceipt(command_id, key, action, "conflict",
+                                             "command_id_reused", seen.state, seen.revision,
+                                             _stamp(now))
                 elif earlier:
                     receipt = self._replayed(tx, key, action, digest, earlier[0], now)
                 elif action == DELETE:
@@ -195,7 +203,8 @@ class RunCommandsMixin:
                     receipt = self._decide(
                         tx, run, key, action, command_id, expected_revision, now,
                         intervals.pickup_s)
-                if tomb is None and not earlier and receipt.state != DELETED:
+                if (tomb is None and not earlier and reused is None
+                        and receipt.state != DELETED):
                     tx.execute(
                         RUN_CONTROL_STATEMENTS["insert_receipt"],
                         command_id=command_id, run_id=key.run_id, action=action,
