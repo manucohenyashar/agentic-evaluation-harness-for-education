@@ -28526,6 +28526,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -29264,7 +29290,7 @@
       "checksum": "011497d64dd6ffa3803fe3d8824c47e0229463b53c385735839a8866d92b1217"
     }
   },
-  "cohort@v42": {
+  "cohort@v43": {
     "answer_fact": {
       "rows": 0,
       "columns": [
@@ -29396,9 +29422,11 @@
         "described_evidence",
         "extractor_disagreement",
         "caps_fired",
-        "state_reason"
+        "state_reason",
+        "score_kind",
+        "source_fact_ids"
       ],
-      "checksum": "801d7503ae34e1288828505cc8b31c74935e2879a94f9d8111f556cc26583c38"
+      "checksum": "072844fda4c16d76ffd828ae69c66b7e5855dbf6395a6e024552dcc74a77f5ef"
     },
     "decision_prescreen": {
       "rows": 0,
