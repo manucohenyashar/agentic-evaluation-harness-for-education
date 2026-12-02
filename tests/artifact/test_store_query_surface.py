@@ -360,10 +360,13 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # (delete + insert pairs, so a redelivery is idempotent — CT-DET-08).
     # Every one from DET_STATEMENTS, keyword-parameterized. Lines moved with #60's
     # sorted-merge comment on the cohort registry append; same statements.
-    "aeh.det.evaluator:78",
-    "aeh.det.evaluator:197",
-    "aeh.det.rederive:150",
-    "aeh.det.evaluator:321",
+    # #990: the audit append splits into the once-only confirmed-blank insert (a
+    # derived id, ON CONFLICT DO NOTHING) and the ordinary insert; both declared.
+    "aeh.det.evaluator:88",
+    "aeh.det.evaluator:204",
+    "aeh.det.rederive:155",
+    "aeh.det.evaluator:359",
+    "aeh.det.evaluator:362",
     "aeh.det.item_stats:90",
     "aeh.det.item_stats:98",
     "aeh.det.item_stats:106",

@@ -323,42 +323,43 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             for submission_id, criterion, outcome, points in entries:
                 if outcome.band == BAND_UNRESOLVED:
                     continue
+                confirmed = outcome.kind == SCORE_KIND_CONFIRMED_BLANK
                 summary: dict[str, Any] = {"band": outcome.band, "reason": outcome.reason}
-                if outcome.kind == SCORE_KIND_CONFIRMED_BLANK:
+                if confirmed:
                     summary["kind"] = outcome.kind
                     summary["source_fact_ids"] = list(outcome.source_fact_ids)
-                    statement = DET_STATEMENTS["insert_det_audit_record_once"]
-                    audit_record_id = _nonresponse_audit_id(
-                        run["run_id"], submission_id, criterion["criterion_id"],
-                        outcome.source_fact_ids,
-                    )
-                else:
-                    statement = DET_STATEMENTS["insert_det_audit_record"]
-                    audit_record_id = uuid.uuid4().hex
-                inserted = tx.execute(
-                    statement,
-                    audit_record_id=audit_record_id,
-                    run_id=run["run_id"],
-                    recorded_at=_now(),
-                    profile_summary=json.dumps(
+                record = {
+                    "audit_record_id": (
+                        _nonresponse_audit_id(
+                            run["run_id"], submission_id, criterion["criterion_id"],
+                            outcome.source_fact_ids,
+                        )
+                        if confirmed else uuid.uuid4().hex
+                    ),
+                    "run_id": run["run_id"],
+                    "recorded_at": _now(),
+                    "profile_summary": json.dumps(
                         summary, sort_keys=True, separators=(",", ":"),
                     ),
-                    submission_id=submission_id,
-                    criterion_id=criterion["criterion_id"],
-                    final_points=points,
-                    decided_by=DECIDED_BY_SYSTEM,
-                    package_version_id=version,
-                    evaluation_mode=EVALUATION_MODE_DETERMINISTIC,
-                    panel_config=None,
-                    prompt_template_v=None,
-                    answer_key_ref=(
-                        f"{version}:"
-                        f"{json.dumps(list(criterion['answer_key']))}"
+                    "submission_id": submission_id,
+                    "criterion_id": criterion["criterion_id"],
+                    "final_points": points,
+                    "decided_by": DECIDED_BY_SYSTEM,
+                    "package_version_id": version,
+                    "evaluation_mode": EVALUATION_MODE_DETERMINISTIC,
+                    "panel_config": None,
+                    "prompt_template_v": None,
+                    "answer_key_ref": (
+                        f"{version}:{json.dumps(list(criterion['answer_key']))}"
                     ),
-                    selection_read=json.dumps(list(outcome.selection_read or ())),
-                )
-                # The once-only insert returns its id only when it wrote a row.
-                if outcome.kind != SCORE_KIND_CONFIRMED_BLANK or inserted:
+                    "selection_read": json.dumps(list(outcome.selection_read or ())),
+                }
+                if confirmed:
+                    # The once-only insert returns its id only when it wrote a row.
+                    if tx.execute(DET_STATEMENTS["insert_det_audit_record_once"], **record):
+                        written += 1
+                else:
+                    tx.execute(DET_STATEMENTS["insert_det_audit_record"], **record)
                     written += 1
         return written
 
