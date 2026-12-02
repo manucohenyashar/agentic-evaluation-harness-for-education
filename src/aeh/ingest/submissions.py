@@ -286,6 +286,21 @@ class SubmissionIngestionMixin:
                 INGEST_STATEMENTS["select_document"],
                 document_id=document_id)[0]["markdown"]
 
+        # FR-INGEST-43/44: what the paper itself proves about its answers, decided once, before
+        # any gate that relies on it. V3 and V4 are still to come, so nothing is recorded yet.
+        evidence: AnswerEvaluation | None = None
+        if not quarantined:
+            evidence = self._evaluate_answers(
+                document_id, package_version, package_catalog, intake_successful=True)
+        # The proof the gates may rest on: that of a complete form only. An answer nothing is
+        # known about, or an area the reader could not find, leaves the paper to the gates as
+        # they stand.
+        proof = evidence if (
+            evidence is not None and evidence.is_complete_with_blanks()
+            and not any(region["content_state"] == "absent" for region in regions)) else None
+        blank_regions = proof.confirmed_region_ids() if proof is not None else frozenset()
+        blank_marks_admitted = 0
+
         if document_id is not None and not quarantined:
             # V2 structural completeness (FR-INGEST-23), reading the question
             # structure FROM the package (FR-INGEST-18): a region whose shape
@@ -319,6 +334,11 @@ class SubmissionIngestionMixin:
                             # declared mcq routes to the operator (the ladder's
                             # disclosed F2: this used to pass V2 and V4 then
                             # matched the submission).
+                            if region["region_id"] in blank_regions:
+                                # FR-INGEST-43: proved empty, so there is no option to
+                                # choose. Only the proof admits it, never the mark state.
+                                blank_marks_admitted += 1
+                                continue
                             v2_failures.append({
                                 "gate": "v2", "question_id": question_id,
                                 "finding": "an unresolved selection where the "
@@ -396,7 +416,7 @@ class SubmissionIngestionMixin:
         else:
             outcome, v4_signals = self._v4_evaluate(
                 stored_markdown, regions, package_version, package_catalog,
-                identity_matched, student_ref)
+                identity_matched, student_ref, evidence=evidence, complete=proof is not None)
             gates["v4"] = outcome
             if outcome in ("uncertain", "mismatch"):
                 # Both outcomes halt scoring (FR-INGEST-25): quarantined, with the
@@ -423,6 +443,10 @@ class SubmissionIngestionMixin:
                         regions, stored_markdown)
             if proposal is not None:
                 v4_signals["proposal_id"] = proposal["proposal_id"]
+        if blank_marks_admitted or "code" in v4_signals.get("semantic", {}):
+            # Kept with the paper: a gate passed on proof that stands only if every gate does
+            # (`assign_identity_parked_paper` reads it).
+            v4_signals["blank_proof"] = {"marks_admitted": blank_marks_admitted}
 
         # FR-INGEST-29's `low_confidence_ocr` outcome (#221): a transcription
         # whose reading confidence dipped below the floor is AVAILABLE, flagged
@@ -453,9 +477,13 @@ class SubmissionIngestionMixin:
                     "below the floor", submission_id, len(low_regions),
                 )
 
-        answers = self._evaluate_answers(
-            document_id, package_version, package_catalog,
-            intake_successful=self._intake_successful(gates, ingest_status, quarantined))
+        # A paper every gate passed records the evaluation its gates relied on, so a fact and the
+        # admission it allowed can never rest on two different readings. Any other paper is
+        # decided again as a failed intake, which confirms no blank.
+        answers = evidence
+        if not self._intake_successful(gates, ingest_status, quarantined):
+            answers = self._evaluate_answers(
+                document_id, package_version, package_catalog, intake_successful=False)
 
         with self._handle.transaction() as tx:
             if answers is not None:
@@ -504,6 +532,9 @@ class SubmissionIngestionMixin:
         if answers is not None:
             # FR-INGEST-42: how many answers are in each state and why, as counts only.
             detail["answer_facts"] = answers.summary()
+        if blank_marks_admitted:
+            # FR-INGEST-43: how many choice areas V2 let through as proved empty.
+            detail["blank_marks_admitted"] = blank_marks_admitted
         if self._residency is not None:
             # The F11 seam (#222): a slot on a result is never bare — the
             # report carries the slot's stage detail (holder, waiter count)
@@ -550,10 +581,13 @@ class SubmissionIngestionMixin:
     #   identifier=mismatch AND structural=mismatch AND semantic=mismatch        → mismatch
     #   otherwise — any single dissent, no unanimity against                     → uncertain
     # Case (e) of the table (no identifier, structural match, semantic match) is
-    # therefore `match`. `roster_context` is computed and recorded but never decisive:
-    # the student who handed in the wrong paper is still on the roster, so roster
-    # agreement corroborates and disagreement is already V3's finding — the plan's
-    # table gives it no column, and inventing one would change pinned cells.
+    # therefore `match`. The one exception is a paper with a proved empty area and no answer
+    # prose (FR-INGEST-44, `_v4_without_prose`): its `match` needs the identifier and the
+    # structure both, and on a complete form a low overlap is then no dissent. `roster_context` is
+    # computed and recorded but never decisive: the student who handed in the wrong paper is
+    # still on the roster, so roster agreement corroborates and disagreement is already V3's
+    # finding — the plan's table gives it no column, and inventing one would change pinned
+    # cells.
 
     @staticmethod
     def _extract_assessment_identifier(markdown: str) -> str | None:
