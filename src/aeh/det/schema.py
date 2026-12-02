@@ -132,10 +132,10 @@ _DET_AUDIT_SEPARATION = Migration(
 )
 
 
-#: Cohort migration 41 (#990, CT-DET-16): a confirmed nonresponse is a typed zero with NO band.
+#: Cohort migration 42 (#990, CT-DET-16): a confirmed nonresponse is a typed zero with NO band.
 #: Whoever merges second of this and a sibling claiming the same version renumbers it here and
 #: in `COMPLETE_SCHEMA_VERSIONS`.
-NONRESPONSE_SCORE_MIGRATION_VERSION = 41
+NONRESPONSE_SCORE_MIGRATION_VERSION = 42
 
 # `criterion_score.band` is NOT NULL, and SQLite cannot relax a column constraint in place, so
 # the table is rebuilt — the agg v20 precedent (`_AGG_RUN_SCOPED_SCORE`): create, copy, drop,
