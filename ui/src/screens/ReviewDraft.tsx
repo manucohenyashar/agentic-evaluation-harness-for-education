@@ -17,7 +17,7 @@ import {
   formatIdFor,
   useFieldIds,
 } from "../components/Field";
-import { BusyButton, DisabledReason, useOutcome } from "../components/Outcome";
+import { BusyButton, DisabledReason, useOutcome, useSingleFlight } from "../components/Outcome";
 import { ReadScreen } from "../components/ReadScreen";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
@@ -301,31 +301,28 @@ function AnswerForm({
   onDone: (result: ActionResult) => void;
 }) {
   const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
+  // FR-UI-55: one answer post at a time, whether sent by the button or Enter in the form.
+  const { busy, start } = useSingleFlight();
   const { clear } = useOutcome();
   const spec = answerSpec(placeholder);
   const error = checkField(spec, value);
   const id = "answer-value";
   const send = (): void => {
-    setBusy(true);
-    clear();
-    performAction("answer authoring review", {
-      package_id: draft.package_id,
-      item_id: placeholder.item_id,
-      value,
-    }).then(
-      (result) => {
-        setBusy(false);
-        onDone(result);
-      },
-      (failure: unknown) => {
-        setBusy(false);
-        onDone({
-          action: "answer authoring review",
-          error: failure instanceof Error ? failure.message : String(failure),
-        });
-      },
-    );
+    void start(() => {
+      clear();
+      return performAction("answer authoring review", {
+        package_id: draft.package_id,
+        item_id: placeholder.item_id,
+        value,
+      }).then(
+        (result) => onDone(result),
+        (failure: unknown) =>
+          onDone({
+            action: "answer authoring review",
+            error: failure instanceof Error ? failure.message : String(failure),
+          }),
+      );
+    });
   };
   const label = placeholder.question
     ? placeholder.question

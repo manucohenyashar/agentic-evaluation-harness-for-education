@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   performAction,
   type AuthoringDraftDoc,
@@ -943,6 +943,9 @@ export function DraftEditor({
   const [staged, setStaged] = useState<StagedOp[]>([]);
   const [nextKey, setNextKey] = useState(1);
   const [applying, setApplying] = useState(false);
+  // FR-UI-55: one edit operation at a time; set before the first await, so a second activation
+  // in the same tick (Enter then a click) cannot post the same change twice.
+  const applyingNow = useRef(false);
   const [applied, setApplied] = useState<string[] | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [deletePending, setDeletePending] = useState<StagedOp | null>(null);
@@ -964,6 +967,8 @@ export function DraftEditor({
   // stuck on: the change was not sent, and the screen says so.
   const applyNow = async (body: Record<string, unknown>): Promise<void> => {
     const draftId = read.data?.draft?.package_id ?? "";
+    if (applyingNow.current) return;
+    applyingNow.current = true;
     setApplying(true);
     try {
       const result = await performAction("edit draft package", {
@@ -983,6 +988,7 @@ export function DraftEditor({
         }); the change was not sent. Check that the console service is running.`,
       });
     } finally {
+      applyingNow.current = false;
       setApplying(false);
     }
   };
@@ -990,6 +996,8 @@ export function DraftEditor({
   const saveAll = async (): Promise<void> => {
     const ops = staged;
     const draftId = read.data?.draft?.package_id ?? "";
+    if (applyingNow.current) return;
+    applyingNow.current = true;
     setSaveOpen(false);
     setApplying(true);
     clear();
@@ -1019,6 +1027,7 @@ export function DraftEditor({
       );
       stopped = true;
     } finally {
+      applyingNow.current = false;
       setApplying(false);
     }
     setApplied(lines);

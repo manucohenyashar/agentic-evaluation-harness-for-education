@@ -42,7 +42,12 @@ export interface Outcome {
   next: string;
 }
 
-/** Whether the console refused (or never reached) the action. */
+/**
+ * Whether the console refused (or never reached) the action. `dispatched: false` alone is not
+ * read as a refusal here: some actions answer an idempotent repeat that way and call it a
+ * success (FR-CONSOLE-73's "Already published —"), and the reply carries nothing that tells
+ * that apart from a no-op failure. A screen that needs a dispatch passes its own `ok`.
+ */
 export function isRefused(result: ActionResult): boolean {
   return (result.error !== undefined && result.error !== "") || result.refused === true;
 }
@@ -223,14 +228,46 @@ export function BusyButton({
 }
 
 /**
+ * One operation at a time (FR-UI-55): `start` runs `work` unless the same operation is
+ * already in flight, in which case it hands back that operation's promise and dispatches
+ * nothing. The guard is a ref, set before the first await, so two activations in one tick
+ * (a double click, Enter then a click) cannot both get through before React re-renders the
+ * busy state. Every placement that shares one guard shares its busy state and its outcome.
+ */
+export function useSingleFlight() {
+  const inFlight = useRef(new Map<string, Promise<unknown>>());
+  const [busy, setBusy] = useState(false);
+  const start = useCallback(<T,>(work: () => Promise<T>, key = ""): Promise<T> => {
+    const running = inFlight.current.get(key);
+    if (running !== undefined) {
+      return running as Promise<T>;
+    }
+    const settle = (): void => {
+      inFlight.current.delete(key);
+      setBusy(inFlight.current.size > 0);
+    };
+    const promise = Promise.resolve()
+      .then(work)
+      .finally(settle);
+    inFlight.current.set(key, promise);
+    setBusy(true);
+    return promise;
+  }, []);
+  const pending = useCallback((key = ""): boolean => inFlight.current.has(key), []);
+  return { busy, start, pending };
+}
+
+/**
  * One action a screen posts directly (no confirmation dialog): `busy` while in flight, the
  * outcome reported to the banner when it returns, a dropped connection reported as a
  * refusal. `ok` decides success (default: not refused); `said` replaces the success
- * sentence with the screen's own (its toast says the same).
+ * sentence with the screen's own (its toast says the same). A second activation of the same
+ * action with the same body while the first is pending posts nothing and resolves with the
+ * first one's answer (FR-UI-55).
  */
 export function useReportedAction() {
   const { report, clear } = useOutcome();
-  const [busy, setBusy] = useState(false);
+  const { busy, start } = useSingleFlight();
   const run = useCallback(
     (
       action: string,
@@ -241,31 +278,30 @@ export function useReportedAction() {
         onDone?: (result: ActionResult) => void;
         toast?: boolean;
       } = {},
-    ): Promise<ActionResult> => {
-      setBusy(true);
-      clear();
-      return performAction(action, body)
-        .catch(
-          (failure: unknown): ActionResult => ({
-            action,
-            error: failure instanceof Error ? failure.message : String(failure),
-          }),
-        )
-        .then((result) => {
-          setBusy(false);
-          const ok = options.ok !== undefined ? options.ok(result) : !isRefused(result);
-          const outcome = outcomeOf(ok ? result : { ...result, refused: true });
-          if (ok && options.said !== undefined) {
-            outcome.what = options.said(result);
-          }
-          report(outcome, { toast: options.toast });
-          if (ok) {
-            options.onDone?.(result);
-          }
-          return result;
-        });
-    },
-    [report, clear],
+    ): Promise<ActionResult> =>
+      start(() => {
+        clear();
+        return performAction(action, body)
+          .catch(
+            (failure: unknown): ActionResult => ({
+              action,
+              error: failure instanceof Error ? failure.message : String(failure),
+            }),
+          )
+          .then((result) => {
+            const ok = options.ok !== undefined ? options.ok(result) : !isRefused(result);
+            const outcome = outcomeOf(ok ? result : { ...result, refused: true });
+            if (ok && options.said !== undefined) {
+              outcome.what = options.said(result);
+            }
+            report(outcome, { toast: options.toast });
+            if (ok) {
+              options.onDone?.(result);
+            }
+            return result;
+          });
+      }, `${action}\u0000${JSON.stringify(body)}`),
+    [report, clear, start],
   );
   return { busy, run };
 }
