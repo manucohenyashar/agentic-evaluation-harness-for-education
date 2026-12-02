@@ -6,6 +6,7 @@ import dataclasses
 import json
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.orch import ORCH_MAX_ATTEMPTS, ORCH_STATEMENTS, _env_float, _env_int, _judge_id_of
 from aeh.prov import (
     BuildChangedError, call_context,
@@ -274,6 +275,7 @@ class ScoringWorker:
                  for key, answer in answers.items() if key.startswith("cite_")}
         cohort = _find_cohort(self._store, request.work_id)
         with cohort.transaction() as tx:
+            guard_run_write(tx, work_id=request.work_id)
             tx.execute(
                 JUDGE_STATEMENTS["insert_prescreen"],
                 work_id=request.work_id,
@@ -467,6 +469,7 @@ class ScoringWorker:
         cohort = _find_cohort(self._store, request.work_id)
         reason = json.dumps({kind: {"judge_id": judge_id, "band": band}}, sort_keys=True)
         with cohort.transaction() as tx:
+            guard_run_write(tx, work_id=request.work_id)
             tx.execute(JUDGE_STATEMENTS["record_prescreen_confirmation"],
                        work_id=request.work_id, reason=reason)
             return bool(int(tx.execute(ORCH_STATEMENTS["select_changes"])[0]["n"]))
@@ -531,6 +534,7 @@ class ScoringWorker:
                     f"persist cannot name the judge for {result.work_id[:12]}: {error}"
                 ) from error
         with cohort.transaction() as tx:
+            guard_run_write(tx, work_id=result.work_id)
             tx.execute(
                 ORCH_STATEMENTS["mark_done"],
                 work_id=result.work_id,

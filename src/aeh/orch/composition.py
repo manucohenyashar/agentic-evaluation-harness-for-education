@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from aeh.store import guard_run_write
+
 from .errors import CellPhaseError
 from .statements import ORCH_STATEMENTS
 from .run_records import (
@@ -40,6 +42,7 @@ class CompositionMixin:
         from "aggregated, nothing since" — a count, not a flag, because the second aggregation
         is exactly what a re-scored cell needs.
         """
+        guard_run_write(tx, run_id)
         if int(units_consumed) < 0:
             raise CellPhaseError(
                 f"units_consumed must be >= 0, got {units_consumed!r} (FR-ORCH-28)")

@@ -264,49 +264,47 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # Owner decision 2026-11-22 (retention managed by the OpenRouter account): the rewritten
     # retention recording and `_verify_retention_at_start` in `run_lifecycle.py` moved every
     # later line; same statements, line drift only (+15 before the gate, +31 after it).
-    "aeh.orch.run_lifecycle:142",
-    "aeh.orch.enumeration:103",
-    "aeh.orch.enumeration:112",
-    "aeh.orch.run_lifecycle:363",
-    "aeh.orch.run_lifecycle:358",
-    "aeh.orch.run_lifecycle:352",
-    "aeh.orch.run_lifecycle:384",
-    "aeh.orch.run_lifecycle:396",
-    "aeh.orch.run_lifecycle:424",
-    "aeh.orch.run_lifecycle:544",
-    "aeh.orch.run_lifecycle:526",
-    "aeh.orch.run_lifecycle:568",
-    "aeh.orch.run_lifecycle:576",
-    "aeh.orch.leasing:234",
-    "aeh.orch.leasing:253",
-    "aeh.orch.leasing:265",
-    "aeh.orch.leasing:273",
-    "aeh.orch.leasing:305",
-    "aeh.orch.leasing:249",
-    "aeh.orch.leasing:282",
-    "aeh.orch.leasing:301",
-    "aeh.orch.leasing:499",
-    "aeh.orch.leasing:554",
-    "aeh.orch.leasing:492",
-    "aeh.orch.leasing:550",
-    "aeh.orch.leasing:604",
-    "aeh.orch.leasing:633",
-    "aeh.orch.leasing:609",
-    "aeh.orch.leasing:639",
-    "aeh.orch.escalation:73",
-    "aeh.orch.escalation:90",
-    "aeh.orch.escalation:239",
-    "aeh.orch.escalation:280",
-    "aeh.orch.escalation:320",
-    "aeh.orch.escalation:314",
-    "aeh.orch.escalation:338",
-    "aeh.orch.escalation:300",
-    "aeh.orch.escalation:392",
-    "aeh.orch.escalation:408",
+    "aeh.orch.run_lifecycle:143",
+    "aeh.orch.enumeration:107",
+    "aeh.orch.enumeration:116",
+    "aeh.orch.run_lifecycle:372",
+    "aeh.orch.run_lifecycle:397",
+    "aeh.orch.run_lifecycle:409",
+    "aeh.orch.run_lifecycle:445",
+    "aeh.orch.run_lifecycle:569",
+    "aeh.orch.run_lifecycle:551",
+    "aeh.orch.run_lifecycle:594",
+    "aeh.orch.run_lifecycle:602",
+    "aeh.orch.leasing:259",
+    "aeh.orch.leasing:278",
+    "aeh.orch.leasing:295",
+    "aeh.orch.leasing:303",
+    "aeh.orch.leasing:337",
+    "aeh.orch.leasing:274",
+    "aeh.orch.leasing:314",
+    "aeh.orch.leasing:333",
+    "aeh.orch.leasing:568",
+    "aeh.orch.leasing:625",
+    "aeh.orch.leasing:561",
+    "aeh.orch.leasing:621",
+    "aeh.orch.leasing:689",
+    "aeh.orch.leasing:724",
+    "aeh.orch.leasing:694",
+    "aeh.orch.leasing:730",
+    "aeh.orch.escalation:75",
+    "aeh.orch.escalation:92",
+    "aeh.orch.escalation:242",
+    "aeh.orch.escalation:283",
+    "aeh.orch.escalation:323",
+    "aeh.orch.escalation:317",
+    "aeh.orch.escalation:341",
+    "aeh.orch.escalation:303",
+    "aeh.orch.escalation:395",
+    "aeh.orch.escalation:411",
+    "aeh.orch.escalation:485",
     "aeh.orch.escalation:481",
-    "aeh.orch.escalation:477",
-    "aeh.orch.escalation:430",
-    "aeh.orch.escalation:563",
+    "aeh.orch.escalation:433",
+    "aeh.orch.escalation:567",
     # #597's re-pin: the readiness redesign's docstring growth above `mark_cell_phase`'s
     # upsert moved the site 44 -> 49. `ready_cells_with_units` adds no execute site — its
     # read goes through `handle.query`, which is not an execute method — so the site is the
@@ -314,19 +312,19 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # follow #667's edits on main (240/241).
     # #889 regression-fix re-pin: the run_records import above grew by three lines (49 -> 52);
     # same statement.
-    "aeh.orch.composition:52",
-    "aeh.orch.costs:240",
-    "aeh.orch.costs:241",
+    "aeh.orch.composition:55",
+    "aeh.orch.costs:243",
+    "aeh.orch.costs:244",
 
     # `record_pause_reason` (#365): the one write that annotates an already-paused run
     # without flipping its state. `pause()` deliberately changes nothing on a paused run,
     # so a run recovery REFUSED to resume - a profile switch, FR-CONF-15 - would keep a
     # stale reason that answers a different question. Declared statement,
     # keyword-parameterized, in the caller's transaction (FR-STORE-08).
-    "aeh.orch.run_lifecycle:664",
-    "aeh.orch.leasing:672",
-    "aeh.orch.leasing:674",
-    "aeh.orch.dispatch:461",
+    "aeh.orch.run_lifecycle:696",
+    "aeh.orch.leasing:795",
+    "aeh.orch.leasing:797",
+    "aeh.orch.dispatch:534",
     # #810 (FR-CONSOLE-75): `add_run_metrics` (368, the declared `add_run_metric` with
     # keyword parameters) lands above `record_run_metrics`, which moves 369 -> 389.
     "aeh.orch.reporting:381",
@@ -341,14 +339,14 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.orch.cohorts:141",
     "aeh.orch.cohorts:170",
     "aeh.ingest.sources:64",
-    "aeh.orch.escalation:159",
-    "aeh.orch.escalation:172",
-    "aeh.orch.escalation:153",
-    "aeh.orch.escalation:177",
-    "aeh.orch.escalation:198",
-    "aeh.orch.escalation:194",
-    "aeh.orch.escalation:254",
-    "aeh.orch.escalation:256",
+    "aeh.orch.escalation:161",
+    "aeh.orch.escalation:174",
+    "aeh.orch.escalation:155",
+    "aeh.orch.escalation:179",
+    "aeh.orch.escalation:200",
+    "aeh.orch.escalation:196",
+    "aeh.orch.escalation:257",
+    "aeh.orch.escalation:259",
     # aeh.det's eight sites (#86's six, #87's two): the single-row score upsert in
     # `evaluate`, the batched score upsert in `evaluate_cohort`'s one Tier C
     # transaction, #87's re-derivation upsert in `rederive_for_key_change` (only
@@ -360,10 +358,10 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # (delete + insert pairs, so a redelivery is idempotent — CT-DET-08).
     # Every one from DET_STATEMENTS, keyword-parameterized. Lines moved with #60's
     # sorted-merge comment on the cohort registry append; same statements.
-    "aeh.det.evaluator:76",
-    "aeh.det.evaluator:194",
-    "aeh.det.rederive:148",
-    "aeh.det.evaluator:318",
+    "aeh.det.evaluator:78",
+    "aeh.det.evaluator:197",
+    "aeh.det.rederive:150",
+    "aeh.det.evaluator:321",
     "aeh.det.item_stats:90",
     "aeh.det.item_stats:98",
     "aeh.det.item_stats:106",
@@ -377,9 +375,9 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # artifact read `M-EXTRACT` shares with `M-JUDGE`, ~48 lines — landed above the
     # sites; the statements are the same three. Re-read from the walker, never
     # hand-unioned.)
-    "aeh.extract.worker:198",
-    "aeh.extract.worker:203",
+    "aeh.extract.worker:200",
     "aeh.extract.worker:205",
+    "aeh.extract.worker:207",
     # The judge sites are #80's line numbers (moved from #79's 1453/1458/1460 by the
     # response-contract work above them: the v17 migration block, the prose-assessment
     # gate, the amendment payload, the extended dispatch loop — then re-pinned once
@@ -400,17 +398,17 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # statements are the same three. Re-read from the walker, never hand-unioned.)
     # #361's durable write: `_record_contract_violations`' `tx.execute` of the declared
     # `JUDGE_STATEMENTS["add_contract_violations"]` upsert (FR-JUDGE-21).
-    "aeh.judge.worker:494",
+    "aeh.judge.worker:497",
     # #806 FR-JUDGE-39: the confirming judge recorded on the accepted pre-screen row
     # (`record_prescreen_confirmation`), and the changed-row count that tells it it won.
-    "aeh.judge.worker:470",
-    "aeh.judge.worker:472",
-    "aeh.judge.worker:534",
-    "aeh.judge.worker:549",
-    "aeh.judge.worker:539",
+    "aeh.judge.worker:473",
+    "aeh.judge.worker:475",
+    "aeh.judge.worker:538",
+    "aeh.judge.worker:553",
+    "aeh.judge.worker:543",
     # #448 (Jev design delta FR-JUDGE-34): the decision-seat pre-screen row, one declared
     # JUDGE_STATEMENTS["insert_prescreen"] with keyword parameters, INSERT OR IGNORE on the work id.
-    "aeh.judge.worker:277",
+    "aeh.judge.worker:279",
     # The ingest sites are #220's line numbers (the transcription strike loop
     # and the honest-quarantine catch shifted the module; every statement
     # verified unchanged against the prior baseline, the tripwire diff being
@@ -667,7 +665,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # again with #523's MC-only helpers landing in the resolution section above the
     # write, again with #668's roster-identity read landing beside `_evidence` — same
     # statement, re-pinned from the walker each time.)
-    "aeh.synth.worker:360",
+    "aeh.synth.worker:362",
     # The grade sites are #104's line numbers (the module's own write surface, every
     # one from GRADE_STATEMENTS or a raw fixture DDL string, keyword-parameterized):
     # `compute_all`'s five pass writes (demote/insert/settle/queue-row/queue-clear),
@@ -712,22 +710,22 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # GRADE_STATEMENTS statement with keyword parameters, the FR-STORE-08
     # discipline), the rest moved with the docstring and statement edits above
     # them. Re-read from the walker, never hand-unioned.
-    "aeh.grade.service:421",
-    "aeh.grade.service:428",
+    "aeh.grade.service:423",
     "aeh.grade.service:430",
-    "aeh.grade.service:438",
-    "aeh.grade.service:449",
-    "aeh.grade.service:522",
-    "aeh.grade.service:547",
-    "aeh.grade.service:553",
-    "aeh.grade.service:584",
-    "aeh.grade.service:593",
-    "aeh.grade.finalization:152",
-    "aeh.grade.finalization:170",
-    "aeh.grade.amendments:112",
-    "aeh.grade.amendments:138",
-    "aeh.grade.amendments:144",
-    "aeh.grade.amendments:217",
+    "aeh.grade.service:432",
+    "aeh.grade.service:440",
+    "aeh.grade.service:451",
+    "aeh.grade.service:525",
+    "aeh.grade.service:551",
+    "aeh.grade.service:557",
+    "aeh.grade.service:588",
+    "aeh.grade.service:597",
+    "aeh.grade.finalization:154",
+    "aeh.grade.finalization:172",
+    "aeh.grade.amendments:114",
+    "aeh.grade.amendments:141",
+    "aeh.grade.amendments:147",
+    "aeh.grade.amendments:220",
     "aeh.grade.rollups:91",
     "aeh.grade.rollups:75",
     "aeh.grade.rollups:86",
@@ -756,10 +754,10 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # The collapse is the point of #432 and not a loss of coverage: the loop's statements
     # are the same declared statements, chosen by key, and the write-set case
     # (`TC-INTEG-C16`/`CT-INTEG-04`) asserts what lands rather than where it was issued.
-    "aeh.integ.gate:312",
-    "aeh.integ.gate:314",
-    "aeh.integ.gate:399",
-    "aeh.integ.gate:569",
+    "aeh.integ.gate:313",
+    "aeh.integ.gate:315",
+    "aeh.integ.gate:401",
+    "aeh.integ.gate:572",
     # The conform site is #133's: the fixture cohort's INSERT OR IGNORE on the
     # ephemeral store `ingest_one` opens, keyword-parameterized -- the same
     # bootstrap insert the security suite's fixture surface makes before its
@@ -789,7 +787,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.review.service:364",
     "aeh.review.service:370",
     "aeh.review.service:395",
-    "aeh.review.actions:408",
+    "aeh.review.actions:410",
     # #115's collection route: the second durable write this module owns —
     # `_write_collected_label`'s single `tx.execute` in its transaction body,
     # passing `REVIEW_STATEMENTS["upsert_label"]`, a declared statement with
@@ -876,7 +874,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # it down; same statement. #889 regression-fix re-pin: the graders check left the
     # start-run effect for the worker, moving it up; same statement.)
     "aeh.console.effects:823",
-    "aeh.console.key_correction:140",
+    "aeh.console.key_correction:142",
     "aeh.console.driver:120",
     "aeh.console.driver:159",
     "aeh.console.driver:115",
@@ -917,6 +915,37 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # from the walker.
     "aeh.help.log:38",
 
+    # #992's run control: the run-write fence (the guard's own reads run inside the
+    # transaction about to write), command receipts, the lifecycle row and its transitions,
+    # attempts and their outcomes. Every one passes a declared `RUN_CONTROL_STATEMENTS` or
+    # `ORCH_STATEMENTS` entry with keyword parameters (FR-STORE-08).
+    "aeh.orch.run_commands:147",
+    "aeh.orch.run_commands:156",
+    "aeh.orch.run_commands:238",
+    "aeh.orch.run_commands:239",
+    "aeh.orch.run_commands:241",
+    "aeh.orch.run_commands:256",
+    "aeh.orch.run_commands:269",
+    "aeh.orch.run_commands:270",
+    "aeh.orch.run_commands:282",
+    "aeh.orch.run_commands:306",
+    "aeh.orch.run_commands:311",
+    "aeh.orch.run_commands:314",
+    "aeh.orch.run_commands:412",
+    "aeh.orch.run_commands:424",
+    "aeh.orch.run_commands:427",
+    "aeh.orch.run_commands:602",
+    "aeh.orch.run_commands:626",
+    "aeh.orch.run_commands:645",
+    "aeh.orch.run_commands:653",
+    "aeh.orch.run_commands:666",
+    "aeh.orch.run_commands:671",
+    "aeh.orch.run_commands:673",
+    "aeh.orch.run_commands:717",
+    "aeh.orch.run_commands:720",
+    "aeh.orch.run_fencing:367",
+    "aeh.orch.run_lifecycle:338",
+    "aeh.orch.run_lifecycle:343",
 })
 
 def test_sec_15_every_database_execute_site_is_one_somebody_has_looked_at():

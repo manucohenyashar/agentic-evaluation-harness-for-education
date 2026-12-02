@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from aeh.store import guard_run_write
 from aeh.store import open_store
 
 from .schema import ALERT_SPAN_VERIFICATION_FAILURES, INTEG_RATE_METRICS, INTEG_STATEMENTS
@@ -396,6 +397,7 @@ class IntegrityGate:
         self._routed_state[(run_id, submission_id, criterion_id)] = panel_state
         try:
             with self._handle.transaction() as tx:
+                guard_run_write(tx, run_id)
                 tx.execute(
                     INTEG_STATEMENTS["write_integrity_post"],
                     run_id=run_id, submission_id=submission_id, criterion_id=criterion_id,
@@ -565,6 +567,7 @@ class IntegrityGate:
 
         if writes:
             with self._handle.transaction() as tx:
+                guard_run_write(tx, run_id)
                 for statement_key, parameters in writes:
                     tx.execute(INTEG_STATEMENTS[statement_key], **parameters)
         # -- observability: the six per-cell rates, latest value wins --------------------------------

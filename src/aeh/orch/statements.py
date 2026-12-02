@@ -272,6 +272,7 @@ ORCH_STATEMENTS: dict[str, Statement] = {
         "SELECT w.work_id, w.run_id, w.lease_expires_ticks FROM work_unit w "
         "JOIN run r ON r.run_id = w.run_id "
         "WHERE w.status = 'leased' AND r.status IN ('pending', 'running') "
+        "AND NOT EXISTS (SELECT 1 FROM run_lifecycle l WHERE l.run_id = w.run_id) "
         "ORDER BY w.work_id"
     ),
     # The claim: pending → leased, guarded on `status = 'pending'` so two claimers

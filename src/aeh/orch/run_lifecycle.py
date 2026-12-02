@@ -20,6 +20,7 @@ from .run_records import (
 )
 from .package_checks import validate_grade_policy
 from .settings import REMOTE_PROFILES
+from .run_fencing import check_authority, current_authority, is_managed
 
 
 class RunLifecycleMixin:
@@ -315,6 +316,10 @@ class RunLifecycleMixin:
         was. Returns the status the run row carries after the call.
         """
         cohort, row = self._find_run(run_id)
+        if is_managed(cohort.query, run_id):
+            # The claim already started it; anyone else starts it with a command.
+            check_authority(cohort.query, run_id, current_authority(run_id))
+            return row["status"]
         if row["status"] != "pending":
             raise RunStateError(
                 f"start({run_id[:12]}) refused: the run is '{row['status']}', not "
@@ -327,7 +332,22 @@ class RunLifecycleMixin:
         row = self._run_row(run_id)
         if row["status"] == "paused":
             return "paused"
-        # FR-ORCH-15's displayed estimate, before any dispatch.
+        self._record_start_estimate(cohort, run_id)
+        with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, run_id)
+            tx.execute(
+                ORCH_STATEMENTS["transition_run_started"],
+                run_id=run_id,
+                started_at=self._wall_now(),
+            )
+            won = int(tx.execute(ORCH_STATEMENTS["select_changes"])[0]["n"])
+        if won:
+            self._maybe_complete_run(cohort, run_id)
+        return "running"
+
+    def _record_start_estimate(self, cohort: Any, run_id: str) -> None:
+        """FR-ORCH-15's displayed estimate, before any dispatch; or FR-ORCH-37's refusal."""
+        row = self._run_row(run_id)
         estimate = self._run_cost_estimate(cohort, run_id)
         # FR-ORCH-37: when the decision engine's calls are what push the estimate past the
         # run's frozen ceiling, the start is refused before anything is written — the ceiling
@@ -354,16 +374,6 @@ class RunLifecycleMixin:
                     run_id=run_id,
                     cost_estimate=str(estimate),
                 )
-        with cohort.transaction() as tx:
-            tx.execute(
-                ORCH_STATEMENTS["transition_run_started"],
-                run_id=run_id,
-                started_at=self._wall_now(),
-            )
-            won = int(tx.execute(ORCH_STATEMENTS["select_changes"])[0]["n"])
-        if won:
-            self._maybe_complete_run(cohort, run_id)
-        return "running"
 
     def pause(
         self, run_id: str, cause: BaseException | str | None = None
@@ -374,6 +384,8 @@ class RunLifecycleMixin:
         """
         cohort, row = self._find_run(run_id)
         status = row["status"]
+        if is_managed(cohort.query, run_id):
+            return self._pause_managed(cohort, run_id, self._pause_reason_text(cause))
         if status in ("complete", "failed"):
             raise RunStateError(
                 f"pause({run_id[:12]}) refused: the run is '{status}' — a terminal "
@@ -381,6 +393,7 @@ class RunLifecycleMixin:
             )
         reason = self._pause_reason_text(cause)
         with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, run_id)
             tx.execute(
                 ORCH_STATEMENTS["insert_run_control"],
                 control_id=f"control-{uuid.uuid4().hex}",
@@ -412,6 +425,13 @@ class RunLifecycleMixin:
         if run_id is not None:
             cohort, row = self._find_run(run_id)
             _refuse_profile_switch(row)
+            if is_managed(cohort.query, run_id):
+                # The driver's own closer: it lifts no pause, it only re-enumerates and lets
+                # drained scoring advance. Anyone else resumes with a command.
+                check_authority(cohort.query, run_id, current_authority(run_id))
+                self._maybe_complete_run(cohort, run_id)
+                self.enumerate_units(run_id)
+                return
             if row["status"] not in ("complete", "failed"):
                 # The explicit resume is a control row like any other (`CT-ORCH-13` —
                 # a resume request is effected by WRITING the row and letting the
@@ -421,6 +441,7 @@ class RunLifecycleMixin:
                 # edge; on a pending/running one the request is vacuous and is marked
                 # applied; either way it supersedes the pauses queued before it.
                 with cohort.transaction() as tx:
+                    self._refuse_unscoped(tx, run_id)
                     tx.execute(
                         ORCH_STATEMENTS["insert_run_control"],
                         control_id=f"control-{uuid.uuid4().hex}",
@@ -439,6 +460,8 @@ class RunLifecycleMixin:
             return
         for open_run in self._open_run_ids():
             cohort, row = self._find_run(open_run)
+            if is_managed(cohort.query, open_run):
+                continue
             self._apply_control_rows(cohort, open_run)
             self.enumerate_units(open_run)
 
@@ -469,6 +492,8 @@ class RunLifecycleMixin:
             raise RunNotFoundError(
                 f"no run row named {run_id!r} exists in this cohort ledger."
             )
+        if is_managed(cohort.query, run_id):
+            return fresh[0]["status"], None  # a managed run takes commands, not control rows
         controls = cohort.query(
             ORCH_STATEMENTS["select_unapplied_control"], run_id=run_id
         )
@@ -565,6 +590,7 @@ class RunLifecycleMixin:
         won.
         """
         with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, run_id)
             tx.execute(
                 ORCH_STATEMENTS["transition_run_status"],
                 run_id=run_id,
@@ -575,7 +601,9 @@ class RunLifecycleMixin:
             )
             return bool(int(tx.execute(ORCH_STATEMENTS["select_changes"])[0]["n"]))
 
-    def _maybe_complete_run(self, cohort: Any, run_id: str) -> None:
+    def _maybe_complete_run(
+        self, cohort: Any, run_id: str, generation: int | None = None,
+    ) -> None:
         """Mark a `running` run `complete` once its last open unit is finished.
 
         Deliberately **conservative**: the probe only fires from a `running` run that
@@ -599,6 +627,9 @@ class RunLifecycleMixin:
         )[0]["n"]:
             return
         if self._awaiting_aggregation(cohort, run_id):
+            return
+        if is_managed(cohort.query, run_id):
+            self._complete_managed(cohort, run_id, generation)
             return
         self._transition_run(
             cohort,
@@ -661,6 +692,7 @@ class RunLifecycleMixin:
         """
         cohort, _row = self._find_run(run_id)
         with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, run_id)
             tx.execute(
                 ORCH_STATEMENTS["update_pause_reason"],
                 run_id=run_id, pause_reason=self._pause_reason_text(cause),

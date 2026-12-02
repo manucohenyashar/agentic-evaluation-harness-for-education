@@ -6,6 +6,7 @@ import dataclasses
 import json
 from typing import Any, Sequence
 
+from aeh.store import guard_run_write
 from aeh.orch import (
     MAX_ATTEMPTS_ENV,
     ORCH_MAX_ATTEMPTS,
@@ -193,6 +194,7 @@ class ExtractionWorker:
             evidence_record["second_family"] = second
         spans_payload = json.dumps(evidence_record, sort_keys=True).encode("utf-8")
         with cohort.transaction() as tx:
+            guard_run_write(tx, work_id=unit.work_id)
             # #268's ledger records the monotonic completion tick; the accessor is
             # cached per store, so this is the same clock the orchestrator leases with.
             tx.execute(

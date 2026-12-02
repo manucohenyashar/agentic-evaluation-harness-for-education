@@ -44,6 +44,20 @@ class RunStateError(WorkLedgerError):
     was — the refusal is named, never absorbed, and never a state change."""
 
 
+class StaleAttemptError(WorkLedgerError):
+    """A run write, claim or renewal whose caller does not own the run or the unit now
+    (FR-ORCH-49). Nothing was written. `reason` is a content-free code."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"run write refused: {reason}")
+        self.reason = reason
+
+
+class RunControlUnavailableError(WorkLedgerError):
+    """The run's control storage could not answer (FR-ORCH-47). No claim is made and nothing is
+    assumed about the run; a command may be repeated under the same id."""
+
+
 class EscalationPlanError(WorkLedgerError):
     """An escalation plan this module refuses to build (FR-ORCH-10).
 

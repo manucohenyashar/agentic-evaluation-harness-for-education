@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
+from aeh.store import guard_run_write
 from aeh.pkg import (
     composite_aspects,
     is_composite,
@@ -417,6 +418,7 @@ class GradingService(
             )
 
         with cohort.transaction() as tx:
+            guard_run_write(tx, run["run_id"], after_results=True)
             for submission_id in demotions:
                 tx.execute(
                     GRADE_STATEMENTS["demote_current"],
@@ -519,6 +521,7 @@ class GradingService(
         if unchanged:
             if current["state"] == STATE_PROVISIONAL and state == STATE_FINAL:
                 with cohort.transaction() as tx:
+                    guard_run_write(tx, run["run_id"], after_results=True)
                     tx.execute(
                         GRADE_STATEMENTS["settle_current"],
                         run_id=run["run_id"],
@@ -543,6 +546,7 @@ class GradingService(
             revision = int(current["revision"]) + 1
         settled = state == STATE_FINAL
         with cohort.transaction() as tx:
+            guard_run_write(tx, run["run_id"], after_results=True)
             if current is not None:
                 tx.execute(
                     GRADE_STATEMENTS["demote_current"],

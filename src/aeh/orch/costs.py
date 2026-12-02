@@ -6,6 +6,8 @@ import json
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from aeh.store import guard_run_write
+
 from .constants import STAGE_SCORE
 from .errors import WorkLedgerError
 from .statements import ORCH_STATEMENTS
@@ -236,6 +238,7 @@ class CostsMixin:
         if self._run_ceiling(run_row) is None or not cost:
             return
         with cohort.transaction() as tx:
+            guard_run_write(tx, run_id)
             spend = Decimal(
                 tx.execute(ORCH_STATEMENTS["select_run"], run_id=run_id)[0]["cost_spend"] or "0")
             tx.execute(ORCH_STATEMENTS["accrue_run_spend"], run_id=run_id,

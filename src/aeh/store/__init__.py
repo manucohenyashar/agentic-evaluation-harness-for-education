@@ -30,6 +30,7 @@ Files:
     tier_handle.py   `SqliteTierHandle`, one tier's database
     sqlite_store.py  `SqliteStore`, `open_store`, and the store's metrics
     statements.py    the shared `STATEMENTS` registry
+    run_fence.py     `guard_run_write`, the check M-ORCH makes on every run-output write
 
 Detailed design notes (the full original module description): `docs/code-notes/store.md`.
 """
@@ -119,6 +120,7 @@ from .write_queue import WriteQueue
 from .tier_handle import SqliteTierHandle
 from .sqlite_store import open_store, SqliteStore, store_metrics
 from .statements import STATEMENTS
+from .run_fence import guard_run_write
 from .cohort_purpose import (
     CALIBRATION_COHORT_PREFIX,
     class_cohort_keys,
@@ -174,6 +176,7 @@ __all__ = [
     "WriteUnit",
     "current_schema_version",
     "data_dir_from_environment",
+    "guard_run_write",
     "blob_store_stats",
     "lease_clock",
     "is_student_name_column",

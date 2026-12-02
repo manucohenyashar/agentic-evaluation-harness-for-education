@@ -9,21 +9,28 @@ from typing import Any, Sequence
 
 from .constants import STAGE_EXTRACT, STAGE_SCORE
 from .work_units import WorkUnit
-from .errors import WorkLedgerError
+from .errors import StaleAttemptError, WorkLedgerError
 from .statements import ORCH_STATEMENTS
 from .settings import BACKEND_EDGE_LOCAL, _env_int, MAX_ATTEMPTS_ENV, ORCH_MAX_ATTEMPTS
 from .escalation_policy import _dependency_closure, _known_key
 from .reports import SweeperReport, SweepPlan, WorkError, WorkResult
+from .run_control_types import Attempt, FINISHING, RUNNING
+from .run_fencing import check_authority, current_authority, is_managed, load_lifecycle
 
 
 class LeasingMixin:
     """Leases units to workers and records how each one ends."""
 
-    def lease(self, worker_id: str, stage: str, n: int) -> Sequence[WorkUnit]:
+    def lease(
+        self, worker_id: str, stage: str, n: int, *, run_id: str | None = None,
+    ) -> Sequence[WorkUnit]:
         """Claim up to `n` pending units of one stage for `worker_id`. No other worker can claim
         them while the lease lasts.
 
         More detail: `docs/code-notes/orch.md`, section `leasing.py: LeasingMixin.lease`.
+
+        `run_id` limits it to one run: a dispatch pass takes its own run's work and leaves every
+        other run's alone (FR-ORCH-49).
         """
         if n <= 0:
             raise WorkLedgerError(
@@ -31,7 +38,7 @@ class LeasingMixin:
                 "and a call that claims nothing while appearing to work is the "
                 "silent-failure shape."
             )
-        claimed = self._claim_pass(worker_id, stage, n)
+        claimed = self._claim_pass(worker_id, stage, n, run_id=run_id)
         if not claimed:
             # **The no-bookkeeping rule applied to leasing** (`FR-ORCH-02`): a caller
             # that created a run and leases — without a separate enumerate step — must
@@ -45,14 +52,23 @@ class LeasingMixin:
             # query and one existence probe. A ledger partially populated by a crash
             # mid-enumeration has rows and is `resume()`'s repair, not lease's.
             for open_run in self._runs_missing_units():
+                if run_id is not None and open_run != run_id:
+                    continue
                 self.enumerate_units(open_run)
-            claimed = self._claim_pass(worker_id, stage, n)
+            claimed = self._claim_pass(worker_id, stage, n, run_id=run_id)
         return tuple(self._unit_from_row(row) for row in claimed)
 
-    def _claim_pass(self, worker_id: str, stage: str, n: int) -> list[Any]:
+    def _claim_pass(
+        self, worker_id: str, stage: str, n: int, *, run_id: str | None = None,
+        attempts: "list[Attempt] | None" = None,
+    ) -> list[Any]:
         """One claim pass over every cohort's open runs, taking up to `n` units.
 
         More detail: `docs/code-notes/orch.md`, section `leasing.py: LeasingMixin._claim_pass`.
+
+        `run_id` limits the pass to one run. `attempts` marks a managed claim (`claim`): each
+        claim is fenced and recorded there under its own token. Without it, a managed run is
+        passed over.
         """
         ttl = self._lease_ttl()
         lease_clock_obj = self._lease_clock()
@@ -65,6 +81,10 @@ class LeasingMixin:
                 if len(claimed) >= n:
                     break
                 if run_row["status"] not in ("pending", "running"):
+                    continue
+                if run_id is not None and run_row["run_id"] != run_id:
+                    continue
+                if is_managed(cohort.query, run_row["run_id"]) != (attempts is not None):
                     continue
                 # **The control-row read** (`CT-ORCH-13`): the claim pass is the
                 # orchestrator's own schedule's heartbeat, so this is where a control
@@ -229,7 +249,12 @@ class LeasingMixin:
                     at_ceiling = False
                     won = False
                     with cohort.transaction() as tx:
-                        if figure is not None:
+                        # The claim's fence, in the claim's transaction (FR-ORCH-49): a Pause,
+                        # Stop or takeover that committed first leaves nothing to claim, and
+                        # a run that became managed is no longer this worker's to lease.
+                        managed_run = self._claim_fence(tx, row["run_id"], attempts)
+                        refused = managed_run is False
+                        if not refused and figure is not None:
                             spend = Decimal(
                                 tx.execute(
                                     ORCH_STATEMENTS["select_run"],
@@ -260,6 +285,11 @@ class LeasingMixin:
                                         f"{remaining} unit(s) remaining"
                                     ),
                                 )
+                                if managed_run:
+                                    self._policy_pause(
+                                        tx, managed_run, "cost_ceiling",
+                                        f"cost ceiling reached: spend {spend} of ceiling "
+                                        f"{ceiling}; {remaining} unit(s) remaining")
                                 refused = True
                         if not refused:
                             tx.execute(
@@ -272,6 +302,8 @@ class LeasingMixin:
                             won = int(
                                 tx.execute(ORCH_STATEMENTS["select_changes"])[0]["n"]
                             )
+                            if won and attempts is not None:
+                                attempts.append(self._open_attempt(tx, row, stage))
                             if won and figure is not None:
                                 # The accrual rides the **same transaction** as the
                                 # claim (`FR-ORCH-15`): spend and the unit's lease
@@ -311,6 +343,13 @@ class LeasingMixin:
                                             f"{remaining} unit(s) remaining"
                                         ),
                                     )
+                                    if managed_run:
+                                        # Re-read: this claim's own attempt drains too.
+                                        self._policy_pause(
+                                            tx, load_lifecycle(tx.execute, row["run_id"]),
+                                            "cost_ceiling",
+                                            f"cost ceiling reached: spend {new_spend} of "
+                                            f"ceiling {ceiling}; {remaining} unit(s) remaining")
                                     at_ceiling = True
                     if won:
                         claimed.append(row)
@@ -327,6 +366,22 @@ class LeasingMixin:
                     # sweeper's requeue) can only be discovered from the ledger.
                     self._order_cache.pop(cache_key, None)
         return claimed
+
+    def _claim_fence(
+        self, tx: Any, run_id: str, attempts: "list[Attempt] | None",
+    ) -> Any:
+        """Whether this claim may proceed, decided inside its transaction: the lifecycle row of a
+        managed run, None for an unmanaged one, False when the claim must not be made. A claim
+        that lost its ownership outright, with nothing yet claimed, raises."""
+        if attempts is None:
+            return False if is_managed(tx.execute, run_id) else None
+        try:
+            run = check_authority(tx.execute, run_id, current_authority(run_id))
+        except StaleAttemptError:
+            if not attempts:
+                raise
+            return False  # what this pass already claimed is still the caller's to report
+        return run if run is not None and run.state in (RUNNING, FINISHING) else False
 
     def _dispatch_order(
         self, run_row: Any, stage: str, rows: Sequence[Any], cohort: Any
@@ -448,7 +503,9 @@ class LeasingMixin:
             self._sweep_plans[version] = plan
         return plan
 
-    def heartbeat(self, work_id: str, owner: str | None = None) -> None:
+    def heartbeat(
+        self, work_id: str, owner: str | None = None, *, attempt: "Attempt | None" = None,
+    ) -> None:
         """Extend a live lease by another TTL while the worker is still working (FR-ORCH-04).
 
         A slow-but-alive worker must not lose its unit at the original expiry: the
@@ -469,7 +526,18 @@ class LeasingMixin:
         or does not exist raises `WorkLedgerError` — and the guard's `changes()` read
         catches the race where the lease was lost **between** the read and the write,
         so a heartbeat cannot succeed without having extended anything.
+
+        On a managed run it only checks that `attempt` (or the bound one) is still live: an
+        attempt's deadline is fixed when it is claimed, and an expired one is refused
+        (`StaleAttemptError`). Ownership of the run is renewed by `heartbeat_driver`.
         """
+        managed_cohort, managed_row = self._find_unit(work_id)
+        if is_managed(managed_cohort.query, managed_row["run_id"]):
+            run_id = managed_row["run_id"]
+            with managed_cohort.transaction() as tx:
+                check_authority(tx.execute, run_id, self._attempt_authority(run_id, attempt),
+                                work_id=work_id)
+            return
         ttl = self._lease_ttl()
         lease_clock_obj = self._lease_clock()
         issued = lease_clock_obj.issue(ttl)
@@ -489,6 +557,7 @@ class LeasingMixin:
                 "live lease would let two workers run one unit."
             )
         with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, row["run_id"])
             tx.execute(
                 ORCH_STATEMENTS["extend_lease"],
                 work_id=work_id,
@@ -547,6 +616,8 @@ class LeasingMixin:
             if expired:
                 with cohort.transaction() as tx:
                     for work_id in expired:
+                        if is_managed(tx.execute, run_by_work[work_id]):
+                            continue  # reconciliation's to reclaim, not the sweeper's
                         tx.execute(
                             ORCH_STATEMENTS["requeue_expired"], work_id=work_id
                         )
@@ -575,7 +646,10 @@ class LeasingMixin:
 
     # -- the failure taxonomy (FR-ORCH-18) ------------------------------------------------------
 
-    def complete(self, work_id: str, result: WorkResult | None = None) -> None:
+    def complete(
+        self, work_id: str, result: WorkResult | None = None, *,
+        attempt: "Attempt | None" = None,
+    ) -> None:
         """Record that a unit finished: `leased` becomes `done`, and the lease columns are cleared.
 
         Idempotent (`CT-ORCH-03`): a completion recorded twice leaves one `done` row.
@@ -590,8 +664,18 @@ class LeasingMixin:
         the read and the write — the silent version of the same refusal. `result` is
         the worker's `WorkResult`; the ledger records the transition, the payload is
         the owning stage's to persist (#68 onward).
+
+        On a managed run only the unit's live `attempt` (passed, or bound by the dispatch) may
+        report: anything else raises `StaleAttemptError` and writes nothing. The same attempt
+        repeating its own completion is the no-op.
         """
         cohort, row = self._find_unit(work_id)
+        if is_managed(cohort.query, row["run_id"]):
+            if self._report_attempt(cohort, row["run_id"], work_id, attempt, "done",
+                                    "mark_done", done_ticks=self._lease_clock().ticks()):
+                self._maybe_complete_run(
+                    cohort, row["run_id"], attempt.generation if attempt else None)
+            return
         if row["status"] == "done":
             return
         if row["status"] not in ("leased", "pending"):
@@ -601,6 +685,7 @@ class LeasingMixin:
                 "operator re-queues it; a result does not arrive underneath it."
             )
         with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, row["run_id"])
             tx.execute(
                 ORCH_STATEMENTS["mark_done"],
                 work_id=work_id,
@@ -618,7 +703,9 @@ class LeasingMixin:
         # the probe is self-guarding and a no-op unless this really was the last).
         self._maybe_complete_run(cohort, row["run_id"])
 
-    def fail(self, work_id: str, error: WorkError | str) -> None:
+    def fail(
+        self, work_id: str, error: WorkError | str, *, attempt: "Attempt | None" = None,
+    ) -> None:
         """Record one failed attempt: put the unit back in the queue, or quarantine it once it
         reaches the retry limit (FR-ORCH-18).
 
@@ -627,9 +714,13 @@ class LeasingMixin:
         max_attempts = _env_int(MAX_ATTEMPTS_ENV, ORCH_MAX_ATTEMPTS)
         message = error.message if isinstance(error, WorkError) else str(error)
         cohort, row = self._find_unit(work_id)
+        if is_managed(cohort.query, row["run_id"]):
+            self._fail_managed(cohort, row["run_id"], work_id, attempt, message, max_attempts)
+            return
         if row["status"] in ("quarantined", "done"):
             return
         with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, row["run_id"])
             tx.execute(
                 ORCH_STATEMENTS["record_failure"],
                 work_id=work_id,
@@ -654,6 +745,27 @@ class LeasingMixin:
         # (`FR-ORCH-25`; the probe is self-guarding).
         self._maybe_complete_run(cohort, row["run_id"])
 
+    def _fail_managed(
+        self, cohort: Any, run_id: str, work_id: str, attempt: "Attempt | None", message: str,
+        max_attempts: int,
+    ) -> None:
+        """A failure on a managed run. Named explicitly, the attempt ends with it. Reported by the
+        worker executing the bound attempt, it is one strike and the worker may try again."""
+        bound = current_authority(run_id)
+        if attempt is None and bound is not None and bound.attempt is not None:
+            self._strike_attempt(cohort, run_id, work_id, message, max_attempts)
+        elif not self._report_attempt(cohort, run_id, work_id, attempt, "failed",
+                                      "record_failure", max_attempts=max_attempts,
+                                      last_error=message):
+            return
+        self._maybe_complete_run(cohort, run_id, attempt.generation if attempt else None)
+
+    @staticmethod
+    def _refuse_unscoped(tx: Any, run_id: str) -> None:
+        """An unscoped call is no authority on a managed run, even one that became managed after
+        the caller looked."""
+        check_authority(tx.execute, run_id, None)
+
     def _requeue_units(
         self, cohort: Any, run_id: str, work_ids: Sequence[str]
     ) -> None:
@@ -667,7 +779,18 @@ class LeasingMixin:
         claim pass sees the requeued units (`TC-ORCH-18`).
         """
         requeued = 0
+        authority = current_authority(run_id)
+        if authority is not None:
+            held = self._dispatch_attempts.get(run_id, {})
+            for work_id in work_ids:
+                if cohort.query(ORCH_STATEMENTS["select_unit_status"],
+                                work_id=work_id)[0]["status"] != "leased":
+                    continue  # the worker itself ended the attempt (quarantine)
+                self._report_attempt(cohort, run_id, work_id, held[work_id], "requeued",
+                                     "requeue_expired")
+            return
         with cohort.transaction() as tx:
+            self._refuse_unscoped(tx, run_id)
             for work_id in work_ids:
                 tx.execute(ORCH_STATEMENTS["requeue_expired"], work_id=work_id)
                 requeued += int(
