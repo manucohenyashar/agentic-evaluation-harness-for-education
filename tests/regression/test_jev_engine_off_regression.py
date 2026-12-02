@@ -71,6 +71,13 @@ def test_tc_reg_08_engine_off_run_equals_the_fb12d1e_baseline(head_snapshot) -> 
     for row in now["tables"].get("criterion_score", []):
         assert row.pop("state_reason", None) is None, (
             f"an engine-off criterion_score row carries a state_reason: {row!r}")
+        # #990 (CT-DET-16): cohort migration 42 adds the score kind and its facts. The F-DEV-PIPE
+        # world holds no confirmed blank, so every row is a band score with no facts: asserted,
+        # then projected like `state_reason`.
+        assert row.pop("score_kind", "band") == "band", (
+            f"an engine-off criterion_score row is not a band score: {row!r}")
+        assert row.pop("source_fact_ids", None) is None, (
+            f"an engine-off criterion_score row names answer facts: {row!r}")
     # #865 (FR-AGG-23, CT-AGG-25): one additive end-of-run `aggregate` trace, the aggregate stage
     # report. Asserted present exactly once, then projected like the additive columns above.
     reports = [entry for entry in now["trace"] if _is_aggregate_report(entry)]
