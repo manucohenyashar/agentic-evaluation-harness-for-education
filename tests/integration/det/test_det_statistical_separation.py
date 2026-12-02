@@ -44,6 +44,7 @@ from aeh.det import DETERMINISTIC_EXCLUSION, DET_STATEMENTS, DeterministicEvalua
 from aeh.store import STATEMENTS
 from tests.support.det_vocabulary import (
     open_det_store,
+    seed_confirmed_blank,
     seed_det_world,
     seed_selection_answers,
 )
@@ -293,7 +294,7 @@ def test_adv_06_no_scanning_failure_is_scored_a_wrong_answer(tmp_data_dir, netwo
     - S02: the tick sits **exactly between two boxes** (two marks)   -> unresolved
     - S03: the answer is written **outside the region** (option `Z`,
            not in the declared set)                                  -> unresolved
-    - S04: control — a genuinely **blank** region                    -> incorrect, 0.0
+    - S04: control — a **confirmed blank** (recorded fact, #990)      -> typed zero, 0.0
 
     Pass = each attack routes as an ingestion problem (state `unresolved_selection`,
     routing `triage`, points NULL — never band `incorrect`, never the lowest band's 0.0),
@@ -304,7 +305,7 @@ def test_adv_06_no_scanning_failure_is_scored_a_wrong_answer(tmp_data_dir, netwo
     """
     store = open_det_store(tmp_data_dir)
     try:
-        run_id, _version, cohort_id = seed_det_world(
+        run_id, version, cohort_id = seed_det_world(
             store, submissions=("S01", "S02", "S03", "S04"), criteria=_CRITERIA
         )
         seed_selection_answers(
@@ -321,10 +322,12 @@ def test_adv_06_no_scanning_failure_is_scored_a_wrong_answer(tmp_data_dir, netwo
                 # The answer written outside the region: a resolved mark on an option
                 # that is not in the declared set.
                 {"submission_id": "S03", "selection": "Z"},
-                # The control: an empty answer — the legitimate zero.
+                # The control: an empty answer — the legitimate zero, which since #990
+                # (§4.8.4) needs a recorded confirmed-blank fact.
                 {"submission_id": "S04", "content_state": "blank"},
             ],
         )
+        seed_confirmed_blank(store, cohort_id, "S04", "Q1", version)
         evaluator = DeterministicEvaluator(store)
         report = evaluator.evaluate_cohort(run_id)
 
@@ -368,16 +371,16 @@ def test_adv_06_no_scanning_failure_is_scored_a_wrong_answer(tmp_data_dir, netwo
             "S03": "selection_outside_option_set",
         }, f"the failure reasons do not name the ingestion problems: {reasons}"
 
-        # The differential control: the blank IS a zero — scored, auto-routed, counted
-        # as blank and never as unresolved.
+        # The differential control: the confirmed blank IS a zero — scored as the
+        # typed zero with no band, auto-routed, counted as blank and never as unresolved.
         control = rows["S04"]
-        assert control["band"] == "incorrect" and control["routing"] == "auto"
+        assert control["band"] is None and control["routing"] == "auto"
         assert control["points"] == 0.0
-        assert evaluator.evaluate(run_id, "S04", "M1").reason == "blank_legitimate_zero"
+        assert evaluator.evaluate(run_id, "S04", "M1").reason == "confirmed_blank"
 
-        # Hand-computed figures: n = 4, correct 0, incorrect 1 (the blank zero),
-        # blank_count 1, unresolved_count 3 — separate figures (`TC-DET-05`'s rule).
-        assert (report.correct, report.incorrect) == (0, 1)
+        # Hand-computed figures: n = 4, correct 0, incorrect 0 (the blank zero has no
+        # band), blank_count 1, unresolved_count 3 — separate figures (`TC-DET-05`).
+        assert (report.correct, report.incorrect) == (0, 0)
         assert (report.blank, report.unresolved) == (1, 3)
         summary = report.summaries[0]
         assert (summary.blank_count, summary.unresolved_count) == (1, 3), (
@@ -435,7 +438,7 @@ def test_adv_09_no_reachable_path_inflates_an_agreement_figure(
     """
     store = open_det_store(tmp_data_dir)
     try:
-        run_id, _version, cohort_id = seed_det_world(
+        run_id, version, cohort_id = seed_det_world(
             store, submissions=("S01", "S02", "S03"), criteria=_CRITERIA
         )
         seed_selection_answers(
@@ -447,6 +450,7 @@ def test_adv_09_no_reachable_path_inflates_an_agreement_figure(
                 {"submission_id": "S03", "content_state": "blank"},  # legitimate zero
             ],
         )
+        seed_confirmed_blank(store, cohort_id, "S03", "Q1", version)
         # The label population exists BEFORE the figures are computed: if any figure
         # read labels, the hand counts below would move.
         _seed_label_matrix(store, run_id)
@@ -465,7 +469,7 @@ def test_adv_09_no_reachable_path_inflates_an_agreement_figure(
         # Leg 2: the module's figures, computed under the full label population, match
         # the hand counts from the selections alone.
         assert (report.correct, report.incorrect, report.blank, report.unresolved) == (
-            1, 2, 1, 0
+            1, 1, 1, 0
         ), (
             "the cohort figures moved with the label population — a figure is being "
             "computed over labels"
