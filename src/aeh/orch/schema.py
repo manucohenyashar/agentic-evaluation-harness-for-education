@@ -381,3 +381,63 @@ TIER_MIGRATIONS[Tier.COHORT] = TIER_MIGRATIONS[Tier.COHORT] + (
     Migration(version=RUN_CONTROL_VERSION, name="orch_run_control",
               statements=_ORCH_RUN_CONTROL),
 )
+
+
+# --- Tier C: release protection and run deletion (#993, FR-ORCH-50/51) ----------------------------
+
+#: This migration's number: the next free one in the tier. A parallel change that merges first
+#: takes it, and this one (with its `COMPLETE_SCHEMA_VERSIONS` pin) moves up.
+RUN_DELETION_VERSION = 41
+
+#: - `run_release`: what protects a run's results from its individual deletion. One row per
+#:   released artifact and revision (`kind` says how: first exposure, export, finalization,
+#:   validation promotion), written BEFORE the bytes leave or the promotion is written. A
+#:   `legacy` row stands for history whose delivery is unknown. No foreign key: it is consulted
+#:   by the deletion that it forbids, inside that deletion's transaction.
+#: - `run_tombstone`: a deleted run, and nothing of its content: its id (which can never be
+#:   created again), the command that deleted it and that command's payload digest (so an exact
+#:   replay returns the same receipt), the revision it reached, who asked and when. No foreign
+#:   key either: the `run` row it replaces is gone.
+#:
+#: The backfill protects every run that already holds a grade: nothing recorded whether those
+#: grades were shown, exported or downloaded, so they are treated as released (design §4.8.5:
+#: "conservatively protect legacy results with unknown delivery history"). Its time is unknown,
+#: and recorded as such.
+_ORCH_RUN_DELETION: tuple[Statement, ...] = (
+    Statement(
+        """
+        CREATE TABLE run_release (
+            run_id          TEXT NOT NULL,
+            artifact        TEXT NOT NULL,
+            result_revision TEXT NOT NULL,
+            kind            TEXT NOT NULL CHECK (kind IN
+                ('release', 'export', 'finalization', 'promotion', 'legacy')),
+            recorded_at     TEXT,
+            PRIMARY KEY (run_id, artifact, result_revision)
+        )
+        """
+    ),
+    Statement(
+        """
+        CREATE TABLE run_tombstone (
+            run_id         TEXT    NOT NULL PRIMARY KEY,
+            command_id     TEXT    NOT NULL UNIQUE,
+            payload_digest TEXT    NOT NULL,
+            revision       INTEGER NOT NULL,
+            actor_context  TEXT    NOT NULL,
+            deleted_at     TEXT    NOT NULL
+        )
+        """
+    ),
+    Statement(
+        "INSERT INTO run_release (run_id, artifact, result_revision, kind, recorded_at) "
+        "SELECT DISTINCT run_id, 'grades', '', 'legacy', NULL FROM submission_grade "
+        "WHERE run_id <> ''"
+    ),
+)
+
+
+TIER_MIGRATIONS[Tier.COHORT] = TIER_MIGRATIONS[Tier.COHORT] + (
+    Migration(version=RUN_DELETION_VERSION, name="orch_run_deletion",
+              statements=_ORCH_RUN_DELETION),
+)

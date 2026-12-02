@@ -21,16 +21,21 @@ from typing import Any, Iterator
 from aeh.store import StoreError
 
 from .errors import (
-    RunControlUnavailableError, RunNotFoundError, RunStateError, StaleAttemptError,
-    WorkLedgerError,
+    RunControlUnavailableError, RunDeletedError, RunNotFoundError, RunStateError,
+    StaleAttemptError, WorkLedgerError,
 )
 from .run_control_settings import run_control_intervals, step_deadline_s
 from .run_control_statements import RUN_CONTROL_STATEMENTS
 from .run_control_types import (
-    BLOCKED, CANCELLED, CANCELLING, DELETE, FAILED, FINISHING, INTERRUPTED, OTHER_REASON_TEXT,
-    PAUSED, PAUSING, PHASE_FINISHING, QUEUED, REASON_TEXT, RESULTS_READY, RESUME, RUN_ACTIONS,
-    RUNNING, START, STATUS_UNAVAILABLE, STOPPED, STOPPING, TERMINAL_STATES, TRANSITIONS,
-    Attempt, CommandReceipt, DriverLease, RunKey, RunStatus, instant,
+    BLOCKED, CANCELLED, CANCELLING, DELETABLE_STATES, DELETE, DELETE_REFUSAL_TEXT, DELETED,
+    FAILED, FINISHING, INTERRUPTED, OTHER_REASON_TEXT, PAUSED, PAUSING, PHASE_FINISHING, QUEUED,
+    REASON_TEXT, RESULTS_READY, RESUME, RUN_ACTIONS, RUNNING, START, STATUS_UNAVAILABLE, STOPPED,
+    STOPPING, TERMINAL_STATES, TRANSITIONS, Attempt, CommandReceipt, DriverLease, RunKey,
+    RunStatus, instant,
+)
+from .run_deletion import (
+    deletable, delete_refusal, delete_rows, mark_legacy_release, receipt_after_deletion,
+    record_release, refuse_if_deleted, tombstone_of, write_tombstone,
 )
 from .run_fencing import (
     LIFECYCLE_COLUMNS, LOGGER, Lifecycle, Projection, RunAuthority, bind_authority,
@@ -102,6 +107,8 @@ class RunCommandsMixin:
     @staticmethod
     def _lifecycle(read: Any, key: RunKey) -> Lifecycle:
         run = load_lifecycle(read, key.run_id)
+        if run is None:
+            refuse_if_deleted(read, key.run_id)
         if run is None or run.cohort_id != key.cohort_id:
             raise RunNotFoundError("no such run exists in the named cohort")
         return run
@@ -110,6 +117,26 @@ class RunCommandsMixin:
         """Whether a command has ever been accepted for this run."""
         cohort, _row = self._find_run(run_id)
         return is_managed(cohort.query, run_id)
+
+    # -- release protection (FR-ORCH-51, CT-ORCH-38) ------------------------------------------------
+
+    def authorize_release(
+        self, run_key: Any, artifact: str, result_revision: str, kind: str = "release",
+    ) -> bool:
+        """Record, before anything is sent or promoted, that one artifact and revision of the
+        run's results is released; from then on the run cannot be deleted individually.
+
+        The same arbitration `aeh.store.release_run_output` gives modules that do not import
+        M-ORCH, on this orchestrator's clock. True when this call recorded the first release;
+        False when it was already recorded, or the run is one no command manages (its results
+        are protected as history). Raises `RunReleaseRefusedError` for a deleted run: nothing
+        may be sent. Call it only when the response carries a grade: a fully held-back read
+        releases nothing."""
+        key = _run_key(run_key)
+        with _control_storage():
+            cohort = self._cohort_of(key)
+            return record_release(cohort, key.run_id, artifact, result_revision, kind,
+                                  self._control_now())
 
     # -- command (FR-ORCH-46/48, CT-ORCH-35) ------------------------------------------------------
 
@@ -122,8 +149,14 @@ class RunCommandsMixin:
         The receipt and the state or intent it reports are one transaction. The same id with the
         same input returns the same receipt, before any revision is checked; the same id with a
         different input is a `conflict` and records nothing. `expected_revision` is the revision
-        a status reported. A refusal changes no lifecycle state. `confirmation` belongs to
-        Delete (#993), which is refused by name here.
+        a status reported. A refusal changes no lifecycle state.
+
+        Delete (FR-ORCH-50) carries `confirmation`, the value `delete_confirmation(run_key,
+        expected_revision)` gives for the run and revision the teacher confirmed. It is accepted
+        only from a quiescent state, with no active attempt and no release protection; it
+        removes the run's disposable rows and leaves a content-free tombstone in the same
+        transaction. Its receipt lives in the tombstone: an exact replay returns it, and every
+        other command addressed to the deleted run is refused `run_deleted` and records nothing.
 
         Raises `WorkLedgerError` for input that is not a command, `RunNotFoundError` for a run
         the cohort does not hold, and `RunControlUnavailableError` when storage cannot answer:
@@ -136,6 +169,8 @@ class RunCommandsMixin:
             raise WorkLedgerError("a run command carries a non-empty command_id")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
             raise WorkLedgerError("expected_revision is the integer revision a status reported")
+        if confirmation is not None and not isinstance(confirmation, str):
+            raise WorkLedgerError("a confirmation is the string delete_confirmation gives")
         intervals = run_control_intervals()
         digest = sha256(json.dumps(
             [key.cohort_id, key.run_id, action, expected_revision, confirmation],
@@ -144,15 +179,23 @@ class RunCommandsMixin:
             cohort = self._cohort_of(key)
             now = self._control_now()
             with cohort.transaction() as tx:
-                earlier = tx.execute(
+                tomb = tombstone_of(tx.execute, key.run_id)
+                earlier = () if tomb is not None else tx.execute(
                     RUN_CONTROL_STATEMENTS["select_receipt"], command_id=command_id)
-                if earlier:
+                if tomb is not None:
+                    receipt = receipt_after_deletion(tomb, key, action, command_id, digest, now)
+                elif earlier:
                     receipt = self._replayed(tx, key, action, digest, earlier[0], now)
+                elif action == DELETE:
+                    run = self._lifecycle(tx.execute, key)
+                    receipt = self._delete(tx, run, key, command_id, expected_revision,
+                                           confirmation, digest, now)
                 else:
                     run = self._lifecycle(tx.execute, key)
                     receipt = self._decide(
                         tx, run, key, action, command_id, expected_revision, now,
                         intervals.pickup_s)
+                if tomb is None and not earlier and receipt.state != DELETED:
                     tx.execute(
                         RUN_CONTROL_STATEMENTS["insert_receipt"],
                         command_id=command_id, run_id=key.run_id, action=action,
@@ -216,8 +259,6 @@ class RunCommandsMixin:
     ) -> str | None:
         if expected_revision != seen.revision:
             return "stale_revision"
-        if action == DELETE:
-            return "delete_not_available"
         if action not in TRANSITIONS.get(seen.state, {}):
             return "illegal_transition"
         if action == RESUME:
@@ -230,12 +271,38 @@ class RunCommandsMixin:
                 return "backend_profile_changed"
         return None
 
+    def _delete(
+        self, tx: Any, run: Lifecycle, key: RunKey, command_id: str, expected_revision: int,
+        confirmation: str | None, digest: str, now: datetime,
+    ) -> CommandReceipt:
+        """Accept or refuse one Delete, inside the command's transaction (FR-ORCH-50/51)."""
+        seen = project(run, now)
+        refusal = delete_refusal(tx.execute, run, seen, key, expected_revision, confirmation)
+        if refusal is not None:
+            outcome = "conflict" if refusal == "stale_revision" else "refused"
+            return CommandReceipt(command_id, key, DELETE, outcome, refusal, seen.state,
+                                  seen.revision, _stamp(now))
+        # Reconciliation first, in this transaction: a projected Interrupted revokes the expired
+        # owner's attempts, so none is active when the rows go.
+        self._settle(tx, run, now, seen)
+        revision = run.revision + 1
+        counts = delete_rows(tx, key.run_id)
+        write_tombstone(tx, key.run_id, command_id, digest, revision, "local_operator", now)
+        count_event("transition", DELETED)
+        LOGGER.info("run deleted: run=%s from=%s revision=%s rows=%s", key.run_id, seen.state,
+                    revision, sum(counts.values()))
+        self._dispatch_attempts.pop(key.run_id, None)
+        return CommandReceipt(command_id, key, DELETE, "accepted", None, DELETED, revision,
+                              _stamp(now))
+
     @staticmethod
     def _adopt(tx: Any, run: Lifecycle, now: datetime) -> bool:
         """Bring an unmanaged run under command. Its unscoped leases return to the queue, so a
-        worker still holding one has nothing left to complete. True when a pause was already
-        waiting for it."""
+        worker still holding one has nothing left to complete; grades it already holds are
+        protected as history of unknown delivery. True when a pause was already waiting for
+        it."""
         tx.execute(RUN_CONTROL_STATEMENTS["requeue_leased_units"], run_id=run.run_id)
+        mark_legacy_release(tx, run.run_id, now)
         waiting = tx.execute(ORCH_STATEMENTS["select_unapplied_control"], run_id=run.run_id)
         if waiting:
             tx.execute(RUN_CONTROL_STATEMENTS["apply_open_controls"], run_id=run.run_id,
@@ -335,17 +402,34 @@ class RunCommandsMixin:
         try:
             with _control_storage():
                 at = self._control_now() if now is None else instant(now)
-                run = self._lifecycle(self._cohort_of(key).query, key)
+                read = self._cohort_of(key).query
+                try:
+                    run = self._lifecycle(read, key)
+                except RunDeletedError as deleted:
+                    return _deleted_status(key, deleted, at)
+                actions = self._actions(read, run, at)
         except RunControlUnavailableError:
             moment = instant(now) if now is not None else datetime.now(timezone.utc)
             return RunStatus(
                 run_key=key, revision=0, state=STATUS_UNAVAILABLE, observed_at=_stamp(moment),
                 reason="control_storage_unavailable",
                 reason_text="The state of grading could not be read.")
-        return self._status_of(key, run, at)
+        return self._status_of(key, run, at, actions)
 
     @staticmethod
-    def _status_of(key: RunKey, run: Lifecycle, at: datetime) -> RunStatus:
+    def _actions(read: Any, run: Lifecycle, at: datetime) -> tuple[str, ...]:
+        """The commands a teacher may give now. Delete is listed only when a confirmed Delete
+        would be accepted: quiescent, nothing active, nothing protected."""
+        seen = project(run, at)
+        actions = tuple(TRANSITIONS.get(seen.state, {}))
+        if seen.state in DELETABLE_STATES and deletable(read, run, seen):
+            actions += (DELETE,)
+        return actions
+
+    @staticmethod
+    def _status_of(
+        key: RunKey, run: Lifecycle, at: datetime, actions: tuple[str, ...] | None = None,
+    ) -> RunStatus:
         seen = project(run, at)
         waiting = seen.state == run.state and run.drained
         end = instant(run.ended_at) if run.ended_at and seen.state in TERMINAL_STATES else at
@@ -355,7 +439,8 @@ class RunCommandsMixin:
             last_heartbeat_at=run.last_heartbeat_at, last_progress_at=run.last_progress_at,
             wait_condition=run.wait_condition if waiting else None,
             wait_deadline_at=run.wait_deadline_at if waiting else None,
-            available_actions=tuple(TRANSITIONS.get(seen.state, {})),
+            available_actions=(tuple(TRANSITIONS.get(seen.state, {})) if actions is None
+                               else actions),
             generation=run.generation, active_attempts=run.active_attempts,
             checkpoint=run.checkpoint, result_revision=run.result_revision,
             started_at=run.started_at, ended_at=run.ended_at,
@@ -373,16 +458,20 @@ class RunCommandsMixin:
         with _control_storage():
             cohort = self._cohort_of(key)
             at = self._control_now() if now is None else instant(now)
-            with cohort.transaction() as tx:
-                run = self._lifecycle(tx.execute, key)
-                if run.managed:
-                    if run.state in (STOPPING, CANCELLING):
-                        done = STOPPED if run.state == STOPPING else CANCELLED
-                        self._enter(tx, run, done, run.reason, at)
-                    else:
-                        self._settle(tx, run, at)
+            try:
+                with cohort.transaction() as tx:
+                    run = self._lifecycle(tx.execute, key)
+                    if run.managed:
+                        if run.state in (STOPPING, CANCELLING):
+                            done = STOPPED if run.state == STOPPING else CANCELLED
+                            self._enter(tx, run, done, run.reason, at)
+                        else:
+                            self._settle(tx, run, at)
+                    actions = self._actions(tx.execute, run, at)
+            except RunDeletedError as deleted:
+                return _deleted_status(key, deleted, at)
         self._invalidate_order_cache(key.run_id)
-        return self._status_of(key, run, at)
+        return self._status_of(key, run, at, actions)
 
     # -- ownership -----------------------------------------------------------------------------------
 
@@ -723,6 +812,15 @@ class RunCommandsMixin:
             self._progressed(run, now)
             run.checkpoint = "scoring_drained"
             self._enter(tx, run, FINISHING, None, now)
+
+
+def _deleted_status(key: RunKey, deleted: RunDeletedError, at: datetime) -> RunStatus:
+    """A deleted run's status: its tombstone and nothing else. No owner, no actions, no
+    elapsed time."""
+    return RunStatus(
+        run_key=key, revision=deleted.revision, state=DELETED, observed_at=_stamp(at),
+        reason="run_deleted", reason_text=DELETE_REFUSAL_TEXT["run_deleted"],
+        ended_at=deleted.deleted_at)
 
 
 def _code(value: str) -> str:

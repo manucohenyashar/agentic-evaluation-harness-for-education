@@ -29,6 +29,7 @@ from aeh.store import Store
 
 from .exports import _MARKS_COLUMNS
 from .records import GradeError
+from .results import release_grades
 from .schema import GRADE_STATEMENTS
 from .service import GradingService
 
@@ -84,6 +85,9 @@ def grade_workbook_bytes(run_id: str, revision: int, *, store: Store) -> Workboo
             revision=revision,
         )
     ]
+    if rows:
+        # FR-ORCH-51: recorded before the workbook is built; refused for a deleted run.
+        release_grades(cohort, run_id, artifact="export", revision=str(revision), kind="export")
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Results"

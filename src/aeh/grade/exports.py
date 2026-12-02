@@ -17,6 +17,7 @@ from .refs import _content_hash
 from .schema import GRADE_STATEMENTS
 from .records import GradeArtifacts, GradeError
 from .pdf import _safe_filename_part, _write_student_pdf
+from .results import release_grades
 from .service import GradingService
 
 
@@ -164,6 +165,9 @@ def export_grade_artifacts(
             f"no grade rows exist for run {run_id!r} at revision {revision} — "
             "there is nothing to export, and an empty export would be a lie"
         )
+    if not owns_reference:
+        # FR-ORCH-51: recorded before the first byte is written; refused for a deleted run.
+        release_grades(cohort, run_id, artifact="export", revision=str(revision), kind="export")
     directory = Path(dest)
     directory.mkdir(parents=True, exist_ok=True)
     csv_path = directory / f"grade-{_safe_filename_part(run_id)}-rev{revision}.csv"
