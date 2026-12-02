@@ -39,8 +39,26 @@ import { FORMAT_PDF_PER_STUDENT, OUTCOME_FALLBACK_WHAT, versionName } from "../w
 
 const JOB_POLL_MS = 1500;
 
+/**
+ * A keyed upload's identity (FR-CONSOLE-103): the batch's operation key, the file's key within
+ * it, the paper-reading registry epoch the batch was prepared against, and the file's SHA-256
+ * when the browser can compute it. The console reads a key once per epoch.
+ */
+interface UploadKey {
+  operationKey: string;
+  fileKey: string;
+  epoch: string;
+  digest: string | null;
+}
+
 /** Where a file goes on the upload transport: its class, its test version and what it is. */
-function uploadUrl(classId: string, version: string, kind: "assessment" | "sheet", file: File) {
+function uploadUrl(
+  classId: string,
+  version: string,
+  kind: "assessment" | "sheet",
+  file: File,
+  key: UploadKey | null,
+) {
   const query = new URLSearchParams({
     read: "1",
     cohort_id: classId,
@@ -48,7 +66,32 @@ function uploadUrl(classId: string, version: string, kind: "assessment" | "sheet
     kind,
     filename: file.name,
   });
+  if (key !== null) {
+    query.set("operation_key", key.operationKey);
+    query.set("file_key", key.fileKey);
+    query.set("registry_epoch", key.epoch);
+    if (key.digest !== null) query.set("digest", key.digest);
+  }
   return `/api/v1/uploads?${query.toString()}`;
+}
+
+/** A fresh batch operation key. */
+function newOperationKey(): string {
+  const random = globalThis.crypto?.randomUUID?.();
+  return random ?? `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** The file's SHA-256 as `sha256:<hex>`, or `null` where the browser cannot compute it (the
+ * console digests the bytes it receives either way). */
+async function fileDigest(file: File): Promise<string | null> {
+  try {
+    const subtle = globalThis.crypto?.subtle;
+    if (subtle === undefined) return null;
+    const hash = new Uint8Array(await subtle.digest("SHA-256", await file.arrayBuffer()));
+    return `sha256:${Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -215,19 +258,30 @@ export function Papers({
 
   // With no class chosen the server's own default class answers (the run's, else the first);
   // the uploads always go to the class the screen actually shows.
-  const send = async (classId: string, needsTestPaper: boolean): Promise<void> => {
+  // FR-CONSOLE-103: one operation key for the confirmed batch and a key per file, against the
+  // registry epoch the papers read reported (none from an older console: sent unkeyed).
+  const send = async (
+    classId: string,
+    needsTestPaper: boolean,
+    epoch: string | undefined,
+  ): Promise<void> => {
     setConfirming(false);
     setProblem(null);
     clear();
     const queue: { file: File; kind: "assessment" | "sheet" }[] = [];
     if (needsTestPaper && testPaper !== null) queue.push({ file: testPaper, kind: "assessment" });
     for (const file of sheets) queue.push({ file, kind: "sheet" });
+    const operationKey = newOperationKey();
     let failed: string | null = null;
+    let next: string | null = null;
     let sent = 0;
-    for (const { file, kind } of queue) {
+    for (const [index, { file, kind }] of queue.entries()) {
       setSending(file.name);
       try {
-        const response = await fetch(uploadUrl(classId, version, kind, file), {
+        const key: UploadKey | null = epoch
+          ? { operationKey, fileKey: `file-${index}`, epoch, digest: await fileDigest(file) }
+          : null;
+        const response = await fetch(uploadUrl(classId, version, kind, file, key), {
           method: "POST",
           headers: { "Content-Type": "application/pdf" },
           body: file,
@@ -236,11 +290,17 @@ export function Papers({
           dispatched?: boolean;
           detail?: string;
           job_id?: string;
+          receipt?: string;
+          next_action?: string;
         };
         if (!response.ok || answer.dispatched !== true) {
           const said = `${file.name} was not accepted: ${answer.detail ?? "the upload failed."}`;
           setProblem(said);
           failed = said;
+          next = answer.next_action ?? null;
+          // The console restarted: its receipt for this batch is gone. Refresh what was read
+          // rather than resending blind; the teacher confirms any missing files again.
+          if (answer.receipt === "unavailable") read.retry();
           break;
         }
         if (answer.job_id) setJobId(answer.job_id);
@@ -259,7 +319,7 @@ export function Papers({
         ? {
             ...textOutcome(failed, true),
             what: sent === 0 ? OUTCOME_FALLBACK_WHAT : `Only ${sent} of ${queue.length} files were sent.`,
-            next: "Check the file named here, then send it again.",
+            next: next ?? "Check the file named here, then send it again.",
           }
         : textOutcome(
             `${queue.length === 1 ? "1 file was" : `${queue.length} files were`} sent. ` +
@@ -543,7 +603,7 @@ export function Papers({
                     type="button"
                     className="button button-primary"
                     onClick={() => {
-                      void send(data.cohort_id, needsTestPaper);
+                      void send(data.cohort_id, needsTestPaper, data.registry_epoch);
                     }}
                   >
                     Read them

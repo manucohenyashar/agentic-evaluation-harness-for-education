@@ -107,6 +107,9 @@ export interface Papers {
   /** FR-CONSOLE-97: the class's live reading job, with the reason when it paused at its
    * reading cost limit. `null` when no reading is under way. */
   reading?: ReadingState | null;
+  /** FR-CONSOLE-103: the paper-reading registry's epoch, named by a keyed upload. A new epoch
+   * means the console restarted and earlier upload receipts are unavailable. */
+  registry_epoch?: string;
 }
 
 export interface ReadingState {

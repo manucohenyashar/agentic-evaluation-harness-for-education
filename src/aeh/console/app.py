@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -94,6 +95,11 @@ class ConsoleApp(StoreReadsMixin, ScreenRenderingMixin, SetupScreensMixin, RunSc
         #: FR-CONSOLE-97: a reading job paused at its cost limit keeps its file tallies here,
         #: by job id, so the job that Resume continues reports every file it read.
         self._intake_tallies: dict[str, dict[str, Any]] = {}
+        #: FR-CONSOLE-103: the registry's epoch, minted with it, and the receipt each keyed
+        #: upload earned in it, by (operation key, file key). A restart mints a new epoch,
+        #: so an earlier receipt is answered as unavailable rather than replayed blind.
+        self._registry_epoch: str = uuid.uuid4().hex
+        self._upload_receipts: dict[tuple[str, str], dict[str, Any]] = {}
         self._intake_guard = threading.Lock()
         #: The run configuration "start run" resolves from, set by the serving layer from
         #: its cfg (`ConsoleServer`); `None` resolves from the environment alone.

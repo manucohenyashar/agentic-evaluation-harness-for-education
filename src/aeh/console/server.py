@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -24,7 +25,16 @@ from .queries import _SELECT_CROP_REF_KNOWN
 from .errors import ConsoleBindRefused
 from .html import _row_get, _stylesheet_bytes
 from .uploads import _record_upload_part, upload_scans
-from .paper_intake import check_paper_upload, queue_paper_intake, wants_read
+from .paper_intake import (
+    UploadKey,
+    UploadReceipt,
+    check_paper_upload,
+    check_upload_key,
+    parse_upload_key,
+    queue_keyed_paper_intake,
+    queue_paper_intake,
+    wants_read,
+)
 from .run_planning import build_console
 from .api import SPA_BUNDLE_DIR, API_ROUTES, action_slug as _action_slug
 from .api_handler import _READS, ApiRequestsMixin, outcome_json
@@ -58,11 +68,13 @@ class _BoundedReader:
 
     An upload reads from a keep-alive connection, where the bytes after the body are the NEXT
     request. Reading to EOF would swallow it, so the body is bounded by its declared length and
-    `consumed` lets the caller refuse a short one rather than store a truncated document."""
+    `consumed` lets the caller refuse a short one rather than store a truncated document.
+    `digest` is the SHA-256 of the bytes read so far (`FR-CONSOLE-103`'s file digest)."""
 
     def __init__(self, stream: Any, limit: int) -> None:
         self._stream = stream
         self._remaining = max(0, int(limit))
+        self._hash = hashlib.sha256()
         self.consumed = 0
 
     def read(self, size: int = -1) -> bytes:
@@ -72,7 +84,12 @@ class _BoundedReader:
         chunk = self._stream.read(take)
         self._remaining -= len(chunk)
         self.consumed += len(chunk)
+        self._hash.update(chunk)
         return chunk
+
+    @property
+    def digest(self) -> str:
+        return "sha256:" + self._hash.hexdigest()
 
 
 #: The drain's read size: a refused upload's body is read in pieces this big and dropped.
@@ -350,6 +367,22 @@ class _ConsoleRequestHandler(ApiRequestsMixin, BaseHTTPRequestHandler):
                 body = json.dumps(teacher_payload(answer)).encode("utf-8")
                 self._respond(400, body, "application/json; charset=utf-8", close=True)
                 return
+            # FR-CONSOLE-103: a keyed upload's key, epoch and binding are checked before a
+            # byte is staged too; the authoritative check is where the file is queued.
+            parsed = parse_upload_key(query)
+            if isinstance(parsed, UploadReceipt):
+                _discard_body(self.rfile, length)
+                self._answer_keyed_refusal(parsed, close=True)
+                return
+            key = parsed
+            if key is not None:
+                early = check_upload_key(self._console.app, key, query)
+                if early is not None:
+                    _discard_body(self.rfile, length)
+                    self._answer_keyed_refusal(early, close=True)
+                    return
+        else:
+            key = None
         reader = _BoundedReader(self.rfile, length)
         outcome = upload_scans(
             self._console.app,
@@ -367,6 +400,9 @@ class _ConsoleRequestHandler(ApiRequestsMixin, BaseHTTPRequestHandler):
                 f"upload ended after {reader.consumed} of {length} bytes\n".encode("utf-8"),
                 "text/plain; charset=utf-8", close=True,
             )
+            return
+        if key is not None and outcome.dispatched and outcome.blob_refs:
+            self._queue_keyed(key, reader.digest, query, outcome)
             return
         if outcome.dispatched and outcome.blob_refs and query.get("filename"):
             # The whole body arrived: only now is the part recorded (#531 review).
@@ -393,6 +429,52 @@ class _ConsoleRequestHandler(ApiRequestsMixin, BaseHTTPRequestHandler):
                 fallback_next=UPLOAD_NEXT))
         body = json.dumps(teacher_payload(answer, self._version_label())).encode("utf-8")
         self._respond(200 if outcome.dispatched else 400, body, "application/json; charset=utf-8")
+
+    def _queue_keyed(self, key: UploadKey, digest: str, query: dict[str, str],
+                     outcome: Any) -> None:
+        """Queue a fully-staged keyed upload once per registry epoch (FR-CONSOLE-103) and
+        answer its receipt. Only an accepted upload records its part: a replay adds nothing
+        and a conflict was not taken in."""
+        app = self._console.app
+        receipt = queue_keyed_paper_intake(
+            app, key=key, digest=digest, cohort_id=str(query.get("cohort_id")),
+            package_version=str(query.get("package_version")), kind=str(query.get("kind")),
+            filename=str(query.get("filename")),
+            chunk_refs=tuple(str(ref) for ref in outcome.blob_refs))
+        if not receipt.dispatched:
+            self._answer_keyed_refusal(receipt, close=False)
+            return
+        if receipt.receipt == "accepted":
+            _record_upload_part(app, str(query.get("cohort_id", "")),
+                                str(query.get("filename")), str(outcome.blob_refs[0]))
+            detail = "staged; the papers reader has it in its queue"
+        else:
+            detail = "already taken in under this upload; it was not queued to be read again"
+        answer: dict[str, Any] = {
+            "dispatched": True,
+            "blob_refs": [str(ref) for ref in outcome.blob_refs],
+            "detail": detail,
+            "job_id": receipt.job_id,
+            "receipt": receipt.receipt,
+            "operation_key": key.operation_key,
+            "file_key": key.file_key,
+            "digest": digest,
+            "registry_epoch": key.registry_epoch,
+        }
+        body = json.dumps(teacher_payload(answer, self._version_label())).encode("utf-8")
+        self._respond(receipt.status, body, "application/json; charset=utf-8")
+
+    def _answer_keyed_refusal(self, receipt: UploadReceipt, *, close: bool) -> None:
+        """A keyed upload that queued nothing: its receipt state and the three refusal parts.
+        A stale epoch's answer carries no current epoch — the client must refresh the papers
+        read and confirm again rather than resend blind."""
+        why = receipt.why or "the upload was not taken in."
+        answer = {"dispatched": False, "blob_refs": [], "receipt": receipt.receipt,
+                  "detail": why,
+                  **refusal_parts(why=why, next_action=receipt.next_action,
+                                  fallback_what=UPLOAD_REFUSED, fallback_next=UPLOAD_NEXT)}
+        body = json.dumps(teacher_payload(answer, self._version_label())).encode("utf-8")
+        self._respond(receipt.status, body, "application/json; charset=utf-8", close=close)
 
 
 class _ConsoleHTTPServer(ThreadingHTTPServer):
