@@ -45,6 +45,9 @@ DELETION_ORDER = (
 #: Run-scoped tables a deletion keeps: the tombstone is what remains of the run.
 KEPT_ON_DELETION = frozenset({"run_tombstone"})
 
+_UNKNOWN_TABLES = ("this cohort holds run-scoped rows in {names}, which run deletion does not "
+                   "know; list each in aeh.orch.run_deletion.DELETION_ORDER")
+
 
 def _stamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).isoformat(timespec="microseconds")
@@ -123,9 +126,7 @@ def delete_rows(tx: Any, run_id: str) -> dict[str, int]:
               tx.execute(RUN_DELETION_STATEMENTS["select_run_scoped_tables"])}
     unknown = scoped - set(DELETION_ORDER) - KEPT_ON_DELETION
     if unknown:
-        raise WorkLedgerError(
-            f"run deletion does not know the run-scoped table(s) {sorted(unknown)}; add each to "
-            "aeh.orch.run_deletion.DELETION_ORDER with its delete statement")
+        raise WorkLedgerError(_UNKNOWN_TABLES.format(names=sorted(unknown)))
     counts: dict[str, int] = {}
     for table in DELETION_ORDER:
         if table not in scoped:
