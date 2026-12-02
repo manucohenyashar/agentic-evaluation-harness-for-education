@@ -281,7 +281,7 @@ def papers_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     # frozen set (`TC-CONSOLE-36`) for the same door.
     from aeh.pipeline import cohort_has_test_paper, uploaded_parts
 
-    from .paper_intake import reading_state
+    from .paper_intake import reading_state, registry_epoch
 
     run_row = _run_row_of(console, app, query)
     cohort_id = str(query.get("cohort_id") or "")
@@ -309,6 +309,9 @@ def papers_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         # FR-CONSOLE-97: the class's live reading job — and, when it paused at the reading
         # cost limit, the reason in the teacher's words beside the Resume it waits for.
         "reading": reading_state(app, cohort_id),
+        # FR-CONSOLE-103: the paper-reading registry's epoch, which a keyed upload names so
+        # a replay within this console is read once and one from before a restart is not.
+        "registry_epoch": registry_epoch(app),
     }
 
 

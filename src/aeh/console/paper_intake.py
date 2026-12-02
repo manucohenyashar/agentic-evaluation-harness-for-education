@@ -23,6 +23,16 @@ The shape follows the authoring draft job (`authoring_actions`):
   queued while the worker runs join its job; the next upload after it finishes starts a new
   one. The jobs registry is console memory; the papers' state is the submission rows.
 
+* **A keyed upload is read once per registry epoch** (`FR-CONSOLE-103`, §4.8.7): an upload
+  that names an `operation_key` (with an optional per-file `file_key`) and the
+  `registry_epoch` it was prepared against is accepted at most once for that key. A replay of
+  the same class, test, kind and verified file digest is acknowledged with the first receipt
+  and queues nothing; the same key with anything else is a conflict and queues nothing; a
+  key from an earlier epoch (the console restarted, so the registry that held its receipt is
+  gone) is answered "receipt unavailable" and must be refreshed and confirmed again. The
+  check and the queue insertion happen under one guard. An upload with no key reads as it
+  always has.
+
 Nothing here reaches the provider directly or writes SQL; no document byte reaches a detail
 message, a log line or a URL (`CT-CONSOLE-34`) — the file name is the teacher's own label.
 """
@@ -30,11 +40,19 @@ message, a log line or a URL (`CT-CONSOLE-34`) — the file name is the teacher'
 from __future__ import annotations
 
 import collections
+import logging
+import re
 import threading
+import uuid
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 from .html import _now
 from .spa_reads import _strip_exception_name
+
+#: Content-free outcomes of keyed uploads (accepted, replayed, conflict, stale epoch,
+#: invalid key): no key, digest, file name or class is logged.
+LOGGER = logging.getLogger("aeh.console")
 
 #: The job kind the registry and the jobs page carry for a papers read.
 INTAKE_JOB_KIND = "paper_intake"
@@ -107,31 +125,53 @@ def queue_paper_intake(
     grows by one); otherwise a new job is registered and its worker started. Taken under the
     one guard the worker's last look at the queue is taken under, so a file queued as the
     worker finishes is never stranded."""
-    item = {
+    item = _queue_item(package_version, kind, filename, chunk_refs)
+    # Composed before anything is registered: a composition that raises must not leave the
+    # class with a job no worker drains (every later upload would join it).
+    config = _intake_config(app)
+    with app._intake_guard:
+        job_id, started = _enqueue_locked(app, cohort_id, item)
+    if started:
+        _start_worker(app, cohort_id, job_id, config)
+    return job_id
+
+
+def _queue_item(package_version: str, kind: str, filename: str,
+                chunk_refs: tuple[str, ...]) -> dict[str, Any]:
+    """One queued file, as the worker reads it."""
+    return {
         "package_version": package_version,
         "kind": kind,
         "filename": filename,
         "chunk_refs": tuple(chunk_refs),
     }
-    # Composed before anything is registered: a composition that raises must not leave the
-    # class with a job no worker drains (every later upload would join it).
-    config = _intake_config(app)
-    with app._intake_guard:
-        queue = app._intake_queues.setdefault(cohort_id, collections.deque())
-        queue.append(item)
-        live = app._intake_jobs.get(cohort_id)
-        if live is not None:
-            record = app._jobs.get(live)
-            total = int((record or {}).get("progress", {}).get("total") or 0)
-            app._jobs.update(live, total=total + 1)
-            return live
-        attempts = int(app._intake_attempts.get(cohort_id, 0)) + 1
-        app._intake_attempts[cohort_id] = attempts
-        job_id = f"papers-{cohort_id}-{attempts}"
-        app._jobs.register(job_id=job_id, kind=INTAKE_JOB_KIND, total=1,
-                           current=f"{filename} is waiting to be read",
-                           started_at=_now())
-        app._intake_jobs[cohort_id] = job_id
+
+
+def _enqueue_locked(app: Any, cohort_id: str, item: Mapping[str, Any]) -> tuple[str, bool]:
+    """Append `item` to the class's queue — the caller holds `app._intake_guard`.
+
+    Answers the job that will read it and whether that job is new (its worker must then be
+    started, outside the guard)."""
+    queue = app._intake_queues.setdefault(cohort_id, collections.deque())
+    queue.append(dict(item))
+    live = app._intake_jobs.get(cohort_id)
+    if live is not None:
+        record = app._jobs.get(live)
+        total = int((record or {}).get("progress", {}).get("total") or 0)
+        app._jobs.update(live, total=total + 1)
+        return live, False
+    attempts = int(app._intake_attempts.get(cohort_id, 0)) + 1
+    app._intake_attempts[cohort_id] = attempts
+    job_id = f"papers-{cohort_id}-{attempts}"
+    app._jobs.register(job_id=job_id, kind=INTAKE_JOB_KIND, total=1,
+                       current=f"{item['filename']} is waiting to be read",
+                       started_at=_now())
+    app._intake_jobs[cohort_id] = job_id
+    return job_id, True
+
+
+def _start_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any]) -> None:
+    """Start the worker that drains the class's queue under `job_id`."""
     thread = threading.Thread(
         target=_intake_worker, name=f"aeh-papers-{job_id}", daemon=True,
         args=(app, cohort_id, job_id, config),
@@ -146,7 +186,194 @@ def queue_paper_intake(
                          error_detail=_strip_exception_name(error)
                          or "the papers reader could not start.",
                          error_next_action="upload the papers again.")
-    return job_id
+
+
+# --- keyed uploads: one read per key in a registry epoch (FR-CONSOLE-103) -------------------
+
+#: An operation or file key: short, and spelled so no display filter can alter its echo.
+_KEY_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+
+#: A declared file digest: SHA-256 over the whole file, `sha256:<hex>` (bare hex accepted).
+_DIGEST_PATTERN = re.compile(r"(?:sha256:)?([0-9a-f]{64})")
+
+#: The query fields that make an upload keyed.
+_KEY_FIELDS = ("operation_key", "file_key", "registry_epoch")
+
+#: Refusals of a keyed upload, in the teacher's words (no key, digest or epoch in them).
+_KEY_INCOMPLETE = ("the upload's retry details are incomplete or malformed, so it was not "
+                   "taken in. Nothing was stored.")
+_KEY_INCOMPLETE_NEXT = "Reload the papers list, then send the files again."
+_RECEIPT_UNAVAILABLE = ("the console was restarted after these files were prepared, so it "
+                        "cannot tell whether this file was already taken in. Nothing new was "
+                        "read.")
+_RECEIPT_UNAVAILABLE_NEXT = ("Reload the papers list to see which papers were read, then "
+                             "choose any missing files and confirm sending them again.")
+_KEY_OTHER_TARGET = ("this upload repeats an earlier one but names a different class, test "
+                     "or kind of paper, so nothing new was read.")
+_KEY_OTHER_FILE = ("this upload repeats an earlier one with a different file, so nothing "
+                   "new was read.")
+_KEY_CONFLICT_NEXT = "Reload the papers list, then choose the files and send them again."
+_DIGEST_MISMATCH = ("the file that arrived is not the file that was prepared, so it was not "
+                    "taken in.")
+_DIGEST_MISMATCH_NEXT = "Choose the file again, then send it."
+
+
+@dataclass(frozen=True)
+class UploadKey:
+    """A keyed paper upload's identity (`FR-CONSOLE-103`): the batch `operation_key`, the
+    per-file `file_key` (empty for a one-file operation), the `registry_epoch` the client
+    prepared it against and, when the client declared one, the file's `digest`."""
+
+    operation_key: str
+    file_key: str
+    registry_epoch: str
+    digest: str | None = None
+
+    @property
+    def slot(self) -> tuple[str, str]:
+        """The registry entry this key owns."""
+        return (self.operation_key, self.file_key)
+
+
+@dataclass(frozen=True)
+class UploadReceipt:
+    """What a keyed upload earned.
+
+    `receipt` is `accepted` (queued now), `replayed` (the first receipt, nothing queued),
+    `conflict` (the key already holds other input), `unavailable` (an earlier registry epoch)
+    or `refused` (incomplete key, or bytes that do not match the declared digest). `status`
+    is the HTTP status the upload route answers; `job_id` is set for accepted and replayed."""
+
+    receipt: str
+    status: int
+    job_id: str | None = None
+    why: str | None = None
+    next_action: str | None = None
+
+    @property
+    def dispatched(self) -> bool:
+        return self.receipt in ("accepted", "replayed")
+
+
+def registry_epoch(app: Any) -> str:
+    """The epoch of this console's paper-reading registry: minted once with the registry and
+    never reused, so a key prepared against an earlier console is recognisably stale."""
+    epoch = getattr(app, "_registry_epoch", None)
+    if not epoch:
+        epoch = uuid.uuid4().hex
+        app._registry_epoch = epoch
+    return str(epoch)
+
+
+def _receipts(app: Any) -> dict[tuple[str, str], dict[str, Any]]:
+    """The registry's receipts by key slot — console memory beside the queues, read and
+    written under `app._intake_guard`."""
+    receipts = getattr(app, "_upload_receipts", None)
+    if receipts is None:
+        receipts = {}
+        app._upload_receipts = receipts
+    return receipts
+
+
+def _refused(receipt: str, status: int, why: str, next_action: str,
+             outcome: str) -> UploadReceipt:
+    LOGGER.info("keyed paper upload: %s", outcome)
+    return UploadReceipt(receipt=receipt, status=status, why=why, next_action=next_action)
+
+
+def parse_upload_key(query: Mapping[str, Any]) -> UploadKey | UploadReceipt | None:
+    """The upload's key, `None` for an unkeyed upload (read as before), or the refusal an
+    incomplete or malformed key earns. A keyed upload must carry `operation_key` and
+    `registry_epoch`; `file_key` and `digest` are optional."""
+    if not any(str(query.get(field) or "") for field in _KEY_FIELDS):
+        return None
+    operation_key = str(query.get("operation_key") or "")
+    file_key = str(query.get("file_key") or "")
+    epoch = str(query.get("registry_epoch") or "")
+    declared = str(query.get("digest") or "").strip().lower()
+    well_formed = (_KEY_PATTERN.fullmatch(operation_key) is not None
+                   and _KEY_PATTERN.fullmatch(epoch) is not None
+                   and (not file_key or _KEY_PATTERN.fullmatch(file_key) is not None))
+    digest_match = _DIGEST_PATTERN.fullmatch(declared) if declared else None
+    if not well_formed or (declared and digest_match is None):
+        return _refused("refused", 400, _KEY_INCOMPLETE, _KEY_INCOMPLETE_NEXT, "invalid key")
+    digest = f"sha256:{digest_match.group(1)}" if digest_match is not None else None
+    return UploadKey(operation_key=operation_key, file_key=file_key, registry_epoch=epoch,
+                     digest=digest)
+
+
+def _binding(query: Mapping[str, Any]) -> dict[str, str]:
+    """What a key binds besides the file's bytes: the class, the test version and the kind."""
+    return {
+        "cohort_id": str(query.get("cohort_id") or ""),
+        "package_version": str(query.get("package_version") or ""),
+        "kind": str(query.get("kind") or ""),
+    }
+
+
+def _verdict_locked(app: Any, key: UploadKey, binding: Mapping[str, str],
+                    digest: str | None) -> UploadReceipt | None:
+    """The verdict an existing receipt (or a stale epoch) gives — the caller holds the guard.
+    `None` when the key is free in this epoch. `digest` `None` checks only what is known
+    before the bytes arrive."""
+    if key.registry_epoch != registry_epoch(app):
+        return _refused("unavailable", 409, _RECEIPT_UNAVAILABLE, _RECEIPT_UNAVAILABLE_NEXT,
+                        "stale registry epoch")
+    held = _receipts(app).get(key.slot)
+    if held is None:
+        return None
+    if any(held[field] != binding[field] for field in binding):
+        return _refused("conflict", 409, _KEY_OTHER_TARGET, _KEY_CONFLICT_NEXT,
+                        "conflict (class, test or kind)")
+    if digest is not None and held["digest"] != digest:
+        return _refused("conflict", 409, _KEY_OTHER_FILE, _KEY_CONFLICT_NEXT,
+                        "conflict (file digest)")
+    if digest is None:
+        return None
+    LOGGER.info("keyed paper upload: replayed")
+    return UploadReceipt(receipt="replayed", status=200, job_id=held["job_id"])
+
+
+def check_upload_key(app: Any, key: UploadKey, query: Mapping[str, Any]) -> UploadReceipt | None:
+    """The refusal a keyed upload earns before a byte is staged — a stale epoch, or a key
+    already bound to another class, test, kind or declared digest — or `None`. Advisory: the
+    binding check is repeated, authoritatively, where the file is queued. A replay is never
+    acknowledged here: only the bytes that arrive prove it is the same file."""
+    with app._intake_guard:
+        verdict = _verdict_locked(app, key, _binding(query), None)
+        held = _receipts(app).get(key.slot)
+    if verdict is None and held is not None and key.digest is not None \
+            and held["digest"] != key.digest:
+        return _refused("conflict", 409, _KEY_OTHER_FILE, _KEY_CONFLICT_NEXT,
+                        "conflict (file digest)")
+    return verdict
+
+
+def queue_keyed_paper_intake(
+    app: Any, *, key: UploadKey, digest: str, cohort_id: str, package_version: str,
+    kind: str, filename: str, chunk_refs: tuple[str, ...],
+) -> UploadReceipt:
+    """Queue a fully-received keyed upload at most once in this registry epoch
+    (`FR-CONSOLE-103`). `digest` is the SHA-256 of the bytes that actually arrived.
+
+    The receipt check, the queue insertion and the receipt's record happen under the one
+    guard the queue is drained under, so two same-key uploads at once queue one read."""
+    if key.digest is not None and key.digest != digest:
+        return _refused("refused", 400, _DIGEST_MISMATCH, _DIGEST_MISMATCH_NEXT,
+                        "declared digest mismatch")
+    binding = {"cohort_id": cohort_id, "package_version": package_version, "kind": kind}
+    config = _intake_config(app)
+    with app._intake_guard:
+        verdict = _verdict_locked(app, key, binding, digest)
+        if verdict is not None:
+            return verdict
+        job_id, started = _enqueue_locked(
+            app, cohort_id, _queue_item(package_version, kind, filename, chunk_refs))
+        _receipts(app)[key.slot] = {**binding, "digest": digest, "job_id": job_id}
+    if started:
+        _start_worker(app, cohort_id, job_id, config)
+    LOGGER.info("keyed paper upload: accepted")
+    return UploadReceipt(receipt="accepted", status=200, job_id=job_id)
 
 
 def _reassembled(store: Any, chunk_refs: tuple[str, ...]) -> bytes:
@@ -389,9 +616,15 @@ __all__ = [
     "INTAKE_JOB_KIND",
     "PAPER_KINDS",
     "RESUME_READING_ACTION",
+    "UploadKey",
+    "UploadReceipt",
     "check_paper_upload",
+    "check_upload_key",
+    "parse_upload_key",
+    "queue_keyed_paper_intake",
     "queue_paper_intake",
     "reading_state",
+    "registry_epoch",
     "resume_reading",
     "wants_read",
 ]
