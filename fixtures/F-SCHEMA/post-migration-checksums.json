@@ -5604,6 +5604,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -6146,6 +6172,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -6694,6 +6746,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -7236,6 +7314,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -7784,6 +7888,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -8326,6 +8456,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -8874,6 +9030,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -9416,6 +9598,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -9964,6 +10172,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -10506,6 +10740,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -11054,6 +11314,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -11596,6 +11882,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -12144,6 +12456,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -12686,6 +13024,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -13234,6 +13598,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -13776,6 +14166,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -14324,6 +14740,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -14866,6 +15308,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -15414,6 +15882,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -15956,6 +16450,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -16504,6 +17024,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -17046,6 +17592,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -17594,6 +18166,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -18136,6 +18734,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -18684,6 +19308,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -19226,6 +19876,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -19774,6 +20450,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -20316,6 +21018,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -20864,6 +21592,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -21406,6 +22160,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -21954,6 +22734,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -22496,6 +23302,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -23044,6 +23876,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -23586,6 +24444,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -24134,6 +25018,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -24676,6 +25586,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -25224,6 +26160,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -25766,6 +26728,32 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
@@ -26314,6 +27302,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -26859,6 +27873,32 @@
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
     "run_release": {
       "rows": 0,
       "columns": [
@@ -27401,6 +28441,603 @@
         "state_entered_at",
         "started_at",
         "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_release": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "artifact",
+        "result_revision",
+        "kind",
+        "recorded_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_tombstone": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "command_id",
+        "payload_digest",
+        "revision",
+        "actor_context",
+        "deleted_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_transition": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "revision",
+        "from_state",
+        "to_state",
+        "phase",
+        "reason",
+        "recorded_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "submission": {
+      "rows": 1,
+      "columns": [
+        "submission_id",
+        "cohort_id",
+        "student_ref",
+        "v0_integrity",
+        "v1_pages",
+        "v2_structure",
+        "v3_identity",
+        "v4_match",
+        "ingest_status",
+        "quarantined",
+        "v4_signals"
+      ],
+      "checksum": "2d0f26bc33665a91009f22682d44fa0f4b42b1e3bd83c6e03a20592e80feb20a"
+    },
+    "submission_grade": {
+      "rows": 1,
+      "columns": [
+        "submission_id",
+        "revision",
+        "run_id",
+        "is_current",
+        "state",
+        "grade",
+        "total",
+        "policy_version",
+        "answer_key_ref",
+        "package_version_id",
+        "computed_at",
+        "finalized_at",
+        "criteria_total",
+        "criteria_auto",
+        "criteria_reviewed",
+        "criteria_provisional",
+        "criteria_missing",
+        "boundary_at_risk",
+        "score_low",
+        "score_high",
+        "missing_criteria",
+        "amendments",
+        "superseded_at"
+      ],
+      "checksum": "528f58912e2125ce37f9cad46e8c4ef9f0714ffac167031329be58ee5568c858"
+    },
+    "token_cluster": {
+      "rows": 0,
+      "columns": [
+        "cluster_id",
+        "cohort_id",
+        "token",
+        "resolution",
+        "resolved_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "unresolved_token": {
+      "rows": 0,
+      "columns": [
+        "token",
+        "region_id",
+        "document_id"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "upload_part": {
+      "rows": 0,
+      "columns": [
+        "cohort_id",
+        "filename",
+        "blob_ref",
+        "received_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "v4_cohort_breaker": {
+      "rows": 0,
+      "columns": [
+        "cohort_id",
+        "tripped_at",
+        "rate",
+        "flagged",
+        "ingested",
+        "finding"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "verdict": {
+      "rows": 1,
+      "columns": [
+        "verdict_id",
+        "work_id",
+        "judge_id",
+        "band",
+        "band_ordinal",
+        "self_confidence",
+        "cited_spans",
+        "evidence_sufficient",
+        "uncited",
+        "evidence_assessment",
+        "latency_ms",
+        "scoring_engine",
+        "engine_build",
+        "reanchored"
+      ],
+      "checksum": "080687f8b05ff1deb798ddbffef03cef5689cc8a4000a1c0432e3d8d38282067"
+    },
+    "work_unit": {
+      "rows": 1,
+      "columns": [
+        "work_id",
+        "submission_id",
+        "stage",
+        "status",
+        "run_id",
+        "criterion_id",
+        "judge_id",
+        "origin",
+        "attempts",
+        "last_error",
+        "lease_owner",
+        "lease_expires_ticks",
+        "lease_expires_at",
+        "done_ticks"
+      ],
+      "checksum": "011497d64dd6ffa3803fe3d8824c47e0229463b53c385735839a8866d92b1217"
+    }
+  },
+  "cohort@v42": {
+    "answer_fact": {
+      "rows": 0,
+      "columns": [
+        "fact_id",
+        "document_id",
+        "submission_id",
+        "package_version_id",
+        "question_id",
+        "subpart",
+        "position",
+        "state",
+        "reason",
+        "source_digest",
+        "region_ids",
+        "areas",
+        "form_document_id",
+        "evidence_rule_version",
+        "thresholds",
+        "recorded_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "assessment_match_proposal": {
+      "rows": 0,
+      "columns": [
+        "proposal_id",
+        "submission_id",
+        "v4_match",
+        "candidates",
+        "signals",
+        "proposed_at",
+        "resolved_at",
+        "resolution"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "blind_draft": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "criterion_id",
+        "band",
+        "updated_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "blind_draw": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "state",
+        "opened_at",
+        "window_hours",
+        "closed_at",
+        "labels_written",
+        "unmarked_count",
+        "absence_reason"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "blind_draw_seat": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "seat_no",
+        "submission_id",
+        "criterion_id",
+        "evaluation_mode",
+        "draw_routing"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "cell_phase": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "criterion_id",
+        "phase",
+        "units_consumed",
+        "recorded_at",
+        "panel_state"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "circuit_breaker": {
+      "rows": 0,
+      "columns": [
+        "breaker_id",
+        "run_id",
+        "criterion_id",
+        "kind",
+        "tripped_at",
+        "detail"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "cohort": {
+      "rows": 1,
+      "columns": [
+        "cohort_id",
+        "consent_class",
+        "created_at",
+        "purpose"
+      ],
+      "checksum": "a9acd61800e450a677ee6c9b88f9ab616a2ef5a15b44a4c3cca67245e7f0ef42"
+    },
+    "criterion_score": {
+      "rows": 1,
+      "columns": [
+        "submission_id",
+        "criterion_id",
+        "band",
+        "points",
+        "judge_count",
+        "agreement",
+        "state",
+        "routing",
+        "confidence",
+        "confidence_base",
+        "spans_verified",
+        "evidence_present",
+        "sufficiency_flag",
+        "ocr_overlap_risk",
+        "run_id",
+        "modal_band",
+        "band_spread",
+        "described_evidence",
+        "extractor_disagreement",
+        "caps_fired",
+        "state_reason"
+      ],
+      "checksum": "801d7503ae34e1288828505cc8b31c74935e2879a94f9d8111f556cc26583c38"
+    },
+    "decision_prescreen": {
+      "rows": 0,
+      "columns": [
+        "work_id",
+        "run_id",
+        "submission_id",
+        "criterion_id",
+        "engine_build",
+        "outcome",
+        "reason",
+        "gate_confidence",
+        "band_confidence",
+        "sufficiency_p",
+        "argmax_band",
+        "band_probabilities",
+        "band_score",
+        "cite_probabilities",
+        "threshold",
+        "tokens_in",
+        "latency_ms",
+        "cost"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "document": {
+      "rows": 1,
+      "columns": [
+        "document_id",
+        "submission_id",
+        "content_hash",
+        "markdown",
+        "transcriber_ref",
+        "prompt_template_version",
+        "kind",
+        "parent_doc_id",
+        "source_blobs",
+        "pages_with_text_layer",
+        "text_layer_divergence",
+        "created_at"
+      ],
+      "checksum": "0210594c2d46953c68ced327ad35826a8982ab7ae46f9bb9874213a6311e8ec9"
+    },
+    "document_region": {
+      "rows": 1,
+      "columns": [
+        "region_id",
+        "document_id",
+        "page_no",
+        "element_kind",
+        "region_kind",
+        "description",
+        "retraction",
+        "ocr_conf",
+        "content_state",
+        "selection_state",
+        "selection",
+        "crop_ref",
+        "source_hash",
+        "page_index",
+        "position",
+        "is_untrusted_content",
+        "description_secondary",
+        "content",
+        "question_id"
+      ],
+      "checksum": "0484083c87b839798707d27bf4c5d5bc8bc35662c61356af8e346a91d1a0ed41"
+    },
+    "escalation_request": {
+      "rows": 0,
+      "columns": [
+        "request_id",
+        "run_id",
+        "submission_id",
+        "criterion_id",
+        "expected_value",
+        "admitted",
+        "requested_at",
+        "admitted_at",
+        "detail"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "evidence": {
+      "rows": 1,
+      "columns": [
+        "evidence_id",
+        "work_id",
+        "document_id",
+        "payload",
+        "resolved_build",
+        "latency_ms"
+      ],
+      "checksum": "42a4ddd3686cf2b60bf150b0c2025332d81c30876939cf57ec82907b1e9b4c32"
+    },
+    "narrative": {
+      "rows": 1,
+      "columns": [
+        "narrative_id",
+        "submission_id",
+        "criterion_id",
+        "run_id",
+        "level",
+        "question_id",
+        "text",
+        "citations",
+        "score_claim_flag"
+      ],
+      "checksum": "93d10b64252b3f7a88889240cca7feaa7a272558775ec042ebd38510179dcfe3"
+    },
+    "quarantine_decision": {
+      "rows": 0,
+      "columns": [
+        "decision_id",
+        "submission_id",
+        "resolution",
+        "actor",
+        "student_ref",
+        "prior_identity",
+        "note",
+        "decided_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "review_queue": {
+      "rows": 1,
+      "columns": [
+        "queue_id",
+        "submission_id",
+        "criterion_id",
+        "reason",
+        "run_id",
+        "rank_score",
+        "est_seconds",
+        "shown_at",
+        "action",
+        "new_band",
+        "new_points",
+        "acted_at"
+      ],
+      "checksum": "7b17083ae3f2565c1a432aded32c763cd8ad5cf1528541a78b816152617a5b79"
+    },
+    "roster": {
+      "rows": 1,
+      "columns": [
+        "cohort_id",
+        "student_ref",
+        "full_name"
+      ],
+      "checksum": "da9e125503ddd6a7eebe808dd24881e7856575e5a3485b81f4ba800fbaa46438"
+    },
+    "run": {
+      "rows": 1,
+      "columns": [
+        "run_id",
+        "cohort_id",
+        "package_version_id",
+        "package_id",
+        "panel_config",
+        "backend_profile",
+        "provider_config",
+        "prompt_template_v",
+        "status",
+        "started_at",
+        "completed_at",
+        "cost_estimate",
+        "cost_spend",
+        "pause_reason",
+        "run_config"
+      ],
+      "checksum": "3331cbdca2768aa5be6744ab02fe16a044fdd28b1254c09d83ac3da60f1186ba"
+    },
+    "run_attempt": {
+      "rows": 0,
+      "columns": [
+        "attempt_token",
+        "run_id",
+        "work_id",
+        "generation",
+        "stage",
+        "state",
+        "claimed_at",
+        "step_deadline_at",
+        "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_command": {
+      "rows": 0,
+      "columns": [
+        "command_id",
+        "run_id",
+        "action",
+        "payload_digest",
+        "expected_revision",
+        "outcome",
+        "reason",
+        "state",
+        "revision",
+        "recorded_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_control": {
+      "rows": 0,
+      "columns": [
+        "control_id",
+        "run_id",
+        "action",
+        "reason",
+        "requested_at",
+        "applied_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_lifecycle": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "revision",
+        "state",
+        "phase",
+        "reason",
+        "config_digest",
+        "generation",
+        "owner_id",
+        "owner_token",
+        "lease_expires_at",
+        "last_heartbeat_at",
+        "last_progress_at",
+        "idle_since",
+        "active_step",
+        "step_deadline_at",
+        "wait_condition",
+        "wait_deadline_at",
+        "pickup_deadline_at",
+        "drain_deadline_at",
+        "checkpoint",
+        "result_revision",
+        "state_entered_at",
+        "started_at",
+        "ended_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "kind",
+        "package_version_id",
+        "blank_policy",
+        "hold_reason",
+        "frozen_at"
+      ],
+      "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "run_manifest_member": {
+      "rows": 0,
+      "columns": [
+        "run_id",
+        "submission_id",
+        "admitted",
+        "deterministic",
+        "hold_reason",
+        "source_revision",
+        "source_digest",
+        "blank_facts"
       ],
       "checksum": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
