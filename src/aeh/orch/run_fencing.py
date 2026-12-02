@@ -173,8 +173,14 @@ def _unmanaged_state(read: Reader, run: Lifecycle) -> tuple[str, str, str | None
     return INTERRUPTED, PHASE_SCORING, "earlier_run_has_no_worker"
 
 
+def run_presence(read: Reader, run_id: str) -> tuple[bool, bool]:
+    """Whether a command manages the run, and whether the run was deleted (FR-ORCH-50)."""
+    row = read(RUN_CONTROL_STATEMENTS["select_managed"], run_id=run_id)[0]
+    return row["managed"] is not None, row["deleted"] is not None
+
+
 def is_managed(read: Reader, run_id: str) -> bool:
-    return bool(read(RUN_CONTROL_STATEMENTS["select_managed"], run_id=run_id))
+    return run_presence(read, run_id)[0]
 
 
 # --- the state at an instant -------------------------------------------------------------------
@@ -311,8 +317,12 @@ def check_authority(
     """The run's lifecycle when `authority` may write to it now. None on an unmanaged run.
 
     Called with the reader of the transaction that is about to write: BEGIN IMMEDIATE holds the
-    database's write lock, so what is true here is still true at the commit."""
-    if not is_managed(read, run_id):
+    database's write lock, so what is true here is still true at the commit. A deleted run
+    accepts no write from anybody: nothing may bring its rows back (CT-ORCH-38)."""
+    managed, deleted = run_presence(read, run_id)
+    if deleted:
+        reject_stale(None, run_id, "run_deleted")
+    if not managed:
         if authority is not None:
             reject_stale(None, run_id, "foreign_run")
         return None

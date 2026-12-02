@@ -21,6 +21,7 @@ from .run_records import (
 from .package_checks import validate_grade_policy
 from .settings import REMOTE_PROFILES
 from .run_fencing import check_authority, current_authority, is_managed
+from .run_deletion import tombstone_of
 
 
 class RunLifecycleMixin:
@@ -140,6 +141,11 @@ class RunLifecycleMixin:
         handle = self._store.cohort(cohort_id)
         try:
             with handle.transaction() as tx:
+                if tombstone_of(tx.execute, run_id) is not None:
+                    # FR-ORCH-50: a deleted run's id is never reused; a fresh run takes a new one.
+                    raise WorkLedgerError(
+                        f"run {run_id!r} was not created: that id belonged to a deleted run. "
+                        "Start a fresh run under a new id.")
                 tx.execute(
                     ORCH_STATEMENTS["insert_run"],
                     run_id=run_id,

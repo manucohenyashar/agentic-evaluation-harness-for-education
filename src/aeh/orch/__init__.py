@@ -62,6 +62,7 @@ from .errors import (
     CellPhaseError,
     EscalationPlanError,
     EvenEscalationPlanError,
+    RunDeletedError,
     RunNotFoundError,
     RunStateError,
     WorkLedgerError,
@@ -174,12 +175,17 @@ from .executors import (
 from .run_control_types import (
     Attempt,
     CommandReceipt,
+    DELETABLE_STATES,
+    DELETE_REFUSAL_TEXT,
+    DELETED,
+    delete_confirmation,
     DriverLease,
     RUN_ACTIONS,
     RunKey,
     RunStatus,
 )
 from .run_fencing import run_control_counters
+from .run_deletion import RELEASE_KINDS
 from .run_lifecycle import RunLifecycleMixin
 from .costs import CostsMixin
 from .enumeration import EnumerationMixin

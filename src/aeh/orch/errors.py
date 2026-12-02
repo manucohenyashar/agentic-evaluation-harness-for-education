@@ -53,6 +53,17 @@ class StaleAttemptError(WorkLedgerError):
         self.reason = reason
 
 
+class RunDeletedError(RunNotFoundError):
+    """The run was deleted (FR-ORCH-50): it is outside every working and history read, and
+    nothing executes, releases or resurrects it. Its tombstone keeps only `revision` and
+    `deleted_at`."""
+
+    def __init__(self, revision: int, deleted_at: str) -> None:
+        super().__init__("the run was deleted")
+        self.revision = revision
+        self.deleted_at = deleted_at
+
+
 class RunControlUnavailableError(WorkLedgerError):
     """The run's control storage could not answer (FR-ORCH-47). No claim is made and nothing is
     assumed about the run; a command may be repeated under the same id."""

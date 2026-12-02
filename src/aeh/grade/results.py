@@ -12,8 +12,23 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
+from aeh.store import RunReleaseRefusedError, release_run_output
+
+from .records import GradeError
 from .schema import GRADE_STATEMENTS
 from .service import GradingService
+
+
+def release_grades(cohort: Any, run_id: str, *, artifact: str, revision: str,
+                   kind: str = "release") -> None:
+    """Record, before any of it is sent, that this run's grades are leaving (FR-ORCH-51), and
+    refuse with `GradeError`, the error a missing run already raises, when the run was deleted
+    meanwhile: whichever of the release and a Delete committed first wins. Called only when
+    the response carries a grade."""
+    try:
+        release_run_output(cohort, run_id, artifact=artifact, revision=revision, kind=kind)
+    except RunReleaseRefusedError as refused:
+        raise GradeError(f"run {run_id!r} has no results to send ({refused.reason})") from refused
 
 
 def run_grade_records(store: Any, run_id: str) -> list[dict[str, Any]]:
@@ -22,14 +37,20 @@ def run_grade_records(store: Any, run_id: str) -> list[dict[str, Any]]:
     COVERAGE_KEYS`, and the same mapping the school-facing export reads its coverage
     from. Ordered by submission id.
 
-    Raises `GradeError` for a run no cohort ledger of this store holds."""
+    The first read that carries a grade records the release before returning it, so a run
+    whose grades were shown cannot then be deleted (FR-ORCH-51).
+
+    Raises `GradeError` for a run no cohort ledger of this store holds, or one deleted."""
     cohort, _row = GradingService(store)._find_run(run_id)  # fail-closed on a missing run
-    return [
+    records = [
         dict(row)
         for row in cohort.query(
             GRADE_STATEMENTS["select_run_current_grade_records"], run_id=run_id
         )
     ]
+    if records:
+        release_grades(cohort, run_id, artifact="results", revision="current")
+    return records
 
 
 def run_grade_boundaries(store: Any, run_id: str) -> dict[str, dict[str, Any]]:
@@ -53,15 +74,25 @@ def run_grade_boundaries(store: Any, run_id: str) -> dict[str, dict[str, Any]]:
 def run_class_view(store: Any, run_id: str) -> dict[str, Any]:
     """The class view: the run's rollup (`ClassRollup` — M-GRADE's version-split
     segments) as JSON-ready plain data. Raises `GradeError` for a missing run."""
-    return {"rollup": _rollup_json(GradingService(store).rollup(run_id))}
+    return {"rollup": _rollup_json(_released_rollup(store, run_id))}
 
 
 def run_results(store: Any, run_id: str) -> dict[str, Any]:
     """Both views at once — what `aeh results show` prints as JSON. Raises `GradeError`
     for a missing run."""
     students = run_grade_records(store, run_id)
-    rollup = GradingService(store).rollup(run_id)
+    rollup = _released_rollup(store, run_id)
     return {"students": students, "rollup": _rollup_json(rollup)}
+
+
+def _released_rollup(store: Any, run_id: str) -> Any:
+    """The run's rollup, released (FR-ORCH-51) when it summarizes any grade."""
+    service = GradingService(store)
+    rollup = service.rollup(run_id)
+    if any(segment.submission_count for segment in rollup.segments):
+        cohort, _row = service._find_run(run_id)
+        release_grades(cohort, run_id, artifact="results", revision="current")
+    return rollup
 
 
 def _rollup_json(rollup: Any) -> Any:

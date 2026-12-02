@@ -128,7 +128,13 @@ def promote_administration(store: Any, run_id: str, trigger: str, *,
         return _result(False, "this administration is already recorded", existing)
 
     from aeh.stats import open_stats
+    from aeh.store import release_run_output
 
+    # FR-ORCH-51: durable protection in the cohort before anything is written to Tier D, so a
+    # Delete either won first (and this refuses) or can no longer remove the run. A retry after
+    # a failed promotion finds the protection already recorded and promotes once.
+    release_run_output(store.cohort(handle.cohort_id), run_id, artifact="validation",
+                       revision=str(handle.package_version_id), kind="promotion")
     stats = open_stats(store.data_dir, cohort_id=handle.cohort_id)
     update = stats.promote(
         handle.cohort_id, package_version=handle.package_version_id, run_id=run_id,

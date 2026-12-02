@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from hashlib import sha256
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -22,6 +24,9 @@ RESULTS_READY = "results_ready"
 FAILED = "failed"
 CANCELLED = "cancelled"
 STATUS_UNAVAILABLE = "status_unavailable"
+#: A run's tombstone, outside working and history reads (FR-ORCH-50). Read from the tombstone,
+#: never stored as a lifecycle state.
+DELETED = "deleted"
 
 PHASE_SCORING = "scoring"
 PHASE_FINISHING = "finishing"
@@ -32,8 +37,14 @@ TERMINAL_STATES = frozenset({RESULTS_READY, FAILED, CANCELLED})
 
 START, PAUSE, RESUME, STOP, CANCEL, DELETE = (
     "start", "pause", "resume", "stop", "cancel", "delete")
-#: The command vocabulary. `delete` is a known word, refused by name until #993 implements it.
+#: The command vocabulary.
 RUN_ACTIONS = (START, PAUSE, RESUME, STOP, CANCEL, DELETE)
+
+#: The quiescent states Delete is considered from (§4.8.5); it still needs a fresh
+#: confirmation, no active attempt and no release protection. Delete is not in `TRANSITIONS`:
+#: its target is a tombstone, not a lifecycle state, and protection decides it as much as state.
+DELETABLE_STATES = frozenset({
+    NOT_STARTED, PAUSED, STOPPED, INTERRUPTED, BLOCKED, RESULTS_READY, FAILED, CANCELLED})
 
 _RESUMABLE_EXITS = {RESUME: QUEUED, STOP: STOPPED, CANCEL: CANCELLED}
 _OWNED_EXITS = {PAUSE: PAUSING, STOP: STOPPING, CANCEL: CANCELLING}
@@ -74,6 +85,30 @@ REASON_TEXT: Mapping[str, str] = MappingProxyType({
 
 #: Shown for a reason a driver named itself (`block_run`, `fail_run`).
 OTHER_REASON_TEXT = "Grading stopped because of a problem that needs attention."
+
+#: Why a Delete was refused, in words a teacher reads: content-free, no ids.
+DELETE_REFUSAL_TEXT: Mapping[str, str] = MappingProxyType({
+    "confirmation_required": "Confirm that you want to delete this grading run.",
+    "confirmation_mismatch":
+        "The confirmation was for another grading run or an earlier state of it. "
+        "Check the run and confirm again.",
+    "run_active": "Grading is still running. Stop or cancel it first, then delete it.",
+    "run_protected":
+        "This grading run cannot be deleted: its grades were shown, exported, finalized "
+        "or recorded.",
+    "run_deleted": "This grading run was deleted.",
+})
+
+
+def delete_confirmation(run_key: "RunKey", revision: int) -> str:
+    """The confirmation a Delete of `run_key` at `revision` carries (FR-ORCH-50).
+
+    It names the run and the revision the teacher saw, so a confirmation given for another run,
+    or before the run changed, does not delete it. It proves intent, not identity: the console
+    sends it only from the teacher's explicit confirmation."""
+    digest = sha256(json.dumps(
+        ["delete", run_key.cohort_id, run_key.run_id, int(revision)]).encode("utf-8"))
+    return f"delete-run:{digest.hexdigest()[:32]}"
 
 
 @dataclass(frozen=True)
