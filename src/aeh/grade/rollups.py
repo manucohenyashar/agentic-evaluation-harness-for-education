@@ -186,6 +186,10 @@ def separated_rollup(run_id: str, store: Store) -> SeparatedRollup:
         GRADE_STATEMENTS["select_run_criterion_bands"], run_id=run["run_id"],
         cohort_id=run["cohort_id"],
     ):
+        if row["band"] is None:
+            # A confirmed blank's typed zero has no band (FR-DET-12, #990): it is not a band
+            # observation, so it enters no band histogram.
+            continue
         criterion_id = row["criterion_id"]
         bands_by_criterion.setdefault(criterion_id, []).append(row["band"])
         submissions_by_criterion.setdefault(criterion_id, set()).add(

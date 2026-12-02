@@ -11,7 +11,7 @@ from .errors import DeterministicError
 from .kernel import DetOutcome
 from .schema import DET_STATEMENTS
 from .records import RederiveChange, RederiveReport
-from .ledger import _newest_run, _score_row
+from .ledger import _keeps_legacy_blank_zero, _newest_run, _score_row
 
 
 class KeyCorrectionMixin:
@@ -134,8 +134,12 @@ class KeyCorrectionMixin:
                 and current["state"] == outcome.state
                 and current["routing"] == outcome.routing
                 and current["score_kind"] == outcome.kind
+                and current["source_fact_ids"] == _score_row(
+                    "", "", "", outcome, points)["source_fact_ids"]
             )
-            if same:
+            # A historical blank zero has no key to correct and no facts to re-read: a key
+            # correction leaves it as the run gave it (#990).
+            if same or _keeps_legacy_blank_zero(current, outcome):
                 unchanged += 1
                 continue
             changed.append((submission_id, criterion, outcome, points))

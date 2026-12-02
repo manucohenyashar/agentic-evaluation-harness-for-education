@@ -253,6 +253,11 @@ DET_STATEMENTS: dict[str, Statement] = {
         "SELECT ingest_status, quarantined, v3_identity FROM submission "
         "WHERE submission_id = :submission_id"
     ),
+    # What a run already holds, so a re-evaluation can leave a historical blank zero alone.
+    "select_run_det_scores": Statement(
+        "SELECT submission_id, criterion_id, band, state, score_kind FROM criterion_score "
+        "WHERE run_id = :run_id"
+    ),
     "upsert_det_criterion_score": Statement(
         "INSERT INTO criterion_score (run_id, submission_id, criterion_id, band, "
         "modal_band, band_spread, points, judge_count, agreement, state, routing, "
@@ -293,7 +298,8 @@ DET_STATEMENTS: dict[str, Statement] = {
         # mapping (whose only reader is pkg's points_for_band, CT-PKG-C05) —
         # the alias keeps that net unambiguous about which column this reads.
         "SELECT submission_id, band,"
-        " points AS prev_points, state, routing, score_kind FROM criterion_score"
+        " points AS prev_points, state, routing, score_kind, source_fact_ids"
+        " FROM criterion_score"
         " WHERE run_id = :run_id AND criterion_id = :criterion_id"
         " ORDER BY submission_id"
     ),

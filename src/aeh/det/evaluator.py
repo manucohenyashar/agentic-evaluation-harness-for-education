@@ -41,7 +41,13 @@ from .nonresponse import (
 )
 from .schema import DET_STATEMENTS
 from .records import CriterionScore, CriterionSummary, DeterministicReport, SelectionRead
-from .ledger import _cohort_keys_on_filesystem, _declared_mode, _now, _score_row
+from .ledger import (
+    _cohort_keys_on_filesystem,
+    _declared_mode,
+    _keeps_legacy_blank_zero,
+    _now,
+    _score_row,
+)
 from .selection_reads import SelectionReadingMixin
 from .rederive import KeyCorrectionMixin
 from .item_stats import ItemStatisticsMixin
@@ -154,6 +160,13 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         alert_rate = unresolved_alert_rate()
         tallies: dict[str, dict[str, Any]] = {}
         scored: list[tuple[str, dict[str, Any], DetOutcome, float | None]] = []
+        stored = {
+            (row["submission_id"], row["criterion_id"]): row
+            for row in cohort_handle.query(
+                DET_STATEMENTS["select_run_det_scores"], run_id=run_id
+            )
+        }
+        kept = 0
         for submission_id in submissions:
             reads = self._selection_reads(cohort_handle, submission_id)
             for criterion in criteria:
@@ -166,7 +179,15 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
                     ),
                     run_id=run_id,
                 )
-                scored.append((submission_id, criterion, outcome, points))
+                if _keeps_legacy_blank_zero(
+                    stored.get((submission_id, criterion["criterion_id"])), outcome
+                ):
+                    # A blank zero this run gave before #990 stays as given: its paper has no
+                    # facts to re-read, and a replay never relabels a historical mark.
+                    outcome, points = _LEGACY_BLANK_ZERO, 0.0
+                    kept += 1
+                else:
+                    scored.append((submission_id, criterion, outcome, points))
                 tally = tallies.setdefault(
                     criterion["criterion_id"],
                     {
@@ -254,7 +275,7 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             package_version_id=version,
             submissions=len(submissions),
             criteria=len(criteria),
-            evaluations=len(scored),
+            evaluations=len(scored) + kept,
             correct=sum(t["correct"] for t in tallies.values()),
             incorrect=sum(t["incorrect"] for t in tallies.values()),
             blank=sum(t["blank"] for t in tallies.values()),
@@ -524,6 +545,13 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         if outcome.credit in (0.0, 1.0):
             return catalog.points_for_band(criterion_id, outcome.band)
         return outcome.credit * catalog.points_for_band(criterion_id, BAND_CORRECT)
+
+
+#: How a kept pre-#990 blank zero is tallied: as it was stored, band `incorrect`, final.
+_LEGACY_BLANK_ZERO = DetOutcome(
+    band=BAND_INCORRECT, state="final", routing="auto", credit=0.0,
+    reason="legacy_blank_zero", selection_read=None,
+)
 
 
 def _confirmed_blank_outcome(score: ConfirmedBlankScore) -> DetOutcome:

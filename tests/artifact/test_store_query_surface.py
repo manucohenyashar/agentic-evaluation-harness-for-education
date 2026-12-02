@@ -362,11 +362,11 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # sorted-merge comment on the cohort registry append; same statements.
     # #990: the audit append splits into the once-only confirmed-blank insert (a
     # derived id, ON CONFLICT DO NOTHING) and the ordinary insert; both declared.
-    "aeh.det.evaluator:88",
-    "aeh.det.evaluator:204",
-    "aeh.det.rederive:155",
-    "aeh.det.evaluator:359",
-    "aeh.det.evaluator:362",
+    "aeh.det.evaluator:94",
+    "aeh.det.evaluator:225",
+    "aeh.det.rederive:159",
+    "aeh.det.evaluator:380",
+    "aeh.det.evaluator:383",
     "aeh.det.item_stats:90",
     "aeh.det.item_stats:98",
     "aeh.det.item_stats:106",
