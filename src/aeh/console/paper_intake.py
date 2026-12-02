@@ -170,22 +170,27 @@ def _enqueue_locked(app: Any, cohort_id: str, item: Mapping[str, Any]) -> tuple[
     return job_id, True
 
 
-def _start_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any]) -> None:
-    """Start the worker that drains the class's queue under `job_id`."""
+def _start_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any]) -> bool:
+    """Start the worker that drains the class's queue under `job_id`; `False` when it could
+    not start (the job is then failed, its queue dropped and every keyed receipt that points
+    at it withdrawn, so a replay is read afresh rather than acknowledged as taken in)."""
     thread = threading.Thread(
         target=_intake_worker, name=f"aeh-papers-{job_id}", daemon=True,
         args=(app, cohort_id, job_id, config),
     )
     try:
         thread.start()
+        return True
     except Exception as error:  # noqa: BLE001 - a worker that never ran owns nothing
         with app._intake_guard:
             app._intake_jobs.pop(cohort_id, None)
             app._intake_queues.pop(cohort_id, None)
+            _withdraw_receipts_locked(app, job_id)
         app._jobs.finish(job_id, state="failed", finished_at=_now(),
                          error_detail=_strip_exception_name(error)
                          or "the papers reader could not start.",
                          error_next_action="upload the papers again.")
+        return False
 
 
 # --- keyed uploads: one read per key in a registry epoch (FR-CONSOLE-103) -------------------
@@ -216,6 +221,8 @@ _KEY_CONFLICT_NEXT = "Reload the papers list, then choose the files and send the
 _DIGEST_MISMATCH = ("the file that arrived is not the file that was prepared, so it was not "
                     "taken in.")
 _DIGEST_MISMATCH_NEXT = "Choose the file again, then send it."
+_READER_NOT_STARTED = "the papers reader could not start, so this file was not taken in."
+_READER_NOT_STARTED_NEXT = "Send the files again in a moment."
 
 
 @dataclass(frozen=True)
@@ -275,6 +282,15 @@ def _receipts(app: Any) -> dict[tuple[str, str], dict[str, Any]]:
     return receipts
 
 
+def _withdraw_receipts_locked(app: Any, job_id: str) -> None:
+    """Withdraw every keyed receipt pointing at `job_id`, whose queue was dropped unread —
+    the caller holds the guard. A replay of such a key is then taken in afresh (papers already
+    read are skipped by the intake) instead of being acknowledged as queued."""
+    receipts = _receipts(app)
+    for slot in [s for s, held in receipts.items() if held.get("job_id") == job_id]:
+        del receipts[slot]
+
+
 def _refused(receipt: str, status: int, why: str, next_action: str,
              outcome: str) -> UploadReceipt:
     LOGGER.info("keyed paper upload: %s", outcome)
@@ -319,12 +335,19 @@ def _verdict_locked(app: Any, key: UploadKey, binding: Mapping[str, str],
     if key.registry_epoch != registry_epoch(app):
         return _refused("unavailable", 409, _RECEIPT_UNAVAILABLE, _RECEIPT_UNAVAILABLE_NEXT,
                         "stale registry epoch")
-    held = _receipts(app).get(key.slot)
+    receipts = _receipts(app)
+    # The class binds the whole operation: any file of it already taken in for another
+    # class, test or kind makes this one a conflict, whatever its file key.
+    for (operation_key, _file_key), other in receipts.items():
+        if operation_key == key.operation_key and (
+                other["cohort_id"] != binding["cohort_id"]
+                or (_file_key == key.file_key
+                    and any(other[field] != binding[field] for field in binding))):
+            return _refused("conflict", 409, _KEY_OTHER_TARGET, _KEY_CONFLICT_NEXT,
+                            "conflict (class, test or kind)")
+    held = receipts.get(key.slot)
     if held is None:
         return None
-    if any(held[field] != binding[field] for field in binding):
-        return _refused("conflict", 409, _KEY_OTHER_TARGET, _KEY_CONFLICT_NEXT,
-                        "conflict (class, test or kind)")
     if digest is not None and held["digest"] != digest:
         return _refused("conflict", 409, _KEY_OTHER_FILE, _KEY_CONFLICT_NEXT,
                         "conflict (file digest)")
@@ -370,8 +393,9 @@ def queue_keyed_paper_intake(
         job_id, started = _enqueue_locked(
             app, cohort_id, _queue_item(package_version, kind, filename, chunk_refs))
         _receipts(app)[key.slot] = {**binding, "digest": digest, "job_id": job_id}
-    if started:
-        _start_worker(app, cohort_id, job_id, config)
+    if started and not _start_worker(app, cohort_id, job_id, config):
+        return _refused("refused", 503, _READER_NOT_STARTED, _READER_NOT_STARTED_NEXT,
+                        "reader could not start")
     LOGGER.info("keyed paper upload: accepted")
     return UploadReceipt(receipt="accepted", status=200, job_id=job_id)
 
@@ -507,6 +531,7 @@ def _intake_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any]
         with app._intake_guard:
             app._intake_jobs.pop(cohort_id, None)
             app._intake_queues.pop(cohort_id, None)
+            _withdraw_receipts_locked(app, job_id)
         registry.finish(
             job_id, state="failed", finished_at=_now(),
             cost_usd=float(session.spent) if session is not None else None,
@@ -575,6 +600,7 @@ def resume_reading(app: Any, params: Mapping[str, Any]) -> Any:
         with app._intake_guard:
             app._intake_jobs.pop(cohort_id, None)
             app._intake_queues.pop(cohort_id, None)
+            _withdraw_receipts_locked(app, job_id)
         getattr(app, "_intake_tallies", {}).pop(job_id, None)
         app._jobs.finish(job_id, state="failed", finished_at=_now(),
                          error_detail=_strip_exception_name(error)
