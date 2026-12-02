@@ -83,6 +83,7 @@ PAGE_BREAK = "<!-- page break -->"
 #: The prompt renderers' fixed lines (`_render_question`, `_render_submission`, …).
 _NO_QUESTION = "(no question: the criterion grades the submission directly)"
 _NO_EVIDENCE = "(no extracted evidence)"
+_NO_DEPENDENCY = "(no dependency evidence)"
 _OWN_EVIDENCE = ("extracted evidence for this criterion (byte offsets into the canonical "
                  "document):")
 _PARENT_EVIDENCE_PREFIX = "extracted evidence for parent criterion "
@@ -262,11 +263,16 @@ def _unfence(value: str) -> str | None:
     return interior
 
 
-def _span_block(span: Any, label: str | None) -> dict[str, Any]:
+def _span_blocks(span: Any, label: str | None) -> list[dict[str, Any]]:
+    """One evidence span: its quoted words with real line breaks, then every other field it
+    carries under its recorded name — nothing of the span is left out (NFR-CONSOLE-12)."""
     quoted = span.get("text") if isinstance(span, Mapping) else None
-    if isinstance(quoted, str):
-        return _body(quoted, label)
-    return _json_block(span, label)
+    if not isinstance(quoted, str):
+        return [_json_block(span, label)]
+    blocks = [_body(quoted, label)]
+    blocks.extend(_field(str(key), value if isinstance(value, str) else json.dumps(value))
+                  for key, value in span.items() if key != "text")
+    return blocks
 
 
 def _evidence_and_transcript(interior: str, *, jev: bool,
@@ -291,7 +297,7 @@ def _evidence_and_transcript(interior: str, *, jev: bool,
             continue
         if group is None:
             return None
-        label = None
+        label = None if group is own else "For an earlier grading point"
         payload = line
         if jev and group is own:
             match = _JEV_SPAN_LINE.fullmatch(line)
@@ -304,7 +310,7 @@ def _evidence_and_transcript(interior: str, *, jev: bool,
             return None
         if not isinstance(span, dict):
             return None
-        group.append(_span_block(span, label))
+        group.extend(_span_blocks(span, label))
     return None
 
 
@@ -320,11 +326,10 @@ def _submission_sections(value: str, kind: str) -> list[dict[str, Any]]:
             return [_section("submission", PART_REQUEST, [_body(interior)], parsed=False)]
         own, parent, transcript = split
         if own or parent:
-            blocks = own + [dict(block, label=block["label"] or "For an earlier grading point")
-                            for block in parent]
-            sections.append(_section("evidence", PART_REQUEST, blocks))
+            sections.append(_section("evidence", PART_REQUEST, own + parent))
         else:
-            sections.append(_section("evidence", PART_REQUEST, state=NOT_RECORDED))
+            # The renderer recorded that there was none: a shown fact, not a gap in the log.
+            sections.append(_section("evidence", PART_REQUEST, [_body(_NO_EVIDENCE)]))
     blocks, recognized = _submission_blocks(transcript)
     sections.append(_section("submission", PART_REQUEST, blocks, parsed=recognized))
     return sections
@@ -489,8 +494,9 @@ def _recorded_field_section(name: str, value: str, *, parsed: bool) -> dict[str,
 def _prompt_request_sections(pairs: list[tuple[str, str]], kind: str,
                              ) -> tuple[list[dict[str, Any]], str]:
     if kind not in _PROMPT_GRAMMAR_KINDS:
+        # No grammar is known for this kind: each field under its recorded name, verbatim.
         return ([_recorded_field_section(name, value, parsed=True) for name, value in pairs],
-                GRAMMAR_PROMPT_FIELDS)
+                GRAMMAR_AS_RECORDED)
     known: list[dict[str, Any]] = []
     other: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -509,6 +515,8 @@ def _prompt_request_sections(pairs: list[tuple[str, str]], kind: str,
             known.append(_listing_section("bands", value, _BANDS_HEADER))
         elif name == "exemplars":
             known.append(_listing_section("exemplars", value, _EXEMPLARS_HEADER, _NO_EXEMPLARS))
+        elif name == "dependency_evidence" and value == _NO_DEPENDENCY:
+            known.append(_section("dependency_evidence", PART_REQUEST, [_body(value)]))
         elif name == "dependency_evidence":
             try:
                 decoded = json.loads(value)
@@ -661,8 +669,11 @@ def _assessment_section(record: Mapping[str, Any], item: Mapping[str, Any],
     blocks = []
     if item.get("student_name"):
         blocks.append(_field("Student", item["student_name"]))
-    if item.get("question"):
-        blocks.append(_field("Question", item["question"]))
+    # The read falls back to the grading point's id when no question is found; an id is not
+    # a question a teacher knows, so it is not shown under that label.
+    question = item.get("question")
+    if question and question != record.get("criterion_id"):
+        blocks.append(_field("Question", question))
     if not blocks:
         return _section("assessment", PART_CALL, state=UNAVAILABLE)
     return _section("assessment", PART_CALL, blocks)

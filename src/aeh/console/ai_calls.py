@@ -37,9 +37,9 @@ from .call_display import (
     unavailable_display,
 )
 from .settings import ai_calls_page_size
+from .spa_reads import _query_page
 
 _LOGGER = logging.getLogger("aeh.console")
-from .spa_reads import _query_page
 
 #: The teacher label for each kind of call (FR-CONSOLE-78). `rubric_setup` and `unlabelled`
 #: are not in the FR's list — the journal can still hold them, so they carry a label too.
