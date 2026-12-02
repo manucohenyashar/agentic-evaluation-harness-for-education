@@ -21,13 +21,17 @@ class SelectionRead:
 
 @dataclass(frozen=True)
 class CriterionScore:
-    """The score row M-DET wrote, returned field by field rather than as a bare status."""
+    """The score row M-DET wrote, returned field by field rather than as a bare status.
+
+    `kind` is `'band'` for a scored or routed answer and `'confirmed_blank'` for the typed zero of
+    a confirmed nonresponse, whose `band` is None and whose `source_fact_ids` name the recorded
+    facts that authorised it (FR-DET-12, CT-DET-16)."""
 
     run_id: str
     submission_id: str
     criterion_id: str
     question_id: str
-    band: str
+    band: str | None
     state: str
     routing: str
     points: float | None
@@ -36,6 +40,8 @@ class CriterionScore:
     credit: float
     reason: str
     selection_read: tuple[str, ...] | None
+    kind: str = "band"
+    source_fact_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -117,12 +123,12 @@ class ItemStatsReport:
 @dataclass(frozen=True)
 class RederiveChange:
     """How one submission's score changed under the corrected key (FR-DET-08). `old_band` is None
-    when there was no score row before. Unresolved rows never change, because they never depended
+    when there was no score row before; either band is None for a confirmed blank's typed zero. Unresolved rows never change, because they never depended
     on the key."""
 
     submission_id: str
     old_band: str | None
-    new_band: str
+    new_band: str | None
     old_points: float | None
     new_points: float | None
 

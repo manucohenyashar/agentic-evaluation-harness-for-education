@@ -11,7 +11,7 @@ from .errors import DeterministicError
 from .kernel import DetOutcome
 from .schema import DET_STATEMENTS
 from .records import RederiveChange, RederiveReport
-from .ledger import _newest_run
+from .ledger import _newest_run, _score_row
 
 
 class KeyCorrectionMixin:
@@ -122,6 +122,10 @@ class KeyCorrectionMixin:
                 submission_id,
                 option_set=option_set,
                 catalog=catalog,
+                run_id=target_run["run_id"],
+                # The facts a confirmed blank rests on were recorded under the version the run
+                # admitted the paper with; a key correction changes the key, not the paper.
+                admitted_version=target_run["package_version_id"],
             )
             current = existing.get(submission_id)
             same = current is not None and (
@@ -129,6 +133,7 @@ class KeyCorrectionMixin:
                 and current["prev_points"] == points
                 and current["state"] == outcome.state
                 and current["routing"] == outcome.routing
+                and current["score_kind"] == outcome.kind
             )
             if same:
                 unchanged += 1
@@ -149,15 +154,10 @@ class KeyCorrectionMixin:
                 for submission_id, criterion_row, outcome, points in changed:
                     tx.execute(
                         DET_STATEMENTS["upsert_rederived_score"],
-                        run_id=target_run["run_id"],
-                        submission_id=submission_id,
-                        criterion_id=criterion_row["criterion_id"],
-                        band=outcome.band,
-                        points=points,
-                        judge_count=0,
-                        agreement=None,
-                        state=outcome.state,
-                        routing=outcome.routing,
+                        **_score_row(
+                            target_run["run_id"], submission_id,
+                            criterion_row["criterion_id"], outcome, points,
+                        ),
                     )
             audit_records_written = self._append_audit_records(
                 target_run, new_version, changed

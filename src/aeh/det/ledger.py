@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .errors import DeterministicError
+from .nonresponse import SCORE_KIND_CONFIRMED_BLANK
 
 
 def _declared_mode(criterion: Any) -> str:
@@ -27,6 +29,28 @@ def _declared_mode(criterion: Any) -> str:
     except (KeyError, IndexError, TypeError):
         kind = getattr(criterion, "kind", None)
     return "deterministic" if kind == "mcq" else "judged"
+
+
+def _score_row(
+    run_id: str, submission_id: str, criterion_id: str, outcome: Any, points: float | None,
+) -> dict[str, Any]:
+    """The parameters of one deterministic score row from a `DetOutcome`. Every write names the
+    score kind and its facts, so a row that stops being a confirmed blank on a later pass loses
+    both (CT-DET-16)."""
+    confirmed = outcome.kind == SCORE_KIND_CONFIRMED_BLANK
+    return {
+        "run_id": run_id,
+        "submission_id": submission_id,
+        "criterion_id": criterion_id,
+        "band": outcome.band,
+        "points": points,
+        "judge_count": 0,
+        "agreement": None,
+        "state": outcome.state,
+        "routing": outcome.routing,
+        "score_kind": outcome.kind,
+        "source_fact_ids": json.dumps(list(outcome.source_fact_ids)) if confirmed else None,
+    }
 
 
 def _now() -> str:
