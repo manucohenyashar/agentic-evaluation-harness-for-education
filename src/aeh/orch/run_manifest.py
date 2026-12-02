@@ -12,7 +12,9 @@ from the cohort as it stands now:
   keep their admit-all rule (`deterministic`): every expected paper identity did not hold.
 * Each paper's **source revision** is the document revision it was admitted on, and its digest.
   Replacing or re-reading the paper later makes another revision, which this run never reads
-  facts from.
+  facts from. While such a paper still has unfinished work in the run, Start and Resume are
+  refused (`pinned_source_changed`): that work would read the new revision, and a resume may
+  not substitute the source. The teacher can cancel and start a fresh run.
 * The **blank policy** is `off`, or the blank-evidence rule version in force at the pin
   (`aeh.ingest.answer_facts.blank_rule_version`). Under a rule version, an admitted paper's
   recorded `confirmed_blank` facts on its pinned revision, decided under that same rule version,
@@ -69,6 +71,10 @@ HOLD_IDENTITY_TRIAGE = "identity_triage"
 #: Why a legacy run cannot be replayed safely: its finished work read a revision that is no
 #: longer the paper's current one, so no revision can be pinned for it.
 LEGACY_SOURCE_UNPINNED = "legacy_source_unpinned"
+#: Why a pinned run cannot be started or resumed: an admitted paper was replaced or re-read after
+#: the pin while work for it is unfinished, and that work would read the new revision instead of
+#: the pinned one ("Resume cannot substitute source", §4.8.5).
+PINNED_SOURCE_CHANGED = "pinned_source_changed"
 
 
 MANIFEST_STATEMENTS: dict[str, Statement] = {
@@ -103,6 +109,19 @@ MANIFEST_STATEMENTS: dict[str, Statement] = {
         "AND e.document_id IS NOT (SELECT d.document_id FROM document d "
         "WHERE d.submission_id = w.submission_id "
         "ORDER BY d.created_at DESC, d.document_id DESC LIMIT 1) LIMIT 1"
+    ),
+    # An admitted paper whose current revision is no longer the one the run pinned, while the
+    # run still has unfinished work for it: that work would read the other revision.
+    "select_moved_source": Statement(
+        "SELECT 1 FROM run_manifest_member m WHERE m.run_id = :run_id AND m.admitted = 1 "
+        "AND m.source_revision IS NOT NULL "
+        "AND m.source_revision IS NOT (SELECT d.document_id FROM document d "
+        "WHERE d.submission_id = m.submission_id "
+        "ORDER BY d.created_at DESC, d.document_id DESC LIMIT 1) "
+        "AND (NOT EXISTS (SELECT 1 FROM work_unit w WHERE w.run_id = m.run_id "
+        "AND w.submission_id = m.submission_id) "
+        "OR EXISTS (SELECT 1 FROM work_unit w WHERE w.run_id = m.run_id "
+        "AND w.submission_id = m.submission_id AND w.status <> 'done')) LIMIT 1"
     ),
     "insert_run_manifest": Statement(
         "INSERT INTO run_manifest (run_id, kind, package_version_id, blank_policy, hold_reason, "
@@ -207,7 +226,11 @@ def replay_hold(read: Reader, run_id: str) -> str | None:
     its manifest; a run not yet pinned answers what pinning it now would record."""
     rows = read(MANIFEST_STATEMENTS["select_run_manifest"], run_id=run_id)
     if rows:
-        return rows[0]["hold_reason"]
+        if rows[0]["hold_reason"] is not None:
+            return rows[0]["hold_reason"]
+        if read(MANIFEST_STATEMENTS["select_moved_source"], run_id=run_id):
+            return PINNED_SOURCE_CHANGED
+        return None
     return _legacy_hold(read, run_id) if _has_units(read, run_id) else None
 
 
@@ -326,6 +349,7 @@ __all__ = [
     "MANIFEST_LEGACY",
     "MANIFEST_STATEMENTS",
     "ManifestMember",
+    "PINNED_SOURCE_CHANGED",
     "RunManifest",
     "freeze_manifest",
     "load_manifest",

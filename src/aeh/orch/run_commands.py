@@ -443,6 +443,9 @@ class RunCommandsMixin:
         would be accepted: quiescent, nothing active, nothing protected."""
         seen = project(run, at)
         actions = tuple(TRANSITIONS.get(seen.state, {}))
+        if (START in actions or RESUME in actions) and replay_hold(read, run.run_id):
+            # FR-ORCH-52: listed only when it would be accepted, like Delete.
+            actions = tuple(a for a in actions if a not in (START, RESUME))
         if seen.state in DELETABLE_STATES and deletable(read, run, seen):
             actions += (DELETE,)
         return actions

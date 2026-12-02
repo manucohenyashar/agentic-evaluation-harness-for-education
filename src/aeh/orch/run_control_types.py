@@ -84,6 +84,9 @@ REASON_TEXT: Mapping[str, str] = MappingProxyType({
     "legacy_source_unpinned":
         "A paper was read again after this grading run began, so it cannot continue. "
         "Start a new grading run for the class.",
+    "pinned_source_changed":
+        "A paper was replaced or read again after this grading run began, so it cannot "
+        "continue on the paper it started with. Cancel it and start a new grading run.",
 })
 
 #: Shown for a reason a driver named itself (`block_run`, `fail_run`).
