@@ -565,7 +565,7 @@ def current_schema_version(tier: Tier) -> int:
 #: keeps it.)
 COMPLETE_SCHEMA_VERSIONS: Mapping[Tier, int] = {
     Tier.PACKAGE: 19,
-    Tier.COHORT: 41,
+    Tier.COHORT: 42,
     # #636's `help_qa_log` — the Q&A log table — is Durable 13, declared here per the
     # migration-11 ruling above: a module the system runs without cannot own a chain link.
     Tier.DURABLE: 15,

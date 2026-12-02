@@ -77,6 +77,8 @@ _STAGE_LABELS: dict[str, str] = {
     "deterministic": "Marking the answer sheets",
     "judged": "Grading the written answers",
     "review": "Reviewing flagged answers",
+    # #994 (FR-ORCH-52): a question confirmed left blank is recorded, never graded.
+    "nonresponse": "Recording questions left blank",
 }
 
 

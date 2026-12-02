@@ -42,6 +42,7 @@ from .run_fencing import (
     check_authority, config_digest, count_event, current_authority, headway_limit, is_managed, load_lifecycle,
     project, reject_stale,
 )
+from .run_manifest import RunManifest, freeze_manifest, load_manifest, replay_hold
 from .run_records import _refuse_profile_switch
 from .statements import ORCH_STATEMENTS
 
@@ -112,6 +113,13 @@ class RunCommandsMixin:
         if run is None or run.cohort_id != key.cohort_id:
             raise RunNotFoundError("no such run exists in the named cohort")
         return run
+
+    def run_manifest(self, run_id: str) -> RunManifest | None:
+        """The run's frozen manifest (FR-ORCH-52, CT-ORCH-39): expected and admitted papers, each
+        paper's pinned source revision and qualifying blank facts, and the blank-policy version.
+        None for a run no command has pinned yet."""
+        cohort, _row = self._find_run(run_id)
+        return load_manifest(cohort.query, run_id)
 
     def is_managed_run(self, run_id: str) -> bool:
         """Whether a command has ever been accepted for this run."""
@@ -240,6 +248,9 @@ class RunCommandsMixin:
                                   at.revision, _stamp(now))
 
         refusal = self._refusal(run, seen, action, expected_revision)
+        if refusal is None and action in (START, RESUME):
+            # FR-ORCH-52: a run whose pin cannot be honoured is not executed under it.
+            refusal = replay_hold(tx.execute, run.run_id)
         if refusal is not None:
             return receipt(
                 "conflict" if refusal == "stale_revision" else "refused", refusal, seen)
@@ -308,8 +319,9 @@ class RunCommandsMixin:
     def _adopt(tx: Any, run: Lifecycle, now: datetime) -> bool:
         """Bring an unmanaged run under command. Its unscoped leases return to the queue, so a
         worker still holding one has nothing left to complete; grades it already holds are
-        protected as history of unknown delivery. True when a pause was already waiting for
-        it."""
+        protected as history of unknown delivery. Its manifest is pinned here, with its
+        configuration (FR-ORCH-52). True when a pause was already waiting for it."""
+        freeze_manifest(tx.execute, run.run_id, _stamp(now))
         tx.execute(RUN_CONTROL_STATEMENTS["requeue_leased_units"], run_id=run.run_id)
         mark_legacy_release(tx, run.run_id, now)
         waiting = tx.execute(ORCH_STATEMENTS["select_unapplied_control"], run_id=run.run_id)
@@ -431,6 +443,9 @@ class RunCommandsMixin:
         would be accepted: quiescent, nothing active, nothing protected."""
         seen = project(run, at)
         actions = tuple(TRANSITIONS.get(seen.state, {}))
+        if (START in actions or RESUME in actions) and replay_hold(read, run.run_id):
+            # FR-ORCH-52: listed only when it would be accepted, like Delete.
+            actions = tuple(a for a in actions if a not in (START, RESUME))
         if seen.state in DELETABLE_STATES and deletable(read, run, seen):
             actions += (DELETE,)
         return actions

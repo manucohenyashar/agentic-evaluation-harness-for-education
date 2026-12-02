@@ -441,3 +441,100 @@ TIER_MIGRATIONS[Tier.COHORT] = TIER_MIGRATIONS[Tier.COHORT] + (
     Migration(version=RUN_DELETION_VERSION, name="orch_run_deletion",
               statements=_ORCH_RUN_DELETION),
 )
+
+
+# --- Tier C: the frozen run manifest (#994, FR-ORCH-52, CT-ORCH-39) -------------------------------
+
+#: This migration's number: the next free one in the tier. A parallel change that merges first
+#: takes it, and this one (with its `COMPLETE_SCHEMA_VERSIONS` pin) moves up.
+RUN_MANIFEST_VERSION = 42
+
+#: - `run_manifest`: one row per pinned run, written once, when the run's first command is
+#:   accepted (`run_manifest.py`): the package version, the blank-policy version the run applies
+#:   (`off`, a blank-evidence rule version, or `legacy` for work planned before the manifest
+#:   existed), and a content-free `hold_reason` when the run cannot be replayed safely.
+#: - `run_manifest_member`: one row per paper the run expects, written with the manifest.
+#:   Expected and admitted membership are separate columns; `deterministic` keeps the answer
+#:   sheets' admit-all rule. `source_revision`/`source_digest` pin the document revision the
+#:   paper was admitted on, `blank_facts` the recorded `confirmed_blank` facts (question and
+#:   fact id) on that revision that qualify a leaf for nonresponse work.
+#:
+#: Neither table is ever updated: a resume, a re-read or a replaced page cannot change what a
+#: run was pinned to. Deletion stays open, for run deletion and cohort purge.
+#:
+#: The backfill pins the runs #992 already brought under command, as `legacy`: their work was
+#: planned before any manifest, so they keep their original policy (no nonresponse work). A run
+#: whose finished work read a revision that is no longer its paper's current one cannot be
+#: pinned to either, and is held (`legacy_source_unpinned`).
+_ORCH_RUN_MANIFEST: tuple[Statement, ...] = (
+    Statement(
+        """
+        CREATE TABLE run_manifest (
+            run_id             TEXT NOT NULL PRIMARY KEY REFERENCES run(run_id),
+            kind               TEXT NOT NULL CHECK (kind IN ('frozen', 'legacy')),
+            package_version_id TEXT NOT NULL,
+            blank_policy       TEXT NOT NULL,
+            hold_reason        TEXT,
+            frozen_at          TEXT
+        )
+        """
+    ),
+    Statement(
+        """
+        CREATE TABLE run_manifest_member (
+            run_id          TEXT    NOT NULL REFERENCES run_manifest(run_id),
+            submission_id   TEXT    NOT NULL,
+            admitted        INTEGER NOT NULL CHECK (admitted IN (0, 1)),
+            deterministic   INTEGER NOT NULL CHECK (deterministic IN (0, 1)),
+            hold_reason     TEXT,
+            source_revision TEXT,
+            source_digest   TEXT,
+            blank_facts     TEXT    NOT NULL DEFAULT '[]',
+            PRIMARY KEY (run_id, submission_id),
+            CHECK ((admitted = 1) = (hold_reason IS NULL))
+        )
+        """
+    ),
+    Statement(
+        "CREATE TRIGGER run_manifest_no_update BEFORE UPDATE ON run_manifest "
+        "BEGIN SELECT RAISE(ABORT, 'a run manifest is frozen (FR-ORCH-52)'); END"
+    ),
+    Statement(
+        "CREATE TRIGGER run_manifest_member_no_update BEFORE UPDATE ON run_manifest_member "
+        "BEGIN SELECT RAISE(ABORT, 'a run manifest is frozen (FR-ORCH-52)'); END"
+    ),
+    Statement(
+        "INSERT INTO run_manifest (run_id, kind, package_version_id, blank_policy, hold_reason, "
+        "frozen_at) SELECT r.run_id, 'legacy', r.package_version_id, 'legacy', "
+        "CASE WHEN EXISTS (SELECT 1 FROM evidence e JOIN work_unit w ON w.work_id = e.work_id "
+        "WHERE w.run_id = r.run_id AND e.document_id IS NOT NULL "
+        "AND e.document_id IS NOT (SELECT d.document_id FROM document d "
+        "WHERE d.submission_id = w.submission_id ORDER BY d.created_at DESC, d.document_id DESC "
+        "LIMIT 1)) THEN 'legacy_source_unpinned' END, NULL "
+        "FROM run r JOIN run_lifecycle l ON l.run_id = r.run_id"
+    ),
+    Statement(
+        "INSERT INTO run_manifest_member (run_id, submission_id, admitted, deterministic, "
+        "hold_reason, source_revision, source_digest, blank_facts) "
+        "SELECT m.run_id, s.submission_id, "
+        "CASE WHEN s.v3_identity IN ('ambiguous', 'unmatched', 'already_has_paper') THEN 0 "
+        "WHEN s.ingest_status IS NULL OR s.ingest_status IN ('ok', 'low_confidence_ocr') "
+        "THEN 1 ELSE 0 END, "
+        "CASE WHEN s.v3_identity IN ('ambiguous', 'unmatched', 'already_has_paper') THEN 0 "
+        "ELSE 1 END, "
+        "CASE WHEN s.v3_identity IN ('ambiguous', 'unmatched', 'already_has_paper') "
+        "THEN 'identity_triage' "
+        "WHEN s.ingest_status IS NULL OR s.ingest_status IN ('ok', 'low_confidence_ocr') "
+        "THEN NULL ELSE 'ingest_' || s.ingest_status END, "
+        "(SELECT d.document_id FROM document d WHERE d.submission_id = s.submission_id "
+        "ORDER BY d.created_at DESC, d.document_id DESC LIMIT 1), NULL, '[]' "
+        "FROM run_manifest m JOIN run r ON r.run_id = m.run_id "
+        "JOIN submission s ON s.cohort_id = r.cohort_id"
+    ),
+)
+
+
+TIER_MIGRATIONS[Tier.COHORT] = TIER_MIGRATIONS[Tier.COHORT] + (
+    Migration(version=RUN_MANIFEST_VERSION, name="orch_run_manifest",
+              statements=_ORCH_RUN_MANIFEST),
+)
