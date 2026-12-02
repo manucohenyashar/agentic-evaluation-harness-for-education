@@ -9,7 +9,7 @@ import {
   type Papers as PapersDoc,
   type Student,
 } from "../api";
-import { ConfirmDialog, useActionState } from "../components/Confirm";
+import { ConfirmDialog, useActionState, useDialogKeys } from "../components/Confirm";
 import { ReadScreen } from "../components/ReadScreen";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useNavigate } from "../navigate";
@@ -17,7 +17,14 @@ import { ProgressBar, useToast } from "../state/StateDisplay";
 import { useScreenRead } from "../useScreenRead";
 import type { Selection } from "../wizard/derivation";
 import { FormatLine, formatIdFor } from "../components/Field";
-import { BusyButton, DisabledReason, textOutcome, useOutcome } from "../components/Outcome";
+import {
+  BusyButton,
+  DisabledReason,
+  plainText,
+  textOutcome,
+  useOutcome,
+  useSingleFlight,
+} from "../components/Outcome";
 import { FORMAT_PDF_PER_STUDENT, OUTCOME_FALLBACK_WHAT, versionName } from "../wizard/vocabulary";
 
 /**
@@ -73,6 +80,106 @@ function uploadUrl(
     if (key.digest !== null) query.set("digest", key.digest);
   }
   return `/api/v1/uploads?${query.toString()}`;
+}
+
+/** One file of a confirmed selection: the file itself and what it is. */
+interface ChosenFile {
+  file: File;
+  kind: "assessment" | "sheet";
+}
+
+/**
+ * What the confirmation was opened for (FR-UI-56, §4.8.8): the class, test and files as they
+ * stood when the teacher pressed **Read the papers**. The dialog prices this snapshot and
+ * **Read them** sends it, so a change made while the dialog is open never sends something
+ * the teacher did not see. `seq` ties a pricing reply to the confirmation that asked for it.
+ */
+interface ReadSnapshot {
+  classId: string;
+  version: string;
+  files: ChosenFile[];
+  seq: number;
+}
+
+/** The confirmation's cost line: still being priced, priced, or not priced (and why). */
+type Estimate =
+  | { state: "pending" }
+  | { state: "priced"; text: string }
+  | { state: "failed"; why: string };
+
+/** Where one file of a batch stands with the console. */
+type FileReceipt = "unsent" | "accepted" | "replayed";
+
+/**
+ * One confirmed upload operation (FR-CONSOLE-103, FR-UI-55): one batch operation key and a
+ * stable key per file, against the registry epoch the batch was keyed for. The batch outlives
+ * a failed send, so pressing **Read the papers** again for the same selection reuses the same
+ * keys — an uncertain file goes up under the key it had, and the console acknowledges it
+ * rather than reading it twice — and files already taken in are not sent again.
+ */
+interface UploadBatch {
+  classId: string;
+  version: string;
+  epoch: string | undefined;
+  operationKey: string;
+  /** Every file keyed under this operation so far, by the very `File` the teacher chose. */
+  files: BatchFile[];
+}
+
+type BatchFile = ChosenFile & { fileKey: string; receipt: FileReceipt };
+
+/** Whether `batch`'s keys still apply to a send of `snapshot`: same class, same test and the
+ * same registry epoch (a restarted console has forgotten the old keys). */
+function batchFits(
+  batch: UploadBatch | null,
+  snapshot: ReadSnapshot,
+  epoch: string | undefined,
+): batch is UploadBatch {
+  return (
+    batch !== null &&
+    batch.classId === snapshot.classId &&
+    batch.version === snapshot.version &&
+    batch.epoch === epoch
+  );
+}
+
+/** The batch entry already keyed for `chosen`, if the batch has one. */
+function entryFor(batch: UploadBatch | null, chosen: ChosenFile): BatchFile | undefined {
+  return batch?.files.find((entry) => entry.file === chosen.file && entry.kind === chosen.kind);
+}
+
+/** The files of `snapshot` a send still owes: all of them, less any the batch already sent. */
+function unsentFiles(snapshot: ReadSnapshot, batch: UploadBatch | null): ChosenFile[] {
+  return snapshot.files.filter((chosen) => (entryFor(batch, chosen)?.receipt ?? "unsent") === "unsent");
+}
+
+/**
+ * The batch a send of `snapshot` goes under: the one in hand when its keys still apply —
+ * each file keeps the key it was first sent with, a file new to the batch gets the next one —
+ * else a fresh operation. Returns the batch and the entries this send covers, in order.
+ */
+function batchFor(
+  batch: UploadBatch | null,
+  snapshot: ReadSnapshot,
+  epoch: string | undefined,
+): { batch: UploadBatch; entries: BatchFile[] } {
+  const operation: UploadBatch = batchFits(batch, snapshot, epoch)
+    ? batch
+    : {
+        classId: snapshot.classId,
+        version: snapshot.version,
+        epoch,
+        operationKey: newOperationKey(),
+        files: [],
+      };
+  const entries = snapshot.files.map((chosen) => {
+    const known = entryFor(operation, chosen);
+    if (known !== undefined) return known;
+    const added: BatchFile = { ...chosen, fileKey: `file-${operation.files.length}`, receipt: "unsent" };
+    operation.files.push(added);
+    return added;
+  });
+  return { batch: operation, entries };
 }
 
 /** A fresh batch operation key. */
@@ -153,13 +260,24 @@ export function Papers({
 
   const [testPaper, setTestPaper] = useState<File | null>(null);
   const [sheets, setSheets] = useState<File[]>([]);
-  const [confirming, setConfirming] = useState(false);
+  // FR-UI-56: the selection the open confirmation was made for (null: no confirmation).
+  const [confirming, setConfirming] = useState<ReadSnapshot | null>(null);
   // FR-CONSOLE-97: the confirmation's cost sentence, priced once the dialog opens.
-  const [estimate, setEstimate] = useState<string | null>(null);
-  const [resuming, setResuming] = useState(false);
+  const [estimate, setEstimate] = useState<Estimate>({ state: "pending" });
+  // Bumped whenever a confirmation opens or is dropped: a pricing reply for an older one is
+  // ignored rather than shown against the current selection.
+  const confirmSeq = useRef(0);
+  // FR-CONSOLE-103 / FR-UI-55: the upload operation in hand, kept across a failed send.
+  const batch = useRef<UploadBatch | null>(null);
+  // One send and one resume at a time, whichever control or key started it.
+  const sendFlight = useSingleFlight();
+  const resumeFlight = useSingleFlight();
+  const resuming = resumeFlight.busy;
   // Bumped by Resume, so the follow below restarts on the same job id.
   const [follow, setFollow] = useState(0);
   const [sending, setSending] = useState<string | null>(null);
+  // Re-rendered when the batch's receipts change, so the file list shows what was sent.
+  const [, setReceipts] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobRecord | null>(null);
@@ -178,8 +296,19 @@ export function Papers({
     setJobId(null);
     setJob(null);
     setProblem(null);
+    // The confirmation and the upload keys belonged to the other class.
+    confirmSeq.current += 1;
+    setConfirming(null);
+    batch.current = null;
   }, [selection.classId]);
   const paperInput = useRef<HTMLInputElement | null>(null);
+
+  // A change to the chosen test or files while the confirmation is open closes it: what it
+  // priced is no longer what would be sent, and a late price for it is ignored.
+  useEffect(() => {
+    confirmSeq.current += 1;
+    setConfirming(null);
+  }, [testPaper, sheets, version]);
 
   // Follow the reading job until it settles, re-reading the class as each file lands.
   useEffect(() => {
@@ -219,117 +348,188 @@ export function Papers({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, follow]);
 
-  // FR-CONSOLE-97: open the confirmation and price what it would read — pages x the page
-  // reader's per-page estimate, or "no cost: local models" on a local page reader.
-  const confirm = async (classId: string, needsTestPaper: boolean): Promise<void> => {
-    setEstimate(null);
-    setConfirming(true);
-    const files = [...(needsTestPaper && testPaper !== null ? [testPaper] : []), ...sheets];
+  // FR-CONSOLE-97: price what the confirmation would read — pages x the page reader's
+  // per-page estimate, or "no cost: local models" on a local page reader. A reply that comes
+  // back after the confirmation closed, reopened or changed is dropped (§4.8.8).
+  const price = async (snapshot: ReadSnapshot, files: ChosenFile[]): Promise<void> => {
+    setEstimate({ state: "pending" });
+    const current = (): boolean => confirmSeq.current === snapshot.seq;
     try {
-      const counts = await Promise.all(files.map(countPages));
+      const counts = await Promise.all(files.map((chosen) => countPages(chosen.file)));
       const pages = counts.reduce((sum, n) => sum + n, 0);
-      const priced = await fetchPapersEstimate(classId, pages);
-      setEstimate(priced.estimate === null ? priced.text : `About ${pages} page(s). ${priced.text}`);
+      const priced = await fetchPapersEstimate(snapshot.classId, pages);
+      if (!current()) return;
+      setEstimate({
+        state: "priced",
+        text: priced.estimate === null ? priced.text : `About ${pages} page(s). ${priced.text}`,
+      });
     } catch (failure: unknown) {
-      setEstimate(
-        `The cost could not be estimated (${failure instanceof Error ? failure.message : String(failure)}).`,
-      );
+      if (!current()) return;
+      setEstimate({
+        state: "failed",
+        why: plainText(failure instanceof Error ? failure.message : String(failure)),
+      });
     }
   };
 
+  // FR-UI-56: **Read the papers** only opens the confirmation, for the selection as it stands
+  // now; nothing is sent until **Read them** is pressed. The form's submit (the button, or
+  // Enter in the form) is the one path here, and a confirmation already open stays the one
+  // shown.
+  const openConfirm = (classId: string, needsTestPaper: boolean, epoch: string | undefined): void => {
+    if (confirming !== null || sendFlight.pending()) return;
+    const files: ChosenFile[] = [
+      ...(needsTestPaper && testPaper !== null ? [{ file: testPaper, kind: "assessment" as const }] : []),
+      ...sheets.map((file) => ({ file, kind: "sheet" as const })),
+    ];
+    confirmSeq.current += 1;
+    const snapshot: ReadSnapshot = { classId, version, files, seq: confirmSeq.current };
+    setConfirming(snapshot);
+    const kept = batchFits(batch.current, snapshot, epoch) ? batch.current : null;
+    void price(snapshot, unsentFiles(snapshot, kept));
+  };
+
+  const closeConfirm = (): void => {
+    confirmSeq.current += 1;
+    setConfirming(null);
+  };
+
   // Resume (FR-CONSOLE-97): continue a reading paused at its cost limit from the next unread
-  // file; papers already read are kept and not read again.
-  const resume = async (classId: string, pausedJob: string): Promise<void> => {
-    setResuming(true);
-    const answer = await performAction("resume reading", { cohort_id: classId, job_id: pausedJob });
-    setResuming(false);
-    if (answer.dispatched === true) {
-      setJobId(answer.job_id ?? pausedJob);
-      setFollow((n) => n + 1);
-      report(textOutcome("Reading resumed with the next unread file."));
-    } else {
-      report({
-        ...textOutcome(answer.detail ?? answer.error ?? "The reading did not resume.", true),
-        next: answer.next_action ?? "Reload the screen, then press Resume again.",
-      });
-    }
-    read.retry();
+  // file; papers already read are kept and not read again. One resume at a time.
+  const resume = (classId: string, pausedJob: string): void => {
+    void resumeFlight.start(async () => {
+      const answer = await performAction("resume reading", {
+        cohort_id: classId,
+        job_id: pausedJob,
+      }).catch((failure: unknown) => ({
+        action: "resume reading",
+        error: failure instanceof Error ? failure.message : String(failure),
+      }) as Awaited<ReturnType<typeof performAction>>);
+      if (answer.dispatched === true) {
+        setJobId(answer.job_id ?? pausedJob);
+        setFollow((n) => n + 1);
+        report(textOutcome("Reading resumed with the next unread file."));
+      } else {
+        report({
+          ...textOutcome(
+            plainText(answer.detail || answer.error || "The reading did not resume."),
+            true,
+          ),
+          next: answer.next_action ?? "Reload the screen, then press Resume again.",
+        });
+      }
+      read.retry();
+    });
   };
 
   // With no class chosen the server's own default class answers (the run's, else the first);
   // the uploads always go to the class the screen actually shows.
-  // FR-CONSOLE-103: one operation key for the confirmed batch and a key per file, against the
-  // registry epoch the papers read reported (none from an older console: sent unkeyed).
-  const send = async (
-    classId: string,
-    needsTestPaper: boolean,
-    epoch: string | undefined,
-  ): Promise<void> => {
-    setConfirming(false);
-    setProblem(null);
-    clear();
-    const queue: { file: File; kind: "assessment" | "sheet" }[] = [];
-    if (needsTestPaper && testPaper !== null) queue.push({ file: testPaper, kind: "assessment" });
-    for (const file of sheets) queue.push({ file, kind: "sheet" });
-    const operationKey = newOperationKey();
-    let failed: string | null = null;
-    let next: string | null = null;
-    let sent = 0;
-    for (const [index, { file, kind }] of queue.entries()) {
-      setSending(file.name);
+  // FR-CONSOLE-103 / FR-UI-55: **Read them** sends the confirmed snapshot once. One operation
+  // key for the batch and a key per file, against the registry epoch the papers read reported
+  // (none from an older console: sent unkeyed). A send that stops part-way keeps its batch, so
+  // pressing **Read the papers** again for the same files reuses the same keys and skips the
+  // files already taken in.
+  const send = (snapshot: ReadSnapshot, epoch: string | undefined): void => {
+    if (confirmSeq.current !== snapshot.seq) return;
+    closeConfirm();
+    void sendFlight.start(async () => {
+      setProblem(null);
+      clear();
+      const { batch: operation, entries } = batchFor(batch.current, snapshot, epoch);
+      batch.current = operation;
+      const owed = entries.filter((entry) => entry.receipt === "unsent");
+      let failed: string | null = null;
+      let next: string | null = null;
+      let keepKeys = true;
       try {
-        const key: UploadKey | null = epoch
-          ? { operationKey, fileKey: `file-${index}`, epoch, digest: await fileDigest(file) }
-          : null;
-        const response = await fetch(uploadUrl(classId, version, kind, file, key), {
-          method: "POST",
-          headers: { "Content-Type": "application/pdf" },
-          body: file,
-        });
-        const answer = (await response.json().catch(() => ({}))) as {
-          dispatched?: boolean;
-          detail?: string;
-          job_id?: string;
-          receipt?: string;
-          next_action?: string;
-        };
-        if (!response.ok || answer.dispatched !== true) {
-          const said = `${file.name} was not accepted: ${answer.detail ?? "the upload failed."}`;
-          setProblem(said);
-          failed = said;
-          next = answer.next_action ?? null;
-          // The console restarted: its receipt for this batch is gone. Refresh what was read
-          // rather than resending blind; the teacher confirms any missing files again.
-          if (answer.receipt === "unavailable") read.retry();
-          break;
-        }
-        if (answer.job_id) setJobId(answer.job_id);
-        sent += 1;
-      } catch (failure: unknown) {
-        const said =
-          `${file.name} could not be sent (${failure instanceof Error ? failure.message : String(failure)}). Check that the console is still running.`;
-        setProblem(said);
-        failed = said;
-        break;
-      }
-    }
-    setSending(null);
-    report(
-      failed !== null
-        ? {
-            ...textOutcome(failed, true),
-            what: sent === 0 ? OUTCOME_FALLBACK_WHAT : `Only ${sent} of ${queue.length} files were sent.`,
-            next: next ?? "Check the file named here, then send it again.",
+        for (const entry of owed) {
+          setSending(entry.file.name);
+          try {
+            const key: UploadKey | null = epoch
+              ? {
+                  operationKey: operation.operationKey,
+                  fileKey: entry.fileKey,
+                  epoch,
+                  digest: await fileDigest(entry.file),
+                }
+              : null;
+            const response = await fetch(
+              uploadUrl(operation.classId, operation.version, entry.kind, entry.file, key),
+              { method: "POST", headers: { "Content-Type": "application/pdf" }, body: entry.file },
+            );
+            const answer = (await response.json().catch(() => ({}))) as {
+              dispatched?: boolean;
+              detail?: string;
+              job_id?: string;
+              receipt?: string;
+              next_action?: string;
+            };
+            if (!response.ok || answer.dispatched !== true) {
+              failed = `${entry.file.name} was not accepted: ${plainText(answer.detail ?? "the upload failed.")}`;
+              next = answer.next_action ?? null;
+              if (answer.receipt === "unavailable") {
+                // The console restarted: its receipts for this batch are gone. Refresh what
+                // was read rather than resending blind; a new confirmation gets new keys.
+                keepKeys = false;
+                read.retry();
+              } else if (answer.receipt === "conflict") {
+                // These keys are bound to something else; a new confirmation gets new ones.
+                keepKeys = false;
+              }
+              break;
+            }
+            entry.receipt = answer.receipt === "replayed" ? "replayed" : "accepted";
+            setReceipts((n) => n + 1);
+            if (answer.job_id) setJobId(answer.job_id);
+          } catch (failure: unknown) {
+            // The answer never arrived, so whether the console took the file is not known:
+            // the same key goes up again on the retry and the console says which it was.
+            failed =
+              `${entry.file.name} could not be sent (${plainText(failure instanceof Error ? failure.message : String(failure))}). ` +
+              "Check that the console is still running.";
+            break;
           }
-        : textOutcome(
-            `${queue.length === 1 ? "1 file was" : `${queue.length} files were`} sent. ` +
-              "Reading the papers has started.",
-          ),
-    );
-    setTestPaper(null);
-    setSheets([]);
-    if (paperInput.current) paperInput.current.value = "";
-    if (sheetInput.current) sheetInput.current.value = "";
+        }
+      } finally {
+        setSending(null);
+      }
+      const total = entries.length;
+      const taken = entries.filter((entry) => entry.receipt !== "unsent").length;
+      const again = entries.filter((entry) => entry.receipt === "replayed").length;
+      if (failed !== null) {
+        setProblem(failed);
+        if (!keepKeys) batch.current = null;
+        report({
+          ...textOutcome(failed, true),
+          what: taken === 0 ? OUTCOME_FALLBACK_WHAT : `Only ${taken} of ${total} files were sent.`,
+          next:
+            next ??
+            (keepKeys
+              ? "Press Read the papers again to send the files that did not go through. Files already sent are not sent twice."
+              : "Check the files named here, then press Read the papers again."),
+        });
+        return;
+      }
+      batch.current = null;
+      report(
+        textOutcome(
+          `${total === 1 ? "1 file was" : `${total} files were`} sent and queued for reading.` +
+            (again > 0
+              ? ` ${again === 1 ? "1 of them had" : `${again} of them had`} already reached the console, so nothing is read twice.`
+              : ""),
+        ),
+      );
+      setTestPaper(null);
+      setSheets([]);
+      if (paperInput.current) paperInput.current.value = "";
+      if (sheetInput.current) sheetInput.current.value = "";
+    });
+  };
+
+  // A file a stopped send already got to the console says so in the list: a retry skips it.
+  const sentNote = (chosen: ChosenFile): string => {
+    const receipt = entryFor(batch.current, chosen)?.receipt;
+    return receipt === "accepted" || receipt === "replayed" ? " — already sent, not sent again" : "";
   };
 
   return (
@@ -362,7 +562,9 @@ export function Papers({
                   className="settings-form"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (canSend) void confirm(data.cohort_id, needsTestPaper);
+                    if (canSend && !busy) {
+                      openConfirm(data.cohort_id, needsTestPaper, data.registry_epoch);
+                    }
                   }}
                 >
                   <div className="settings-row">
@@ -454,7 +656,9 @@ export function Papers({
                       {testPaper !== null && needsTestPaper && (
                         <li>
                           <span className="step-name">{testPaper.name}</span>
-                          <span className="step-note">test paper</span>
+                          <span className="step-note">
+                            test paper{sentNote({ file: testPaper, kind: "assessment" })}
+                          </span>
                         </li>
                       )}
                       {sheets.map((file, index) => (
@@ -462,6 +666,7 @@ export function Papers({
                           <span className="step-name">{file.name}</span>
                           <span className="step-note">
                             answer sheet, {Math.max(1, Math.round(file.size / 1024))} KB
+                            {sentNote({ file, kind: "sheet" })}
                           </span>
                         </li>
                       ))}
@@ -471,6 +676,8 @@ export function Papers({
                     <BusyButton
                       type="submit"
                       className="button button-primary"
+                      aria-haspopup="dialog"
+                      aria-describedby="papers-read-note"
                       disabled={!canSend || busy}
                       busy={sending !== null}
                     >
@@ -478,15 +685,19 @@ export function Papers({
                     </BusyButton>
                     <DisabledReason
                       reason={
-                        sending !== null || canSend ? null
+                        sending !== null ? null
                           : busy ? "Wait until the papers already sent have been read."
-                            : version === "" ? "Publish a test first."
-                              : needsTestPaper && testPaper === null
-                                ? "Choose the test paper first."
-                                : "Choose the answer sheets first."
+                            : canSend ? null
+                              : version === "" ? "Publish a test first."
+                                : needsTestPaper && testPaper === null
+                                  ? "Choose the test paper first."
+                                  : "Choose the answer sheets first."
                       }
                     />
                   </div>
+                  <p id="papers-read-note" className="step-note">
+                    You see the files and what reading them costs before anything is sent.
+                  </p>
                   {problem !== null && (
                     <p role="alert" className="settings-error">
                       {problem}
@@ -503,7 +714,7 @@ export function Papers({
                     busy={resuming}
                     disabled={resuming}
                     onClick={() => {
-                      if (data.reading) void resume(data.cohort_id, data.reading.job_id);
+                      if (data.reading) resume(data.cohort_id, data.reading.job_id);
                     }}
                   >
                     Resume
@@ -583,38 +794,93 @@ export function Papers({
               <ConfirmDialog pending={fix.pending} onClose={fix.close} onDone={fix.finish} />
             )}
 
-            {confirming && (
-              <div role="dialog" aria-modal="true" aria-label="Read these papers" className="dialog">
-                <h2>Read these papers</h2>
-                <p>
-                  {needsTestPaper ? "The test paper and " : ""}
-                  {sheets.length} answer sheet(s) will be sent to the page reader set in this
-                  console's settings and checked against test {version}. A paper that fails a
-                  check is parked for you to look at; a paper already read is skipped.
-                </p>
-                <p aria-label="Estimated cost">
-                  {estimate ?? "Estimating what reading these papers will cost…"}
-                </p>
-                <div className="dialog-actions">
-                  <button type="button" className="button" onClick={() => setConfirming(false)}>
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    onClick={() => {
-                      void send(data.cohort_id, needsTestPaper, data.registry_epoch);
-                    }}
-                  >
-                    Read them
-                  </button>
-                </div>
-              </div>
+            {confirming !== null && confirming.classId === data.cohort_id && (
+              <ReadConfirmation
+                snapshot={confirming}
+                owed={unsentFiles(
+                  confirming,
+                  batchFits(batch.current, confirming, data.registry_epoch) ? batch.current : null,
+                )}
+                testName={versionName(confirming.version, context?.packages)}
+                estimate={estimate}
+                onRetryEstimate={(owed) => void price(confirming, owed)}
+                onCancel={closeConfirm}
+                onConfirm={() => send(confirming, data.registry_epoch)}
+              />
             )}
           </>
         );
       }}
     </ReadScreen>
+  );
+}
+
+/**
+ * The read confirmation (FR-UI-56, FR-CONSOLE-97): the files it will send and what reading
+ * them costs, for the snapshot taken when it opened. Esc or **Cancel** closes it and sends
+ * nothing; **Read them** sends the snapshot once. The cost line never leaves the teacher at
+ * a dead end: while it is being worked out, and when it cannot be, the dialog says so and
+ * says what can be done — wait, try the estimate again, or read without one.
+ */
+function ReadConfirmation({
+  snapshot,
+  owed,
+  testName,
+  estimate,
+  onRetryEstimate,
+  onCancel,
+  onConfirm,
+}: {
+  snapshot: ReadSnapshot;
+  owed: ChosenFile[];
+  testName: string;
+  estimate: Estimate;
+  onRetryEstimate: (owed: ChosenFile[]) => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const dialog = useDialogKeys(onCancel, false);
+  const withTestPaper = owed.some((chosen) => chosen.kind === "assessment");
+  const sheetCount = owed.filter((chosen) => chosen.kind === "sheet").length;
+  const alreadySent = snapshot.files.length - owed.length;
+  return (
+    <div ref={dialog} role="dialog" aria-modal="true" aria-label="Read these papers" className="dialog">
+      <h2>Read these papers</h2>
+      <p>
+        {withTestPaper ? "The test paper and " : ""}
+        {sheetCount} answer sheet(s) will be sent to the page reader set in this console's
+        settings and checked against the test {testName}. A paper that fails a check is parked
+        for you to look at; a paper already read is skipped.
+        {alreadySent > 0 &&
+          (alreadySent === 1
+            ? " 1 file was already sent and is not sent again."
+            : ` ${alreadySent} files were already sent and are not sent again.`)}
+      </p>
+      {estimate.state === "pending" && (
+        <p aria-label="Estimated cost">
+          Estimating what reading these papers will cost… You can wait for the estimate, or
+          read them now.
+        </p>
+      )}
+      {estimate.state === "priced" && <p aria-label="Estimated cost">{estimate.text}</p>}
+      {estimate.state === "failed" && (
+        <p aria-label="Estimated cost" role="alert">
+          The cost could not be estimated ({estimate.why}). Try the estimate again, or read
+          them without an estimate.{" "}
+          <button type="button" className="button button-small" onClick={() => onRetryEstimate(owed)}>
+            Try the estimate again
+          </button>
+        </p>
+      )}
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="button button-primary" onClick={onConfirm}>
+          Read them
+        </button>
+      </div>
+    </div>
   );
 }
 

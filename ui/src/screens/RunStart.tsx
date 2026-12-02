@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchRead,
   type ActionResult,
@@ -8,6 +8,7 @@ import {
 } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { ReadScreen } from "../components/ReadScreen";
+import { BusyButton, useSingleFlight } from "../components/Outcome";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { newestRunFirst, type Selection } from "../wizard/derivation";
@@ -91,18 +92,38 @@ export function RunStart({
     [context, selection.classId],
   );
 
-  const openStart = async (
+  // FR-UI-55: pricing the start is one operation at a time, whichever button asked; a price
+  // that comes back after the class or test changed opens nothing.
+  const opening = useSingleFlight();
+  const previewSeq = useRef(0);
+  useEffect(() => {
+    previewSeq.current += 1;
+  }, [selection.classId, version]);
+
+  const openStart = (
+    title: string,
+    summary: string,
+    previewQuery: Record<string, string>,
+    body: Record<string, unknown>,
+  ): void => {
+    if (action.pending !== null) return;
+    void opening.start(() => priceAndOpen(title, summary, previewQuery, body));
+  };
+
+  const priceAndOpen = async (
     title: string,
     summary: string,
     previewQuery: Record<string, string>,
     body: Record<string, unknown>,
   ): Promise<void> => {
+    const seq = previewSeq.current;
     // The confirmation's content is the API's (FR-CONSOLE-43): the preview read priced on
     // the configuration the start will run under. A refused preview opens the dialog with
     // the refusal named, so the teacher sees why before deciding.
     try {
       const preview = await fetchRead<{ banner: string; estimate: string | null }>(
         "/api/v1/run-start-preview", undefined, previewQuery);
+      if (seq !== previewSeq.current) return;
       action.open({
         title,
         description: `${summary} ${profileSentence(preview.banner)}${estimateSentence(preview.estimate)}`,
@@ -112,6 +133,7 @@ export function RunStart({
         said: startedSentence,
       });
     } catch (failure: unknown) {
+      if (seq !== previewSeq.current) return;
       action.open({
         title,
         description: `The console could not price this run (${failure instanceof Error ? failure.message : String(failure)}). Starting it may be refused for the same reason.`,
@@ -139,9 +161,11 @@ export function RunStart({
                   `${(data.status ? entityStateLabel(data.status) : "Not known yet").toLowerCase()}.`}
             </p>
             {data.run_id !== null && (
-              <button
+              <BusyButton
                 type="button"
                 className={waiting ? "button button-primary" : "button"}
+                aria-haspopup="dialog"
+                busy={opening.busy}
                 onClick={() => {
                   if (data.run_id === null) return;
                   void openStart(
@@ -153,7 +177,7 @@ export function RunStart({
                 }}
               >
                 Start the run
-              </button>
+              </BusyButton>
             )}
             <section className="panel" aria-label="Start a new grading run">
               <h2>Start a new grading run</h2>
@@ -193,7 +217,7 @@ export function RunStart({
                     void openStart(
                       `Grade class ${selection.classId}`,
                       `Every paper read for class ${selection.classId} is graded against ` +
-                        `test ${version}, with the models in this console's settings. The run ` +
+                        `test ${versionName(version, context?.packages)}, with the models in this console's settings. The run ` +
                         "keeps going if you close the browser.",
                       {
                         cohort_id: selection.classId,
@@ -250,13 +274,15 @@ export function RunStart({
                     </p>
                   )}
                   <div className="settings-actions">
-                    <button
+                    <BusyButton
                       type="submit"
                       className="button button-primary"
+                      aria-haspopup="dialog"
                       disabled={!canStartNew}
+                      busy={opening.busy}
                     >
                       Start a new grading run
-                    </button>
+                    </BusyButton>
                   </div>
                 </form>
               )}

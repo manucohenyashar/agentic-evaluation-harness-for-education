@@ -1,6 +1,41 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { performAction, type ActionResult } from "../api";
-import { BusyButton, outcomeOf, outcomeSentence, useOutcome } from "./Outcome";
+import { BusyButton, outcomeOf, outcomeSentence, useOutcome, useSingleFlight } from "./Outcome";
+
+/**
+ * A confirmation's keyboard behaviour (NFR-UI-07, TC-LIVE-UI-01's open → Esc → confirm):
+ * focus moves to the dialog's first enabled button when it opens, Esc closes it (not while
+ * its action is in flight), and focus goes back to the control that opened it when it
+ * closes. Returns the ref the dialog element carries.
+ */
+export function useDialogKeys(onEscape: () => void, busy: boolean) {
+  const dialog = useRef<HTMLDivElement | null>(null);
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  const blocked = useRef(busy);
+  blocked.current = busy;
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const node = dialog.current;
+    node?.querySelector<HTMLElement>("button:not([disabled])")?.focus();
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && !blocked.current) {
+        event.preventDefault();
+        escape.current();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const focused = document.activeElement;
+      const lost = focused === null || focused === document.body || node?.contains(focused);
+      if (opener !== null && opener.isConnected && lost) {
+        opener.focus();
+      }
+    };
+  }, []);
+  return dialog;
+}
 
 /**
  * The outcome's wording: a refused action is the console's own refusal, prefixed as
@@ -46,29 +81,34 @@ export function ConfirmDialog({
   onClose: () => void;
   onDone: (result: ActionResult) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const { busy, start } = useSingleFlight();
   const { clear } = useOutcome();
+  const dialog = useDialogKeys(onClose, busy);
 
+  // One confirmed action posts once (FR-UI-55): a second press, or Enter on the focused
+  // button while the first is in flight, joins the pending one instead of posting again.
   const run = (): void => {
-    setBusy(true);
-    clear();
-    performAction(pending.action, pending.body).then(
-      (result) => {
-        setBusy(false);
-        onDone(result);
-      },
-      (failure: unknown) => {
-        setBusy(false);
-        onDone({
-          action: pending.action,
-          error: failure instanceof Error ? failure.message : String(failure),
-        });
-      },
-    );
+    void start(() => {
+      clear();
+      return performAction(pending.action, pending.body).then(
+        (result) => onDone(result),
+        (failure: unknown) =>
+          onDone({
+            action: pending.action,
+            error: failure instanceof Error ? failure.message : String(failure),
+          }),
+      );
+    });
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={pending.title} className="dialog">
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-label={pending.title}
+      className="dialog"
+    >
       <h2>{pending.title}</h2>
       <p>{pending.description}</p>
       <div className="dialog-actions">
