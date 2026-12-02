@@ -620,8 +620,6 @@ export type ActionResult = {
   action: string;
   dispatched?: boolean;
   refused?: boolean;
-  /** How many rows the action wrote; with `dispatched: false`, zero means nothing happened. */
-  rows_written?: number;
   detail?: string;
   error?: string;
   /** The job id a dispatched background action started (the draft job) — set only when

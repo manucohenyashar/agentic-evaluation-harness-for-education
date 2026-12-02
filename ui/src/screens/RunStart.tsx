@@ -92,13 +92,13 @@ export function RunStart({
     [context, selection.classId],
   );
 
-  // FR-UI-55: pricing the start is one operation at a time, whichever button asked; a price
-  // that comes back after the class or test changed opens nothing.
-  const opening = useSingleFlight();
-  const previewSeq = useRef(0);
-  useEffect(() => {
-    previewSeq.current += 1;
-  }, [selection.classId, version]);
+  // FR-UI-55: each start is priced one activation at a time (its own busy state, so the two
+  // starts never stand in for each other); a new run's price that comes back after the class
+  // or test changed opens nothing.
+  const openingWaiting = useSingleFlight();
+  const openingNew = useSingleFlight();
+  const shown = useRef({ classId: selection.classId, version });
+  shown.current = { classId: selection.classId, version };
 
   const openStart = (
     title: string,
@@ -107,7 +107,14 @@ export function RunStart({
     body: Record<string, unknown>,
   ): void => {
     if (action.pending !== null) return;
-    void opening.start(() => priceAndOpen(title, summary, previewQuery, body));
+    if (typeof body["run_id"] === "string") {
+      void openingWaiting.start(() => priceAndOpen(title, summary, previewQuery, body, () => true));
+      return;
+    }
+    const asked = { classId: selection.classId, version };
+    void openingNew.start(() =>
+      priceAndOpen(title, summary, previewQuery, body, () =>
+        shown.current.classId === asked.classId && shown.current.version === asked.version));
   };
 
   const priceAndOpen = async (
@@ -115,15 +122,15 @@ export function RunStart({
     summary: string,
     previewQuery: Record<string, string>,
     body: Record<string, unknown>,
+    stillCurrent: () => boolean,
   ): Promise<void> => {
-    const seq = previewSeq.current;
     // The confirmation's content is the API's (FR-CONSOLE-43): the preview read priced on
     // the configuration the start will run under. A refused preview opens the dialog with
     // the refusal named, so the teacher sees why before deciding.
     try {
       const preview = await fetchRead<{ banner: string; estimate: string | null }>(
         "/api/v1/run-start-preview", undefined, previewQuery);
-      if (seq !== previewSeq.current) return;
+      if (!stillCurrent()) return;
       action.open({
         title,
         description: `${summary} ${profileSentence(preview.banner)}${estimateSentence(preview.estimate)}`,
@@ -133,7 +140,7 @@ export function RunStart({
         said: startedSentence,
       });
     } catch (failure: unknown) {
-      if (seq !== previewSeq.current) return;
+      if (!stillCurrent()) return;
       action.open({
         title,
         description: `The console could not price this run (${failure instanceof Error ? failure.message : String(failure)}). Starting it may be refused for the same reason.`,
@@ -165,7 +172,7 @@ export function RunStart({
                 type="button"
                 className={waiting ? "button button-primary" : "button"}
                 aria-haspopup="dialog"
-                busy={opening.busy}
+                busy={openingWaiting.busy}
                 onClick={() => {
                   if (data.run_id === null) return;
                   void openStart(
@@ -279,7 +286,7 @@ export function RunStart({
                       className="button button-primary"
                       aria-haspopup="dialog"
                       disabled={!canStartNew}
-                      busy={opening.busy}
+                      busy={openingNew.busy}
                     >
                       Start a new grading run
                     </BusyButton>

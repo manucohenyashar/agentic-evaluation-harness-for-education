@@ -8,7 +8,15 @@ import {
 } from "../api";
 import { FieldError, FormatLine, useFieldIds } from "../components/Field";
 import { GradeFooter } from "../components/GradeFooter";
-import { BusyButton, DisabledReason, isRefused, plainText, textOutcome, useOutcome } from "../components/Outcome";
+import {
+  BusyButton,
+  DisabledReason,
+  isRefused,
+  plainText,
+  textOutcome,
+  useOutcome,
+  useSingleFlight,
+} from "../components/Outcome";
 import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
@@ -70,22 +78,22 @@ function whereText(entry: { question_label: string; criterion_label: string }): 
  */
 function useQueueAction(onLanded: () => void) {
   const { report, clear } = useOutcome();
-  const [busy, setBusy] = useState(false);
+  // FR-UI-55: one queue post at a time; a second activation while one is pending posts nothing.
+  const { busy, start } = useSingleFlight();
   const post = (
     action: string,
     body: Record<string, unknown>,
     said: (result: ActionResult) => string,
     refusedSaid: (result: ActionResult) => string,
   ): void => {
-    setBusy(true);
+    void start(() => {
     clear();
-    void performAction(action, body)
+    return performAction(action, body)
       .catch((failure: unknown): ActionResult => ({
         action,
         error: failure instanceof Error ? failure.message : String(failure),
       }))
       .then((result) => {
-        setBusy(false);
         // The generic action path reports a domain refusal as `dispatched: false` without
         // `refused`, so both count as "not marked".
         const landed = !isRefused(result) && result.dispatched !== false;
@@ -94,6 +102,7 @@ function useQueueAction(onLanded: () => void) {
         // the queue the teacher sees must be the one standing now.
         onLanded();
       });
+    });
   };
   return { busy, post };
 }

@@ -43,19 +43,13 @@ export interface Outcome {
 }
 
 /**
- * Whether the console refused (or never reached) the action. An answer that says nothing was
- * dispatched, wrote no row and started no job did not happen either, whatever its HTTP
- * status (FR-CONSOLE-102's compatibility rule, FR-UI-55): it is never reported as done.
+ * Whether the console refused (or never reached) the action. `dispatched: false` alone is not
+ * read as a refusal here: some actions answer an idempotent repeat that way and call it a
+ * success (FR-CONSOLE-73's "Already published —"), and the reply carries nothing that tells
+ * that apart from a no-op failure. A screen that needs a dispatch passes its own `ok`.
  */
 export function isRefused(result: ActionResult): boolean {
-  if ((result.error !== undefined && result.error !== "") || result.refused === true) {
-    return true;
-  }
-  return (
-    result.dispatched === false &&
-    (result.rows_written ?? 0) === 0 &&
-    (result.job_id === undefined || result.job_id === "")
-  );
+  return (result.error !== undefined && result.error !== "") || result.refused === true;
 }
 
 /**

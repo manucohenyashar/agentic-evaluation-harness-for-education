@@ -122,11 +122,15 @@ interface UploadBatch {
   version: string;
   epoch: string | undefined;
   operationKey: string;
-  /** Every file keyed under this operation so far, by the very `File` the teacher chose. */
+  /** Every file keyed under this operation so far. */
   files: BatchFile[];
+  /** The next unused per-file key number (a key is never handed out twice). */
+  nextKey: number;
 }
 
-type BatchFile = ChosenFile & { fileKey: string; receipt: FileReceipt };
+/** One keyed file: matched again by the `File` the teacher chose or, when the browser could
+ * compute it, by its content digest — re-picking the same file keeps its key and receipt. */
+type BatchFile = ChosenFile & { fileKey: string; digest: string | null; receipt: FileReceipt };
 
 /** Whether `batch`'s keys still apply to a send of `snapshot`: same class, same test and the
  * same registry epoch (a restarted console has forgotten the old keys). */
@@ -143,9 +147,18 @@ function batchFits(
   );
 }
 
-/** The batch entry already keyed for `chosen`, if the batch has one. */
-function entryFor(batch: UploadBatch | null, chosen: ChosenFile): BatchFile | undefined {
-  return batch?.files.find((entry) => entry.file === chosen.file && entry.kind === chosen.kind);
+/** The batch entry already keyed for `chosen` (the same `File`, or the same bytes when both
+ * digests are known), if the batch has one. */
+function entryFor(
+  batch: UploadBatch | null,
+  chosen: ChosenFile,
+  digest: string | null = null,
+): BatchFile | undefined {
+  return batch?.files.find(
+    (entry) =>
+      entry.kind === chosen.kind &&
+      (entry.file === chosen.file || (digest !== null && entry.digest === digest)),
+  );
 }
 
 /** The files of `snapshot` a send still owes: all of them, less any the batch already sent. */
@@ -155,14 +168,15 @@ function unsentFiles(snapshot: ReadSnapshot, batch: UploadBatch | null): ChosenF
 
 /**
  * The batch a send of `snapshot` goes under: the one in hand when its keys still apply —
- * each file keeps the key it was first sent with, a file new to the batch gets the next one —
- * else a fresh operation. Returns the batch and the entries this send covers, in order.
+ * each file keeps the key it was first sent with (matched by `File` or by digest), a file new
+ * to the batch gets the next one — else a fresh operation. Returns the batch and the distinct
+ * entries this send covers, in order.
  */
-function batchFor(
+async function batchFor(
   batch: UploadBatch | null,
   snapshot: ReadSnapshot,
   epoch: string | undefined,
-): { batch: UploadBatch; entries: BatchFile[] } {
+): Promise<{ batch: UploadBatch; entries: BatchFile[] }> {
   const operation: UploadBatch = batchFits(batch, snapshot, epoch)
     ? batch
     : {
@@ -171,14 +185,27 @@ function batchFor(
         epoch,
         operationKey: newOperationKey(),
         files: [],
+        nextKey: 0,
       };
-  const entries = snapshot.files.map((chosen) => {
+  const entries: BatchFile[] = [];
+  for (const chosen of snapshot.files) {
     const known = entryFor(operation, chosen);
-    if (known !== undefined) return known;
-    const added: BatchFile = { ...chosen, fileKey: `file-${operation.files.length}`, receipt: "unsent" };
+    const digest = known?.digest ?? (await fileDigest(chosen.file));
+    const entry = known ?? entryFor(operation, chosen, digest);
+    if (entry !== undefined) {
+      if (!entries.includes(entry)) entries.push(entry);
+      continue;
+    }
+    const added: BatchFile = {
+      ...chosen,
+      fileKey: `file-${operation.nextKey}`,
+      digest,
+      receipt: "unsent",
+    };
+    operation.nextKey += 1;
     operation.files.push(added);
-    return added;
-  });
+    entries.push(added);
+  }
   return { batch: operation, entries };
 }
 
@@ -278,6 +305,9 @@ export function Papers({
   const [sending, setSending] = useState<string | null>(null);
   // Re-rendered when the batch's receipts change, so the file list shows what was sent.
   const [, setReceipts] = useState(0);
+  // The registry epoch the console last called out of date (it restarted): until the papers
+  // read reports the new one, a new confirmation would be keyed against the old one.
+  const [staleEpoch, setStaleEpoch] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobRecord | null>(null);
@@ -435,7 +465,7 @@ export function Papers({
     void sendFlight.start(async () => {
       setProblem(null);
       clear();
-      const { batch: operation, entries } = batchFor(batch.current, snapshot, epoch);
+      const { batch: operation, entries } = await batchFor(batch.current, snapshot, epoch);
       batch.current = operation;
       const owed = entries.filter((entry) => entry.receipt === "unsent");
       let failed: string | null = null;
@@ -450,7 +480,7 @@ export function Papers({
                   operationKey: operation.operationKey,
                   fileKey: entry.fileKey,
                   epoch,
-                  digest: await fileDigest(entry.file),
+                  digest: entry.digest,
                 }
               : null;
             const response = await fetch(
@@ -471,10 +501,13 @@ export function Papers({
                 // The console restarted: its receipts for this batch are gone. Refresh what
                 // was read rather than resending blind; a new confirmation gets new keys.
                 keepKeys = false;
+                setStaleEpoch(epoch);
                 read.retry();
               } else if (answer.receipt === "conflict") {
-                // These keys are bound to something else; a new confirmation gets new ones.
-                keepKeys = false;
+                // This file's key is bound to other bytes: the next send gives the file a new
+                // key. Files already taken in keep their receipts and are not sent again.
+                entry.fileKey = `file-${operation.nextKey}`;
+                operation.nextKey += 1;
               }
               break;
             }
@@ -544,6 +577,7 @@ export function Papers({
           (sheets.length > 0 || (needsTestPaper && testPaper !== null)) &&
           (!needsTestPaper || testPaper !== null);
         const busy = job !== null && (job.state === "queued" || job.state === "running");
+        const refreshing = staleEpoch !== undefined && data.registry_epoch === staleEpoch;
         return (
           <>
             <section className="panel" aria-label="Read papers">
@@ -562,7 +596,7 @@ export function Papers({
                   className="settings-form"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (canSend && !busy) {
+                    if (canSend && !busy && !refreshing) {
                       openConfirm(data.cohort_id, needsTestPaper, data.registry_epoch);
                     }
                   }}
@@ -678,7 +712,7 @@ export function Papers({
                       className="button button-primary"
                       aria-haspopup="dialog"
                       aria-describedby="papers-read-note"
-                      disabled={!canSend || busy}
+                      disabled={!canSend || busy || refreshing}
                       busy={sending !== null}
                     >
                       {sending !== null ? `Sending ${sending}…` : "Read the papers"}
@@ -687,6 +721,8 @@ export function Papers({
                       reason={
                         sending !== null ? null
                           : busy ? "Wait until the papers already sent have been read."
+                            : refreshing
+                              ? "The console restarted. Wait while this screen catches up, or reload it."
                             : canSend ? null
                               : version === "" ? "Publish a test first."
                                 : needsTestPaper && testPaper === null
@@ -794,7 +830,7 @@ export function Papers({
               <ConfirmDialog pending={fix.pending} onClose={fix.close} onDone={fix.finish} />
             )}
 
-            {confirming !== null && confirming.classId === data.cohort_id && (
+            {confirming !== null && (
               <ReadConfirmation
                 snapshot={confirming}
                 owed={unsentFiles(
@@ -849,7 +885,8 @@ function ReadConfirmation({
       <p>
         {withTestPaper ? "The test paper and " : ""}
         {sheetCount} answer sheet(s) will be sent to the page reader set in this console's
-        settings and checked against the test {testName}. A paper that fails a check is parked
+        settings and checked against the test {testName} for class {snapshot.classId}. A paper
+        that fails a check is parked
         for you to look at; a paper already read is skipped.
         {alreadySent > 0 &&
           (alreadySent === 1
