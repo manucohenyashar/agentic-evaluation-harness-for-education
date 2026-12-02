@@ -217,6 +217,8 @@ _COHORT_PURGE_ORDER: tuple[str, ...] = (
     "run_transition", "run_attempt", "run_command", "run_lifecycle",
     # #993 (FR-ORCH-50/51): release markers and the tombstones of deleted runs.
     "run_release", "run_tombstone",
+    # #994 (FR-ORCH-52): the frozen run manifest and its members, keyed on the run.
+    "run_manifest_member", "run_manifest",
     # #875 (migration R1): the blind draw, its seats and the teacher's drafts, run-scoped.
     "blind_draft", "blind_draw_seat", "blind_draw",
     "run",
@@ -251,6 +253,9 @@ _PURGE_DELETES: Mapping[str, Statement] = {
     # #993 (FR-ORCH-50/51): what protected a run's results, and what is left of a deleted run.
     "run_release": Statement("DELETE FROM run_release"),
     "run_tombstone": Statement("DELETE FROM run_tombstone"),
+    # #994 (FR-ORCH-52): which papers a run expected and admitted, on which revision.
+    "run_manifest_member": Statement("DELETE FROM run_manifest_member"),
+    "run_manifest": Statement("DELETE FROM run_manifest"),
     # #875 (migration R1): the teacher's blind marks and the draw they were made in are a
     # judgement about a student's paper, so they die with the cohort (TC-REVIEW-108).
     "blind_draft": Statement("DELETE FROM blind_draft"),
@@ -354,6 +359,9 @@ _PURGE_BLOB_HASH_SCANS: Mapping[str, Statement] = {
     # #993: ids, artifact names, revisions, codes and times; no blob reference.
     "run_release": Statement("SELECT * FROM run_release"),
     "run_tombstone": Statement("SELECT * FROM run_tombstone"),
+    # #994: ids, revisions, digests, fact ids and codes; no blob reference.
+    "run_manifest_member": Statement("SELECT * FROM run_manifest_member"),
+    "run_manifest": Statement("SELECT * FROM run_manifest"),
     # #875: ids, band names, routings and timestamps; no blob reference.
     "blind_draft": Statement("SELECT * FROM blind_draft"),
     "blind_draw_seat": Statement("SELECT * FROM blind_draw_seat"),

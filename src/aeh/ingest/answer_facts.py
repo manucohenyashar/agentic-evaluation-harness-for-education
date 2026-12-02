@@ -279,6 +279,15 @@ def evidence_rule_version(thresholds: BlankEvidenceThresholds) -> str:
     return f"{BLANK_EVIDENCE_RULE}+{hashlib.sha256(pinned).hexdigest()[:12]}"
 
 
+def blank_rule_version() -> str | None:
+    """The rule version a fact recorded now would carry, when the rule may confirm a blank; None
+    while it is off (the production default). Read from the knobs at call time, for a run that
+    pins the blank policy it applies. Raises `IngestError` for a malformed knob."""
+    if not _blank_rule_enabled():
+        return None
+    return evidence_rule_version(_blank_evidence_thresholds())
+
+
 # --- the registered form ---------------------------------------------------------------------------
 
 
@@ -827,6 +836,7 @@ __all__ = [
     "INDETERMINATE",
     "answer_area_entries",
     "answer_facts",
+    "blank_rule_version",
     "declared_questions",
     "evaluate_answers",
     "evidence_rule_version",

@@ -20,7 +20,8 @@ RUN_PURGE_ORDER: tuple[str, ...] = (
     "evidence", "verdict", "decision_prescreen", "criterion_score", "submission_grade",
     "narrative", "review_queue", "cell_phase", "escalation_request", "circuit_breaker",
     "run_control", "blind_draft", "blind_draw_seat", "blind_draw", "run_attempt", "run_command",
-    "run_transition", "run_lifecycle", "run_release", "work_unit", "run",
+    "run_transition", "run_lifecycle", "run_release", "run_manifest_member", "run_manifest",
+    "work_unit", "run",
 )
 
 #: One declared statement per table in `RUN_PURGE_ORDER`.
@@ -50,6 +51,9 @@ RUN_PURGE_DELETES: Mapping[str, Statement] = {
     "run_transition": Statement("DELETE FROM run_transition WHERE run_id = :run_id"),
     "run_lifecycle": Statement("DELETE FROM run_lifecycle WHERE run_id = :run_id"),
     "run_release": Statement("DELETE FROM run_release WHERE run_id = :run_id"),
+    # #994 (FR-ORCH-52): the frozen manifest is the run's own; papers it names outlive it.
+    "run_manifest_member": Statement("DELETE FROM run_manifest_member WHERE run_id = :run_id"),
+    "run_manifest": Statement("DELETE FROM run_manifest WHERE run_id = :run_id"),
     "work_unit": Statement("DELETE FROM work_unit WHERE run_id = :run_id"),
     "run": Statement("DELETE FROM run WHERE run_id = :run_id"),
 }

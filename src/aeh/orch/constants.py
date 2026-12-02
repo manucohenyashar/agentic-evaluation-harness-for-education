@@ -31,6 +31,12 @@ STAGE_SCORE = "score"
 STAGE_DETERMINISTIC = "deterministic"
 
 
+#: A confirmed nonresponse (FR-ORCH-52, CT-ORCH-39): one unit per qualified leaf of an admitted
+#: paper, with a null judge, planned INSTEAD of the leaf's extract and score units. It makes no
+#: model call; executing it (the typed zero, `M-DET`'s `score_nonresponse`) is M-PIPE's.
+STAGE_NONRESPONSE = "nonresponse"
+
+
 #: The complete `ingest_status` admission rule for Sweep 1 (`FR-ORCH-22`, `CT-ORCH-14`):
 #: a submission's extraction and scoring work is enumerated only when its status is in
 #: this set. `CT-INGEST-11` fixes the set as the complete rule — the orchestrator treats

@@ -11,9 +11,11 @@ from .constants import (
     SCORING_MODEL_BASE_DEPTH,
     STAGE_DETERMINISTIC,
     STAGE_EXTRACT,
+    STAGE_NONRESPONSE,
     STAGE_SCORE,
     SWEEP1_ADMITTED_INGEST_STATUSES,
 )
+from .run_manifest import load_manifest
 from .work_units import _row_evaluation_mode, UnitProvenance
 from .errors import BrokenLineageError
 from .run_fencing import current_authority, is_managed
@@ -54,6 +56,14 @@ class RunPlan:
         self.random_arm_pairs = random_arm_pairs
         self.random_arm_units = random_arm_units
         self.random_arm_rate = random_arm_rate
+
+
+def _question_of(criterion: Any) -> str | None:
+    """The question a criterion row assesses, or None (cross-question, holistic, a double)."""
+    try:
+        return criterion["question_id"]
+    except (KeyError, IndexError, TypeError):
+        return getattr(criterion, "question_id", None)
 
 
 class EnumerationMixin:
@@ -244,6 +254,28 @@ class EnumerationMixin:
             f"{len(identity_held)} submission(s) held for identity triage get no units"
         )
 
+        # FR-ORCH-52: a pinned run plans from its frozen manifest, never from the cohort as it
+        # stands now. A paper added after the pin is not in the run; one parked at the pin stays
+        # out of judged work even when re-read; nonresponse work comes only from the blank
+        # facts pinned with an admitted paper's pinned revision.
+        manifest = load_manifest(cohort.query, run_id)
+        nonresponse: set[tuple[str, str]] = set()
+        if manifest is None:
+            gates["manifest"] = "not pinned: admission read from the cohort as it stands"
+        else:
+            members = {m.submission_id: m for m in manifest.members}
+            submissions = [s for s in submissions if s["submission_id"] in members]
+            admitted_ids = {sid for sid, m in members.items() if m.admitted}
+            identity_held = {sid for sid, m in members.items() if not m.deterministic}
+            nonresponse = {(sid, question) for sid, m in members.items()
+                           for question in m.nonresponse_questions}
+            gates["manifest"] = (
+                f"pinned ({manifest.kind}, blank policy {manifest.blank_policy}): "
+                f"{len(manifest.expected)} expected, {len(manifest.admitted)} admitted, "
+                f"{len(submissions)} still in the cohort"
+            )
+        nonresponse_units = 0
+
         random_arm_rate = _run_knob(
             row, RANDOM_ARM_RATE_ENV, RANDOM_ARM_RATE_RECORD_KEY, ORCH_RANDOM_ARM_RATE
         )
@@ -266,6 +298,14 @@ class EnumerationMixin:
                     ))
                     continue
                 if submission["submission_id"] not in admitted_ids:
+                    continue
+                if (submission["submission_id"], _question_of(criterion)) in nonresponse:
+                    # CT-ORCH-39: a confirmed blank leaf is nonresponse work only — no
+                    # extraction, no judge, no random arm competes with it.
+                    computed.append(self._unit(
+                        row, STAGE_NONRESPONSE, submission, criterion, None,
+                    ))
+                    nonresponse_units += 1
                     continue
                 computed.append(self._unit(
                     row, STAGE_EXTRACT, submission, criterion, None,
@@ -303,6 +343,10 @@ class EnumerationMixin:
                     random_arm_pairs += 1
                     random_arm_units += len(widened) - depth
 
+        if manifest is not None:
+            gates["nonresponse"] = (
+                f"{nonresponse_units} nonresponse unit(s) planned in place of judged work"
+            )
         return RunPlan(
             computed,
             gates,

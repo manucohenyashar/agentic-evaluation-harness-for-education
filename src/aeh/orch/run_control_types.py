@@ -81,6 +81,9 @@ REASON_TEXT: Mapping[str, str] = MappingProxyType({
     "earlier_run_has_no_worker": "Grading was started earlier and no worker is running it.",
     "earlier_run_grades_unfinished":
         "Scoring finished earlier but the grades were not prepared.",
+    "legacy_source_unpinned":
+        "A paper was read again after this grading run began, so it cannot continue. "
+        "Start a new grading run for the class.",
 })
 
 #: Shown for a reason a driver named itself (`block_run`, `fail_run`).
