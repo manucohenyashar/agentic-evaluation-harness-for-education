@@ -789,10 +789,12 @@ def _run_command(
     from .supervisor import run_command
 
     key = (args.cohort, run_id)
-    pinned = orchestrator.is_managed_run(run_id)
+    already_pinned = orchestrator.is_managed_run(run_id)
+    pinned, refused = already_pinned, None
     if not pinned and orchestrator.run_handle(run_id).status == "pending":
-        run_command(store, key, "start", wake=False)
+        receipt = run_command(store, key, "start", wake=False)
         pinned = True
+        refused = None if receipt.accepted else receipt
     # `FR-CONF-14`'s composition is only observable if the command says what it resolved, so
     # the profile summary goes to stdout before the run starts — an operator who switched
     # `HARNESS_PROFILE` can see which profile was selected and where it came from
@@ -812,7 +814,17 @@ def _run_command(
         decision_provider=decision_provider, judge_refs=judge_refs,
         extractor=applied.get("extractor"), synthesizer=applied.get("synthesizer"),
         retention_checked=retention_checked)
-    if pinned:
+    if refused is not None:
+        from .supervisor import refused_result
+
+        result = refused_result(refused)
+    elif already_pinned:
+        # A run a command already manages (a Resume whose wake was lost, say) is driven only
+        # with its frozen configuration, never with what this command resolved today.
+        from .supervisor import drive_frozen_run
+
+        result = drive_frozen_run(store, key, config, drive=run_to_completion)
+    elif pinned:
         from .supervisor import DriveSpec, drive_pinned_run
 
         result = drive_pinned_run(store, key, DriveSpec(

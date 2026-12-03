@@ -27,10 +27,11 @@ from __future__ import annotations
 import logging
 import os
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterator, Mapping
 
 from aeh.orch import (
     Orchestrator, RunControlUnavailableError, RunKey, RunStateError, StaleAttemptError,
@@ -151,7 +152,10 @@ def frozen_drive_spec(store: Any, run_key: Any, config: Mapping[str, Any] | None
         LOGGER.warning("run settings could not be rehydrated: run=%s error=%s", key.run_id,
                        type(error).__name__)
         raise WorkerBlocked("run_config_unavailable") from error
-    current = str(effective_config(dict(config or {})).get("HARNESS_PROFILE") or "")
+    # The environment's profile only, the rule M-ORCH's own Resume check applies
+    # (`_refuse_profile_switch`): a run started with a per-run profile from a console whose file
+    # names another is not this process's to refuse.
+    current = str(effective_config({}).get("HARNESS_PROFILE") or "")
     if current and run_config.backend_profile and current != run_config.backend_profile:
         # FR-CONF-15: a run resumes on the backend it froze, never this process's.
         raise WorkerBlocked("backend_profile_changed")
@@ -211,6 +215,9 @@ class _Heartbeat:
                     return  # the ownership ended: results ready, paused, stopped or expired
                 except RunControlUnavailableError:
                     continue  # the next beat may land; the TTL is several beats long
+        except Exception as error:  # noqa: BLE001 - named: the run will read Interrupted
+            LOGGER.warning("driver heartbeat stopped: run=%s error=%s",
+                           self._lease.run_key.run_id, type(error).__name__)
         finally:
             if store is not self._store:
                 store.close()
@@ -236,6 +243,35 @@ def _not_driven(key: RunKey, status: Any) -> RunResult:
         grades_computed=0, grades_final=0)
 
 
+def refused_result(receipt: Any) -> RunResult:
+    """What a caller whose Start or Resume was refused gets: the refusal, named."""
+    return RunResult(
+        run_id=receipt.run_key.run_id, status=receipt.state,
+        pause_reason=f"the {receipt.action} was refused: {receipt.reason}",
+        stages=(StageTrace("lifecycle", detail=(
+            f"{receipt.action} {receipt.outcome}: {receipt.reason}",)),),
+        grades_computed=0, grades_final=0)
+
+
+def drive_frozen_run(store: Any, run_key: Any, config: Mapping[str, Any] | None = None, *,
+                     drive: Callable[..., Any] | None = None) -> RunResult:
+    """Drive an already pinned run on this thread with its frozen configuration, if it is waiting
+    for a worker; otherwise report its lifecycle. A run that cannot be driven here is Blocked
+    with the named reason, as the supervisor would block it."""
+    key = _key(run_key)
+    orch = Orchestrator(store)
+    status = orch.status(key)
+    if status.state != QUEUED:
+        return _not_driven(key, status)
+    try:
+        spec = frozen_drive_spec(store, key, config)
+    except WorkerBlocked as blocked:
+        _block_queued(orch, key, blocked.reason)
+        return _not_driven(key, orch.status(key))
+    spec.drive = drive
+    return drive_pinned_run(store, key, spec)
+
+
 def _block_queued(orch: Any, key: RunKey, reason: str) -> None:
     try:
         orch.block_queued(key, reason)
@@ -252,7 +288,7 @@ def _end_ownership(orch: Any, lease: Any, reason: str) -> None:
 
 def drive_pinned_run(
     store: Any, run_key: Any, spec: DriveSpec, *, clock: Any = None, owner_id: str | None = None,
-    drive: Callable[..., Any] | None = None,
+    drive: Callable[..., Any] | None = None, on_claim: Callable[[], Any] | None = None,
 ) -> RunResult:
     """Claim a queued run and drive it under that claim: the worker a Start or Resume wakes.
 
@@ -275,7 +311,11 @@ def drive_pinned_run(
                         decision_provider=spec.drive_keywords.get("decision_provider"),
                         clock=clock)
     try:
-        lease = orch.acquire_driver(key, owner_id or _owner_id())
+        try:
+            lease = orch.acquire_driver(key, owner_id or _owner_id())
+        finally:
+            if on_claim is not None:
+                on_claim()  # one attempt per worker, won or lost
     except RunStateError:
         status = orch.status(key)
         if status.state == QUEUED:
@@ -337,6 +377,16 @@ def thread_launcher(run_key: RunKey, target: Callable[[], Any]) -> threading.Thr
     return thread
 
 
+class _Reserved:
+    """A run an inline driver holds until its claim: reads as a live worker."""
+
+    def is_alive(self) -> bool:
+        return True
+
+    def join(self, timeout: float | None = None) -> None:
+        return None
+
+
 class _Finished:
     """A worker that ran inline: already done."""
 
@@ -378,6 +428,8 @@ class RunSupervisor:
         self._spec_for = spec_for or frozen_drive_spec
         self._specs: dict[RunKey, DriveSpec] = {}
         self._workers: dict[RunKey, Any] = {}
+        #: Set once a worker has made its one claim attempt.
+        self._claimed: dict[RunKey, threading.Event] = {}
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._loop: threading.Thread | None = None
@@ -440,7 +492,12 @@ class RunSupervisor:
                        report: SupervisorReport) -> None:
         with self._lock:
             running = self._workers.get(key)
-            if running is not None and running.is_alive():
+            claimed = self._claimed.get(key)
+            if running is not None and running.is_alive() and (
+                    claimed is None or not claimed.is_set()):
+                # Still on its way to the claim (or an inline driver reserved the run). A worker
+                # past its claim attempt never claims again, so a queued run it outlived is a
+                # new intent and gets a worker of its own; the old one's writes are fenced.
                 report.already_running += (key.run_id,)
                 return
             spec = self._specs.pop(key, None)
@@ -451,7 +508,8 @@ class RunSupervisor:
                     _block_queued(orch, key, blocked.reason)
                     report.blocked += ((key.run_id, blocked.reason),)
                     return
-            target = self._worker_target(key, spec)
+            claimed = self._claimed[key] = threading.Event()
+            target = self._worker_target(key, spec, claimed)
             try:
                 worker = self._launcher(key, target)
             except Exception as error:  # noqa: BLE001 - a launch that failed is named
@@ -463,13 +521,15 @@ class RunSupervisor:
             self._workers[key] = worker
             report.launched += (key.run_id,)
 
-    def _worker_target(self, key: RunKey, spec: DriveSpec) -> Callable[[], Any]:
+    def _worker_target(self, key: RunKey, spec: DriveSpec,
+                       claimed: threading.Event) -> Callable[[], Any]:
         data_dir, clock = str(self.data_dir), self._clock
 
         def target() -> None:
-            store = _open_store(data_dir)
+            store = None
             try:
-                drive_pinned_run(store, key, spec, clock=clock)
+                store = _open_store(data_dir)
+                drive_pinned_run(store, key, spec, clock=clock, on_claim=claimed.set)
                 if spec.after is not None and Orchestrator(store, clock=clock).status(
                         key).state == RESULTS_READY:
                     try:
@@ -481,9 +541,27 @@ class RunSupervisor:
                 LOGGER.warning("worker failed: run=%s error=%s", key.run_id,
                                type(error).__name__)
             finally:
-                store.close()
+                claimed.set()
+                if store is not None:
+                    store.close()
 
         return target
+
+    @contextmanager
+    def reserve(self, run_key: Any) -> Iterator[None]:
+        """Hold a run for a driver on the caller's thread (`aeh run`, `drive_run`) between its
+        Start and its claim, so this process's tick does not launch a worker for it meanwhile.
+        Another process's worker may still win the claim; the inline caller then reports it."""
+        key = _key(run_key)
+        with self._lock:
+            self._workers[key] = _Reserved()
+            self._claimed.pop(key, None)
+        try:
+            yield
+        finally:
+            with self._lock:
+                if isinstance(self._workers.get(key), _Reserved):
+                    del self._workers[key]
 
     # -- the tick ------------------------------------------------------------------------------
 

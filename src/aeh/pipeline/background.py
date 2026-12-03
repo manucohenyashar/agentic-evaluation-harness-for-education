@@ -175,6 +175,7 @@ def start_run_in_background(
     on it, and `recover` is what continues an interrupted run."""
     import threading
 
+    explicit = dict(drive_keywords)  # what the caller passed, before preparation adds to it
     run_id, run_config, bound = _prepare_run(
         store, cohort_id=cohort_id, package_version_id=package_version_id, config=config,
         run_id=run_id, provider=provider, allow_running=allow_running,
@@ -187,11 +188,28 @@ def start_run_in_background(
         # FR-PIPE-23: a durable Start (or Resume) and one pinned worker, woken at once.
         from .supervisor import supervisor_for
 
-        supervisor = supervisor_for(store, config=config)
+        # Not `config=`: this request's per-run composition must not become the configuration
+        # the supervisor rehydrates every other run with.
+        supervisor = supervisor_for(store)
         spec = _drive_spec(run_config, bound, drive_keywords, run_id=started,
                            cohort_id=cohort_id, package_version_id=package_version_id,
                            measure_examples=measure_examples)
-        _command_and_wake(store, cohort_id, started, spec, supervisor)
+
+        def resume_spec() -> Any:
+            # A Resume drives with the run's frozen configuration. What this caller passed
+            # explicitly - its provider (a recorded replay) and drive keywords - still applies,
+            # and so does its examples re-grade (FR-CALIB-19).
+            from .supervisor import frozen_drive_spec
+
+            frozen = frozen_drive_spec(store, (cohort_id, started), supervisor.config)
+            if provider is not None:
+                frozen.provider = provider
+            frozen.drive_keywords.update(explicit)
+            frozen.after, frozen.drive = spec.after, spec.drive
+            return frozen
+
+        _command_and_wake(store, cohort_id, started, spec, supervisor,
+                          resume_spec=resume_spec)
         worker = supervisor.worker((cohort_id, started))
         return started, worker if worker is not None else _NoWorker()
 
@@ -260,9 +278,17 @@ def drive_run(
         fresh=fresh)
     # FR-PIPE-23: the same durable Start as the console's, driven on this thread by the one
     # worker that claims it.
+    from contextlib import nullcontext
+
+    from .supervisor import supervisor_for
+
     spec = _drive_spec(run_config, bound, drive_keywords)
-    _command_and_wake(store, cohort_id, run_id, spec, None)
-    return drive_pinned_run(store, (cohort_id, run_id), spec)
+    supervisor = supervisor_for(store)
+    # Reserved before the Start, so this process's supervisor does not take the run between
+    # the Start and this thread's claim.
+    with supervisor.reserve((cohort_id, run_id)) if supervisor is not None else nullcontext():
+        _command_and_wake(store, cohort_id, run_id, spec, None)
+        return drive_pinned_run(store, (cohort_id, run_id), spec)
 
 
 class _NoWorker:
@@ -309,7 +335,7 @@ def _drive_spec(run_config: Any, provider: Any, drive_keywords: dict[str, Any], 
 
 
 def _command_and_wake(store: Any, cohort_id: str, run_id: str, spec: Any,
-                      supervisor: Any) -> Any:
+                      supervisor: Any, resume_spec: Any = None) -> Any:
     """Send the run's Start (a run never started) or Resume (a pinned run nobody is executing)
     through `run_command`, with the spec handed to `supervisor` first so the wake uses it. A
     refusal raises `RunAlreadyStartedError` and starts nothing: a second Start of a run that is
@@ -326,15 +352,29 @@ def _command_and_wake(store: Any, cohort_id: str, run_id: str, spec: Any,
             f"grading cannot be started now: it is {status.state.replace('_', ' ')}"
             + (f" ({status.reason_text})" if status.reason_text else "")
             + "; nothing was started")
-    if supervisor is not None and action == "start":
-        # A Resume is driven from the run's frozen configuration (`frozen_drive_spec`), never
-        # from what this request resolved today (§4.8.6: no silent fallback to current settings).
-        supervisor.register(key, spec)
-    receipt = run_command(store, key, action, expected_revision=status.revision,
-                          supervisor=supervisor, wake=supervisor is not None)
-    if not receipt.accepted:
+    from .supervisor import WorkerBlocked
+
+    handed = spec
+    if action == "resume":
+        # A Resume is driven from the run's frozen configuration, never from what this request
+        # resolved today (§4.8.6: no silent fallback to current settings). Unbuildable, nothing
+        # is handed over and the wake names the blocker itself.
+        try:
+            handed = resume_spec() if resume_spec is not None else None
+        except WorkerBlocked:
+            handed = None
+    if supervisor is not None and handed is not None:
+        supervisor.register(key, handed)
+    try:
+        receipt = run_command(store, key, action, expected_revision=status.revision,
+                              supervisor=supervisor, wake=supervisor is not None)
+    except BaseException:
         if supervisor is not None:
             supervisor.discard(key)
+        raise
+    if supervisor is not None and receipt.state != "queued":
+        supervisor.discard(key)  # nothing is waiting for a worker (refused, or paused first)
+    if not receipt.accepted:
         raise RunAlreadyStartedError(
             f"the {action} was refused ({receipt.reason}); nothing was started")
     return receipt
