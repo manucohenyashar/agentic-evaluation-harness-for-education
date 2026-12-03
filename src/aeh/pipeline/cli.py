@@ -215,7 +215,7 @@ def _build_parser() -> Any:
                           help="only these outcomes, comma-separated (ok, retried, failed, ...)")
     output = ai_calls.add_mutually_exclusive_group()
     output.add_argument("--full", action="store_true",
-                        help="print the request and the response under each call")
+                        help="print what each call was asked and answered, in labeled sections")
     output.add_argument("--json", action="store_true",
                         help="print each call's journal record as one JSON line")
     return parser
@@ -250,7 +250,8 @@ def _results_command(args: Any) -> int:
 
 def _logs_ai_calls_command(args: Any) -> int:
     """`aeh logs ai-calls` (FR-CONSOLE-79): the journal's records newest first, one summary
-    line per call, the request and response under each with `--full`, or the journal's own
+    line per call, the human projection under each with `--full` (FR-CONSOLE-98: labeled
+    sections with real line breaks, a Jev decision's request and reply as JSON), or the journal's own
     records as JSON lines with `--json`. Nothing matching prints "No AI calls match." and
     exits 0; a data folder that is not there exits 2 before anything is opened, so the
     read never creates one."""
@@ -293,7 +294,7 @@ def _logs_ai_calls_command(args: Any) -> int:
         if args.json:
             print(json.dumps(record, ensure_ascii=False))
         elif args.full:
-            print(full_text(item))
+            print(full_text(item, record))
             print()
         else:
             print(summary_line(item))

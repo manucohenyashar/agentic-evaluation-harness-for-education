@@ -530,7 +530,8 @@ def test_tc_console_103_one_summary_line_per_call(world):
 
 
 def test_tc_console_103_full_adds_request_and_response(world):
-    """`TC-CONSOLE-103`: `--full` prints each call's request and response verbatim under it."""
+    """`TC-CONSOLE-103`: `--full` prints each call's request and response under it — the human
+    projection since FR-CONSOLE-98, a decision's logical request as JSON beside it."""
     done = _cli(*_base(world), "--full")
     assert done.returncode == 0, done.stderr[-1500:]
     out = done.stdout
@@ -546,8 +547,10 @@ def test_tc_console_103_full_adds_request_and_response(world):
         if "state" in mine:
             assert json.dumps(mine["state"], ensure_ascii=False) in asked, block[:400]
             continue
+        # FR-CONSOLE-98 (#999) amends FR-CONSOLE-79's `--full`: a prompt field is shown in
+        # the human projection, under its label with real line breaks, not as a JSON string.
         for name, value in mine["request"]:
-            assert json.dumps(value, ensure_ascii=False) in asked, (name, value, block[:400])
+            assert all(line in asked for line in value.split("\n")), (name, value, block[:400])
         if mine["response"] is not None:
             assert mine["response"] in answered, block[:400]
 

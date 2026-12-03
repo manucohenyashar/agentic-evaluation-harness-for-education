@@ -8,7 +8,10 @@ teacher label, the student's name (looked up through the class list, since a rec
 the paper's `submission_id`, never a name) and the question the grading point grades.
 
 One implementation for both surfaces: `GET /api/v1/ai-calls` answers `ai_calls_read`, and
-the CLI calls `select_ai_calls` and `summary_line` on a store it opens itself.
+the CLI calls `matching_calls`, `summary_line` and `full_text` on a store it opens itself.
+Each item of an answered page also carries `display`, the human projection
+(`call_display.py`, FR-CONSOLE-98…100) that `--full` prints; the journal and the item's raw
+`request`/`response` are unchanged by it.
 
 A read, never a write: a class or package file is consulted only when it already exists, so
 a journal record naming a class that was never created (or was purged) cannot make the read
@@ -19,14 +22,24 @@ students by design, for `synthetic` and `real` classes alike — no consent filt
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
 from aeh.prov import CALL_KINDS, CALL_OUTCOMES, iter_call_records, journal_files
 
+from .call_display import (
+    GRAMMAR_AS_RECORDED,
+    GRAMMAR_UNAVAILABLE,
+    call_display,
+    display_lines,
+    unavailable_display,
+)
 from .settings import ai_calls_page_size
 from .spa_reads import _query_page
+
+_LOGGER = logging.getLogger("aeh.console")
 
 #: The teacher label for each kind of call (FR-CONSOLE-78). `rubric_setup` and `unlabelled`
 #: are not in the FR's list — the journal can still hold them, so they carry a label too.
@@ -387,14 +400,38 @@ def matching_calls(store: Any, data_dir: Any, filters: AiCallFilters,
     return kept, stats
 
 
+def with_display(record: dict[str, Any], item: dict[str, Any],
+                 counts: dict[str, int] | None = None) -> dict[str, Any]:
+    """`item` with its human projection attached as `display` (FR-CONSOLE-98…100), built from
+    the record alone. A projection that fails falls back to the call details and outcome with
+    the request and answer marked unavailable — never a failed read — and is logged without
+    content. `counts` tallies, content-free, how each display was produced."""
+    try:
+        display = call_display(record, item)
+        outcome = ("as_recorded" if display["grammar"] == GRAMMAR_AS_RECORDED
+                   or any(not section["parsed"] for section in display["sections"])
+                   else "recognized")
+    except Exception as failure:  # noqa: BLE001 — a projection failure never fails the read
+        _LOGGER.warning("an AI-call display could not be built: %s", type(failure).__name__)
+        display = unavailable_display(record, item)
+        outcome = GRAMMAR_UNAVAILABLE
+    if counts is not None:
+        counts[outcome] = counts.get(outcome, 0) + 1
+    item["display"] = display
+    return item
+
+
 def select_ai_calls(store: Any, data_dir: Any, filters: AiCallFilters, *, page: int = 1,
                     page_size: int | None = None) -> dict[str, Any]:
     """One page of the AI-call read: the items, newest first, and the paging and the
-    observability beside them (what was read, how many matched)."""
+    observability beside them (what was read, how many matched, and how the page's
+    displays were built). Only the page's items are projected: paging never depends on the
+    size of an expanded entry (NFR-CONSOLE-12)."""
     size = page_size if page_size is not None else ai_calls_page_size()
     kept, stats = matching_calls(store, data_dir, filters)
     start = (page - 1) * size
-    items = [item for _record, item in kept[start:start + size]]
+    displays = {"recognized": 0, "as_recorded": 0, GRAMMAR_UNAVAILABLE: 0}
+    items = [with_display(record, item, displays) for record, item in kept[start:start + size]]
     return {
         "items": items,
         "page": page,
@@ -410,7 +447,7 @@ def select_ai_calls(store: Any, data_dir: Any, filters: AiCallFilters, *, page: 
             "question_id": filters.question_id,
             "outcome": list(filters.outcomes) if filters.outcomes is not None else None,
         },
-        "projected": {**stats, "matched": len(kept)},
+        "projected": {**stats, "matched": len(kept), "displays": displays},
     }
 
 
@@ -429,10 +466,15 @@ def ai_calls_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
 def with_verbatim_calls(shown: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     """`shown` (the answer after the teacher-text boundary) with each item's `request` and
     `response` put back exactly as the journal holds them: the boundary tidies display text,
-    and these two are the record of what the AI was asked and answered (FR-CONSOLE-78)."""
+    and these two are the record of what the AI was asked and answered (FR-CONSOLE-78). The
+    `display` is put back too: it quotes the same document content and audit values, which
+    the boundary must not rewrite, and its own wording is written in teacher words at its
+    source (§4.8.7)."""
     for shown_item, raw_item in zip(shown.get("items") or [], raw.get("items") or []):
         shown_item["request"] = raw_item["request"]
         shown_item["response"] = raw_item["response"]
+        if "display" in raw_item:
+            shown_item["display"] = raw_item["display"]
     return shown
 
 
@@ -458,21 +500,15 @@ def summary_line(item: dict[str, Any]) -> str:
     ))
 
 
-def _verbatim(value: Any) -> str:
-    if isinstance(value, str):
-        return value
-    return json.dumps(value, indent=2, ensure_ascii=False)
-
-
-def full_text(item: dict[str, Any]) -> str:
-    """A call's summary line with what the AI was asked and what it answered under it."""
-    lines = [summary_line(item), "  What the AI was asked:"]
-    lines.extend("    " + line for line in _verbatim(item["request"]).splitlines() or [""])
-    lines.append("  What it answered:")
-    lines.extend("    " + line for line in _verbatim(item["response"]).splitlines() or [""])
-    if item["error"]:
-        lines.append(f"  Error: {item['error']}")
-    return "\n".join(lines)
+def full_text(item: dict[str, Any], record: dict[str, Any] | None = None) -> str:
+    """A call's summary line with the human projection under it (FR-CONSOLE-98): the call's
+    details, what the AI was asked and what it answered in labeled sections with real line
+    breaks, a Jev decision's logical request and reply as separately labeled JSON, and the
+    attempt's outcome. `record` is the journal record the item was read from; the item's own
+    `display` is used when it already carries one."""
+    if "display" not in item:
+        with_display(record if record is not None else item, item)
+    return "\n".join([summary_line(item), *display_lines(item["display"])])
 
 
 __all__ = [
@@ -489,5 +525,6 @@ __all__ = [
     "parse_outcomes",
     "select_ai_calls",
     "summary_line",
+    "with_display",
     "with_verbatim_calls",
 ]
