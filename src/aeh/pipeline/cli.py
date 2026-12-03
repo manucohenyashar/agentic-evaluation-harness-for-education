@@ -816,7 +816,8 @@ def _run_command(
         from .supervisor import DriveSpec, drive_pinned_run
 
         result = drive_pinned_run(store, key, DriveSpec(
-            run_config=run_config, provider=provider, drive_keywords=drive_keywords))
+            run_config=run_config, provider=provider, drive_keywords=drive_keywords,
+            drive=run_to_completion))
     else:
         result = run_to_completion(
             store, run_id, provider=provider, run_config=run_config, **drive_keywords)

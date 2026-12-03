@@ -872,13 +872,13 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # (Seventh re-pin, PR #794's follow-up: the widened `_write_rows` return
     # and its docstring reflow shifted the pause/resume site down again; same
     # statement. Re-read from the walker, never hand-unioned.)
-    "aeh.console.controls:255",
+    "aeh.console.controls:289",
     # (#875 re-pin: the blind effect's draft wording moved the quarantine site; same
     # statement. #882 re-pin: the blind effect moved to `blind_actions`, moving it up
     # again; same statement. #887 re-pin: the start-run effect's clarified-rubric check moved
     # it down; same statement. #889 regression-fix re-pin: the graders check left the
     # start-run effect for the worker, moving it up; same statement.)
-    "aeh.console.effects:823",
+    "aeh.console.effects:824",
     "aeh.console.key_correction:142",
     "aeh.console.driver:120",
     "aeh.console.driver:159",
@@ -936,18 +936,18 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.orch.run_commands:394",
     "aeh.orch.run_commands:399",
     "aeh.orch.run_commands:402",
-    "aeh.orch.run_commands:540",
-    "aeh.orch.run_commands:525",
-    "aeh.orch.run_commands:537",
-    "aeh.orch.run_commands:715",
-    "aeh.orch.run_commands:739",
-    "aeh.orch.run_commands:758",
-    "aeh.orch.run_commands:766",
-    "aeh.orch.run_commands:779",
-    "aeh.orch.run_commands:784",
-    "aeh.orch.run_commands:786",
-    "aeh.orch.run_commands:833",
-    "aeh.orch.run_commands:830",
+    "aeh.orch.run_commands:582",
+    "aeh.orch.run_commands:567",
+    "aeh.orch.run_commands:579",
+    "aeh.orch.run_commands:757",
+    "aeh.orch.run_commands:781",
+    "aeh.orch.run_commands:800",
+    "aeh.orch.run_commands:808",
+    "aeh.orch.run_commands:821",
+    "aeh.orch.run_commands:826",
+    "aeh.orch.run_commands:828",
+    "aeh.orch.run_commands:875",
+    "aeh.orch.run_commands:872",
     "aeh.orch.run_fencing:377",
     "aeh.orch.run_deletion:128",
     "aeh.orch.run_deletion:136",

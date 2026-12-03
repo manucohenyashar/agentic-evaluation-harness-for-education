@@ -299,8 +299,13 @@ def _drive_spec(run_config: Any, provider: Any, drive_keywords: dict[str, Any], 
                 worker_store, run_id=run_id, cohort_id=cohort_id,
                 package_version_id=package_version_id, after=measure_examples)
 
+    import sys
+
+    # This module's `run_to_completion`, looked up when the worker drives.
+    module = sys.modules[__name__]
     return DriveSpec(run_config=run_config, provider=provider,
-                     drive_keywords=dict(drive_keywords), after=after)
+                     drive_keywords=dict(drive_keywords), after=after,
+                     drive=lambda *a, **kw: module.run_to_completion(*a, **kw))
 
 
 def _command_and_wake(store: Any, cohort_id: str, run_id: str, spec: Any,
@@ -321,7 +326,9 @@ def _command_and_wake(store: Any, cohort_id: str, run_id: str, spec: Any,
             f"grading cannot be started now: it is {status.state.replace('_', ' ')}"
             + (f" ({status.reason_text})" if status.reason_text else "")
             + "; nothing was started")
-    if supervisor is not None:
+    if supervisor is not None and action == "start":
+        # A Resume is driven from the run's frozen configuration (`frozen_drive_spec`), never
+        # from what this request resolved today (§4.8.6: no silent fallback to current settings).
         supervisor.register(key, spec)
     receipt = run_command(store, key, action, expected_revision=status.revision,
                           supervisor=supervisor, wake=supervisor is not None)

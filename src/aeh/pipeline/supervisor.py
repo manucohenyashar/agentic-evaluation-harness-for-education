@@ -64,6 +64,9 @@ class DriveSpec:
     provider: Any
     drive_keywords: dict[str, Any] = field(default_factory=dict)
     after: Callable[[Any], Any] | None = None
+    #: The drive door; None is `run_to_completion`. A launcher names its own module's, so a
+    #: seam replacing it there holds.
+    drive: Callable[..., Any] | None = None
 
 
 # --- the shared command and status door -------------------------------------------------------
@@ -249,6 +252,7 @@ def _end_ownership(orch: Any, lease: Any, reason: str) -> None:
 
 def drive_pinned_run(
     store: Any, run_key: Any, spec: DriveSpec, *, clock: Any = None, owner_id: str | None = None,
+    drive: Callable[..., Any] | None = None,
 ) -> RunResult:
     """Claim a queued run and drive it under that claim: the worker a Start or Resume wakes.
 
@@ -256,11 +260,16 @@ def drive_pinned_run(
     its ownership on a heartbeat thread, drives the run with the frozen spec, and then either
     commits that a results revision is ready, or ends its ownership with a named reason. A run
     that is not queued (taken by another worker, paused or stopped meanwhile) is left as it is,
-    and the caller gets its status as a `RunResult`."""
+    and the caller gets its status as a `RunResult`.
+
+    `drive` is the drive door, `run_to_completion` by default; a launcher passes the one its own
+    module names, so a seam that replaces it there still holds."""
     from aeh.prov import ConfigurationError
 
     from .driver import run_to_completion
 
+    drive = drive if drive is not None else spec.drive
+    run_to_completion = drive if drive is not None else run_to_completion
     key = _key(run_key)
     orch = Orchestrator(store, provider=spec.provider,
                         decision_provider=spec.drive_keywords.get("decision_provider"),
@@ -300,8 +309,8 @@ def _settle(orch: Any, store: Any, key: RunKey, lease: Any, result: RunResult) -
     """End the drive: commit readiness on a clean finish, else end the ownership by name. A run
     paused, stopped or cancelled meanwhile already ended it and is left as it is."""
     state = orch.status(key).state
-    faulted = str(result.pause_reason or "").startswith(_FAULT_PREFIX)
-    if state == FINISHING and result.status == "complete" and not faulted:
+    faulted = str(getattr(result, "pause_reason", None) or "").startswith(_FAULT_PREFIX)
+    if state == FINISHING and getattr(result, "status", None) == "complete" and not faulted:
         try:
             with store.cohort(key.cohort_id).transaction() as tx:
                 orch.commit_results_ready(tx, key.run_id,
@@ -312,7 +321,7 @@ def _settle(orch: Any, store: Any, key: RunKey, lease: Any, result: RunResult) -
     if state in (RUNNING, FINISHING):
         stalled = any(trace.stage == "aggregate" and trace.detail
                       and str(trace.detail[0]).startswith("no progress after")
-                      for trace in result.stages)
+                      for trace in getattr(result, "stages", ()))
         _end_ownership(orch, lease, "no_headway" if stalled or faulted
                        else "pass_limit_reached")
 
