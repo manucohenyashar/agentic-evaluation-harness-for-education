@@ -31,10 +31,9 @@ import dataclasses
 from pathlib import Path
 from typing import Any
 
-from aeh.author import inspect_source, render_source_page
-from aeh.author.preview_types import RasterPage, SourcePreview
-from aeh.author.settings import AuthoringSettings
-from aeh.conf.errors import ConfigurationError
+from aeh.author import (
+    AuthoringSettings, ConfigurationError, RasterPage, SourcePreview, inspect_source,
+    render_source_page)
 
 from .settings import author_doc_max_bytes
 
@@ -102,7 +101,21 @@ def transcription_on() -> bool:
 def scanned_document(name: str, preview: SourcePreview) -> dict[str, Any]:
     """The legacy summary of a PDF whose pages carry no text layer. The draft reads such
     pages with the page reader, so the file is accepted, with no text blocks and a warning
-    per page; when the page reader is off the draft refuses it, and so does this."""
+    per page; when the page reader is off the draft refuses it, and so does this. The
+    extractor raises the same error for a PDF it cannot open at all (damaged, locked, not a
+    PDF), which the draft refuses whatever the knob says — so only a source the preview
+    found sound counts as a scan: `needs_reading`, or `readable` with pages whose text is
+    too thin for the draft to use without the page reader."""
+    if preview.disposition == "refused":
+        return {
+            "name": name,
+            "accepted": False,
+            "refusal": {
+                "detail": preview.reason or "The pages of this file could not be read.",
+                "next_action": preview.next_step
+                or "Check the file opens on your computer, then upload it again.",
+            },
+        }
     if not transcription_on():
         return {
             "name": name,

@@ -42,7 +42,7 @@ from aeh.author.extraction import (
 )
 from aeh.author.intake import NormalizedDocument, normalize_document
 from aeh.author import descriptor_note, gap_question, is_placeholder, missing_points
-from aeh.author.preview_types import SourcePreview
+from aeh.author import SourcePreview
 from aeh.author.report import draft_filename
 from aeh.author.validation import PLACEHOLDER_PREFIX, validate_draft
 from aeh.pkg import draft_line_scoring
