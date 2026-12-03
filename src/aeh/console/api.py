@@ -22,6 +22,7 @@ from typing import Any, NamedTuple
 from .vocabulary import (
     AI_CALLS_READ,
     AUTHORING_DRAFT_READ,
+    AUTHORING_PREVIEW_PAGE_READ,
     AUTHORING_PREVIEW_READ,
     BLIND_SEATS_READ,
     CALIBRATION_DIFFERENCES_READ,
@@ -222,6 +223,12 @@ def _build_routes() -> tuple[ApiRoute, ...]:
         ApiRoute("GET", f"{API_PREFIX}/config", None, CONFIG_READ),
         ApiRoute("POST", f"{API_PREFIX}/authoring/preview", AUTHORING_PREVIEW_READ,
                  AUTHORING_PREVIEW_READ),
+        # FR-CONSOLE-101 (#1000): one page of a previewed source, fetched apart from the
+        # semantic preview (NFR-CONSOLE-12). A POST read for the same reason as the preview
+        # — its body carries the original bytes, their digest and the page — and, like it,
+        # a named census exception that writes nothing.
+        ApiRoute("POST", f"{API_PREFIX}/authoring/preview/page", AUTHORING_PREVIEW_PAGE_READ,
+                 AUTHORING_PREVIEW_PAGE_READ),
         ApiRoute("GET", f"{API_PREFIX}/authoring/draft", None, AUTHORING_DRAFT_READ),
         # FR-CONSOLE-63 (#761): the roster file import's preview, the census's third named
         # non-control row. Its body carries the uploaded roster file's text — file content

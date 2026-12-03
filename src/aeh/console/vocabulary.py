@@ -195,6 +195,10 @@ AI_CALLS_READ = "ai calls"
 PARKED_READ = "parked"
 CONFIG_READ = "config"
 AUTHORING_PREVIEW_READ = "authoring preview"
+#: One page of a previewed source as a picture (FR-CONSOLE-101, #1000): a POST read whose
+#: body carries the selection id, the original bytes, their digest and the page, because
+#: document content never travels in a URL (`CT-CONSOLE-34`). It writes nothing anywhere.
+AUTHORING_PREVIEW_PAGE_READ = "authoring preview page"
 AUTHORING_DRAFT_READ = "authoring draft"
 #: The roster file import's preview (`FR-CONSOLE-63`, #761): a POST read whose body carries
 #: the uploaded roster file's text — file content can never travel in a URL or a query

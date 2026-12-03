@@ -36,6 +36,7 @@ from .api import (
     READ_METHODS,
 )
 from .authoring_reads import authoring_draft_read, authoring_preview_read
+from .source_preview import preview_page_read, with_verbatim_page, with_verbatim_sources
 from .class_actions import roster_preview_read
 from .cohort_editor import roster_editor_payload
 from .config_read import config_read
@@ -86,6 +87,7 @@ from .vocabulary import (
     CALIBRATION_QUESTIONS_READ,
     AI_CALLS_READ,
     AUTHORING_DRAFT_READ,
+    AUTHORING_PREVIEW_PAGE_READ,
     AUTHORING_PREVIEW_READ,
     BLIND_SEATS_READ,
     CLASS_ROSTER_READ,
@@ -253,6 +255,10 @@ _READS = {
     PAST_TESTS_READ: lambda _console, app, _params, query: past_tests_read(_console, app, query),
     CONFIG_READ: lambda _console, app, _params, query: config_read(_console, app, query),
     AUTHORING_PREVIEW_READ: lambda _console, _app, _params, body: authoring_preview_read(
+        _console, _app, body),
+    # FR-CONSOLE-101 (#1000): one page of a previewed source, fetched on its own. Its `query`
+    # argument is the request's JSON body, like the preview's; it writes nothing anywhere.
+    AUTHORING_PREVIEW_PAGE_READ: lambda _console, _app, _params, body: preview_page_read(
         _console, _app, body),
     AUTHORING_DRAFT_READ: lambda _console, app, _params, query: authoring_draft_read(
         _console, app, query),
@@ -429,6 +435,11 @@ class ApiRequestsMixin:
         if route.read == AI_CALLS_READ:
             # FR-CONSOLE-78: what the AI was asked and answered is shown in full, verbatim.
             payload = with_verbatim_calls(payload, answer)
+        elif route.read == AUTHORING_PREVIEW_READ:
+            # §4.8.7: document content is the teacher's, never rewritten by the boundary.
+            payload = with_verbatim_sources(payload, answer)
+        elif route.read == AUTHORING_PREVIEW_PAGE_READ:
+            payload = with_verbatim_page(payload, answer)
         self._respond(200, json.dumps(payload).encode("utf-8"), JSON_TYPE)
 
     def _help_ask(self, query: dict[str, str]) -> None:
