@@ -81,6 +81,17 @@ REASON_TEXT: Mapping[str, str] = MappingProxyType({
     "earlier_run_has_no_worker": "Grading was started earlier and no worker is running it.",
     "earlier_run_grades_unfinished":
         "Scoring finished earlier but the grades were not prepared.",
+    # Why no worker could take a queued run, or why a worker gave its run up (FR-PIPE-23).
+    "backend_profile_changed":
+        "This grading run started with settings this computer is not using now. Switch back "
+        "to them, then resume.",
+    "run_config_unavailable":
+        "The settings this grading run started with could not be loaded.",
+    "frozen_config_changed":
+        "This grading run's settings changed after it started, so it cannot continue.",
+    "worker_unavailable": "A worker could not be started for this grading run.",
+    "start_refused": "Grading could not start with the settings this run started with.",
+    "pass_limit_reached": "Grading stopped after the number of passes it is allowed.",
     "legacy_source_unpinned":
         "A paper was read again after this grading run began, so it cannot continue. "
         "Start a new grading run for the class.",

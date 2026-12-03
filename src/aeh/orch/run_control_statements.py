@@ -28,6 +28,8 @@ RUN_CONTROL_STATEMENTS: dict[str, Statement] = {
     ),
     # Whether a command manages the run, and whether it was deleted: one statement, so the guard
     # every run-output write passes through reads no more than it did before deletion existed.
+    # Every managed run's stored state: one row per run a command addressed (FR-PIPE-23).
+    "select_lifecycle_states": Statement("SELECT run_id, state FROM run_lifecycle"),
     "select_managed": Statement(
         "SELECT (SELECT 1 FROM run_lifecycle WHERE run_id = :run_id) AS managed, "
         "(SELECT 1 FROM run_tombstone WHERE run_id = :run_id) AS deleted"

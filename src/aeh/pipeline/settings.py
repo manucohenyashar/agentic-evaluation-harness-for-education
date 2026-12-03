@@ -87,6 +87,36 @@ READ_TOKENS_OUT_PER_PAGE_ENV = "HARNESS_READ_TOKENS_OUT_PER_PAGE"
 READ_TOKENS_OUT_PER_PAGE_DEFAULT = 1000
 
 
+#: Seam 3 (FR-PIPE-23): how often the local supervisor looks for durable Start/Resume intents no
+#: worker has taken (a lost wake, a restarted console). Read at each tick; validated below
+#: M-ORCH's pickup deadline, or every queued run would be Blocked before it was looked at.
+SUPERVISOR_TICK_ENV = "HARNESS_PIPE_SUPERVISOR_TICK_S"
+
+
+SUPERVISOR_TICK_DEFAULT = 2.0
+
+
+def supervisor_tick_s() -> float:
+    """The supervisor's tick, in seconds. Refused at or above the pickup deadline."""
+    from aeh.orch import run_control_intervals
+
+    raw = os.environ.get(SUPERVISOR_TICK_ENV)
+    value = SUPERVISOR_TICK_DEFAULT
+    if raw is not None and raw.strip():
+        try:
+            value = float(raw.strip())
+        except ValueError as error:
+            raise ValueError(f"{SUPERVISOR_TICK_ENV}={raw!r} is not a number.") from error
+    if not value > 0 or value != value:
+        raise ValueError(f"{SUPERVISOR_TICK_ENV}={value} must be a positive number of seconds.")
+    pickup = run_control_intervals().pickup_s
+    if value >= pickup:
+        raise ValueError(
+            f"{SUPERVISOR_TICK_ENV}={value} must be below the pickup deadline ({pickup} s): a "
+            "queued run would be Blocked before the supervisor first looked at it.")
+    return value
+
+
 def _decimal_knob(name: str) -> "Decimal | None":
     """Read one non-negative decimal knob at call time; unset or blank is `None`. An invalid
     value raises naming the knob, before anything is sent."""

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from contextlib import nullcontext
 from dataclasses import replace
 from typing import Any, Sequence
 
@@ -152,6 +153,7 @@ def run_to_completion(
     high_risk_criteria: Sequence[str] = (),
     decision_provider: Any = None,
     retention_checked: bool = False,
+    finishing_step: Any = None,
 ) -> RunResult:
     """Drive the run pass by pass until M-ORCH says it is complete, or it pauses.
 
@@ -170,6 +172,10 @@ def run_to_completion(
     `retention_checked` says the caller created this run in the same start, so `create_run`'s
     gate already verified every build's retention (FR-PROV-48) and the decision model is not
     probed again here.
+
+    `finishing_step` (FR-PIPE-23) is a pinned run's driver seam: called with a step code, it
+    returns the context manager synthesis and grading run inside, so preparing results is one
+    bounded step of the run's owner rather than idle time. None for a run no command manages.
     """
     monotonic = monotonic_of(clock)
     passes_cap = (
@@ -361,18 +367,20 @@ def run_to_completion(
         # grading are hooks too, and an exception here used to propagate out of
         # `run_to_completion` instead.
         try:
-            synth_started = monotonic()
-            synth = _synthesize(store, provider, run_config, orch, handle, synthesizer)
-            if synth.units:
-                synth = replace(synth, seconds=max(monotonic() - synth_started, 0.0))
-            stages.append(synth)
-            timing_fault = _record_stage_seconds_safely(orch, run_id, [synth])
-            if timing_fault is not None:
-                stages.append(timing_fault)
-            # Synthesis ran after the last dispatch pass: persist what it accrued (#596).
-            orch.flush_metrics(run_id)
-            grade_trace, grades_computed, grades_final = _grade(store, handle)
-            stages.append(grade_trace)
+            with (finishing_step("preparing_results") if finishing_step is not None
+                  else nullcontext()):
+                synth_started = monotonic()
+                synth = _synthesize(store, provider, run_config, orch, handle, synthesizer)
+                if synth.units:
+                    synth = replace(synth, seconds=max(monotonic() - synth_started, 0.0))
+                stages.append(synth)
+                timing_fault = _record_stage_seconds_safely(orch, run_id, [synth])
+                if timing_fault is not None:
+                    stages.append(timing_fault)
+                # Synthesis ran after the last dispatch pass: persist what it accrued (#596).
+                orch.flush_metrics(run_id)
+                grade_trace, grades_computed, grades_final = _grade(store, handle)
+                stages.append(grade_trace)
         except Exception as error:  # noqa: BLE001 - recorded and paused, never swallowed
             fault = f"{_FAULT_PREFIX}{type(error).__name__}: {error}"
             stages.append(StageTrace("grade", detail=(fault,)))
