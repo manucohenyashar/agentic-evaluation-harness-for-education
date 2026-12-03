@@ -611,6 +611,13 @@ def _dispatch_command(args: Any) -> int:
             # the console starts, it re-grades the marked examples when due (FR-CALIB-19).
             resume_runs_in_background(store, config=config,
                                       measure_examples=examples_regrade_after_run(config))
+            # FR-PIPE-23: Start/Resume intents no worker took (this process restarted, a wake
+            # was lost) are picked up from the store, with no browser open.
+            from .supervisor import supervisor_for
+
+            supervisor = supervisor_for(store, config=config)
+            supervisor.reconcile_once()
+            supervisor.start()
             server = serve_console(store, cfg=config, config_path=args.config)
             if config.get("HARNESS_PROFILE"):
                 # Which backend a run started from this console will call (seam 4): the same
@@ -774,8 +781,18 @@ def _run_command(
     # synthesis and no grades — exit 3 on a run that in fact finished its work. `start` is
     # idempotent enough to be safe on a run this command just created; an existing run that
     # is already running or paused is left to `recover` and the loop.
-    if orchestrator.run_handle(run_id).status == "pending":
-        orchestrator.start(run_id)
+    #
+    # FR-PIPE-23: a run never started is started by a durable Start command, the console's
+    # door, and this command is then its one worker, inline. A run a command already manages is
+    # driven here only while its Start or Resume waits for a worker; otherwise its lifecycle is
+    # reported as it stands (a paused run is resumed by a Resume, never by `aeh run`).
+    from .supervisor import run_command
+
+    key = (args.cohort, run_id)
+    pinned = orchestrator.is_managed_run(run_id)
+    if not pinned and orchestrator.run_handle(run_id).status == "pending":
+        run_command(store, key, "start", wake=False)
+        pinned = True
     # `FR-CONF-14`'s composition is only observable if the command says what it resolved, so
     # the profile summary goes to stdout before the run starts — an operator who switched
     # `HARNESS_PROFILE` can see which profile was selected and where it came from
@@ -791,11 +808,18 @@ def _run_command(
     if callable(summary):
         print(summary())
     print(f"provider: {_describe_provider(provider)}")
-    result = run_to_completion(
-        store, run_id, provider=provider, run_config=run_config,
+    drive_keywords = dict(
         decision_provider=decision_provider, judge_refs=judge_refs,
         extractor=applied.get("extractor"), synthesizer=applied.get("synthesizer"),
         retention_checked=retention_checked)
+    if pinned:
+        from .supervisor import DriveSpec, drive_pinned_run
+
+        result = drive_pinned_run(store, key, DriveSpec(
+            run_config=run_config, provider=provider, drive_keywords=drive_keywords))
+    else:
+        result = run_to_completion(
+            store, run_id, provider=provider, run_config=run_config, **drive_keywords)
     # FR-STATS-36 (#889): the same run-side graders check the console's worker makes after its
     # drive, on a run stored `complete`; it never fails the run.
     measure_graders_after_run(
