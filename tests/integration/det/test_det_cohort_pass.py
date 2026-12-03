@@ -26,6 +26,7 @@ from aeh.det import DETERMINISTIC_EXCLUSION, DET_STATEMENTS, DeterministicEvalua
 from tests.support.det_vocabulary import (
     DET_COHORT_ID,
     open_det_store,
+    seed_confirmed_blank,
     seed_det_world,
     seed_selection_answers,
 )
@@ -123,13 +124,14 @@ def test_tc_det_05_blank_and_unresolved_counts_are_separate_figures(tmp_data_dir
     Hand count over the twelve submissions (single-select `M1`, key B):
     - S01..S04 resolved B          -> 4 correct
     - S05, S06  resolved C         -> 2 band-incorrect (wrong answers)
-    - S07, S08  blank              -> 2 band-incorrect AND blank_count = 2
+    - S07, S08  confirmed blank    -> 2 typed zeros (no band) AND blank_count = 2
     - S09, S10  ambiguous          -> unresolved
     - S11      multiple marks      -> unresolved
     - S12      no document at all  -> absent, unresolved
-    So: n = 12, correct = 4, incorrect band = 4, blank_count = 2, unresolved_count = 4,
-    correct_rate = 4/12 = 1/3, and the identity correct + incorrect + unresolved = 12
-    holds with blanks INSIDE the incorrect band — the two zeros are different zeros.
+    So: n = 12, correct = 4, incorrect band = 2, blank_count = 2, unresolved_count = 4,
+    correct_rate = 4/12 = 1/3, and the identity correct + incorrect + blank + unresolved
+    = 12 holds — the two zeros are different zeros. Since #990 (§4.8.4, FR-DET-12/13) a
+    blank is a RECORDED confirmed blank whose typed zero carries no band.
     """
     store = open_det_store(tmp_data_dir)
     try:
@@ -156,6 +158,8 @@ def test_tc_det_05_blank_and_unresolved_counts_are_separate_figures(tmp_data_dir
                 {"submission_id": "S12", "omit_document": True},
             ],
         )
+        for submission_id in ("S07", "S08"):
+            seed_confirmed_blank(store, cohort_id, submission_id, "Q1", _version)
         report = _evaluator(store).evaluate_cohort(_run_id)
 
         summary = report.summaries[0]
@@ -181,15 +185,15 @@ def test_tc_det_05_blank_and_unresolved_counts_are_separate_figures(tmp_data_dir
         assert len(stored) == 1
         assert stored[0]["blank_count"] == 2
         assert stored[0]["unresolved_count"] == 4
-        # The band-level identity from the score rows: 4 correct + 4 incorrect (2
-        # wrong, 2 blank) + 4 unresolved = 12.
+        # The band-level identity from the score rows: 4 correct + 2 incorrect + 2
+        # typed blank zeros (no band) + 4 unresolved = 12.
         bands = _cohort_query(
             store, cohort_id,
             "SELECT band, COUNT(*) AS n FROM criterion_score "
             "WHERE criterion_id = 'M1' GROUP BY band",
         )
         by_band = {row["band"]: row["n"] for row in bands}
-        assert by_band == {"correct": 4, "incorrect": 4, "unresolved": 4}
+        assert by_band == {"correct": 4, "incorrect": 2, None: 2, "unresolved": 4}
         assert sum(by_band.values()) == 12
         # And the two zeros are different rows: a blank scores final/auto with points;
         # an unresolved row carries no score at all.
@@ -200,7 +204,7 @@ def test_tc_det_05_blank_and_unresolved_counts_are_separate_figures(tmp_data_dir
         )[0]
         assert (blank_row["band"], blank_row["points"],
                 blank_row["state"], blank_row["routing"]) == (
-            "incorrect", 0.0, "final", "auto",
+            None, 0.0, "final", "auto",
         )
         unresolved_row = _cohort_query(
             store, cohort_id,
@@ -258,6 +262,7 @@ def test_tc_det_06_item_stats_and_summary_match_the_hand_computed_reference(
                  "selection_state": "ambiguous"},
             ],
         )
+        seed_confirmed_blank(store, cohort_id, "S09", "Q1", _version)
         evaluator = _evaluator(store)
         evaluator.evaluate_cohort(_run_id)
 
@@ -441,6 +446,8 @@ def test_tc_det_10_audit_record_carries_the_deterministic_shape(tmp_data_dir):
                  "selection_state": "ambiguous"},
             ],
         )
+        # Since #990 the legitimate zero is a recorded confirmed blank (§4.8.4).
+        seed_confirmed_blank(store, cohort_id, "S03", "Q1", version)
         report = _evaluator(store).evaluate_cohort(run_id)
         assert report.audit_records_written == 3, (
             "three scored rows must append exactly three audit records; the "

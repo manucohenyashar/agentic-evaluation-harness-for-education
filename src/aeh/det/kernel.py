@@ -16,7 +16,8 @@ from .constants import (
     POLICY_ALL_OR_NOTHING,
     REASON_ABSENT_REGION,
     REASON_AMBIGUOUS_MARK,
-    REASON_BLANK,
+    REASON_BLANK_UNCONFIRMED,
+    REASON_CONTRADICTORY_READ,
     REASON_KEY_MATCH,
     REASON_KEY_MISS,
     REASON_MULTIPLE_MARKS,
@@ -45,18 +46,23 @@ class DetOutcome:
     """The resolved outcome for one cell of the design's situation table (§7.8).
 
     `band` is `'correct'` / `'incorrect'`, or the `'unresolved'` marker for a
-    row that was never scored. `credit` is the earned fraction (1.0 on an
-    exact match, the per_option fraction under partial credit, 0.0 on a miss
-    and for every unresolved cell). `reason` names the cell — it is what keeps
-    a stored score answerable about why it is what it is.
+    row that was never scored, or None for a confirmed nonresponse
+    (`kind == 'confirmed_blank'`), which is a scored zero outside the band set
+    (FR-DET-12). `credit` is the earned fraction (1.0 on an exact match, the
+    per_option fraction under partial credit, 0.0 on a miss, a confirmed blank
+    and every unresolved cell). `reason` names the cell — it is what keeps a
+    stored score answerable about why it is what it is. `source_fact_ids` are
+    the recorded facts a confirmed blank rests on, empty otherwise.
     """
 
-    band: str
+    band: str | None
     state: str
     routing: str
     credit: float
     reason: str
     selection_read: tuple[str, ...] | None
+    kind: str = "band"
+    source_fact_ids: tuple[str, ...] = ()
 
 
 def _unresolved(reason: str) -> DetOutcome:
@@ -126,17 +132,16 @@ def evaluate(
         return _unresolved(REASON_ABSENT_REGION)
 
     if content_state == "blank":
-        # Cell 6: the mirror of the unresolved cells — a genuinely empty
-        # answer IS a zero, a legitimate one, counted in blank_count and
-        # never in unresolved_count.
-        return DetOutcome(
-            band=BAND_INCORRECT,
-            state=STATE_FINAL,
-            routing=ROUTING_AUTO,
-            credit=0.0,
-            reason=REASON_BLANK,
-            selection_read=None,
-        )
+        if selection_state is not None or selection:
+            # An empty region that still carries a selection read contradicts
+            # itself: neither the mark nor the blank is scored.
+            return _unresolved(REASON_CONTRADICTORY_READ)
+        # Cell 6, revised by §4.8.4 (FR-DET-14): an empty reading alone is not
+        # proof of a nonresponse, so it is routed, never a zero. The only blank
+        # that scores is the typed zero `score_nonresponse` grants from a
+        # recorded `confirmed_blank` fact (`nonresponse.py`), which the
+        # evaluator consults before this rule runs.
+        return _unresolved(REASON_BLANK_UNCONFIRMED)
 
     # content_state == 'present'
     if selection_state is None:

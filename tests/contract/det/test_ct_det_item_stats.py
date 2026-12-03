@@ -33,6 +33,7 @@ import pytest
 from aeh.det import DeterministicEvaluator
 from tests.support.det_vocabulary import (
     open_det_store,
+    seed_confirmed_blank,
     seed_det_world,
     seed_selection_answers,
 )
@@ -90,12 +91,14 @@ def test_tc_det_c08_exact_counts_against_a_hand_built_fixture(tmp_data_dir):
     unresolved_count = 1; per-option chosen: A = 1, B = 3, C = 1, D = 0; the
     key flag sits on B alone; the most-chosen distractor breaks the A/C count
     tie lexicographically to A. The figures read back EXACTLY, and the
-    identity correct + incorrect + unresolved = n holds with the blank INSIDE
-    the incorrect band — a blank is a zero, not an unreadable scan."""
+    identity correct + incorrect + blank + unresolved = n holds: the blank is a
+    zero, not an unreadable scan. Since #990 (§4.8.4, FR-DET-13) the blank is a
+    CONFIRMED one — a recorded fact — and its typed zero has no band, so it is
+    counted as a blank, never inside the incorrect band."""
     store = open_det_store(tmp_data_dir)
     try:
         submissions = ("S1", "S2", "S3", "S4", "S5", "S6", "S7")
-        run_id, _version, cohort_id = seed_det_world(
+        run_id, version, cohort_id = seed_det_world(
             store,
             submissions=submissions,
             criteria=[{"criterion_id": "M1", "question_id": "Q1",
@@ -114,6 +117,7 @@ def test_tc_det_c08_exact_counts_against_a_hand_built_fixture(tmp_data_dir):
                  "selection_state": "ambiguous"},
             ],
         )
+        seed_confirmed_blank(store, cohort_id, "S6", "Q1", version)
         report = DeterministicEvaluator(store).evaluate_cohort(run_id)
         stats = DeterministicEvaluator(store).item_stats(cohort_id)
         assert stats.package_version_id is not None
@@ -135,14 +139,15 @@ def test_tc_det_c08_exact_counts_against_a_hand_built_fixture(tmp_data_dir):
         assert by_option["C"].chosen == 1 and by_option["C"].is_key is False
         assert by_option["D"].chosen == 0 and by_option["D"].is_key is False
 
-        # The identity the summary is built on: correct + incorrect +
-        # unresolved = n, with the blank inside the incorrect band — the
-        # blank is IN the denominator as a zero, never as an unreadable scan.
+        # The identity the summary is built on: correct + incorrect + blank +
+        # unresolved = n — the blank is IN the denominator as a zero, never as an
+        # unreadable scan, and (no band) never inside the incorrect count.
         summary = report.summaries[0]
         assert summary.correct == 3
         assert summary.blank_count == 1 and summary.unresolved_count == 1
-        assert summary.correct + report.incorrect + report.unresolved == \
-            summary.n
+        assert report.incorrect == 2
+        assert (summary.correct + report.incorrect + report.blank
+                + report.unresolved) == summary.n
 
         # The distractor is the highest-count non-key option, ties broken
         # lexicographically — A and C both have 1, so A.

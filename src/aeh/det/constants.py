@@ -56,7 +56,19 @@ REASON_KEY_MATCH = "key_match"
 REASON_KEY_MISS = "key_miss"
 
 
-REASON_BLANK = "blank_legitimate_zero"
+#: A recorded `confirmed_blank` fact authorised the typed zero (FR-DET-12). The only blank
+#: that scores, and the only one counted in `blank_count` (FR-DET-13).
+REASON_CONFIRMED_BLANK = "confirmed_blank"
+
+
+#: The region reads empty, but no recorded fact on the admitted revision proves it is (FR-DET-14).
+#: An empty reading is not proof of a nonresponse: routed, never a zero.
+REASON_BLANK_UNCONFIRMED = "blank_unconfirmed"
+
+
+#: The read contradicts itself: an empty region that still carries a selection read. Routed,
+#: never scored either way.
+REASON_CONTRADICTORY_READ = "contradictory_read"
 
 
 REASON_ABSENT_REGION = "absent_region"
@@ -81,6 +93,17 @@ REASON_SELECTION_OUTSIDE_OPTION_SET = "selection_outside_option_set"
 #: The default is a starting point, not a law — a slower scanner or a worse
 #: scan batch adjusts it per environment without a code change.
 DEFAULT_UNRESOLVED_ALERT_RATE = 0.05
+
+
+#: A paper whose confirmed blank may score is admitted NOW (§4.8.4): through intake with one of
+#: these statuses — the same set M-ORCH's Sweep 1 admits (`SWEEP1_ADMITTED_INGEST_STATUSES`) —
+#: not quarantined, and matched to one student. Facts are written at intake and never follow a
+#: paper that is parked, quarantined or held for identity afterwards, so the scorer reads the
+#: submission's current row rather than trusting the facts alone.
+NONRESPONSE_ADMITTED_INGEST_STATUSES: frozenset[str] = frozenset({"ok", "low_confidence_ocr"})
+
+
+NONRESPONSE_ADMITTED_V3_IDENTITY = "pass"
 
 
 UNRESOLVED_ALERT_RATE_ENV = "HARNESS_DET_UNRESOLVED_ALERT_RATE"

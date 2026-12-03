@@ -131,7 +131,7 @@ def test_tc_det_14_elevated_unresolved_count_alerts_as_a_scanning_problem(
     store = open_det_store(tmp_data_dir)
     try:
         submissions = tuple(f"S{i:02d}" for i in range(1, 21))
-        run_id, _version, cohort_id = seed_det_world(
+        run_id, version, cohort_id = seed_det_world(
             store,
             submissions=submissions,
             criteria=[
@@ -139,7 +139,11 @@ def test_tc_det_14_elevated_unresolved_count_alerts_as_a_scanning_problem(
                 {"criterion_id": "M2", "question_id": "Q2", "key": ("B",)},
             ],
         )
-        from tests.support.det_vocabulary import seed_answer_region, seed_head_document
+        from tests.support.det_vocabulary import (
+            seed_answer_region,
+            seed_confirmed_blank,
+            seed_head_document,
+        )
 
         m1_answers = (
             [{"submission_id": s, "selection": "B"} for s in submissions[:10]]
@@ -160,6 +164,8 @@ def test_tc_det_14_elevated_unresolved_count_alerts_as_a_scanning_problem(
                                selection_state=spec.get("selection_state"),
                                selection=spec.get("selection"))
             seed_answer_region(store, cohort_id, document_id, "Q2", selection="B")
+        # Since #990 (§4.8.4) only a recorded confirmed blank counts as a blank.
+        seed_confirmed_blank(store, cohort_id, submissions[13], "Q1", version)
 
         report = DeterministicEvaluator(store).evaluate_cohort(run_id)
 

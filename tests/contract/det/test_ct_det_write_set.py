@@ -33,6 +33,7 @@ import pytest
 from aeh.det import DET_STATEMENTS, DeterministicEvaluator
 from tests.support.det_vocabulary import (
     open_det_store,
+    seed_confirmed_blank,
     seed_det_world,
     seed_selection_answers,
 )
@@ -87,6 +88,8 @@ def test_tc_det_c09_write_audit_over_every_tier(tmp_data_dir):
                 {"submission_id": "S-absent", "omit_document": True},
             ],
         )
+        # Since #990 (§4.8.4) a blank scores only as a recorded confirmed blank.
+        seed_confirmed_blank(store, cohort_id, "S-blank", "Q1", _version)
         cohort = store.cohort(cohort_id)
         durable = store.durable()
         before_cohort = _table_counts(cohort)
@@ -211,8 +214,9 @@ def test_tc_det_c09_audit_record_field_contract(tmp_data_dir):
                  "selection_state": "ambiguous"},
             ],
         )
+        seed_confirmed_blank(store, cohort_id, "S-blank", "Q1", version)
         report = DeterministicEvaluator(store).evaluate_cohort(run_id)
-        # Two scored rows (hit + blank); the unresolved one writes none.
+        # Two scored rows (hit + confirmed blank); the unresolved one writes none.
         assert report.audit_records_written == 2
 
         rows = [dict(r) for r in store.durable().query(

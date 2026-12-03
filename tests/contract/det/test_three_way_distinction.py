@@ -6,7 +6,8 @@ plan itself names: `tests/contract/det/test_three_way_distinction.py`); issue
 `M-GRADE`, `M-CONSOLE`.
 
 The clause: the three-way distinction is contract and must not be collapsed by
-any consumer — `blank` → scored `incorrect`, a legitimate zero; `absent`,
+any consumer — a confirmed `blank` → the typed zero with no band, a legitimate
+zero (since #990, design §4.8.4; a bare blank with no recorded fact routes); `absent`,
 `ambiguous`, `multiple_marks` → `state = 'unresolved_selection'` routed to
 `triage`, **never** scored incorrect; `resolved` → key comparison. A scanning
 failure is never allowed to look like a wrong answer.
@@ -46,6 +47,7 @@ from tests.contract.det._doubles import (
 )
 from tests.support.det_vocabulary import (
     open_det_store,
+    seed_confirmed_blank,
     seed_det_world,
     seed_selection_answers,
 )
@@ -57,16 +59,17 @@ pytestmark = pytest.mark.contract
 
 
 def test_tc_det_c03_step1_exhaustive_mapping_exact_values():
-    """Step 1 — every `selection_state` maps to its exact outcome: blank is
-    scored `incorrect` (a legitimate zero), absent/ambiguous/multiple_marks
+    """Step 1 — every `selection_state` maps to its exact outcome: a bare blank
+    routes with its own reason (design §4.8.4, #990: an empty reading is not proof
+    of a nonresponse, so it is never `incorrect`), absent/ambiguous/multiple_marks
     are `unresolved_selection` routed to `triage` and NEVER scored incorrect,
     resolved goes to the key comparison. Asserted per field, off the same
     transcription the byte-reproducibility case enumerates."""
     blank = next(c for c in SITUATION_TABLE if c.cell == "6")
     outcome = evaluate_cell(blank)
-    assert outcome.band == "incorrect" and outcome.state == "final"
-    assert outcome.routing == "auto" and outcome.credit == 0.0
-    assert outcome.reason == "blank_legitimate_zero"
+    assert outcome.band == "unresolved" and outcome.state == "unresolved_selection"
+    assert outcome.routing == "triage" and outcome.credit == 0.0
+    assert outcome.reason == "blank_unconfirmed"
 
     for name in UNRESOLVED_CELLS:
         cell = next(c for c in SITUATION_TABLE if c.cell == name)
@@ -113,7 +116,7 @@ def test_tc_det_c03_step3_no_zero_or_incorrect_value_exists_for_unresolved(
     earned, and it is not hiding in a column."""
     store = open_det_store(tmp_data_dir)
     try:
-        run_id, _version, cohort_id = seed_det_world(
+        run_id, version, cohort_id = seed_det_world(
             store,
             submissions=("S-correct", "S-ambiguous", "S-multi", "S-absent",
                          "S-blank"),
@@ -140,6 +143,8 @@ def test_tc_det_c03_step3_no_zero_or_incorrect_value_exists_for_unresolved(
                 {"submission_id": "S-blank", "content_state": "blank"},
             ],
         )
+        # Since #990 (§4.8.4) the legitimate zero is a RECORDED confirmed blank.
+        seed_confirmed_blank(store, cohort_id, "S-blank", "Q1", version)
         report = DeterministicEvaluator(store).evaluate_cohort(run_id)
         assert report.criteria == 1 and report.evaluations == 5
 
@@ -155,11 +160,11 @@ def test_tc_det_c03_step3_no_zero_or_incorrect_value_exists_for_unresolved(
             "S-correct", "S-ambiguous", "S-multi", "S-absent", "S-blank",
         }, f"TC-DET-C03: a submission is missing its score row: {sorted(rows)}"
 
-        # The legitimate zero: blank is a scored incorrect row — counted in
-        # blank_count, never in unresolved_count.
+        # The legitimate zero: a confirmed blank is a scored typed zero with no
+        # band (FR-DET-12) — counted in blank_count, never in unresolved_count.
         blank = rows["S-blank"]
         assert (blank["band"], blank["state"], blank["routing"]) == (
-            "incorrect", "final", "auto")
+            None, "final", "auto")
         assert blank["points"] == 0.0
 
         # The unresolved states: the row EXISTS (FR-DET-03 names its state)
@@ -327,7 +332,7 @@ def test_tc_det_c03_step2_the_row_shapes_cannot_be_collapsed(tmp_data_dir):
     are the contract's memory."""
     store = open_det_store(tmp_data_dir)
     try:
-        run_id, _version, cohort_id = seed_det_world(
+        run_id, version, cohort_id = seed_det_world(
             store,
             submissions=("S-blank", "S-ambiguous"),
             criteria=[{"criterion_id": "M1", "question_id": "Q1",
@@ -341,6 +346,7 @@ def test_tc_det_c03_step2_the_row_shapes_cannot_be_collapsed(tmp_data_dir):
                  "selection_state": "ambiguous"},
             ],
         )
+        seed_confirmed_blank(store, cohort_id, "S-blank", "Q1", version)
         DeterministicEvaluator(store).evaluate_cohort(run_id)
         rows = {
             row["submission_id"]: dict(row)

@@ -34,7 +34,7 @@ from aeh.det import (
     BAND_CORRECT,
     BAND_INCORRECT,
     BAND_UNRESOLVED,
-    REASON_BLANK,
+    REASON_BLANK_UNCONFIRMED,
     ROUTING_AUTO,
     ROUTING_TRIAGE,
     STATE_FINAL,
@@ -114,7 +114,8 @@ def test_tc_det_12_unreadable_never_becomes_incorrect(triple):
     """RISK-03 as an invariant: an absent region, an ambiguous mark, multiple marks, or
     a present region with no selection read NEVER bands `incorrect` — over the whole
     generated space, not just the enumerated cells."""
-    unreadable = triple["content_state"] == "absent" or (
+    # A blank read routes too since #990 (§4.8.4): bare, or carrying a selection it contradicts.
+    unreadable = triple["content_state"] in ("absent", "blank") or (
         triple["content_state"] == "present"
         and (
             triple["selection_state"] in ("ambiguous", "multiple_marks", None)
@@ -138,15 +139,17 @@ def test_tc_det_12_unreadable_never_becomes_incorrect(triple):
 
 
 @given(key=_SINGLE_KEY, option_set=_OPTION_SET)
-def test_tc_det_12_blank_is_always_a_legitimate_zero(key, option_set):
-    """The mirror invariant: a genuinely empty answer ALWAYS bands `incorrect` with the
-    blank reason — never unresolved, never correct — wherever it appears in the
-    generated space."""
+def test_tc_det_12_bare_blank_is_never_a_zero(key, option_set):
+    """The mirror invariant, revised by design §4.8.4 (FR-DET-14, #990): an empty reading
+    on its own is not proof of a nonresponse, so it ALWAYS routes — never `incorrect`,
+    never correct — wherever it appears in the generated space. The only blank that scores
+    is the typed zero `score_nonresponse` grants from recorded facts, which the kernel
+    never sees."""
     outcome = evaluate(content_state="blank", key=key, option_set=option_set)
-    assert outcome.band == BAND_INCORRECT
-    assert outcome.reason == REASON_BLANK
-    assert outcome.state == STATE_FINAL
-    assert outcome.routing == ROUTING_AUTO
+    assert outcome.band == BAND_UNRESOLVED
+    assert outcome.reason == REASON_BLANK_UNCONFIRMED
+    assert outcome.state == STATE_UNRESOLVED_SELECTION
+    assert outcome.routing == ROUTING_TRIAGE
     assert outcome.credit == 0.0
 
 

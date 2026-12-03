@@ -72,8 +72,11 @@ class SelectionReadingMixin:
         live = [row for row in mine if row["retraction"] is None]
         if not live:
             # Every region for the question was struck through: the student
-            # retracted their answer and left nothing — an empty answer, a
-            # legitimate zero (R47's remaining-mark rule taken to its end).
+            # retracted their answer and left nothing visible. That reads empty,
+            # but an empty reading is not a zero (§4.8.4): it scores only if the
+            # paper's recorded facts confirm the blank, and M-INGEST confirms a
+            # retraction only where the cancellation is clear — otherwise it
+            # routes (`DeterministicEvaluator._score_one`, FR-DET-14).
             return SelectionRead("blank", None, None)
         marks = [row for row in live if row["region_kind"] == "selection_mark"]
         candidates = marks if marks else live

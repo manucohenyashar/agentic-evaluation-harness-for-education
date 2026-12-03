@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from aeh.ingest import answer_facts
 from aeh.store import guard_run_write
 from aeh.pkg import PackageCatalog
 from aeh.store import Store
@@ -17,7 +19,9 @@ from .constants import (
     BAND_UNRESOLVED,
     DECIDED_BY_SYSTEM,
     EVALUATION_MODE_DETERMINISTIC,
-    REASON_BLANK,
+    NONRESPONSE_ADMITTED_INGEST_STATUSES,
+    NONRESPONSE_ADMITTED_V3_IDENTITY,
+    REASON_CONFIRMED_BLANK,
     STATE_UNRESOLVED_SELECTION,
     unresolved_alert_rate,
 )
@@ -29,9 +33,21 @@ from .errors import (
     UnknownRun,
 )
 from .kernel import _decode_answer_key, DetOutcome, evaluate
+from .nonresponse import (
+    SCORE_KIND_CONFIRMED_BLANK,
+    AdmittedLeaf,
+    ConfirmedBlankScore,
+    score_nonresponse,
+)
 from .schema import DET_STATEMENTS
 from .records import CriterionScore, CriterionSummary, DeterministicReport, SelectionRead
-from .ledger import _cohort_keys_on_filesystem, _declared_mode, _now
+from .ledger import (
+    _cohort_keys_on_filesystem,
+    _declared_mode,
+    _keeps_legacy_blank_zero,
+    _now,
+    _score_row,
+)
 from .selection_reads import SelectionReadingMixin
 from .rederive import KeyCorrectionMixin
 from .item_stats import ItemStatisticsMixin
@@ -71,21 +87,13 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         )
         outcome, points = self._score_one(
             cohort_handle, package_handle, run["package_version_id"], criterion,
-            submission_id, catalog=catalog,
+            submission_id, catalog=catalog, run_id=run_id,
         )
         with cohort_handle.transaction() as tx:
             guard_run_write(tx, run_id)
             tx.execute(
                 DET_STATEMENTS["upsert_det_criterion_score"],
-                run_id=run_id,
-                submission_id=submission_id,
-                criterion_id=criterion_id,
-                band=outcome.band,
-                points=points,
-                judge_count=0,
-                agreement=None,
-                state=outcome.state,
-                routing=outcome.routing,
+                **_score_row(run_id, submission_id, criterion_id, outcome, points),
             )
         self._append_audit_records(
             run, run["package_version_id"], [(submission_id, criterion, outcome, points)]
@@ -104,6 +112,8 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             credit=outcome.credit,
             reason=outcome.reason,
             selection_read=outcome.selection_read,
+            kind=outcome.kind,
+            source_fact_ids=outcome.source_fact_ids,
         )
 
     # -- the cohort pass -------------------------------------------------------------------------
@@ -150,6 +160,13 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         alert_rate = unresolved_alert_rate()
         tallies: dict[str, dict[str, Any]] = {}
         scored: list[tuple[str, dict[str, Any], DetOutcome, float | None]] = []
+        stored = {
+            (row["submission_id"], row["criterion_id"]): row
+            for row in cohort_handle.query(
+                DET_STATEMENTS["select_run_det_scores"], run_id=run_id
+            )
+        }
+        kept = 0
         for submission_id in submissions:
             reads = self._selection_reads(cohort_handle, submission_id)
             for criterion in criteria:
@@ -160,8 +177,17 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
                     read=reads.get(
                         criterion["question_id"], SelectionRead("absent", None, None)
                     ),
+                    run_id=run_id,
                 )
-                scored.append((submission_id, criterion, outcome, points))
+                if _keeps_legacy_blank_zero(
+                    stored.get((submission_id, criterion["criterion_id"])), outcome
+                ):
+                    # A blank zero this run gave before #990 stays as given: its paper has no
+                    # facts to re-read, and a replay never relabels a historical mark.
+                    outcome, points = _LEGACY_BLANK_ZERO, 0.0
+                    kept += 1
+                else:
+                    scored.append((submission_id, criterion, outcome, points))
                 tally = tallies.setdefault(
                     criterion["criterion_id"],
                     {
@@ -182,7 +208,9 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
                     tally["correct"] += 1
                 elif outcome.band == BAND_INCORRECT:
                     tally["incorrect"] += 1
-                if outcome.reason == REASON_BLANK:
+                # FR-DET-13: only a confirmed blank is a blank. It has no band, so it is
+                # neither correct nor incorrect, and no selection, so no option's count.
+                if outcome.reason == REASON_CONFIRMED_BLANK:
                     tally["blank"] += 1
                 if outcome.state == STATE_UNRESOLVED_SELECTION:
                     tally["unresolved"] += 1
@@ -196,15 +224,9 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             for submission_id, criterion, outcome, points in scored:
                 tx.execute(
                     DET_STATEMENTS["upsert_det_criterion_score"],
-                    run_id=run_id,
-                    submission_id=submission_id,
-                    criterion_id=criterion["criterion_id"],
-                    band=outcome.band,
-                    points=points,
-                    judge_count=0,
-                    agreement=None,
-                    state=outcome.state,
-                    routing=outcome.routing,
+                    **_score_row(
+                        run_id, submission_id, criterion["criterion_id"], outcome, points
+                    ),
                 )
         self._write_item_statistics(tallies, version)
         audit_records_written = self._append_audit_records(
@@ -253,7 +275,7 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             package_version_id=version,
             submissions=len(submissions),
             criteria=len(criteria),
-            evaluations=len(scored),
+            evaluations=len(scored) + kept,
             correct=sum(t["correct"] for t in tallies.values()),
             incorrect=sum(t["incorrect"] for t in tallies.values()),
             blank=sum(t["blank"] for t in tallies.values()),
@@ -311,41 +333,55 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         `prompt_template_v` (so no statistic mistakes it for panel scoring), and a non-null
         `answer_key_ref` and `selection_read`. Unresolved rows are skipped: they have no grade and
         no points, and their audit is the score row's state and routing. The trail is append-only;
-        it records grading events."""
+        it records grading events.
+
+        A confirmed blank's record names the facts that authorised it and has an id derived from
+        `(run, submission, criterion, facts)`, so replaying the same committed zero appends
+        nothing (§4.8.4: a replay produces no additional result)."""
         written = 0
         durable_handle = self._store.durable()
         with durable_handle.transaction() as tx:
             for submission_id, criterion, outcome, points in entries:
                 if outcome.band == BAND_UNRESOLVED:
                     continue
-                tx.execute(
-                    DET_STATEMENTS["insert_det_audit_record"],
-                    audit_record_id=uuid.uuid4().hex,
-                    run_id=run["run_id"],
-                    recorded_at=_now(),
-                    profile_summary=json.dumps(
-                        {
-                            "band": outcome.band,
-                            "reason": outcome.reason,
-                        },
-                        sort_keys=True,
-                        separators=(",", ":"),
+                confirmed = outcome.kind == SCORE_KIND_CONFIRMED_BLANK
+                summary: dict[str, Any] = {"band": outcome.band, "reason": outcome.reason}
+                if confirmed:
+                    summary["kind"] = outcome.kind
+                    summary["source_fact_ids"] = list(outcome.source_fact_ids)
+                record = {
+                    "audit_record_id": (
+                        _nonresponse_audit_id(
+                            run["run_id"], submission_id, criterion["criterion_id"],
+                            outcome.source_fact_ids,
+                        )
+                        if confirmed else uuid.uuid4().hex
                     ),
-                    submission_id=submission_id,
-                    criterion_id=criterion["criterion_id"],
-                    final_points=points,
-                    decided_by=DECIDED_BY_SYSTEM,
-                    package_version_id=version,
-                    evaluation_mode=EVALUATION_MODE_DETERMINISTIC,
-                    panel_config=None,
-                    prompt_template_v=None,
-                    answer_key_ref=(
-                        f"{version}:"
-                        f"{json.dumps(list(criterion['answer_key']))}"
+                    "run_id": run["run_id"],
+                    "recorded_at": _now(),
+                    "profile_summary": json.dumps(
+                        summary, sort_keys=True, separators=(",", ":"),
                     ),
-                    selection_read=json.dumps(list(outcome.selection_read or ())),
-                )
-                written += 1
+                    "submission_id": submission_id,
+                    "criterion_id": criterion["criterion_id"],
+                    "final_points": points,
+                    "decided_by": DECIDED_BY_SYSTEM,
+                    "package_version_id": version,
+                    "evaluation_mode": EVALUATION_MODE_DETERMINISTIC,
+                    "panel_config": None,
+                    "prompt_template_v": None,
+                    "answer_key_ref": (
+                        f"{version}:{json.dumps(list(criterion['answer_key']))}"
+                    ),
+                    "selection_read": json.dumps(list(outcome.selection_read or ())),
+                }
+                if confirmed:
+                    # The once-only insert returns its id only when it wrote a row.
+                    if tx.execute(DET_STATEMENTS["insert_det_audit_record_once"], **record):
+                        written += 1
+                else:
+                    tx.execute(DET_STATEMENTS["insert_det_audit_record"], **record)
+                    written += 1
         return written
 
     def _criterion(
@@ -379,9 +415,17 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         *,
         catalog: PackageCatalog,
         read: SelectionRead | None = None,
+        run_id: str,
+        admitted_version: str | None = None,
     ) -> tuple[DetOutcome, float | None]:
         """Read the answer, run the scoring rule and work out the points. Returns the outcome and
         the points to store (None for an unresolved row).
+
+        An answer that reads empty scores only as the typed zero `score_nonresponse` grants from
+        the paper's recorded facts (FR-DET-12/14); without them the scoring rule routes it. The
+        facts are read for the head revision the answer was read from, under
+        `admitted_version` — the package version the run admitted the paper under, which a key
+        correction's new version does not change (it defaults to `version`).
 
         `option_set`, `catalog` and `read` can be passed in, so the cohort pass reads each
         criterion's options once, holds one pinned catalog, and reads each submission's regions
@@ -415,6 +459,12 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
                 criterion_id=criterion["criterion_id"],
             )
             option_set = tuple(row["option_id"] for row in option_rows) or None
+        if read.content_state == "blank" and read.selection_state is None and not read.selection:
+            verdict = self._nonresponse(
+                cohort_handle, run_id, submission_id, criterion, admitted_version or version
+            )
+            if isinstance(verdict, ConfirmedBlankScore):
+                return _confirmed_blank_outcome(verdict), verdict.points
         outcome = evaluate(
             content_state=read.content_state,
             selection_state=read.selection_state,
@@ -425,6 +475,45 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             option_set=option_set,
         )
         return outcome, self._points(catalog, criterion["criterion_id"], outcome)
+
+    def _nonresponse(
+        self,
+        cohort_handle: Any,
+        run_id: str,
+        submission_id: str,
+        criterion: dict[str, Any],
+        admitted_version: str,
+    ) -> Any:
+        """`score_nonresponse` for one criterion of one paper: the leaf as the paper stands now —
+        its head revision and whether it is still admitted — and that revision's recorded facts.
+        Admission is read at scoring time because facts do not follow a paper that is parked,
+        quarantined or held for identity after its intake."""
+        heads = cohort_handle.query(
+            DET_STATEMENTS["select_det_document_head"], submission_id=submission_id
+        )
+        papers = cohort_handle.query(
+            DET_STATEMENTS["select_det_admission"], submission_id=submission_id
+        )
+        paper = papers[0] if papers else None
+        revision = heads[-1]["document_id"] if heads else None
+        question = criterion["question_id"]
+        leaf = AdmittedLeaf(
+            run_id=run_id,
+            submission_id=submission_id,
+            criterion_id=criterion["criterion_id"],
+            package_version_id=admitted_version,
+            source_revision=revision,
+            assesses=((question, None),) if question else (),
+            admitted=paper is not None
+            and paper["ingest_status"] in NONRESPONSE_ADMITTED_INGEST_STATUSES
+            and not paper["quarantined"]
+            and paper["v3_identity"] == NONRESPONSE_ADMITTED_V3_IDENTITY,
+        )
+        facts = (
+            answer_facts(cohort_handle, submission_id, revision, admitted_version)
+            if revision is not None else ()
+        )
+        return score_nonresponse(leaf, facts)
 
     def _catalog(self, run: Any) -> PackageCatalog:
         """M-PKG's catalog for the run's package file, pinned to the version the run names. Points
@@ -450,6 +539,39 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         `PackageError`, because the two-band declaration is M-PKG's rule (FR-SETUP-13)."""
         if outcome.band == BAND_UNRESOLVED:
             return None
+        if outcome.kind == SCORE_KIND_CONFIRMED_BLANK:
+            # A confirmed blank is worth 0 whatever the bands are worth: no band is looked up.
+            return 0.0
         if outcome.credit in (0.0, 1.0):
             return catalog.points_for_band(criterion_id, outcome.band)
         return outcome.credit * catalog.points_for_band(criterion_id, BAND_CORRECT)
+
+
+#: How a kept pre-#990 blank zero is tallied: as it was stored, band `incorrect`, final.
+_LEGACY_BLANK_ZERO = DetOutcome(
+    band=BAND_INCORRECT, state="final", routing="auto", credit=0.0,
+    reason="legacy_blank_zero", selection_read=None,
+)
+
+
+def _confirmed_blank_outcome(score: ConfirmedBlankScore) -> DetOutcome:
+    """The typed zero as the evaluator's outcome: no band, no selection, final and automatic."""
+    return DetOutcome(
+        band=None,
+        state=score.state,
+        routing=score.routing,
+        credit=0.0,
+        reason=REASON_CONFIRMED_BLANK,
+        selection_read=None,
+        kind=score.kind,
+        source_fact_ids=score.source_fact_ids,
+    )
+
+
+def _nonresponse_audit_id(
+    run_id: str, submission_id: str, criterion_id: str, fact_ids: Iterable[str]
+) -> str:
+    """A confirmed blank's audit record id, fixed by what it records: one zero per run, paper,
+    criterion and authorising facts."""
+    about = json.dumps([run_id, submission_id, criterion_id, list(fact_ids)])
+    return f"det-nr-{hashlib.sha256(about.encode('utf-8')).hexdigest()[:24]}"

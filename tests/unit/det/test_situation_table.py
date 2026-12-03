@@ -26,7 +26,8 @@ from aeh.det import (
     BAND_UNRESOLVED,
     REASON_ABSENT_REGION,
     REASON_AMBIGUOUS_MARK,
-    REASON_BLANK,
+    REASON_BLANK_UNCONFIRMED,
+    REASON_CONTRADICTORY_READ,
     REASON_KEY_MATCH,
     REASON_KEY_MISS,
     REASON_MULTIPLE_MARKS,
@@ -169,18 +170,19 @@ def test_tc_det_03_cell_5_absent_region_is_unresolved(network_guard):
                        reason=REASON_ABSENT_REGION)
 
 
-def test_tc_det_03_cell_6_blank_is_a_legitimate_zero(network_guard):
-    """Cell 6 — the mirror of cells 3/4/5: a genuinely empty answer IS a zero, band
-    `incorrect`, counted in blank_count and never in unresolved_count (the counting
-    itself is TC-DET-05's oracle; here the cell's exact shape is)."""
-    blank = evaluate(content_state="blank", key=_SINGLE_KEY)
-    _assert_scored(
-        blank, band=BAND_INCORRECT, credit=0.0, reason=REASON_BLANK, selection_read=None
+def test_tc_det_03_cell_6_bare_blank_is_routed_not_a_zero(network_guard):
+    """Cell 6, revised by design §4.8.4 (FR-DET-14, #990; FR-DET-04's blank zero is
+    superseded): an empty reading alone is not proof of a nonresponse, so the kernel routes
+    it with its own reason, never `incorrect`. A confirmed blank's typed zero comes from
+    `score_nonresponse` over recorded facts, which the kernel never sees. An empty region
+    that still carries a selection contradicts itself and routes too."""
+    _assert_unresolved(evaluate(content_state="blank", key=_SINGLE_KEY),
+                       reason=REASON_BLANK_UNCONFIRMED)
+    _assert_unresolved(
+        evaluate(content_state="blank", key=_SINGLE_KEY, selection_state="resolved",
+                 selection=("B",)),
+        reason=REASON_CONTRADICTORY_READ,
     )
-    # And it is NOT the unresolved shape — the two zeros must never be conflated.
-    assert blank.state == STATE_FINAL
-    assert blank.routing == ROUTING_AUTO
-    assert blank.reason != REASON_ABSENT_REGION
 
 
 def test_tc_det_03_cell_7_multi_select_all_or_nothing_exact_match(network_guard):

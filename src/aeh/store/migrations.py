@@ -562,10 +562,11 @@ def current_schema_version(tier: Tier) -> int:
 #: Package's tail. #887's `pkg_calibration_revision` moved Package 17→18 — `aeh.pkg` keeps it.
 #: #889's `pkg_graders_record` moved Durable 14→15 — `aeh.pkg` keeps Durable's tail. #876's
 #: migration P3 (who chose each criterion's model, FR-PKG-30) moved Package 18→19 — `aeh.pkg`
-#: keeps it.)
+#: keeps it. #994's `orch_run_manifest` took Cohort 42; #990's `det_nonresponse_score_kind`
+#: moved Cohort 42→43 — `aeh.det` holds the tail.)
 COMPLETE_SCHEMA_VERSIONS: Mapping[Tier, int] = {
     Tier.PACKAGE: 19,
-    Tier.COHORT: 42,
+    Tier.COHORT: 43,
     # #636's `help_qa_log` — the Q&A log table — is Durable 13, declared here per the
     # migration-11 ruling above: a module the system runs without cannot own a chain link.
     Tier.DURABLE: 15,
