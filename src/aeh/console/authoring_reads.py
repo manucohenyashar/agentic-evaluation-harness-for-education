@@ -42,12 +42,16 @@ from aeh.author.extraction import (
 )
 from aeh.author.intake import NormalizedDocument, normalize_document
 from aeh.author import descriptor_note, gap_question, is_placeholder, missing_points
+from aeh.author import SourcePreview
 from aeh.author.report import draft_filename
 from aeh.author.validation import PLACEHOLDER_PREFIX, validate_draft
 from aeh.pkg import draft_line_scoring
 
 from .package_summary import answered_items, package_summary
 from .settings import author_doc_max_bytes
+from .source_preview import (
+    check_distinct, dispositions, scanned_document, selection_id_of, source_preview_of,
+    with_source_preview)
 
 
 #: The directories a draft may live in, under the data directory: the authoring workspace
@@ -401,11 +405,14 @@ def _refusal(name: str, detail: str, next_action: str) -> dict[str, Any]:
     }
 
 
-def _preview_document(name: str, data: bytes) -> dict[str, Any]:
+def _preview_document(name: str, data: bytes,
+                      source: SourcePreview | None = None) -> dict[str, Any]:
     """One accepted document's summary — its blocks, its stats, its warnings — or its
     refusal. A `.pdf` is read through `aeh.author`'s extractor, text layer only; a
     `.docx` or `.txt` through the library's own intake entry, the same normalization
-    the drafting job runs. Neither path makes a model call."""
+    the drafting job runs. Neither path makes a model call. `accepted` is that intake's
+    verdict: whether the draft would take the file (`source` is the typed preview, used
+    for the page inventory of a scan)."""
     from tempfile import TemporaryDirectory
 
     if len(data) > author_doc_max_bytes():
@@ -424,20 +431,13 @@ def _preview_document(name: str, data: bytes) -> dict[str, Any]:
                     [staged], transcriber=None, call=_no_model_call, transcribe_enabled=False,
                 )
             except AuthoringInputError:
-                # FR-AUTHOR-13's own refusal: the file is a valid document but every page
-                # carries no machine-readable text — the photographed-papers case, whose
-                # honest preview is this refusal with the truthful next step. The draft job
-                # reads such pages aloud (the transcriber, a model call a read never makes);
-                # telling the teacher to re-upload the same file would be advice that fails
-                # the same way twice.
-                return _refusal(
-                    name,
-                    "The pages of this file carry no machine-readable text — it is likely "
-                    "photographs of the test rather than a saved document.",
-                    "You can still upload it: making the draft will read photographed pages "
-                    "aloud. Or upload a PDF saved straight from a document, which this "
-                    "preview reads in full.",
-                )
+                # FR-AUTHOR-13's own refusal with the transcription knob off: the file is a
+                # valid document but no page carries machine-readable text — the
+                # photographed-papers case. The draft job reads such pages with the page
+                # reader (a model call a read never makes), so the file stays eligible for
+                # drafting (FR-CONSOLE-101) unless that reader is turned off.
+                return scanned_document(
+                    name, source if source is not None else source_preview_of(name, data))
             except Exception:  # noqa: BLE001 — one unreadable file is that file's refusal
                 return _refusal(
                     name,
@@ -544,46 +544,30 @@ def _project_document(document: AuthoringDocument) -> dict[str, Any]:
 def authoring_preview_read(console: Any, app: Any, body: Any) -> dict[str, Any]:
     """What intake made of the uploaded documents, before any drafting (FR-CONSOLE-50):
     one summary or one refusal per file, in the order the request named them. The body is
-    the POST read's JSON object: `{"documents": [{"name", "content_base64"}]}`. The read
-    writes nothing anywhere — no blob, no store row, no log line carries the bytes."""
+    the POST read's JSON object: `{"documents": [{"name", "content_base64",
+    "selection_id"?}]}`. The read writes nothing anywhere — no blob, no store row, no log
+    line carries the bytes.
+
+    FR-CONSOLE-101 (#1000): each answer echoes its file's `selection_id` (null when the
+    request gave none, for older clients) and carries M-AUTHOR's typed `source_preview`
+    (digest, disposition, blocks, page inventory) and `eligible_for_drafting` beside the
+    legacy fields. Page pictures are not part of this read; they are fetched one at a time
+    from the page read (NFR-CONSOLE-12)."""
     del console, app  # the preview drives the library, not the store
     documents = (body or {}).get("documents")
     if not isinstance(documents, list) or not documents:
         raise ValueError(
             "the preview read takes the uploaded documents in its body, as "
-            '{"documents": [{"name": ..., "content_base64": ...}]}'
+            '{"documents": [{"name": ..., "content_base64": ..., "selection_id": ...}]}'
         )
+    selection_ids = [selection_id_of(entry) for entry in documents]
+    check_distinct(selection_ids)
     projected: list[dict[str, Any]] = []
-    accepted = refused = blocks = 0
-    for entry in documents:
-        if not isinstance(entry, dict) or not str(entry.get("name") or "").strip():
-            projected.append(_refusal(
-                "(unnamed file)",
-                "One of the uploaded files arrived without a name.",
-                "Upload the files again.",
-            ))
-            refused += 1
-            continue
-        name = str(entry["name"])
-        raw = entry.get("content_base64")
-        if not isinstance(raw, str) or not raw.strip():
-            projected.append(_refusal(
-                name, "That file arrived with no content in it.",
-                "Upload the file again."))
-            refused += 1
-            continue
-        import base64
-
-        try:
-            data = base64.b64decode(raw, validate=True)
-        except (ValueError, TypeError):
-            projected.append(_refusal(
-                name, "That file's content could not be unpacked.",
-                "Upload the file again."))
-            refused += 1
-            continue
-        answer = _preview_document(name, data)
+    accepted = refused = blocks = eligible = 0
+    for entry, selection_id in zip(documents, selection_ids):
+        answer = _preview_entry(entry, selection_id)
         projected.append(answer)
+        eligible += answer["eligible_for_drafting"]
         if answer["accepted"]:
             accepted += 1
             blocks += len(answer["blocks"])
@@ -596,5 +580,35 @@ def authoring_preview_read(console: Any, app: Any, body: Any) -> dict[str, Any]:
             "accepted": accepted,
             "refused": refused,
             "blocks": blocks,
+            "eligible_for_drafting": eligible,
+            "dispositions": dispositions(projected),
         },
     }
+
+
+def _preview_entry(entry: Any, selection_id: str | None) -> dict[str, Any]:
+    """One request entry's answer: the legacy summary or refusal, with its selection id,
+    typed preview and drafting eligibility beside it."""
+    if not isinstance(entry, dict) or not str(entry.get("name") or "").strip():
+        return with_source_preview(_refusal(
+            "(unnamed file)",
+            "One of the uploaded files arrived without a name.",
+            "Upload the files again.",
+        ), None, selection_id)
+    name = str(entry["name"])
+    raw = entry.get("content_base64")
+    if not isinstance(raw, str) or not raw.strip():
+        return with_source_preview(_refusal(
+            name, "That file arrived with no content in it.",
+            "Upload the file again."), None, selection_id)
+    import base64
+
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except (ValueError, TypeError):
+        return with_source_preview(_refusal(
+            name, "That file's content could not be unpacked.",
+            "Upload the file again."), None, selection_id)
+    author_doc_max_bytes()  # an out-of-domain size knob is a 400 before anything is read
+    source = source_preview_of(name, data)
+    return with_source_preview(_preview_document(name, data, source), source, selection_id)

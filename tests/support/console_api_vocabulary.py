@@ -80,6 +80,10 @@ READ_METHODS = frozenset({"GET", "HEAD"})
 NON_CONTROL_MUTATIONS: dict[str, str] = {
     "upload scans": "FR-CONSOLE-04 — uploads stream to the content-addressed blob store",
     "authoring preview": "FR-CONSOLE-50 — the intake preview read; a POST that writes nothing",
+    "authoring preview page": "FR-CONSOLE-101 — one page of a previewed source as a picture; "
+    "a POST read whose body carries the selection id, the original bytes, their digest and "
+    "the page (document content can never travel in a URL, `CT-CONSOLE-34`), and which "
+    "writes nothing anywhere",
     "roster preview": "FR-CONSOLE-63 — the roster file import's preview read; a POST whose "
     "body carries the uploaded roster file's text (file content can never travel in a URL "
     "or a query string, `CT-CONSOLE-34`), and which writes nothing anywhere; the commit is "
