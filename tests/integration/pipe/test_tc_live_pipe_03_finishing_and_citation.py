@@ -37,7 +37,6 @@ from aeh.pipeline import (
     run_status,
 )
 from aeh.pipeline.runtime import _open_store
-from tests.support.impl import require
 from tests.support.jev_final_pipe import JevFinalPipeWorld, cells, drive
 from tests.support.live_amendment_runs import (
     fresh_supervisor,

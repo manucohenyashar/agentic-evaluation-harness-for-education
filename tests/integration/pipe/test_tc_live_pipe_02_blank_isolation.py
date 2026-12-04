@@ -38,7 +38,6 @@ from aeh.det.schema import DET_STATEMENTS
 from aeh.pipeline import run_command, run_status
 from aeh.prov import journal_installed
 from aeh.store import Statement
-from tests.support.impl import require
 from tests.support.live_amendment_runs import (
     build_run_without_enumeration,
     fresh_supervisor,
