@@ -2380,6 +2380,34 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # --- TS-186 (#984), the live amendments' functional browser cases ---------------------
+    #
+    # TC-LIVE-UI-03's J arm (FR-UI-58) landed with #1005 and runs unmarked. Its D arm
+    # (FR-UI-59) needs #1006's separate source-layout view and its R arm (FR-UI-60) needs
+    # #1007's named run state and run-control actions. The two probes read the *shipped*
+    # surfaces the cases assert, not a name invented here: #1006's rendered source-layout
+    # heading (its unmerged PR #1026 carries it) and #1007's enumerated cancel/delete run
+    # actions beside the "Interrupted" state the bundle must render. A renamed surface fails
+    # toward unresolved, which keeps the arm outside the gate rather than unmarking it early.
+    "#1006 TS-186 TC-LIVE-UI-03 source layout": (
+        "command",
+        "python -c \"from tests.support import spa; "
+        "raise SystemExit(0 if spa.text_in_bundle(spa.BUNDLE_DIR, "
+        "'own pages (its layout)') else 1)\"",
+        ("tests/browser/spa/test_tc_live_ui_03_faithful_rendering.py::"
+         "test_tc_live_ui_03_d_source_layout_and_selection_replacement",),
+    ),
+    "#1007 TS-186 TC-LIVE-UI-03 run state and controls": (
+        "command",
+        "python -c \"from aeh.console.vocabulary import CONTROL_SURFACE_ACTIONS as A; "
+        "from tests.support import spa; low = [a.lower() for a in A]; "
+        "ok = any('cancel' in a and 'run' in a for a in low) "
+        "and any('delete' in a and 'run' in a for a in low) "
+        "and bool(spa.text_in_bundle(spa.BUNDLE_DIR, 'Interrupted')); "
+        "raise SystemExit(0 if ok else 1)\"",
+        ("tests/browser/spa/test_tc_live_ui_03_faithful_rendering.py::"
+         "test_tc_live_ui_03_r_run_state_and_cancel_delete_controls",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
