@@ -1038,8 +1038,14 @@ class BlindSamplingMixin:
                 continue
             criterion_id = str(getattr(row, "criterion_id", "") or "")
             band = str(getattr(row, "proposed_band", "") or "")
-            if criterion_id and band:
-                auto_bands.setdefault(submission_id, []).append((criterion_id, band))
+            if criterion_id:
+                # A confirmed blank's typed zero has no band (FR-DET-12): it stays in the
+                # paper's population as None, the same (submission, criterion, band) shape
+                # the store branch above serves, rather than silently dropping out of a
+                # "complete" grade (#991).
+                auto_bands.setdefault(submission_id, []).append(
+                    (criterion_id, band or None))
+
         return [
             (submission_id, criterion_id, band)
             for submission_id, bands in auto_bands.items()

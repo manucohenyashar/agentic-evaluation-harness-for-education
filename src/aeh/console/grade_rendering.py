@@ -71,9 +71,6 @@ def _boundary_text(row: Any) -> str:
     so a grade with nothing to flag has no boundary line at all."""
     if not int(_row_get(row, "boundary_at_risk", 0) or 0):
         return ""
-    if int(_row_get(row, "criteria_missing", 0) or 0) > 0:
-        # FR-GRADE-24 (#991): no grade yet, so no grade boundary to cross.
-        return ""
     low = _row_get(row, "score_low")
     high = _row_get(row, "score_high")
     return (

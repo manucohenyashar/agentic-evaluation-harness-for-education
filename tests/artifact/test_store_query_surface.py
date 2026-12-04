@@ -801,7 +801,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # into another cohort's administration. Pinned from the walker.
     "aeh.review.labels:206",
     # (#875 re-pin: the system-band join moved down; same statement.)
-    "aeh.review.blind:1157",
+    "aeh.review.blind:1163",
     # #869: the whole-grade answer's one audit row (`record_whole_grade_check`), a declared
     # statement with keyword parameters; the review.blind and ingest.documents pins moved with it.
     "aeh.review.blind:408",
