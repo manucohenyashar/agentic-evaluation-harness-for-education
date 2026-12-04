@@ -2380,6 +2380,54 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # --- TS-184 (#982), the M-CONSOLE -> M-PIPE real pair --------------------------------
+    #
+    # Three arms of TC-LIVE-REQ-09 wait on three different stories, so each is keyed on the
+    # symbol or route table its own story adds:
+    #
+    # * `#1001` (accurate run reads and lifecycle actions): the two console-read arms. A
+    #   `symbol` key cannot name the five enumerated operations (they are URL slugs, not
+    #   Python names) and keying on `aeh.console` reads resolved today, so the probe is the
+    #   route table itself — the same key PR #1037's TS-177 C-64 uses. Both arms run today
+    #   and fail on the console read's own assertion (the required red behavior), so this is
+    #   the gate that tells a reader to unmark them, not a `require()`.
+    "#1001 accurate run reads (TS-184 REQ-09)": (
+        "command",
+        "python -c \"from aeh.console.api import API_ROUTES; "
+        "paths = {r.path for r in API_ROUTES}; "
+        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
+        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
+        "'/api/v1/actions/delete-run'} <= paths\"",
+        (
+            "tests/integration/console/test_tc_live_req_09_run_supervision.py::"
+            "test_tc_live_req_09_finishing_is_not_presented_as_ready",
+            "tests/integration/console/test_tc_live_req_09_run_supervision.py::"
+            "test_tc_live_req_09_worker_exit_is_not_presented_as_running",
+        ),
+    ),
+    # * `#996` (run-scoped nonresponse execution): `NonresponseWorker` is the worker that
+    #   commits the typed zero and the unit's done in one transaction. Its absence is why the
+    #   blank arm is red; the key fires exactly when the worker lands. Verified against PR
+    #   #1029's branch: `aeh/det/__init__.py` exports `NonresponseWorker`.
+    "#996 nonresponse execution (TS-184 REQ-09)": (
+        "symbol",
+        "aeh.det:NonresponseWorker",
+        (
+            "tests/integration/console/test_tc_live_req_09_run_supervision.py::"
+            "test_tc_live_req_09_confirmed_blank_is_a_zero_without_inference",
+        ),
+    ),
+    # * `#998` (unverified required evidence): `_cites_a_span` is the accepted-verdict citation
+    #   check the aggregate hook adds; without it the unverifiable cell auto-finalizes.
+    #   Verified against PR #1025's branch: `aeh/pipeline/hooks.py` defines `_cites_a_span`.
+    "#998 aggregate citation check (TS-184 REQ-09)": (
+        "symbol",
+        "aeh.pipeline.hooks:_cites_a_span",
+        (
+            "tests/integration/console/test_tc_live_req_09_run_supervision.py::"
+            "test_tc_live_req_09_unverified_required_evidence_is_not_final",
+        ),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
