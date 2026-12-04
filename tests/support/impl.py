@@ -2380,6 +2380,50 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # --- TS-187 (#985), the local release journeys ------------------------------------------
+    #
+    # TC-LIVE-E2E-01's results journey waits on **#996** ("Execute run-scoped nonresponse
+    # scoring without inference", PR #1029): `M-DET`'s pure `score_nonresponse` landed with
+    # #990, but no `M-PIPE` worker executes a run's nonresponse units yet. The case's open-
+    # question and continuation blanks are planned as nonresponse work (a blank MCQ is a
+    # deterministic unit and does not need the worker), so without it those leaves never
+    # commit and the run cannot reach `results_ready`. `NonresponseWorker` is that worker;
+    # verified against PR #1029's branch, `aeh/det/__init__.py` exports it. The case
+    # `require()`s the symbol, so it fails with a stated `NotImplementedYet` naming #996.
+    "#996 nonresponse execution (TS-187 E2E-01)": (
+        "symbol",
+        "aeh.det:NonresponseWorker",
+        ("tests/integration/grade/test_tc_live_e2e_01_results_blanks.py",),
+    ),
+    # TC-LIVE-E2E-02's Monitor arm waits on **#1001** ("Serve accurate run status and
+    # lifecycle actions"). A `symbol` key cannot name the five enumerated operations (they
+    # are URL slugs, not Python names), so the probe is the route table the story adds —
+    # the same probe PR #1037's TS-177 C-64 uses (a separate registry key, same command).
+    # The arm runs today and fails on the console read's own assertion (the required red
+    # behavior), so this is the gate that tells a reader to unmark it, not a `require()`.
+    "#1001 accurate run reads (TS-187 E2E-02)": (
+        "command",
+        "python -c \"from aeh.console.api import API_ROUTES; "
+        "paths = {r.path for r in API_ROUTES}; "
+        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
+        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
+        "'/api/v1/actions/delete-run'} <= paths\"",
+        ("tests/integration/pipe/test_tc_live_e2e_02_run_journey.py",),
+    ),
+    # TC-LIVE-E2E-03's SPA arm waits on **#1006** ("Render semantic read-back and source
+    # layout separately", PR #1026). The story is UI-only, so a `symbol` key cannot name it;
+    # the probe is the committed bundle itself — the source-layout view's own heading
+    # (`<summary>The file's own pages (its layout)</summary>`). A rebuilt bundle that ships
+    # the view resolves the probe; the arm then runs and the case's own assertion decides.
+    "#1006 source layout view (TS-187 E2E-03)": (
+        "command",
+        "python -c \"import pathlib, sys; "
+        "assets = pathlib.Path('src/aeh/console_assets/spa/assets'); "
+        "text = ''.join(p.read_text(encoding='utf-8', errors='replace') "
+        "for p in assets.glob('*.js')); "
+        "sys.exit(0 if \\\"The file's own pages\\\" in text else 1)\"",
+        ("tests/browser/spa/test_tc_live_e2e_03_inspection_journey.py",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
