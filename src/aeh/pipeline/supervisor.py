@@ -250,9 +250,11 @@ def _not_driven(key: RunKey, status: Any) -> RunResult:
 def refused_result(receipt: Any) -> RunResult:
     """What a caller whose Start or Resume was refused gets: the refusal, named in the
     teacher's words (the raw reason code stays on the trace's detail, never in pause_reason)."""
-    from .run_control_types import REASON_TEXT
+    from aeh.orch.run_control_types import DELETE_REFUSAL_TEXT, REASON_TEXT
 
-    text = REASON_TEXT.get(str(receipt.reason or ""), "Grading could not be started now.")
+    reason = str(receipt.reason or "")
+    text = REASON_TEXT.get(reason) or DELETE_REFUSAL_TEXT.get(
+        reason, "Grading could not be started now.")
     return RunResult(
         run_id=receipt.run_key.run_id, status=receipt.state,
         pause_reason=f"the {receipt.action} was refused: {text}",
