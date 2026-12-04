@@ -727,10 +727,10 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.grade.service:618",
     "aeh.grade.finalization:154",
     "aeh.grade.finalization:172",
-    "aeh.grade.amendments:129",
-    "aeh.grade.amendments:156",
-    "aeh.grade.amendments:162",
-    "aeh.grade.amendments:235",
+    "aeh.grade.amendments:130",
+    "aeh.grade.amendments:157",
+    "aeh.grade.amendments:163",
+    "aeh.grade.amendments:236",
     "aeh.grade.rollups:91",
     "aeh.grade.rollups:75",
     "aeh.grade.rollups:86",
@@ -906,8 +906,8 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # CALIB_STATEMENTS and keyword-parameterized, in one transaction — the comparison's
     # previous roster is deleted and the new cells inserted, so a re-registration replaces
     # rather than accumulates and a roster is never half-written.
-    "aeh.calib.rosters:282",
-    "aeh.calib.rosters:289",
+    "aeh.calib.rosters:284",
+    "aeh.calib.rosters:291",
     "aeh.calib.fixtures:85",
     "aeh.calib.fixtures:295",
     "aeh.calib.fixtures:326",
