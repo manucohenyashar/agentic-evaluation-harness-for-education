@@ -112,8 +112,21 @@ def _student(revision: Any, submission_id: str) -> Any:
     return matches[0]
 
 
+@pytest.fixture
+def store_at(tmp_path: Path):
+    """A real store over a fresh data directory, closed even when an assertion fails."""
+    data_dir = tmp_path / "data"
+    for sub in ("packages", "cohorts", "blobs"):
+        (data_dir / sub).mkdir(parents=True, exist_ok=True)
+    store = open_store(data_dir)
+    try:
+        yield store, data_dir
+    finally:
+        store.close()
+
+
 def test_tc_live_req_07_readiness_supplies_true_zero_and_null(
-        tmp_path: Path, monkeypatch: Any, request: pytest.FixtureRequest) -> None:
+        tmp_path: Path, monkeypatch: Any, store_at: Any) -> None:
     """`TC-LIVE-REQ-07` (CT-GRADE-23/24, rung 2–3): freeze at `preparing_results`, then finish.
 
     Red if readiness is committed before the grade revision exists, if the confirmed blank
@@ -121,11 +134,7 @@ def test_tc_live_req_07_readiness_supplies_true_zero_and_null(
     school-facing total/grade.
     """
     monkeypatch.delenv("HARNESS_PROFILE", raising=False)
-    data_dir = tmp_path / "data"
-    for sub in ("packages", "cohorts", "blobs"):
-        (data_dir / sub).mkdir(parents=True, exist_ok=True)
-    store = open_store(data_dir)
-    request.addfinalizer(store.close)
+    store, data_dir = store_at
     resolved = resolve_run_config(
         edge_cfg(panel=(EDGE_JUDGE,), **{"HARNESS_DECISION_ENGINE": "off"}),
         CohortRef(cohort_id=ORCH_COHORT_ID, consent_class="synthetic"),
