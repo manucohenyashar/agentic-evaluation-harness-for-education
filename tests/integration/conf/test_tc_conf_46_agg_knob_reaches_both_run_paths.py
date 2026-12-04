@@ -12,9 +12,10 @@ Since #865 the four values live only in `run_config`. `provider_config` stays by
 (NFR-SYS-14), which is why the run row is read here, not through `eng7_sample.run_rows`.
 
 The console arm passes no `config=` to "start run". The action composes the configuration
-itself from the file the server was started with. If that file read is dropped, the row records
-the 0.95 default and this arm goes red. The two arms are separate worlds, because a console
-start refuses a cohort and version whose run has already left `pending`.
+itself from what the server was started with (its served `cfg` and its `config_path`). If that
+composition were skipped and the 0.95 default recorded instead, the arm goes red. The two arms
+are separate worlds, because a console start refuses a cohort and version whose run has already
+left `pending`.
 
 Rung 3: the real `OpenRouterProvider` over a stand-in transport (`tests/support/eng7_sample.py`),
 real store, operator command path. `HARNESS_DECISION_ENGINE=off` because the stand-in has no

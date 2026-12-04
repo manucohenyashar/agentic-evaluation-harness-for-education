@@ -118,12 +118,16 @@ def _drive(root: Any, monkeypatch: Any, multiplier: str | None) -> dict[str, Any
         world.store.close()
 
     review = open_review(root, run_id=run_id)
-    queue = review.build_queue(run_id, BUDGET_MINUTES, record=False)
-    assert queue.residual_provisional == 0, "precondition: the budget shows every flagged item"
-    shown: set[tuple[str, str]] = set()
-    for entry in queue.shown:
-        for item in getattr(entry, "members", None) or (entry,):
-            shown.add((str(item.submission_id), str(item.criterion_id)))
+    try:
+        queue = review.build_queue(run_id, BUDGET_MINUTES, record=False)
+        assert queue.residual_provisional == 0, (
+            "precondition: the budget shows every flagged item")
+        shown: set[tuple[str, str]] = set()
+        for entry in queue.shown:
+            for item in getattr(entry, "members", None) or (entry,):
+                shown.add((str(item.submission_id), str(item.criterion_id)))
+    finally:
+        review.close()
     bands = {cell: sorted(values) for cell, values in bands.items()}
     return {"models": models, "scores": scores, "bands": bands, "units": units,
             "metrics": metrics, "report": report, "queue": shown, "knobs": knobs}
