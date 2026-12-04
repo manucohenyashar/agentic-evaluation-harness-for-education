@@ -14,7 +14,13 @@ from typing import Any, Iterator, Sequence
 from aeh.prov import BuildChangedError, call_context, ProviderUnavailableError, RateLimitedError
 from aeh.store import guard_run_write, store_metrics
 
-from .constants import _JSON_SEPARATORS, STAGE_DETERMINISTIC, STAGE_EXTRACT, STAGE_SCORE
+from .constants import (
+    _JSON_SEPARATORS,
+    STAGE_DETERMINISTIC,
+    STAGE_EXTRACT,
+    STAGE_NONRESPONSE,
+    STAGE_SCORE,
+)
 from .errors import StaleAttemptError, WorkLedgerError
 from .statements import ORCH_STATEMENTS
 from .settings import (
@@ -139,8 +145,8 @@ class DispatchMixin:
     def _dispatch_pass(
         self, cohort: Any, run_row: Any, state: dict[str, Any]
     ) -> None:
-        """One dispatch pass: the deterministic walks, then one batch of judged units, at the
-        current concurrency limit.
+        """One dispatch pass: the deterministic walks, then one batch of judged and nonresponse
+        units, at the current concurrency limit.
 
         **The governor** (`FR-ORCH-21`). The pass runs at the state's cap — starting
         at the run's frozen ceiling, never the environment's — reduced once per pass
@@ -201,17 +207,29 @@ class DispatchMixin:
         for unit in self._dispatch_units(run_row["run_id"], STAGE_DETERMINISTIC, walk_batch):
             self.complete(unit.work_id, attempt=self._dispatch_attempt(unit))
         judged = list(self._dispatch_units(run_row["run_id"], STAGE_SCORE, effective))
+        # The nonresponse units ride the same executor seam as the judged batch — the loop has
+        # ONE submission path (`FR-ORCH-27`) — but they make no model call: the stage worker
+        # scores the leaf from the run's pinned manifest and commits the typed zero and the
+        # unit's `done` together (`FR-PIPE-24`), so nothing here touches the transport and a
+        # rate-limited provider cannot block a blank.
+        judged += list(self._dispatch_units(run_row["run_id"], STAGE_NONRESPONSE, walk_batch))
         self._run_model_batch(cohort, run_row, state, judged, effective)
 
     def _dispatch_units(self, run_id: str, stage: str, n: int) -> Sequence[Any]:
         """This pass's units of ONE run: claimed under the driver's generation when the run is
-        managed, leased otherwise (FR-ORCH-49)."""
+        managed, leased otherwise (FR-ORCH-49).
+
+        A pass may claim TWO stages (score and nonresponse ride one model batch), so the
+        per-run attempt map is MERGED per claim, never replaced: a replace would drop the
+        first stage's attempts, and a worker committing under its unit's live attempt would
+        then be refused `no_attempt` — the batch requeued forever with its work thrown away."""
         authority = current_authority(run_id)
         if authority is None:
             return self.lease(DISPATCH_OWNER, stage, n, run_id=run_id)
         attempts = self.claim(
             (authority.cohort_id, run_id), authority.generation, stage, n)
-        self._dispatch_attempts[run_id] = {a.work_id: a for a in attempts}
+        self._dispatch_attempts.setdefault(run_id, {}).update(
+            {a.work_id: a for a in attempts})
         return [a.unit for a in attempts]
 
     def _dispatch_attempt(self, unit: Any) -> Any:
@@ -267,7 +285,8 @@ class DispatchMixin:
         raise ValueError(
             f"unit {unit.work_id[:12]} carries stage {unit.stage!r}, which makes no "
             f"model call — only extract and score units cross the transport seam; "
-            f"deterministic units complete directly"
+            f"deterministic units complete directly and a nonresponse unit is scored by "
+            f"its stage worker through the bound-executor seam (FR-PIPE-24)"
         )
 
     # -- #362: the stage-executor seam, cell phases and readiness (FR-ORCH-27/28/29/30) --------
