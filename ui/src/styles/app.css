@@ -732,6 +732,11 @@ textarea:focus-visible {
  * banner sits at the top of the content area and persists; the inline note stays next to
  * the thing it is about. Icon and text carry every state together with the token colour
  * (CT-UI-10) — no tier is colour alone.
+ *
+ * The stack is a bounded region (FR-UI-57, NFR-UI-07) that never grows past a fraction of
+ * the viewport and never blocks a hit target beneath it: the host itself ignores the
+ * pointer, and only the toasts and the Clear control take it back — so a toast may sit
+ * over a control without making that control unreachable, at narrow and wide widths alike.
  */
 .toast-host {
   position: fixed;
@@ -739,9 +744,18 @@ textarea:focus-visible {
   right: var(--space-md);
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   row-gap: var(--space-xs);
   z-index: 20;
   max-width: 20rem;
+  max-height: min(24rem, calc(100vh - 2 * var(--space-md)));
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.toast,
+.toast-clear {
+  pointer-events: auto;
 }
 
 .toast {
@@ -763,6 +777,41 @@ textarea:focus-visible {
 
 .toast-failure svg {
   color: var(--color-danger);
+}
+
+/* Per-toast dismissal (FR-UI-57): a keyboard-reachable control, quiet until hovered. */
+.toast-dismiss {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: var(--space-xs);
+}
+
+.toast-dismiss:hover {
+  color: var(--color-ink);
+}
+
+/* The stack's one Clear (FR-UI-57): clears the toasts currently shown, nothing else. */
+.toast-clear {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
+  cursor: pointer;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: var(--font-size-sm);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.toast-clear:hover {
+  border-color: var(--color-accent);
 }
 
 .banner {
@@ -1100,6 +1149,13 @@ textarea:focus-visible {
 @media (max-width: 40rem) {
   .shell-body {
     flex-direction: column;
+  }
+
+  /* The toast stack keeps its gutters at phone width too (NFR-UI-07): the 20rem bound and
+   * the viewport's own gutters both apply — never wider than either, so a long sentence
+   * cannot grow the stack across the header's controls at a narrow or split width. */
+  .toast-host {
+    max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
   }
 
   .sidebar {

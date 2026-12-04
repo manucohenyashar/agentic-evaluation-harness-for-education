@@ -355,12 +355,18 @@ export function Papers({
             timer = window.setTimeout(poll, JOB_POLL_MS);
           } else if (next.state === "paused") {
             // FR-CONSOLE-97: stopped at the reading cost limit; the reason and Resume show
-            // on the screen until the teacher continues.
-            toast({ kind: "failure", text: next.progress.current ?? "Reading paused." });
+            // on the screen until the teacher continues. The stable id keeps a settled
+            // event this tab has dismissed from returning when the same job re-polls.
+            toast({
+              kind: "failure",
+              text: next.progress.current ?? "Reading paused.",
+              id: `read-job:${jobId}:paused`,
+            });
           } else {
             toast({
               kind: next.state === "succeeded" ? "success" : "failure",
               text: next.progress.current ?? "The papers were read.",
+              id: `read-job:${jobId}:${next.state}`,
             });
           }
         },

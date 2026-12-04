@@ -81,7 +81,9 @@ function Destinations({ stageHref }: { stageHref: (route: string) => string }) {
 export function WizardHome({ rows, next, impact, stageHref, failed, retry }: WizardHomeProps) {
   return (
     <section className="wizard">
-      <h1>Your grading day</h1>
+      {/* `tabIndex={-1}`: the stable focus target the toast stack returns to when its last
+       * toast is dismissed and no toast control remains (FR-UI-57, §4.8.8). */}
+      <h1 tabIndex={-1}>Your grading day</h1>
       <OutcomeBanner />
       {failed && (
         <p role="alert" className="hub-alert">

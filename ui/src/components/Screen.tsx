@@ -9,7 +9,9 @@ import { OutcomeBanner } from "./Outcome";
 export function Screen({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <>
-      <h1>{title}</h1>
+      {/* `tabIndex={-1}`: the heading is the stable focus target the toast stack returns to
+       * when its last toast is dismissed and no toast control remains (FR-UI-57, §4.8.8). */}
+      <h1 tabIndex={-1}>{title}</h1>
       <OutcomeBanner />
       {children}
     </>
