@@ -368,12 +368,48 @@ def drive_pinned_run(
     return result
 
 
+def _readiness_blocker(store: Any, orch: Any, key: RunKey) -> str | None:
+    """Why this run's results may not be readied yet, or None when they may be (FR-PIPE-26).
+
+    Readiness is committed only after the expected manifest is durably graded: a drive that
+    returns `complete` while an admitted paper has no current grade would otherwise publish a
+    results revision that silently omits that paper. The results revision is also prepared once
+    here, so a revision that cannot be built becomes the same named blocker instead of a
+    readiness token for content nobody can read.
+
+    A run with no pinned manifest (the legacy shape) keeps the older gate — its grading pass
+    covers every paper it grades, and there is no expected set to check against.
+    """
+    from aeh.grade import open_grade
+
+    manifest = orch.run_manifest(key.run_id)
+    if manifest is None:
+        return None
+    admitted = set(manifest.admitted)
+    if not admitted:
+        return None  # an all-parked cohort has no admitted work to grade
+    grading = open_grade(store)
+    if not admitted <= grading.current_grade_ids(key.run_id):
+        return "results_not_committed"
+    grading.results_revision(key.run_id, manifest)
+    return None
+
+
 def _settle(orch: Any, store: Any, key: RunKey, lease: Any, result: RunResult) -> None:
     """End the drive: commit readiness on a clean finish, else end the ownership by name. A run
     paused, stopped or cancelled meanwhile already ended it and is left as it is."""
     state = orch.status(key).state
     faulted = str(getattr(result, "pause_reason", None) or "").startswith(_FAULT_PREFIX)
     if state == FINISHING and getattr(result, "status", None) == "complete" and not faulted:
+        try:
+            blocker = _readiness_blocker(store, orch, key)
+        except Exception as error:  # noqa: BLE001 - a gate that cannot answer does not publish
+            LOGGER.warning("readiness gate unavailable: run=%s error=%s", key.run_id,
+                           type(error).__name__)
+            blocker = "results_not_committed"
+        if blocker is not None:
+            _end_ownership(orch, lease, blocker)
+            return
         try:
             with store.cohort(key.cohort_id).transaction() as tx:
                 orch.commit_results_ready(tx, key.run_id, _result_revision())
