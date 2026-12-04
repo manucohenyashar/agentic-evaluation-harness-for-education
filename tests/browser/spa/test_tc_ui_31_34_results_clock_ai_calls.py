@@ -577,10 +577,12 @@ def test_tc_ui_34_how_was_this_graded_opens_the_ai_calls_tab(
 ):
     """`TC-UI-34` (P1) — from a student's detail page, "How was this graded?" opens the
     AI-calls tab filtered to that student, question and run; the Jev row's panels read
-    "Question sent to Jev" / "Jev's answer" with the confidence line; a below-gate
-    judge row's panels read "Question sent to the judge" / "The judge's answer"; each
-    panel's Copy puts its text on the clipboard (the page's own status, with a
-    read-back when the browser grants the clipboard). Repeated on the `real` cohort."""
+    "Question sent to Jev" / "Jev's answer" with the confidence check's own words
+    (FR-UI-58, #1005: the check is stated, and the log says it does not record grade
+    use — no "accepted" verdict is claimed); a below-gate judge row's panels read
+    "Question sent to the judge" / "The judge's answer"; each panel's Copy puts its
+    text on the clipboard (the page's own status, with a read-back when the browser
+    grants the clipboard). Repeated on the `real` cohort."""
     with _results_world(tmp_path / "ai-calls-arm", network_guard, monkeypatch,
                         journal=True, consent_class="real") as box:
         origin = box["origin"]
@@ -630,8 +632,16 @@ def test_tc_ui_34_how_was_this_graded_opens_the_ai_calls_tab(
                         problems.append("no 'Question sent to Jev' panel")
                     if "Jev's answer" not in text:
                         problems.append("no \"Jev's answer\" panel")
-                    if "confidence 0.91, needed above 0.80 — accepted" not in text:
-                        problems.append("the confidence line is missing or not accepted")
+                    # FR-UI-58 (#1005): the gate's own check is stated from the served
+                    # display, and the row says the log does not record whether the
+                    # answer was used for the grade — no "accepted" verdict is claimed.
+                    if "Passed the confidence check." not in text:
+                        problems.append("the confidence check's result is missing")
+                    if "This log does not record whether this answer was used for " \
+                       "the grade." not in text:
+                        problems.append("the not-recorded grade-use sentence is missing")
+                    if "accepted" in text:
+                        problems.append("the row claims an accepted verdict")
                     if "Question sent to the judge" not in text \
                             or "The judge's answer" not in text:
                         problems.append("the below-gate judge row's panels are missing")
@@ -644,7 +654,7 @@ def test_tc_ui_34_how_was_this_graded_opens_the_ai_calls_tab(
                                             f"student ({summary[:80]!r})")
                         # The rows were expanded above; the answer's own text rides
                         # the open row.
-                        if "Chose: full" not in row.inner_text():
+                        if "Most likely: full" not in row.inner_text():
                             problems.append("the Jev row's answer does not name the "
                                             "argmax band (the served probabilities' own "
                                             "argmax)")
