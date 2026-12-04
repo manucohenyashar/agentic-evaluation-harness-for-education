@@ -539,7 +539,7 @@ class RunSupervisor:
                                        key.run_id, type(error).__name__)
             except Exception as error:  # noqa: BLE001 - logged; the lifecycle names the rest
                 LOGGER.warning("worker failed: run=%s error=%s", key.run_id,
-                               type(error).__name__)
+                               type(error).__name__, exc_info=True)
             finally:
                 claimed.set()
                 if store is not None:
