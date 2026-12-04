@@ -2380,6 +2380,8 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # TS-176 (#974): its two written-ahead cases (TC-LIVE-PIPE-C-19/C-20) were unmarked when
+    # #996 and #998 landed.
     # --- TS-178 (#976), the live UI provider clause suite ------------------------------------
     #
     # TC-LIVE-UI-C-13 (CT-UI-13) and TC-LIVE-UI-C-14 (CT-UI-14) test surfaces #1003 and #1004
