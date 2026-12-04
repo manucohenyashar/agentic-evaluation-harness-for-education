@@ -26,6 +26,7 @@ from aeh.orch import (
     REPLACEMENT_NOT_APPLICABLE,
     REPLACEMENT_REFUSED,
     STAGE_EXTRACT,
+    STAGE_NONRESPONSE,
     STAGE_SCORE,
 )
 from aeh.prov import BuildChangedError, ProviderUnavailableError
@@ -81,10 +82,11 @@ def _drain(executor: Any) -> list[StageTrace]:
 
     `FR-PIPE-01` wants one entry per stage executed, and extract and score are executed in the
     dispatch pass rather than in a hook — so without this they are the two stages a run never
-    reports having run.
+    reports having run. The nonresponse stage executes in the dispatch pass too: a confirmed
+    blank's typed zero is its unit's whole work (`FR-PIPE-24`), and the trace says it happened.
     """
     drained: list[StageTrace] = []
-    for stage_name in (STAGE_EXTRACT, STAGE_SCORE):
+    for stage_name in (STAGE_EXTRACT, STAGE_NONRESPONSE, STAGE_SCORE):
         done = executor.executed.get(stage_name) or []
         drain_seconds = getattr(executor, "drain_seconds", None)
         seconds = drain_seconds(stage_name) if callable(drain_seconds) else None
