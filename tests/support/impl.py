@@ -2413,6 +2413,22 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/contract/console/test_tc_live_console_c64_run_controls.py",),
     ),
 
+    # TS-187 (#985): E2E-01's #996 blocker was unmarked when #996 landed.
+    # TC-LIVE-E2E-02's Monitor arm waits on **#1001** ("Serve accurate run status and
+    # lifecycle actions"). A `symbol` key cannot name the five enumerated operations (they
+    # are URL slugs, not Python names), so the probe is the route table the story adds —
+    # the same probe PR #1037's TS-177 C-64 uses (a separate registry key, same command).
+    # The arm runs today and fails on the console read's own assertion (the required red
+    # behavior), so this is the gate that tells a reader to unmark it, not a `require()`.
+    "#1001 accurate run reads (TS-187 E2E-02)": (
+        "command",
+        "python -c \"from aeh.console.api import API_ROUTES; "
+        "paths = {r.path for r in API_ROUTES}; "
+        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
+        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
+        "'/api/v1/actions/delete-run'} <= paths\"",
+        ("tests/integration/pipe/test_tc_live_e2e_02_run_journey.py",),
+    ),
     # --- TS-185 (#983), the live amendments' preview/journal/browser pairs --------------------
     #
     # `TC-LIVE-CONSOLE-04`'s run-control arm waits on #1001. The design names the five
