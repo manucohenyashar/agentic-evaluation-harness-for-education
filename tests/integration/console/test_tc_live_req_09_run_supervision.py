@@ -297,7 +297,6 @@ def test_tc_live_req_09_worker_exit_is_not_presented_as_running(
 # --- CT-PIPE-19: a confirmed blank is a typed zero --------------------------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_live_req_09_confirmed_blank_is_a_zero_without_inference(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -392,7 +391,6 @@ def _drive_jev(world: Any) -> None:
     assert result.status == "complete", result.pause_reason
 
 
-@pytest.mark.writtenahead
 def test_tc_live_req_09_unverified_required_evidence_is_not_final(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -407,7 +405,8 @@ def test_tc_live_req_09_unverified_required_evidence_is_not_final(
     control = _jev_world(tmp_path / "control", JevFinalPipeWorld)
     try:
         _drive_jev(control)
-        band, points, state, routing, judge_count, _confidence, reason = cells(control)[CELL]
+        band, points, state, routing, judge_count, _confidence, reason = (
+            cells(control)[CELL]["score"])
         assert (state, routing) == ("final", "auto"), (state, routing, reason)
         app = build_console(store=control.store)
         records = results_student_read(app, {"run_id": control.run_id})["students"]
