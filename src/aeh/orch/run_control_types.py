@@ -91,7 +91,7 @@ REASON_TEXT: Mapping[str, str] = MappingProxyType({
         "This grading run's settings changed after it started, so it cannot continue.",
     "worker_unavailable": "A worker could not be started for this grading run.",
     "start_refused": "Grading could not start with the settings this run started with.",
-    "pass_limit_reached": "Grading stopped after the number of passes it is allowed.",
+    "results_not_committed": "Grading stopped before its results were prepared.",
     "legacy_source_unpinned":
         "A paper was read again after this grading run began, so it cannot continue. "
         "Start a new grading run for the class.",

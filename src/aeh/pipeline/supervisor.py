@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from hashlib import sha256
@@ -224,12 +225,14 @@ class _Heartbeat:
 
 
 def _owner_id() -> str:
-    return f"aeh-worker-{os.getpid()}-{threading.get_ident()}"
+    """A content-free id for one worker instance: minted, so two paths driving the same run
+    write rows that differ only where a minted id may (the row differential's own rule)."""
+    return uuid.uuid4().hex
 
 
 def _result_revision(run_id: str, generation: int) -> str:
-    """The results revision a driver generation commits: derived, so a replay names the same."""
-    return "results-" + sha256(f"{run_id}\x00{generation}".encode("utf-8")).hexdigest()[:24]
+    """The results revision a driver generation commits: minted, one per commit."""
+    return "results-" + uuid.uuid4().hex
 
 
 def _not_driven(key: RunKey, status: Any) -> RunResult:
@@ -326,6 +329,14 @@ def drive_pinned_run(
     except ConfigurationError:
         _block_queued(orch, key, "start_refused")  # FR-ORCH-37's estimate refusal
         return _not_driven(key, orch.status(key))
+    except Exception as error:  # noqa: BLE001 - a stranded queued intent is the worst outcome
+        # The claim's own preliminaries (the start estimate, FR-ORCH-15) run before the claim
+        # transaction; one that raises must still name the run, not leave it queued for a
+        # worker that will never come back.
+        LOGGER.warning("run claim refused: run=%s error=%s", key.run_id,
+                       type(error).__name__, exc_info=True)
+        _block_queued(orch, key, "start_refused")
+        return _not_driven(key, orch.status(key))
     LOGGER.info("run claimed: run=%s generation=%s", key.run_id, lease.generation)
     data_dir = getattr(store, "data_dir", None)
     with _Heartbeat(data_dir, store, lease, clock), orch.driving(lease):
@@ -359,11 +370,11 @@ def _settle(orch: Any, store: Any, key: RunKey, lease: Any, result: RunResult) -
             pass  # a Pause, Stop or Cancel won the revision; its own state stands
         return
     if state in (RUNNING, FINISHING):
-        stalled = any(trace.stage == "aggregate" and trace.detail
-                      and str(trace.detail[0]).startswith("no progress after")
-                      for trace in getattr(result, "stages", ()))
-        _end_ownership(orch, lease, "no_headway" if stalled or faulted
-                       else "pass_limit_reached")
+        # The drive ended with the run still executing and no readiness committed: a pass
+        # limit, a stall it reported, or a drive that claims completion the ledger does not
+        # show. Readiness is #997's gate, so nothing is committed here; the ownership ends
+        # with the one truthful name for all three, resumable either way.
+        _end_ownership(orch, lease, "results_not_committed")
 
 
 # --- the supervisor ------------------------------------------------------------------------------
