@@ -205,7 +205,13 @@ def reading_world(tmp_data_dir, monkeypatch, capsys, network_guard, *,
 
     config = effective_config(cli._load_config_file(str(DEV_CI_CONFIG)))
     server = serve_console(store, cfg=config, config_path=str(DEV_CI_CONFIG))
-    census = loopback_census(network_guard)
+    # A browser-marked test gets `None` from the autouse guard (its egress oracle is the
+    # browser's own request log), so the loopback census has nothing to install. The world is
+    # otherwise identical; only the census is skipped.
+    import contextlib
+
+    census = (loopback_census(network_guard) if network_guard is not None
+              else contextlib.nullcontext([]))
     census.__enter__()
     try:
         yield {"port": server.port, "version": version, "paper": paper,

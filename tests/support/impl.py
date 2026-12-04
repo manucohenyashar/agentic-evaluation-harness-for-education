@@ -2380,6 +2380,23 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # --- TS-178 (#976), the live UI provider clause suite ------------------------------------
+    #
+    # TC-LIVE-UI-C-13 (CT-UI-13) and TC-LIVE-UI-C-14 (CT-UI-14) test surfaces #1003 and #1004
+    # already shipped: the equivalent-placement guard and the dismissable/clearable toast
+    # stack. They run unmarked. TC-LIVE-UI-C-15 (CT-UI-15) is a conjunction of FR-UI-58
+    # (#1005, landed), FR-UI-59 (#1006) and FR-UI-60 (#1007): the log projection is on main,
+    # but the separate source-layout view and the named interrupted/blocked/unavailable run
+    # truth are not. The blocker fires only when BOTH stories have rebuilt the committed
+    # bundle, because either one alone leaves the clause red — the `symbols` conjunction's
+    # rule, applied to the bundle the UI is served from. #1006 is in unmerged PR #1026 and
+    # #1007 is open, so the marker is honest today; the probe is in `tests.support.spa`.
+    "#1006+#1007 TS-178 TC-LIVE-UI-C-15 source layout and named run truth": (
+        "command",
+        "python -c \"import sys; from tests.support import spa; "
+        "sys.exit(0 if spa.live_ui_c15_surface_present() else 1)\"",
+        ("tests/browser/spa/test_tc_live_ui_c15_faithful_rendering.py",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
