@@ -202,6 +202,7 @@ def seed_confirmed_blank(
     package_version_id: str,
     *,
     document_id: str | None = None,
+    rule_version: str | None = None,
 ) -> str:
     """Make a blank answer a CONFIRMED blank (design §4.8.4, #990): the paper admitted (through
     intake `ok`, not quarantined, matched) and a recorded `confirmed_blank` fact for the question
@@ -209,7 +210,8 @@ def seed_confirmed_blank(
 
     Since #990 a blank region alone routes; only this evidence lets M-DET score the typed zero.
     Seed it after the document's regions: the digest covers the document as it then stands.
-    Returns the fact id."""
+    `rule_version` is the threshold-qualified version a run pins (`blank_rule_version()`); it
+    defaults to the bare rule for cases that do not pin a version. Returns the fact id."""
     from aeh.ingest import INGEST_STATEMENTS
     from aeh.ingest.answer_facts import BLANK_EVIDENCE_RULE, source_digest
 
@@ -235,7 +237,7 @@ def seed_confirmed_blank(
             v=package_version_id,
             q=question_id,
             digest=source_digest(document),
-            rule=BLANK_EVIDENCE_RULE,
+            rule=rule_version or BLANK_EVIDENCE_RULE,
             at=_STAMP,
         )
     return fact_id
