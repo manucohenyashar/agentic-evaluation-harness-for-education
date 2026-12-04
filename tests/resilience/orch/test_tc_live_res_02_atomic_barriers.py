@@ -10,9 +10,9 @@ cohort SQLite file and the real command/release/worker transaction boundaries.
 | release protection | a release marker and a Delete arbitrate in one transaction: a failed marker write leaves the run deletable, a committed marker refuses the Delete `run_protected`, and after a winning Delete no release is emitted |
 | nonresponse | the typed zero, the unit's `done` and its Tier-D audit survive together exactly once (owned by #996) |
 
-**Written-ahead state.** The intent and release arms are green on `main`. The nonresponse arm is
-#996 (open, PR #1029), so it is marked `writtenahead` and registered against #996. Grade
-readiness is exercised by `TC-LIVE-PIPE-03`'s kill/fault arms (this case's sibling) and is
+**Written-ahead state.** The issue's "written ahead: yes" is stale: the intent and release
+arms, and #996's nonresponse arm, are green on `main` and run unmarked. Grade readiness is
+exercised by `TC-LIVE-PIPE-03`'s kill/fault arms (this case's sibling) and is
 cross-referenced rather than duplicated here.
 """
 
@@ -196,7 +196,6 @@ def test_tc_live_res_02_release_and_delete_arbitrate_one_winner(
 # --- TC-LIVE-RES-02, nonresponse ----------------------------------------------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_live_res_02_nonresponse_score_completion_and_audit_commit_atomically(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -204,7 +203,6 @@ def test_tc_live_res_02_nonresponse_score_completion_and_audit_commit_atomically
     exactly once, after a fresh process reads the run. Red if a partial commit leaves a score
     without its completion (or the reverse), or if the audit is missing or duplicated.
     """
-    require("aeh.det", "NonresponseWorker", issue="#996")
     monkeypatch.setenv("HARNESS_INGEST_BLANK_RULE", "1")
     world = replay_unbuilt_world(tmp_path, monkeypatch)
     build_run_without_enumeration(world)

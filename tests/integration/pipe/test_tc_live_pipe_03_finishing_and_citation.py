@@ -9,8 +9,8 @@ real store, the recorded model boundary, and an injected finishing fault/barrier
 | finishing fault | a deterministic terminal fault at `preparing_results`, after scoring drained | the run shows a named blocker, no readable results revision and no final grade artifact; a teacher Resume recovers it without repeating committed scoring; at `results_ready` every grade is final (zero review window) |
 | unverified required evidence | a citation-required cell whose accepted decision and confirming judge agree at high confidence but whose required evidence is empty or a zero-length span | the cell stays `provisional_unreviewed`/`provisional` with a named unresolved outcome; a correctly cited control follows the ordinary final/auto route |
 
-**Written-ahead state.** The finishing arm is green on `main` (#997/#995). The citation arm is
-#998 (open, PR #1025), so it is marked `writtenahead` and registered against #998. It overlaps
+**Written-ahead state.** Both arms are green on `main`: the finishing gate is #997/#995's and
+the citation check is #998's. The citation arm overlaps
 the provider-clause case `TC-LIVE-PIPE-C-20` (TS-176, PR #1035); this case is the plan's
 functional arm and additionally covers the zero-length citation variant. The plan's
 wrong-source variant is not staged here: a wrong-source citation is refused at acceptance
@@ -290,7 +290,6 @@ def _score(world: Any) -> tuple[Any, ...]:
     return band, points, state, routing, judge_count, reason
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_03_unverified_required_evidence_does_not_auto_finalize(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -299,7 +298,6 @@ def test_tc_live_pipe_03_unverified_required_evidence_does_not_auto_finalize(
     cited control follows the ordinary final/auto route. Red if Jev confirmation short-circuits
     the integrity route, or if the held-back cell is presented as settled.
     """
-    require("aeh.pipeline.hooks", "_cites_a_span", issue="#998")
     monkeypatch.delenv("HARNESS_PROFILE", raising=False)
 
     # Control: verified, correctly cited evidence keeps the ordinary final/auto path.
