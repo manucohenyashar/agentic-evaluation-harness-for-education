@@ -37,8 +37,10 @@ into a weakened assertion: after a toast is dismissed from the keyboard, the nex
 never auto-dismisses (`test_tc_live_ui_02_auto_dismiss_after_a_dismissal`). The host's
 `focusWithin` state is not reset when the focused dismiss control is removed, so every later
 toast is treated as "focus is inside" and its five-second timer is dropped. That is #1004's
-surface, not a missing story; the regression test names it and is expected to fail until it
-is fixed.
+surface, not a missing story, so the regression carries `writtenahead` under a defect-named
+`WRITTEN_AHEAD_BLOCKERS` entry rather than an issue key: the probe fires when the host's
+removal path clears `focusWithin`, and the test then rejoins the fast tier. The dispatcher
+surfaces the fix issue; this worker does not create one.
 
 Isolation: `tests/support/reading_world.py` — the sample physics class, the real console,
 the in-process priced page reader. Zero egress: the browser's request log is the oracle.
@@ -354,6 +356,7 @@ def test_tc_live_ui_02_dismiss_and_clear_change_only_the_transient_stack(
         world["fake"].release()
 
 
+@pytest.mark.writtenahead
 def test_tc_live_ui_02_auto_dismiss_after_a_dismissal(world, tmp_path):
     """The plan's unfocused-clock arm in its strict sequence: after a toast is dismissed from
     the keyboard, the next notification still auto-dismisses while focus is outside the stack.
@@ -366,9 +369,14 @@ def test_tc_live_ui_02_auto_dismiss_after_a_dismissal(world, tmp_path):
     `onBlur` either. `focusWithin` therefore stays true forever, every later toast receives
     `paused={focusWithin}` (`:129`), and its five-second timer is dropped (`ToastItem`'s
     effect, `:154-158`). The case fails on the second toast's auto-dismiss, not on a missing
-    story. The assertion is deliberately not weakened and the test is not marked
-    `writtenahead` (the surface exists; it is wrong). No open issue tracks the fix, so this
-    regression is the record until one is filed.
+    story.
+
+    The assertion is deliberately not weakened. Because the surface exists but is wrong, the
+    red-by-design marker is keyed on the **defect** rather than a providing issue:
+    `WRITTEN_AHEAD_BLOCKERS["ToastHost focusWithin reset after keyboard dismissal"]` probes
+    the host's removal path for the reset and fires the gate when the fix lands, so the test
+    rejoins the fast tier instead of sitting red outside it. The dispatcher surfaces the fix
+    issue; this worker does not create one.
     """
     make_class(world["port"], world["roster"])
     origin = f"http://127.0.0.1:{world['port']}"

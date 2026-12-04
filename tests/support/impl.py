@@ -2408,6 +2408,26 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/browser/spa/test_tc_live_ui_03_faithful_rendering.py::"
          "test_tc_live_ui_03_r_run_state_and_cancel_delete_controls",),
     ),
+    # --- TS-186 (#984), a defect found while writing TC-LIVE-UI-02 --------------------------
+    #
+    # Not a missing story: #1004's ToastHost is on main, but its `focusWithin` state is set by
+    # the host's `onFocus` and cleared only by its `onBlur`; a keyboard dismissal removes the
+    # focused dismiss control and the restore effect focuses `main h1`, so no `focusout`
+    # reaches the host and every later toast is treated as focused, dropping its five-second
+    # timer. The red regression is `test_tc_live_ui_02_auto_dismiss_after_a_dismissal`. The
+    # probe reads the host's removal path (from `const dismiss =` to the component's first
+    # `return (`) for a `setFocusWithin(false)` reset, or accepts a second reset anywhere;
+    # today the file has exactly one, in `onBlur`. The dispatcher surfaces the fix issue.
+    "ToastHost focusWithin reset after keyboard dismissal": (
+        "command",
+        "python -c \"import pathlib, sys; "
+        "t = pathlib.Path('ui/src/state/StateDisplay.tsx').read_text(encoding='utf-8'); "
+        "body = t.split('const dismiss =', 1)[-1].split('return (', 1)[0]; "
+        "sys.exit(0 if 'setFocusWithin(false)' in body "
+        "or t.count('setFocusWithin(false)') >= 2 else 1)\"",
+        ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
+         "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
