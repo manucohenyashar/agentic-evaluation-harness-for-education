@@ -8,9 +8,16 @@ from dataclasses import replace
 from typing import Any, Callable, Sequence
 
 from aeh.conf import ModelRef
+from aeh.det import NotApplicable, NonresponseWorker
 from aeh.extract import ExtractionWorker
 from aeh.judge import JudgmentError, ScoringWorker
-from aeh.orch import ESCALATION_ARM_PREFIX, STAGE_EXTRACT, STAGE_SCORE, StageOutcome
+from aeh.orch import (
+    ESCALATION_ARM_PREFIX,
+    STAGE_EXTRACT,
+    STAGE_NONRESPONSE,
+    STAGE_SCORE,
+    StageOutcome,
+)
 
 from .results import CompositionFault
 from .decision_engine import _engine_tag
@@ -61,8 +68,16 @@ class ProductionStageExecutor:
         #: What each executed unit did, per stage, drained into the trace once a pass ends.
         #: `FR-PIPE-01` wants one entry per stage EXECUTED, and extract and score are executed
         #: here rather than in a hook, so without this they would be the two stages a run
-        #: never reports having run (`#364`'s first acceptance criterion names both).
-        self.executed: dict[str, list[str]] = {STAGE_EXTRACT: [], STAGE_SCORE: []}
+        #: never reports having run (`#364`'s first acceptance criterion names both). The
+        #: nonresponse stage executes here too: a confirmed blank's typed zero is its unit's
+        #: whole work, and the trace says it happened (`CT-PIPE-19`).
+        self.executed: dict[str, list[str]] = {
+            STAGE_EXTRACT: [], STAGE_SCORE: [], STAGE_NONRESPONSE: [],
+        }
+        #: The nonresponse stage's worker, built on first use: it reads the run's pinned
+        #: manifest and the facts pinned with it, makes no model call, and commits the typed
+        #: zero and the unit's done in one transaction (`FR-PIPE-24`).
+        self._nonresponse_worker: Any = None
         #: Bound by `run_to_completion`. The executor asks the ledger whether a worker has
         #: already terminalised a unit; it never writes one.
         self.orchestrator: Any = None
@@ -157,8 +172,11 @@ class ProductionStageExecutor:
 
         Deterministic units never arrive here — the orchestrator's walk closes them directly
         and `run_to_completion` has already written their score rows (see the module
-        docstring). A unit of any other stage is a dispatch defect rather than something to
-        improvise a door for, so it raises.
+        docstring). Nonresponse units DO arrive here: their typed zero is not pre-written —
+        the door below scores it from the run's pinned manifest and commits it with the
+        unit's `done` in one transaction, so an abort between the two leaves neither
+        (`FR-PIPE-24`). A unit of any other stage is a dispatch defect rather than something
+        to improvise a door for, so it raises.
         """
         if unit.stage == STAGE_EXTRACT:
             worker = ExtractionWorker(
@@ -211,9 +229,30 @@ class ProductionStageExecutor:
                       f"{getattr(result, 'band', '?')}{_engine_tag(self._run_config, result)}")
             self.executed[STAGE_SCORE].append(detail)
             return StageOutcome(completed=True, detail=detail)
+        if unit.stage == STAGE_NONRESPONSE:
+            # No model call exists for this stage: the worker reads the run's pinned manifest
+            # and the facts pinned with it and commits score and done together (`FR-PIPE-24`).
+            # A leaf the pinned facts do not authorize returns `NotApplicable` and commits
+            # nothing — it is reported as a strike, the same named-failure path a judge's
+            # illegal verdict takes, so the unit quarantines under its own record instead of
+            # ever being re-inferred as a zero (`FR-DET-14`).
+            if self._nonresponse_worker is None:
+                self._nonresponse_worker = NonresponseWorker(self._store)
+            verdict = self._nonresponse_worker.score_unit(unit)
+            if isinstance(verdict, NotApplicable):
+                detail = (f"{unit.submission_id}/{unit.criterion_id}: not a confirmed "
+                          f"blank ({verdict.reason})")
+                self.executed[STAGE_NONRESPONSE].append(detail)
+                if self.orchestrator is not None:
+                    self.orchestrator.fail(unit.work_id, f"nonresponse: {verdict.reason}")
+                return StageOutcome(completed=False, detail=detail)
+            detail = (f"{unit.submission_id}/{unit.criterion_id}: confirmed blank, "
+                      f"{len(verdict.source_fact_ids)} pinned fact(s)")
+            self.executed[STAGE_NONRESPONSE].append(detail)
+            return StageOutcome(completed=True, detail=detail)
         raise CompositionFault(
             f"unit {unit.work_id[:12]} carries stage {unit.stage!r}; the executor door "
-            f"covers {STAGE_EXTRACT!r} and {STAGE_SCORE!r} only"
+            f"covers {STAGE_EXTRACT!r}, {STAGE_SCORE!r} and {STAGE_NONRESPONSE!r} only"
         )
 
 
