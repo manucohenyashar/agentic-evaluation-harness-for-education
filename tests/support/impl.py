@@ -2380,6 +2380,45 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # --- TS-182 (#980), the live worker-recovery and judgment-isolation cases ----------------
+    #
+    # `NonresponseWorker` is #996's door that executes a run's nonresponse units (the typed
+    # zero, the unit's completion and the Tier-D audit). `_cites_a_span` is #998's
+    # accepted-verdict citation check in the aggregate hook. Both names are implementation
+    # names in the open PRs (#1029 and #1025), so neither resolves before its story lands, and
+    # the gate fires exactly when it does.
+    #
+    # `TC-LIVE-PIPE-02`'s all-parked and empty-cohort arms are also in #996's stated scope
+    # ("Distinguish all-parked from no expected papers"); they are listed here because no
+    # separate symbol exists for the start refusal or the zero-unit completion. When #996
+    # lands, the gate asks for every listed test to be unmarked, and any arm the story left
+    # unimplemented fails then — which is the honest signal, not a silent pass.
+    "#996": (
+        "symbol",
+        "aeh.det:NonresponseWorker",
+        (
+            "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+            "test_tc_live_pipe_02_a_confirmed_blank_is_a_zero_with_no_judged_traffic",
+            "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+            "test_tc_live_pipe_02_an_all_blank_paper_makes_no_grading_or_feedback_call",
+            "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+            "test_tc_live_pipe_02_score_and_unit_completion_commit_together",
+            "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+            "test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete",
+            "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+            "test_tc_live_pipe_02_an_empty_cohort_refuses_start",
+            "tests/resilience/orch/test_tc_live_res_02_atomic_barriers.py::"
+            "test_tc_live_res_02_nonresponse_score_completion_and_audit_commit_atomically",
+        ),
+    ),
+    "#998": (
+        "symbol",
+        "aeh.pipeline.hooks:_cites_a_span",
+        (
+            "tests/integration/pipe/test_tc_live_pipe_03_finishing_and_citation.py::"
+            "test_tc_live_pipe_03_unverified_required_evidence_does_not_auto_finalize",
+        ),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
