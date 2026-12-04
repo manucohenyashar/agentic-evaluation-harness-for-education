@@ -115,6 +115,15 @@ CONTROL_SURFACE_ACTIONS: tuple[str, ...] = (
     # through M-REVIEW, never a label (FR-REVIEW-14).
     "whole-grade confirm",           # FR-CONSOLE-93
     "whole-grade skip",              # FR-CONSOLE-93
+    # §4.8.7 (FR-CONSOLE-102, #1001): the explicit run-lifecycle commands every run read
+    # advertises. They are their own rows rather than a widened `pause/resume`, because the
+    # design pins the five slugs (`pause-run`, `resume-run`, `stop-run`, `cancel-run`,
+    # `delete-run`) and because Stop, Cancel and Delete have consequences Resume does not.
+    "pause run",
+    "resume run",
+    "stop run",
+    "cancel run",
+    "delete run",
 )
 
 
@@ -250,6 +259,14 @@ CONSOLE_WRITE_FIELDS: dict[str, tuple[str, ...]] = {
         "calibration_revision.state",
     ),
     "pause/resume": ("run.status",),
+    # §4.8.7 (FR-CONSOLE-102, #1001): the enumerated run commands write the run's lifecycle
+    # through M-ORCH's durable door — the same row `run_status` projects — and Delete leaves
+    # the run's tombstone.
+    "pause run": ("run.status",),
+    "resume run": ("run.status",),
+    "stop run": ("run.status",),
+    "cancel run": ("run.status",),
+    "delete run": ("run.status", "run_tombstone.deleted_at"),
     "resolve quarantine item": (
         "submission.ingest_status",
         "submission.quarantined",

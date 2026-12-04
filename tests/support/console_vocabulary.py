@@ -235,6 +235,17 @@ VALIDITY_CONTROL_ACTIONS: dict[str, str] = {
     "whole-grade skip": "FR-CONSOLE-93",
 }
 
+#: The live-test corrections' run commands (§4.8.7, #1001): the five enumerated operations
+#: every run read advertises. They are new console writes, so they enter the enumeration with
+#: their requirement (`FR-CONSOLE-102`) rather than behind it.
+LIVE_CORRECTIONS_CONTROL_ACTIONS: dict[str, str] = {
+    "pause run": "FR-CONSOLE-102",
+    "resume run": "FR-CONSOLE-102",
+    "stop run": "FR-CONSOLE-102",
+    "cancel run": "FR-CONSOLE-102",
+    "delete run": "FR-CONSOLE-102",
+}
+
 #: HLD §11.8 actions a later delta retired from the runtime surface, each with the requirement
 #: that replaced it. FR-CONSOLE-83 (#882): "Console actions `blind-sample draft` (seat, band)
 #: and `blind-sample finish` (run) replace the per-choice submit." The HLD's fifteen stay
@@ -251,6 +262,7 @@ CURRENT_HLD_CONTROL_ACTIONS: tuple[str, ...] = tuple(
 CONTROL_SURFACE_ACTIONS: tuple[str, ...] = (
     CURRENT_HLD_CONTROL_ACTIONS + tuple(DELTA_CONTROL_ACTIONS) + tuple(REDESIGN_CONTROL_ACTIONS)
     + tuple(CORRECTIONS_CONTROL_ACTIONS) + tuple(VALIDITY_CONTROL_ACTIONS)
+    + tuple(LIVE_CORRECTIONS_CONTROL_ACTIONS)
 )
 
 #: Design §3.19's route table, split by surface. `CT-CONSOLE-17`'s sweep needs the routes to know

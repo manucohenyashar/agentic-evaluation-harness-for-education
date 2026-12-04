@@ -34,6 +34,7 @@ from tests.support.console_vocabulary import (
     DELTA_CONTROL_ACTIONS,
     CURRENT_HLD_CONTROL_ACTIONS,
     HLD_CONTROL_ACTIONS,
+    LIVE_CORRECTIONS_CONTROL_ACTIONS,
     RETIRED_HLD_CONTROL_ACTIONS,
     MOJIBAKE_MARKERS,
     CALIBRATION_TOUCHPOINTS,
@@ -191,6 +192,7 @@ def test_the_control_surface_transcribes_hld_11_8(repo_root):
     assert CONTROL_SURFACE_ACTIONS == (
         CURRENT_HLD_CONTROL_ACTIONS + tuple(DELTA_CONTROL_ACTIONS) + tuple(REDESIGN_CONTROL_ACTIONS)
         + tuple(CORRECTIONS_CONTROL_ACTIONS) + tuple(VALIDITY_CONTROL_ACTIONS)
+        + tuple(LIVE_CORRECTIONS_CONTROL_ACTIONS)
     )
 
 
@@ -748,6 +750,24 @@ def test_element_text_slices_to_one_element_rather_than_the_page():
         "longer demonstrates why the slice is needed"
     )
     assert not forbidden_narrative_claims(element_text(page, "narrative"))
+
+
+def test_the_live_corrections_run_commands_are_the_requirement_that_adds_them(repo_root):
+    """§4.8.7's five run commands (#1001) are one requirement's: `FR-CONSOLE-102` pins the
+    enumerated operations every run read and every transport share. An entry naming no such
+    requirement is an undeclared write path wearing a vocabulary entry."""
+    design = _normalized(repo_root, DESIGN)
+    assert LIVE_CORRECTIONS_CONTROL_ACTIONS == {
+        "pause run": "FR-CONSOLE-102",
+        "resume run": "FR-CONSOLE-102",
+        "stop run": "FR-CONSOLE-102",
+        "cancel run": "FR-CONSOLE-102",
+        "delete run": "FR-CONSOLE-102",
+    }, "a run command was added or removed: that is a design decision, cite it"
+    assert "| fr-console-102 |" in design, "FR-CONSOLE-102 is not defined in the design"
+    for action in LIVE_CORRECTIONS_CONTROL_ACTIONS:
+        assert f"`{action.replace(' ', '-')}`" in design, (
+            f"the design does not name the enumerated slug `{action.replace(' ', '-')}`")
 
 
 def test_the_corrections_control_actions_are_the_requirements_that_add_them(repo_root):

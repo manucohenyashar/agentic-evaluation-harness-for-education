@@ -923,6 +923,34 @@ def _cancel_job(app: Any, params: Mapping[str, Any]) -> ControlOutcome:
 
 
 def _cancel_run(app: Any, job_id: str) -> ControlOutcome:
+    # §4.8.7 (FR-CONSOLE-102, #1001): a run this console manages is cancelled for real —
+    # the terminal Cancel, not a pause — while authoring cancellation stays unchanged. A
+    # run no command has ever managed has no lifecycle to terminate, so the pre-existing
+    # pause request remains its only reachable stop (TC-CONSOLE-70's run arm).
+    from aeh.pipeline import run_command, run_is_pinned, supervisor_for
+
+    cohort = app._cohort_for_run(job_id) if hasattr(app, "_cohort_for_run") else None
+    if cohort is not None:
+        try:
+            pinned = run_is_pinned(app._store, (cohort, job_id))
+        except Exception:  # noqa: BLE001 — an unreadable ledger leaves the old path
+            pinned = False
+        if pinned:
+            try:
+                receipt = run_command(
+                    app._store, (cohort, job_id), "cancel",
+                    supervisor=supervisor_for(app._store, config=app.run_config))
+            except Exception as error:  # noqa: BLE001 — reported, never raised
+                return _refused(
+                    f"cancel could not be requested for run {job_id}: "
+                    f"{type(error).__name__}")
+            if receipt.accepted:
+                return ControlOutcome(
+                    rows_written=(receipt.command_id,), refused=False, dispatched=True,
+                    detail=(f"cancel requested for run {job_id}: the run ends and "
+                            "cannot be resumed."))
+            return _refused(
+                f"run {job_id} cannot be cancelled now; its state was not changed.")
     rows = _rows_for("pause/resume", {"run_id": job_id, "state": "paused"})
     result = app._write_rows("pause/resume", rows, {"run_id": job_id, "state": "paused"})
     # Indexed unpacking on purpose: `#761` widens this return with a fourth element, the

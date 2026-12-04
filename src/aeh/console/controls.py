@@ -16,6 +16,31 @@ from .html import _now, _row_get
 from .records import ControlOutcome, GradeRecord, _HeldAction
 from .write_rows import _rows_for
 from .authoring_actions import AUTHORING_CONTROL_ACTIONS
+from .errors import (
+    RunCommandInvalid,
+    RunCommandNotFound,
+    RunCommandUnavailable,
+)
+
+
+#: §4.8.7 (FR-CONSOLE-102, #1001): the enumerated run commands and the M-ORCH action each one
+#: is. Their slugs are the design's (`pause-run`, `resume-run`, `stop-run`, `cancel-run`,
+#: `delete-run`), so the API route is the command's own name rather than an alias.
+RUN_COMMAND_ACTIONS: dict[str, str] = {
+    "pause run": "pause",
+    "resume run": "resume",
+    "stop run": "stop",
+    "cancel run": "cancel",
+    "delete run": "delete",
+}
+
+_RUN_COMMAND_DETAIL: dict[str, str] = {
+    "pause": "Pause requested: grading stops once the work in progress is saved.",
+    "resume": "Resume requested: grading continues as soon as a worker picks it up.",
+    "stop": "Stop requested: the run keeps what it has finished and can be resumed.",
+    "cancel": "Cancel requested: the run ends and cannot be resumed.",
+    "delete": "Delete confirmed: the run and its grade data are removed.",
+}
 
 
 class ControlActionsMixin:
@@ -260,11 +285,117 @@ class ControlActionsMixin:
                   + " Nothing was changed.")
         return (), detail, False, True, None
 
+    def _run_command_effect(
+        self, action: str, params: dict[str, Any],
+    ) -> tuple[tuple[Any, ...], str, bool, bool, str | None]:
+        """Carry one enumerated run command through M-ORCH (§4.8.7, FR-CONSOLE-102, #1001).
+
+        The body carries the cohort, the run, the caller's idempotency key (`command_id`) and
+        the revision it last saw; Delete also carries the confirmation value. The answer is the
+        durable receipt: accepted is a dispatch (the transport answers `202`), and a refusal is
+        raised with the status the design pins — `400` malformed, `404` unknown or out of
+        scope, `409` stale or illegal, `503` authority unavailable. A transport-level success
+        is never manufactured from a refusal.
+        """
+        import sqlite3
+
+        from aeh.orch import RunControlUnavailableError, RunNotFoundError, WorkLedgerError
+        from aeh.pipeline import run_command, supervisor_for
+
+        code = RUN_COMMAND_ACTIONS[action]
+        run_id = str(params.get("run_id") or "").strip()
+        cohort_id = str(params.get("cohort_id") or "").strip()
+        revision = params.get("expected_revision")
+        if (not run_id or not cohort_id
+                or (revision is not None
+                    and (isinstance(revision, bool) or not isinstance(revision, int)))):
+            raise RunCommandInvalid(
+                "a run command needs cohort_id and run_id, and an integer expected_revision "
+                "when it names one")
+        command_id = str(params.get("command_id") or "").strip() or None
+        if command_id is None:
+            # FR-CONSOLE-02: a browser repeats a request without any replay flag. The
+            # idempotency key is derived from what the request names, so a repeat never
+            # queues a second command. (When the state moved between two genuinely distinct
+            # requests, M-ORCH's receipt replay reports the changed payload as a conflict —
+            # never a new write; a client that sends its own key gets exact replay.)
+            from hashlib import sha256
+
+            command_id = "console-" + sha256(
+                f"{cohort_id}\x00{run_id}\x00{code}".encode("utf-8")).hexdigest()[:24]
+        confirmation = params.get("confirmation")
+        if confirmation is not None and not isinstance(confirmation, str):
+            raise RunCommandInvalid("a confirmation is the string the screen showed")
+        # §4.8.7: a run is addressed only in the cohort that holds it. M-ORCH's `_find_run`
+        # searches every cohort by id, so a caller naming the wrong cohort must be refused
+        # here rather than writing to the run's real one (`404`, unknown or out of scope).
+        try:
+            actual_cohort = self._cohort_for_run(run_id)
+        except sqlite3.OperationalError as refused:
+            raise RunCommandUnavailable(str(refused)) from refused
+        if actual_cohort is None or actual_cohort != cohort_id:
+            raise RunCommandNotFound(
+                "no run of that id exists in the named cohort")
+        # A run no command has ever managed has no lifecycle row to command: its pause or
+        # resume is the queued `run_control` intent the console already writes for such a
+        # run (`CT-ORCH-13`), not a durable lifecycle receipt M-ORCH would refuse as an
+        # illegal transition from "no owner recorded".
+        from aeh.pipeline import run_is_pinned
+
+        try:
+            unmanaged = code in ("pause", "resume") and not run_is_pinned(
+                self._store, (cohort_id, run_id))
+        except RunNotFoundError as refused:
+            raise RunCommandNotFound(str(refused)) from refused
+        except sqlite3.OperationalError as refused:
+            raise RunCommandUnavailable(str(refused)) from refused
+        if unmanaged:
+            if revision not in (None, 0):
+                # An unmanaged run has no lifecycle revision to match; a caller naming one
+                # saw a different run state, which is the stale-refusal case (§4.8.7 `409`).
+                return (), ("This grading run changed since that screen was drawn; refresh "
+                            "and choose again."), False, True, "Refresh the run screen."
+            rows = _rows_for("pause/resume", {
+                "run_id": run_id,
+                "state": "paused" if code == "pause" else "running",
+            })
+            written, detail, dispatched, refused, next_action = self._write_rows_real(
+                "pause/resume", rows, params)
+            if not dispatched:
+                return (), detail, False, True, next_action
+            return written, detail, dispatched, refused, next_action
+        supervisor = supervisor_for(self._store, config=self.run_config)
+        try:
+            receipt = run_command(
+                self._store, (cohort_id, run_id), code,
+                expected_revision=revision, command_id=command_id,
+                confirmation=confirmation, supervisor=supervisor)
+        except RunNotFoundError as refused:
+            raise RunCommandNotFound(str(refused)) from refused
+        except RunControlUnavailableError as refused:
+            raise RunCommandUnavailable(str(refused)) from refused
+        except WorkLedgerError as refused:
+            raise RunCommandInvalid(str(refused)) from refused
+        except sqlite3.OperationalError as refused:
+            raise RunCommandUnavailable(str(refused)) from refused
+        if not receipt.accepted:
+            from aeh.orch.run_control_types import DELETE_REFUSAL_TEXT, REASON_TEXT
+
+            reason = str(receipt.reason or "")
+            why = REASON_TEXT.get(reason) or DELETE_REFUSAL_TEXT.get(
+                reason, "This run command cannot be accepted now.")
+            # A refusal the lifecycle itself made is an outcome, not a transport error: the
+            # screen's word for it is `refused`, and the transport answers 409 from that.
+            return (), why, False, True, None
+        return ((receipt.command_id,), _RUN_COMMAND_DETAIL[code], True, False, None)
+
     def _write_rows_real(
         self, action: str, rows: list[tuple[str, dict[str, Any]]], params: dict[str, Any]
     ) -> tuple[tuple[Any, ...], str, bool, bool, str | None]:
         """The real-store path: each action writes the row its schema allows, in one tier and one
         transaction, and reports only what actually happened."""
+        if action in RUN_COMMAND_ACTIONS:
+            return self._run_command_effect(action, params)
         if action == "pause/resume":
             run_id = str(params.get("run_id") or "")
             if not run_id:
