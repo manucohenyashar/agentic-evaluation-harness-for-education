@@ -715,29 +715,29 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # GRADE_STATEMENTS statement with keyword parameters, the FR-STORE-08
     # discipline), the rest moved with the docstring and statement edits above
     # them. Re-read from the walker, never hand-unioned.
-    "aeh.grade.service:423",
-    "aeh.grade.service:430",
-    "aeh.grade.service:432",
-    "aeh.grade.service:440",
+    "aeh.grade.service:444",
+    "aeh.grade.service:453",
+    "aeh.grade.service:461",
+    "aeh.grade.service:472",
     "aeh.grade.service:451",
-    "aeh.grade.service:525",
-    "aeh.grade.service:551",
-    "aeh.grade.service:557",
-    "aeh.grade.service:588",
-    "aeh.grade.service:597",
+    "aeh.grade.service:546",
+    "aeh.grade.service:572",
+    "aeh.grade.service:578",
+    "aeh.grade.service:609",
+    "aeh.grade.service:618",
     "aeh.grade.finalization:154",
     "aeh.grade.finalization:172",
-    "aeh.grade.amendments:114",
-    "aeh.grade.amendments:141",
-    "aeh.grade.amendments:147",
-    "aeh.grade.amendments:220",
+    "aeh.grade.amendments:129",
+    "aeh.grade.amendments:156",
+    "aeh.grade.amendments:162",
+    "aeh.grade.amendments:235",
     "aeh.grade.rollups:91",
     "aeh.grade.rollups:75",
     "aeh.grade.rollups:86",
-    "aeh.grade.exports:74",
-    "aeh.grade.exports:80",  # #620: the reference roster's names (inline SQL, as its neighbours)
-    "aeh.grade.exports:84",
-    "aeh.grade.exports:89",
+    "aeh.grade.exports:73",
+    "aeh.grade.exports:79",  # #620: the reference roster's names (inline SQL, as its neighbours)
+    "aeh.grade.exports:83",
+    "aeh.grade.exports:88",
     "aeh.grade.signals:162",
     # The integ sites, **twelve until `#432` and four after it**. The module's write SET is
     # unchanged (`CT-INTEG-04` pins it); what changed is that one `verify` now issues its
@@ -801,17 +801,17 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # into another cohort's administration. Pinned from the walker.
     "aeh.review.labels:206",
     # (#875 re-pin: the system-band join moved down; same statement.)
-    "aeh.review.blind:1148",
+    "aeh.review.blind:1157",
     # #869: the whole-grade answer's one audit row (`record_whole_grade_check`), a declared
     # statement with keyword parameters; the review.blind and ingest.documents pins moved with it.
-    "aeh.review.blind:406",
-    "aeh.review.blind:549",
-    "aeh.review.blind:555",
-    "aeh.review.blind:574",
-    "aeh.review.blind:586",
-    "aeh.review.blind:607",
-    "aeh.review.blind:613",
-    "aeh.review.blind:634",
+    "aeh.review.blind:408",
+    "aeh.review.blind:551",
+    "aeh.review.blind:557",
+    "aeh.review.blind:576",
+    "aeh.review.blind:588",
+    "aeh.review.blind:609",
+    "aeh.review.blind:615",
+    "aeh.review.blind:636",
     # #875 (FR-REVIEW-26/30, cohort migration 37): the stored blind draw. Each a
     # `BLIND_DRAW_STATEMENTS` entry with keyword parameters — the draw and its seats opened in
     # one transaction (484, 490), a skip without a draw (509), a draft upsert (521), the
