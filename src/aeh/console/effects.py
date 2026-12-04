@@ -504,8 +504,9 @@ class DomainEffectsMixin:
                     self, plan, waits_on, config, approved_by=actor)
         # FR-CONSOLE-82 (#882): the run-start outcome states the coming blind sample.
         return (
-            f"run {started} started on a server-owned worker thread; it continues if the "
-            "browser closes, and `aeh recover` resumes it after a restart. "
+            f"run {started} is queued for grading: a worker on this computer picks it up, it "
+            "continues if the browser closes, and a restarted console picks up a start no "
+            "worker had taken yet. "
             + run_start_sample_sentence() + check_sentence,
             True,
         )

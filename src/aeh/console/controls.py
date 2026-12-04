@@ -230,6 +230,36 @@ class ControlActionsMixin:
         return (), "the store's write seam is not the audit double; nothing was written", \
             False, False, None
 
+    def _pinned_run_control(
+        self, cohort_key: str, run_id: str, action: str, params: dict[str, Any],
+    ) -> tuple[tuple[Any, ...], str, bool, bool, str | None]:
+        """Pause or Resume of a run a command manages (FR-PIPE-23): a durable command through
+        M-PIPE's `run_command`, the door the command line shares, never a control-queue row
+        the lifecycle would ignore. A Resume wakes this process's worker supervisor, so no
+        browser has to stay open. The outcome reports the accepted intent, not its completion,
+        and a refusal is a refusal."""
+        from aeh.pipeline import run_command, run_status, supervisor_for
+
+        key = (cohort_key, run_id)
+        supervisor = supervisor_for(self._store, config=self.run_config)
+        expected = params.get("revision")
+        receipt = run_command(
+            self._store, key, action,
+            expected_revision=None if expected is None else int(expected),
+            origin=str(params.get("request_key") or ""), supervisor=supervisor)
+        if receipt.accepted:
+            detail = ("Pause requested: grading stops once the work in progress is saved."
+                      if action == "pause" else
+                      "Resume requested: grading continues as soon as a worker picks it up.")
+            return (receipt.command_id,), detail, True, False, None
+        status = run_status(self._store, key)
+        verb = "paused" if action == "pause" else "resumed"
+        detail = (f"This grading run cannot be {verb} now: it is "
+                  f"{status.state.replace('_', ' ')}."
+                  + (f" {status.reason_text}" if status.reason_text else "")
+                  + " Nothing was changed.")
+        return (), detail, False, True, None
+
     def _write_rows_real(
         self, action: str, rows: list[tuple[str, dict[str, Any]]], params: dict[str, Any]
     ) -> tuple[tuple[Any, ...], str, bool, bool, str | None]:
@@ -250,6 +280,10 @@ class ControlActionsMixin:
                 )
             state = str(params.get("state") or params.get("status") or "paused")
             control_action = "resume" if state in ("running", "resumed") else "pause"
+            from aeh.pipeline import run_is_pinned
+
+            if run_is_pinned(self._store, (cohort_key, run_id)):
+                return self._pinned_run_control(cohort_key, run_id, control_action, params)
             control_id = f"ctl-{uuid.uuid4().hex[:12]}"
             with self._store.cohort(cohort_key).transaction() as cohort_tx:
                 cohort_tx.execute(

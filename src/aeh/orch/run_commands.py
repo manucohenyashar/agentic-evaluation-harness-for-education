@@ -497,6 +497,48 @@ class RunCommandsMixin:
         self._invalidate_order_cache(key.run_id)
         return self._status_of(key, run, at, actions)
 
+    def managed_run_keys(self, states: tuple[str, ...]) -> tuple[RunKey, ...]:
+        """The runs a command manages whose stored lifecycle state is one of `states`, across
+        every cohort: what a supervisor reconciles (FR-PIPE-23). Reads one lifecycle row per
+        managed run, never the work ledger. A cohort whose storage cannot answer is skipped
+        here: its own status read names that."""
+        wanted = tuple(states)
+        found: list[RunKey] = []
+        for cohort_id in sorted(self._cohort_keys()):
+            try:
+                with _control_storage():
+                    rows = self._store.cohort(cohort_id).query(
+                        RUN_CONTROL_STATEMENTS["select_lifecycle_states"])
+            except RunControlUnavailableError:
+                continue
+            found.extend(RunKey(cohort_id, str(row["run_id"])) for row in rows
+                         if row["state"] in wanted)
+        return tuple(found)
+
+    def block_queued(self, run_key: Any, reason: str, now: datetime | None = None) -> RunStatus:
+        """Block a queued run that no compatible worker can take, naming why (§4.8.5: a launch
+        that cannot obtain a compatible worker becomes Blocked with a named cause). No owner is
+        recorded, so the run never reads as Running. Resume after the cause is fixed.
+
+        Refused (`RunStateError`) unless the run is queued at `now`: a run another worker has
+        claimed, or one a teacher paused or stopped meanwhile, is left as it is."""
+        key, code = _run_key(run_key), _code(reason)
+        with _control_storage():
+            cohort = self._cohort_of(key)
+            at = self._control_now() if now is None else instant(now)
+            with cohort.transaction() as tx:
+                run = self._lifecycle(tx.execute, key)
+                seen = project(run, at)
+                if not run.managed or seen.state != QUEUED:
+                    raise RunStateError(
+                        f"the run is {seen.state!r}, not queued: only a queued run is blocked "
+                        "for want of a worker")
+                run.pickup_deadline_at = None
+                self._enter(tx, run, BLOCKED, code, at)
+                actions = self._actions(tx.execute, run, at)
+        self._invalidate_order_cache(key.run_id)
+        return self._status_of(key, run, at, actions)
+
     # -- ownership -----------------------------------------------------------------------------------
 
     def acquire_driver(self, run_key: Any, owner_id: str) -> DriverLease:
