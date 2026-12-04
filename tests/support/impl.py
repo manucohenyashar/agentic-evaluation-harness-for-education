@@ -2380,6 +2380,20 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+
+    # --- TS-180 (#978), the blank-decision and grade regressions -----------------------------
+    #
+    # `TC-LIVE-ADV-01`'s certainty arm is written ahead of #998. `_cites_a_span` is the
+    # accepted-verdict citation check the story adds to the aggregate hook (the same symbol
+    # PR #1025's TS-176 entry names, so this key is story-scoped rather than colliding with
+    # that entry if both land). It does not resolve until #998 merges; the gate then fires
+    # and names this file, whose marker must come off.
+    "#998 (TS-180) — TC-LIVE-ADV-01's unverifiable-evidence arm": (
+        "symbol",
+        "aeh.pipeline.hooks:_cites_a_span",
+        ("tests/integration/ingest/test_tc_live_adv_01_negative_grading_oracle.py::"
+         "test_tc_live_adv_01_agreement_on_unverifiable_evidence_never_auto_finalizes",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
