@@ -22,13 +22,9 @@ The blank-vs-answered, all-blank and all-parked distinctions the oracle names ar
 | all-parked cohort | named `incomplete` grades from the frozen expected manifest, with no invented units or scores |
 | empty cohort | a start over no expected papers is refused, not queued into a run nothing can grade |
 
-**Written-ahead state.** The issue says "Written ahead of implementation: yes". #996 (open, PR
-#1029) supplies `aeh.det.NonresponseWorker` and the run-scoped admission; every arm here is
-marked `writtenahead` and registered against #996. Two arms are beyond that PR's visible change
-and are disclosed in the PR rather than silently dropped: the all-parked run currently never
-reaches `results_ready` (`_maybe_complete_run` requires at least one work unit), and the empty-
-cohort Start is currently accepted — both are in #996's stated scope ("Distinguish all-parked
-from no expected papers").
+**Written-ahead state.** The issue's "written ahead: yes" is stale: #996 supplies
+`aeh.det.NonresponseWorker` and the run-scoped admission on `main`, so every arm runs unmarked,
+including the all-parked run that reaches `results_ready` and the empty-cohort Start refusal.
 """
 
 from __future__ import annotations
@@ -102,7 +98,6 @@ def _grading_calls(records: list[Any], submission_id: str) -> list[Any]:
 # --- TC-LIVE-PIPE-02 ----------------------------------------------------------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_02_a_confirmed_blank_is_a_zero_with_no_judged_traffic(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -113,7 +108,6 @@ def test_tc_live_pipe_02_a_confirmed_blank_is_a_zero_with_no_judged_traffic(
     judgment, if a blank is sampled or reviewed as a judged observation, or if the blank
     swallows the control's work.
     """
-    require("aeh.det", "NonresponseWorker", issue="#996")
     world, blank_sid = _blank_run(tmp_path, monkeypatch)
     control_sid = world.sid_of(2)
 
@@ -194,7 +188,6 @@ def test_tc_live_pipe_02_a_confirmed_blank_is_a_zero_with_no_judged_traffic(
     assert len(mcq) == 1 and mcq[0]["score_kind"] == "band", mcq
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_02_an_all_blank_paper_makes_no_grading_or_feedback_call(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -203,7 +196,6 @@ def test_tc_live_pipe_02_an_all_blank_paper_makes_no_grading_or_feedback_call(
     and grading invent nothing. Red if an all-blank paper dispatches any grading or feedback
     call.
     """
-    require("aeh.det", "NonresponseWorker", issue="#996")
     world, blank_sid = _blank_run(tmp_path, monkeypatch, blank_questions=("Q1",))
 
     records: list[Any] = []
@@ -221,7 +213,6 @@ def test_tc_live_pipe_02_an_all_blank_paper_makes_no_grading_or_feedback_call(
     assert all(float(row["points"]) == 0.0 for row in scores[:2]), scores
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -229,7 +220,6 @@ def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
     the typed zero and the `done` transition are one commit. Red if a crash between them leaves
     a completed unit with no score (or a score on a unit that never completed).
     """
-    require("aeh.det", "NonresponseWorker", issue="#996")
     world, blank_sid = _blank_run(tmp_path, monkeypatch)
 
     # Force the score write, which follows `mark_done` inside the worker's transaction, to
@@ -252,7 +242,6 @@ def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
         "a score survived although its unit's completion rolled back")
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -287,7 +276,6 @@ def test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete(
         "a parked paper was given a school-facing total or grade")
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_02_an_empty_cohort_refuses_start(tmp_path: Path) -> None:
     """A run over a cohort with no expected papers is refused at Start, not queued into a run
     that can never grade anything. Red if the command is accepted and the empty run reads as a
