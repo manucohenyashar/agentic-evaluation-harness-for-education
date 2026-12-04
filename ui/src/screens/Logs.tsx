@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { AiCallRow, AiCallsDoc, LogsDoc } from "../api";
+import type { AiCallBlock, AiCallDisplay, AiCallRow, AiCallSection, AiCallsDoc, LogsDoc }
+  from "../api";
 import { Screen } from "../components/Screen";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
@@ -10,9 +11,13 @@ import { durationLabel } from "../wizard/vocabulary";
  * stage-by-stage records as the server holds them — milestones, per-stage summaries and
  * grouped problems, at stage and grading-point granularity, never a per-student figure
  * (`CT-CONSOLE-09`, `RS-05`). **AI calls** is the journal of the model calls the run made
- * (FR-CONSOLE-78): one row per call, opening to the verbatim question and answer, so a
- * teacher can see how a grade was reached. The tab (and any filters) ride the address,
- * so a link from a student's page opens the right view directly.
+ * (FR-CONSOLE-78): one row per call, opening to the call's human projection (FR-UI-58,
+ * `#999`'s served `display`) — labeled sections whose multiline text keeps its own line
+ * layout, and, for a Jev decision, the logical request and reply as separately copyable
+ * pretty JSON. The UI renders the read model as returned (CT-UI-15): what the journal
+ * does not hold is labeled as absent, and a recorded reply is never dressed up as a
+ * confirmed grade decision. The tab (and any filters) ride the address, so a link from a
+ * student's page opens the right view directly.
  */
 
 /** Which two panels an expanded row shows (FR-UI-35): the grading calls are named for
@@ -22,14 +27,35 @@ const PANEL_TITLES: Record<string, [string, string]> = {
   ai_judge: ["Question sent to the judge", "The judge's answer"],
 };
 
-/** A verbatim payload as the panels show it: the journal's own JSON, pretty-printed. */
+/** The display projection's format tag, copied from the console's `call_display` module
+ * (the SPA has no seam into the console's Python): the UI checks it before reading the
+ * sections and falls back to the raw record when the served shape is not this one. */
+const DISPLAY_FORMAT = "aeh.console/call-display/1";
+
+/** The absence words the projection itself uses (FR-UI-58): the UI says what the journal
+ * does not hold instead of inventing a result. */
+const ABSENT_WORDS: Record<string, string> = {
+  not_recorded: "(not recorded)",
+  unavailable: "(not available)",
+};
+
+/** What a Copy JSON action says (§4.8.8): the complete recorded field may contain the
+ * student's work — copying it is the explicitly labeled action, never the default. */
+const JSON_WARNING =
+  "Copy JSON takes the complete recorded call, which may contain the student's work.";
+
+/** A verbatim payload as the fallback panels show it: the journal's own JSON,
+ * pretty-printed; a recorded string stays the string it is. */
 function verbatim(payload: unknown): string {
   return typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
 }
 
 /** The copy button (FR-UI-35): the panel's text onto the clipboard, with the same
- * refusal sentence the support copy uses when the browser says no. */
-function CopyButton({ text }: { text: string }) {
+ * refusal sentence the support copy uses when the browser says no. The plain **Copy**
+ * takes the panel's visible human text; the explicitly named **Copy JSON** takes the
+ * complete recorded field and carries the student-work warning with it (§4.8.8). */
+function CopyButton({ text, label = "Copy", warn = false }:
+                    { text: string; label?: string; warn?: boolean }) {
   const [copied, setCopied] = useState<string | null>(null);
   const refused = "The browser refused the copy — select the text by hand.";
   return (
@@ -48,70 +74,13 @@ function CopyButton({ text }: { text: string }) {
           );
         }}
       >
-        Copy
+        {label}
       </button>
+      {warn && <span className="step-note"> {JSON_WARNING}</span>}
       {copied !== null && (
         <span role="status" className="step-note"> {copied}</span>
       )}
     </>
-  );
-}
-
-/** A Jev decision's answer, in teacher words (FR-UI-34): the band it chose (the argmax,
- * the gate's own rule), every band's probability, and the confidence against the
- * threshold the run recorded — "confidence 0.91, needed above 0.80 — accepted". */
-function JevAnswer({ item }: { item: AiCallRow }) {
-  const response = (item.response ?? {}) as Record<string, unknown>;
-  const request = (item.request ?? {}) as Record<string, unknown>;
-  const band = response.band as
-    | { score?: unknown; probabilities?: unknown; confidence?: unknown }
-    | undefined;
-  if (band === undefined || !Array.isArray(band.probabilities)) {
-    return <p className="ai-call-verbatim">{verbatim(item.response)}</p>;
-  }
-  const probabilities = band.probabilities as number[];
-  const questions = (request.questions ?? {}) as Record<string, unknown>;
-  const bandQuestion = questions.band as { criteria?: unknown } | undefined;
-  const levels = Array.isArray(bandQuestion?.criteria)
-    ? bandQuestion.criteria.map(String)
-    : [];
-  const peak = Math.max(...probabilities);
-  const top = probabilities
-    .map((p, index) => (p === peak ? index : -1))
-    .filter((index) => index >= 0);
-  const chosen: number | null = top.length === 1 ? top[0] ?? null : null;
-  const confidence = item.confidence ?? null;
-  const accepted = confidence !== null && confidence.threshold !== null
-    ? confidence.value > Number(confidence.threshold) && top.length === 1
-    : null;
-  return (
-    <div className="ai-call-jev">
-      {chosen !== null && (
-        <p>
-          Chose: <strong>{levels[chosen] ?? `band ${chosen + 1} of ${probabilities.length}`}</strong>
-        </p>
-      )}
-      <p>
-        Chance:{" "}
-        {probabilities.map((p, index) => (
-          <span key={index}>
-            {index > 0 && "; "}
-            {levels[index] ?? `band ${index + 1}`} {Math.round(p * 100)}%
-          </span>
-        ))}
-      </p>
-      {confidence !== null && (
-        <p>
-          confidence {confidence.value}
-          {confidence.threshold !== null
-            ? `, needed above ${confidence.threshold} — ${
-                accepted ? "accepted" : "not accepted"
-              }`
-            : ""}
-        </p>
-      )}
-      <p className="ai-call-verbatim">{verbatim(item.response)}</p>
-    </div>
   );
 }
 
@@ -131,14 +100,177 @@ function ReadAlert({ error, retry }: { error: string | null; retry: () => void }
   );
 }
 
+/** A section's visible text, as the panel's default copy carries it (CT-CONSOLE-31:
+ * ordinary copy is what the screen shows, headings included). */
+function sectionText(section: AiCallSection): string {
+  if (section.state !== "shown") {
+    return `${section.heading} ${ABSENT_WORDS[section.state] ?? section.state}`;
+  }
+  const lines = [section.heading + (section.parsed ? "" : " (as recorded)")];
+  for (const block of section.blocks) {
+    if (block.kind === "field") {
+      lines.push(`${block.label}: ${block.value}`);
+    } else {
+      if (block.label !== null) {
+        lines.push(`${block.label}:`);
+      }
+      lines.push(block.kind === "body" ? block.body : block.json);
+    }
+  }
+  return lines.join("\n");
+}
+
+/** The visible text of every section of one part of the attempt. */
+function partText(sections: AiCallSection[], part: string): string {
+  return sections.filter((section) => section.part === part)
+    .map((section) => sectionText(section))
+    .join("\n\n");
+}
+
+/** One block (FR-UI-58): a fact as a labeled line, a quoted text whose own line layout
+ * stays literal, or pretty JSON exactly as the read serialized it. */
+function DisplayBlock({ block }: { block: AiCallBlock }) {
+  if (block.kind === "field") {
+    return <p className="ai-call-field">{block.label}: {block.value}</p>;
+  }
+  return (
+    <>
+      {block.label !== null && <p className="ai-call-block-label">{block.label}</p>}
+      <pre className="ai-call-verbatim">
+        {block.kind === "body" ? block.body : block.json}
+      </pre>
+    </>
+  );
+}
+
+/** One labeled section inside a panel: its heading, an "(as recorded)" mark when the
+ * record's shape was not recognized, its blocks — or the honest absence word when the
+ * journal does not hold it. */
+function DisplaySection({ section }: { section: AiCallSection }) {
+  const absent = section.state === "shown"
+    ? null
+    : ABSENT_WORDS[section.state] ?? section.state;
+  return (
+    <section className="ai-call-section">
+      <h5>
+        {section.heading}
+        {!section.parsed && <span className="step-note"> (as recorded)</span>}
+      </h5>
+      {absent !== null
+        ? <p className="step-note">{absent}</p>
+        : section.blocks.map((block, index) => <DisplayBlock key={index} block={block} />)}
+    </section>
+  );
+}
+
+/** One section as its own panel: the call details, the assessment and the attempt
+ * outcome each stand alone, with the section's own heading as the panel's. */
+function SectionPanel({ section }: { section: AiCallSection }) {
+  return (
+    <section className="ai-call-panel">
+      <h4>
+        {section.heading}
+        {!section.parsed && <span className="step-note"> (as recorded)</span>}
+      </h4>
+      {section.state === "shown"
+        ? section.blocks.map((block, index) => <DisplayBlock key={index} block={block} />)
+        : <p className="step-note">{ABSENT_WORDS[section.state] ?? section.state}</p>}
+    </section>
+  );
+}
+
+/** Which copy actions one panel offers: the visible human text always, and the labeled
+ * JSON copy when the recorded field is one — a recorded string already is the text the
+ * sections show. */
+function requestJsonText(item: AiCallRow, display: AiCallDisplay): string | null {
+  if (display.jev_json !== null) {
+    return display.jev_json.request;
+  }
+  return typeof item.request === "string" ? null : verbatim(item.request);
+}
+
+function responseJsonText(item: AiCallRow, display: AiCallDisplay): string | null {
+  if (display.jev_json !== null) {
+    return display.jev_json.response;
+  }
+  return typeof item.response === "string" ? null : verbatim(item.response);
+}
+
+/** An expanded row's panels from the served display (FR-UI-58): the call's details and
+ * outcome as their own panels, the request sections under the panel that names who was
+ * asked, the answer's under the one that names who answered — the confidence check's own
+ * words distinguishing a recorded reply from a confirmed grade decision, including the
+ * sentence that the log does not record whether the answer was used for the grade. */
+function DisplayBody({ item, display, asked, answered }:
+                     { item: AiCallRow; display: AiCallDisplay; asked: string; answered: string }) {
+  const sections = display.sections;
+  const requestJson = requestJsonText(item, display);
+  const responseJson = responseJsonText(item, display);
+  return (
+    <>
+      {item.error !== null && item.error !== "" && (
+        <p className="criterion-why">This call ended with a problem: {item.error}</p>
+      )}
+      {sections.filter((section) => section.part === "call").map((section, index) => (
+        <SectionPanel key={index} section={section} />
+      ))}
+      <section className="ai-call-panel">
+        <h4>{asked}</h4>
+        {sections.filter((section) => section.part === "request").map((section, index) => (
+          <DisplaySection key={index} section={section} />
+        ))}
+        <CopyButton text={partText(sections, "request")} />
+        {requestJson !== null && <CopyButton text={requestJson} label="Copy JSON" warn />}
+      </section>
+      <section className="ai-call-panel">
+        <h4>{answered}</h4>
+        {sections.filter((section) => section.part === "response").map((section, index) => (
+          <DisplaySection key={index} section={section} />
+        ))}
+        <CopyButton text={partText(sections, "response")} />
+        {responseJson !== null && <CopyButton text={responseJson} label="Copy JSON" warn />}
+      </section>
+      {sections.filter((section) => section.part === "outcome").map((section, index) => (
+        <SectionPanel key={index} section={section} />
+      ))}
+    </>
+  );
+}
+
+/** The fallback when the read served no display of this format: the raw record, shown as
+ * it is — its copy is the labeled JSON copy, because that is what the panels hold. */
+function VerbatimBody({ item, asked, answered }:
+                      { item: AiCallRow; asked: string; answered: string }) {
+  const requestText = verbatim(item.request);
+  const responseText = verbatim(item.response);
+  return (
+    <>
+      {item.error !== null && item.error !== "" && (
+        <p className="criterion-why">This call ended with a problem: {item.error}</p>
+      )}
+      <section className="ai-call-panel">
+        <h4>{asked}</h4>
+        <pre className="ai-call-verbatim">{requestText}</pre>
+        <CopyButton text={requestText} label="Copy JSON" warn />
+      </section>
+      <section className="ai-call-panel">
+        <h4>{answered}</h4>
+        <p className="ai-call-verbatim">{responseText}</p>
+        <CopyButton text={responseText} label="Copy JSON" warn />
+      </section>
+    </>
+  );
+}
+
 /** One AI-call row (FR-UI-34/35): kind, student, question, model, time, duration, cost on
- * the closed row; the verbatim question and answer panels on the open one. */
+ * the closed row; the call's human panels on the open one — the served display's labeled
+ * sections when it is this format, the raw record otherwise. */
 function AiCallRowView({ item }: { item: AiCallRow }) {
   const [asked, answered] = PANEL_TITLES[item.kind] ?? ["What the AI was asked", "What it answered"];
+  const display = item.display?.format === DISPLAY_FORMAT ? item.display : undefined;
   const head = item.student_name !== null
     ? `${item.student_name} — ${item.question ?? ""}`
     : item.kind_label;
-  const requestText = verbatim(item.request);
   return (
     <li className={`ai-call-row ai-call-${item.kind}`}>
       <details>
@@ -151,21 +283,9 @@ function AiCallRowView({ item }: { item: AiCallRow }) {
             {item.cost === null ? "—" : `$${String(item.cost)}`}
           </span>
         </summary>
-        {item.error !== null && item.error !== "" && (
-          <p className="criterion-why">This call ended with a problem: {item.error}</p>
-        )}
-        <section className="ai-call-panel">
-          <h4>{asked}</h4>
-          <pre className="ai-call-verbatim">{requestText}</pre>
-          <CopyButton text={requestText} />
-        </section>
-        <section className="ai-call-panel">
-          <h4>{answered}</h4>
-          {item.kind === "jev_decision" ? <JevAnswer item={item} /> : (
-            <p className="ai-call-verbatim">{verbatim(item.response)}</p>
-          )}
-          <CopyButton text={verbatim(item.response)} />
-        </section>
+        {display
+          ? <DisplayBody item={item} display={display} asked={asked} answered={answered} />
+          : <VerbatimBody item={item} asked={asked} answered={answered} />}
       </details>
     </li>
   );

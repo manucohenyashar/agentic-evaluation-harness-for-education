@@ -2070,8 +2070,7 @@ textarea:focus-visible {
   margin: 0 0 var(--space-xs);
 }
 
-.ai-call-verbatim,
-.ai-call-jev {
+.ai-call-verbatim {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: var(--font-size-sm);
   white-space: pre-wrap;
@@ -2083,8 +2082,24 @@ textarea:focus-visible {
   margin: 0 0 var(--space-xs);
 }
 
-.ai-call-jev p {
+/* The display's labeled sections (FR-UI-58): each section's heading and its labeled
+ * facts in the page's own type; the quoted bodies and JSON blocks keep the verbatim
+ * panel's monospace and pre-wrap so multiline text keeps its recorded line layout. */
+.ai-call-section {
+  margin: 0 0 var(--space-sm);
+}
+
+.ai-call-section h5 {
   margin: 0 0 var(--space-xs);
+}
+
+.ai-call-field,
+.ai-call-block-label {
+  margin: 0 0 var(--space-xs);
+}
+
+.ai-call-block-label {
+  font-weight: 700;
 }
 
 /* Blind first (FR-UI-39): the completion banner sits in the flow, not sticky, so it never
