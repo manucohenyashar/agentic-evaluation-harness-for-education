@@ -254,7 +254,6 @@ def _drive_jev(world: Any) -> None:
     assert result.status == "complete", result.pause_reason
 
 
-@pytest.mark.writtenahead
 def test_tc_live_adv_01_agreement_on_unverifiable_evidence_never_auto_finalizes(
     tmp_path: Path, monkeypatch,
 ):
@@ -274,7 +273,8 @@ def test_tc_live_adv_01_agreement_on_unverifiable_evidence_never_auto_finalizes(
     control = _jev_world(tmp_path / "control", JevFinalPipeWorld)
     try:
         _drive_jev(control)
-        band, points, state, routing, judge_count, _confidence, reason = cells(control)[CELL]
+        band, points, state, routing, judge_count, _confidence, reason = (
+            cells(control)[CELL]["score"])
         assert (state, routing) == ("final", "auto"), (state, routing, reason)
     finally:
         control.store.close()

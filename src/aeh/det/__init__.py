@@ -18,6 +18,8 @@ Files:
     rederive.py         re-deriving scores after an answer-key correction
     item_stats.py       per-question item statistics
     evaluator.py        `DeterministicEvaluator`: scores a criterion or a whole cohort
+    worker.py           `NonresponseWorker`: executes a run's nonresponse units, committing
+                        the typed zero and the unit's completion together
 
 Detailed design notes (the full original module description): `docs/code-notes/det.md`.
 """
@@ -96,3 +98,4 @@ from .selection_reads import SelectionReadingMixin
 from .rederive import KeyCorrectionMixin
 from .item_stats import ItemStatisticsMixin
 from .evaluator import DeterministicEvaluator
+from .worker import NonresponseWorker
