@@ -290,7 +290,7 @@ _CONSOLE_SYMBOL_IMPORT_MODULES: frozenset[str] = frozenset(
     {"aeh.author", "aeh.author.errors", "aeh.author.extraction", "aeh.author.intake",
      "aeh.author.report", "aeh.author.validation", "aeh.calib",
      "aeh.conf", "aeh.conf.decision_engine", "aeh.conf.qa_model", "aeh.det", "aeh.grade",
-     "aeh.grade.pdf", "aeh.help", "aeh.orch", "aeh.pipeline", "aeh.pipeline.cli",
+     "aeh.grade.pdf", "aeh.help", "aeh.orch", "aeh.orch.run_control_types", "aeh.pipeline", "aeh.pipeline.cli",
      "aeh.pipeline.driver", "aeh.pipeline.packages", "aeh.pipeline.runtime", "aeh.pkg",
      "aeh.prov", "aeh.review", "aeh.setup", "aeh.stats", "aeh.store"}
 )

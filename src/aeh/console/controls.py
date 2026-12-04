@@ -315,9 +315,10 @@ class ControlActionsMixin:
         command_id = str(params.get("command_id") or "").strip() or None
         if command_id is None:
             # FR-CONSOLE-02: a browser repeats a request without any replay flag. The
-            # idempotency key is derived from what the request names, not from the revision
-            # it happens to see, so a double-click replays the first receipt instead of
-            # queueing a second command.
+            # idempotency key is derived from what the request names, so a repeat never
+            # queues a second command. (When the state moved between two genuinely distinct
+            # requests, M-ORCH's receipt replay reports the changed payload as a conflict —
+            # never a new write; a client that sends its own key gets exact replay.)
             from hashlib import sha256
 
             command_id = "console-" + sha256(
@@ -325,6 +326,16 @@ class ControlActionsMixin:
         confirmation = params.get("confirmation")
         if confirmation is not None and not isinstance(confirmation, str):
             raise RunCommandInvalid("a confirmation is the string the screen showed")
+        # §4.8.7: a run is addressed only in the cohort that holds it. M-ORCH's `_find_run`
+        # searches every cohort by id, so a caller naming the wrong cohort must be refused
+        # here rather than writing to the run's real one (`404`, unknown or out of scope).
+        try:
+            actual_cohort = self._cohort_for_run(run_id)
+        except sqlite3.OperationalError as refused:
+            raise RunCommandUnavailable(str(refused)) from refused
+        if actual_cohort is None or actual_cohort != cohort_id:
+            raise RunCommandNotFound(
+                "no run of that id exists in the named cohort")
         # A run no command has ever managed has no lifecycle row to command: its pause or
         # resume is the queued `run_control` intent the console already writes for such a
         # run (`CT-ORCH-13`), not a durable lifecycle receipt M-ORCH would refuse as an
@@ -339,6 +350,11 @@ class ControlActionsMixin:
         except sqlite3.OperationalError as refused:
             raise RunCommandUnavailable(str(refused)) from refused
         if unmanaged:
+            if revision not in (None, 0):
+                # An unmanaged run has no lifecycle revision to match; a caller naming one
+                # saw a different run state, which is the stale-refusal case (§4.8.7 `409`).
+                return (), ("This grading run changed since that screen was drawn; refresh "
+                            "and choose again."), False, True, "Refresh the run screen."
             rows = _rows_for("pause/resume", {
                 "run_id": run_id,
                 "state": "paused" if code == "pause" else "running",

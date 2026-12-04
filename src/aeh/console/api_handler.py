@@ -521,7 +521,14 @@ class ApiRequestsMixin:
         from .controls import RUN_COMMAND_ACTIONS
 
         if action in RUN_COMMAND_ACTIONS:
-            status = 409 if getattr(outcome, "refused", False) else 202
+            if getattr(outcome, "dispatched", False):
+                status = 202
+            elif getattr(outcome, "refused", False):
+                status = 409
+            else:
+                # A replayed/held command dispatched nothing: a 200 carrying
+                # `dispatched: false` is the honest answer, never a 202 success.
+                status = 200
         else:
             status = 200
         self._respond(status, outcome_json(action, outcome, self._version_label()), JSON_TYPE)

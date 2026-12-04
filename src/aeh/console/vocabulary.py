@@ -266,7 +266,7 @@ CONSOLE_WRITE_FIELDS: dict[str, tuple[str, ...]] = {
     "resume run": ("run.status",),
     "stop run": ("run.status",),
     "cancel run": ("run.status",),
-    "delete run": ("run.status", "run.deleted_at"),
+    "delete run": ("run.status", "run_tombstone.deleted_at"),
     "resolve quarantine item": (
         "submission.ingest_status",
         "submission.quarantined",

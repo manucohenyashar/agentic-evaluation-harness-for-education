@@ -26,6 +26,26 @@ _SLUG_ACTION = {
     "cancel-run": "cancel", "delete-run": "delete",
 }
 
+#: A ledger status as the lifecycle state it stands for when no command manages the run.
+#: A complete-but-unmanaged run is read as interrupted (its grades may not be prepared),
+#: never as ready.
+_LEDGER_STATE = {
+    "pending": "not_started", "running": "running", "paused": "paused",
+    "failed": "failed", "complete": "interrupted",
+}
+
+
+def _permitted(state: str, actions: Any = None) -> tuple[str, ...]:
+    """The enumerated slugs the lifecycle state permits, in the catalogue's order."""
+    from aeh.orch.run_control_types import DELETABLE_STATES, TRANSITIONS
+
+    allowed = set(actions or ())
+    if actions is None:
+        allowed |= set(TRANSITIONS.get(state, {}))
+        if state in DELETABLE_STATES:
+            allowed.add("delete")
+    return tuple(slug for slug in RUN_COMMAND_SLUGS if _SLUG_ACTION[slug] in allowed)
+
 
 def run_truth(app: Any, cohort_id: str, run_id: str, ledger_status: Any) -> dict[str, Any]:
     """The run's truthful state, revision and enumerated controls for one read.
@@ -35,7 +55,7 @@ def run_truth(app: Any, cohort_id: str, run_id: str, ledger_status: Any) -> dict
     screen still renders, on the ledger's own word, counted nowhere as success).
     """
     status, revision = str(ledger_status or ""), 0
-    permitted: tuple[str, ...] = RUN_COMMAND_SLUGS
+    permitted = _permitted(_LEDGER_STATE.get(status, "interrupted"))
     try:
         from aeh.orch import Orchestrator
 
@@ -44,9 +64,7 @@ def run_truth(app: Any, cohort_id: str, run_id: str, ledger_status: Any) -> dict
             projected = orchestrator.status((cohort_id, run_id))
             status = projected.state
             revision = projected.revision
-            allowed = set(projected.available_actions or ())
-            permitted = tuple(slug for slug in RUN_COMMAND_SLUGS
-                              if _SLUG_ACTION[slug] in allowed)
+            permitted = _permitted(status, projected.available_actions)
     except Exception:  # noqa: BLE001 — an unreadable lifecycle leaves the ledger's own status
         pass
     return {
