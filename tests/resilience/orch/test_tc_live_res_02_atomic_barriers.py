@@ -40,7 +40,6 @@ from aeh.orch.run_control_statements import RUN_CONTROL_STATEMENTS, RUN_DELETION
 from aeh.orch.run_control_types import delete_confirmation
 from aeh.pipeline import run_command, run_status
 from aeh.store import RunReleaseRefusedError, Statement, open_store
-from tests.support.impl import require
 from tests.support.live_amendment_runs import (
     build_run_without_enumeration,
     fresh_supervisor,
