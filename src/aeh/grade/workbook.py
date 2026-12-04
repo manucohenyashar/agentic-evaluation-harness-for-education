@@ -27,7 +27,7 @@ from typing import Any
 
 from aeh.store import Store
 
-from .exports import _MARKS_COLUMNS
+from .exports import _MARKS_COLUMNS, export_projections
 from .records import GradeError
 from .results import release_grades
 from .schema import GRADE_STATEMENTS
@@ -88,12 +88,15 @@ def grade_workbook_bytes(run_id: str, revision: int, *, store: Store) -> Workboo
     if rows:
         # FR-ORCH-51: recorded before the workbook is built; refused for a deleted run.
         release_grades(cohort, run_id, artifact="export", revision=str(revision), kind="export")
+    # FR-GRADE-24: the marks CSV's own projection, so the two never disagree about a total.
+    projections = export_projections(store, run_id, rows)
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "Results"
     sheet.append(list(_MARKS_COLUMNS))
     for row in rows:
-        sheet.append(_row_cells(row, run_id=run_id, revision=revision))
+        sheet.append(_row_cells(row, run_id=run_id, revision=revision,
+                                shown=projections[str(row["submission_id"])]))
     if not rows:
         # RS-15's boundary: headers only, and the note beside them — never an empty
         # sheet that reads as a lost run, never a truncated one that reads as complete.
@@ -107,26 +110,32 @@ def grade_workbook_bytes(run_id: str, revision: int, *, store: Store) -> Workboo
         rows_written=len(rows),
         columns=tuple(_MARKS_COLUMNS),
         empty_note=not rows,
-        queries=("select_grade_run", "select_run_grades_with_students"),
+        queries=("select_grade_run", "select_run_grades_with_students",
+                 "select_run_confirmed_blanks"),
     )
 
 
-def _row_cells(row: dict[str, Any], *, run_id: str, revision: int) -> list[Any]:
+def _row_cells(row: dict[str, Any], *, run_id: str, revision: int,
+               shown: dict[str, Any]) -> list[Any]:
     """One grade row's cells, in `_MARKS_COLUMNS` order, values not formulas.
 
     The mark is a number (two decimals, as the CSV formats it) and the revision an
     integer; the text columns are written as they stand — the values-not-formulas
     guarantee is enforced on the sheet itself by `_force_text_cells`, so a stored text
-    that begins with `=` (a student reference, a name) cannot arrive as a formula."""
+    that begins with `=` (a student reference, a name) cannot arrive as a formula.
+    `shown` is the school-facing projection (`export_projections`): the mark and grade are
+    empty while a required input is missing, the partial figure only in its own column."""
     return [
         run_id,
         revision,
         row["student_ref"],
         row["submission_id"],
-        None if row["total"] is None else round(float(row["total"]), 2),
-        row["grade"] or "",
+        None if shown["total"] is None else round(float(shown["total"]), 2),
+        shown["grade"] or "",
         row["state"],
         row["full_name"] or "",
+        None if shown["subtotal"] is None else round(float(shown["subtotal"]), 2),
+        shown["note"],
     ]
 
 

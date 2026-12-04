@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import json
 import shutil
 import tempfile
 import uuid
@@ -119,8 +118,62 @@ def _reference_export_cohort(run_id: str) -> tuple[Store, Any, Path]:
 #: part of this export the grading owner may accept a diff on.
 _MARKS_COLUMNS = (
     "run_id", "revision", "student_ref", "submission_id", "mark", "grade", "state",
-    "full_name",
+    "full_name", "partial_subtotal", "result_note",
 )
+
+
+def export_projections(store: Store, run_id: str, rows: list[dict[str, Any]]
+                       ) -> dict[str, dict[str, Any]]:
+    """The school-facing projection of each exported grade row (FR-GRADE-24, #991), keyed by
+    submission: `stored_school_facing` over the row as stored, with the run's confirmed-blank
+    criteria (`No answer — 0`) and the package's teacher names for the criteria. The CSV, the
+    workbook and the PDFs all read this one projection, so they cannot disagree about which
+    papers have a total. An unreadable package names no criteria rather than failing the
+    export; the reference cohort (no store) has no blanks and no missing inputs."""
+    from aeh.pkg import PKG_STATEMENTS
+
+    from .results_revision import stored_school_facing
+    from .service import criterion_labels
+
+    service = GradingService(store)
+    cohort, run = service._find_run(run_id)
+    try:
+        labels = criterion_labels(store.package(run["package_id"]).query(
+            PKG_STATEMENTS["select_criteria"], v=run["package_version_id"]))
+    except Exception:  # noqa: BLE001 — names are presentation; the marks still export
+        labels = {}
+    blanks: dict[str, list[str]] = {}
+    for blank in cohort.query(GRADE_STATEMENTS["select_run_confirmed_blanks"], run_id=run_id):
+        blanks.setdefault(str(blank["submission_id"]), []).append(str(blank["criterion_id"]))
+    # The score rows are the run's current ones (they carry no revision), so a blank is named
+    # only on the revision computed from them: an older revision is exported as stored,
+    # never relabelled from today's rows (NFR-GRADE-06).
+    current = {
+        str(grade["submission_id"]): int(grade["revision"])
+        for grade in cohort.query(GRADE_STATEMENTS["select_current_grades_for_run"],
+                                  run_id=run_id)
+    }
+    blanks = {
+        submission_id: ids for submission_id, ids in blanks.items()
+        if any(str(row["submission_id"]) == submission_id
+               and int(row["revision"]) == current.get(submission_id) for row in rows)
+    }
+    return {
+        str(row["submission_id"]): stored_school_facing(
+            row, no_answer=blanks.get(str(row["submission_id"]), ()), labels=labels)
+        for row in rows
+    }
+
+
+def reference_projections(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The projection for the reference cohort, which has no package and no score rows."""
+    from .results_revision import stored_school_facing
+
+    return {str(row["submission_id"]): stored_school_facing(row) for row in rows}
+
+
+def _mark_text(value: float | None) -> str:
+    return "" if value is None else f"{float(value):.2f}"
 
 
 def export_grade_artifacts(
@@ -152,6 +205,8 @@ def export_grade_artifacts(
                 revision=revision,
             )
         ]
+        projections = (reference_projections(rows) if owns_reference
+                       else export_projections(store, run_id, rows))
     finally:
         if owns_reference:
             # The reference cohort is scaffolding: once the rows are read, the
@@ -180,18 +235,23 @@ def export_grade_artifacts(
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(_MARKS_COLUMNS)
         for row in rows:
+            # FR-GRADE-24: the mark and grade are the school-facing ones — empty while a
+            # required input is missing; the partial figure goes only in its labelled column.
+            shown = projections[str(row["submission_id"])]
             writer.writerow(
                 [
                     run_id,
                     revision,
                     row["student_ref"],
                     row["submission_id"],
-                    "" if row["total"] is None else f"{float(row['total']):.2f}",
-                    row["grade"] or "",
+                    _mark_text(shown["total"]),
+                    shown["grade"] or "",
                     row["state"],
                     # Resolved from the Tier C roster at read time (#620); empty for a
                     # student created before rosters carried names.
                     row["full_name"] or "",
+                    _mark_text(shown["subtotal"]),
+                    shown["note"],
                 ]
             )
     pdf_paths = tuple(
@@ -199,14 +259,17 @@ def export_grade_artifacts(
         for row in rows
     )
     for path, row in zip(pdf_paths, rows):
+        shown = projections[str(row["submission_id"])]
         _write_student_pdf(
             path,
             run_id=run_id,
             revision=revision,
             student_ref=str(row["student_ref"]),
-            total=row["total"],
-            grade=row["grade"],
+            total=shown["total"],
+            grade=shown["grade"],
             state=row["state"],
+            subtotal=shown["subtotal"],
+            note=shown["note"],
             coverage=(
                 int(row["criteria_total"]),
                 int(row["criteria_auto"]),
@@ -214,6 +277,5 @@ def export_grade_artifacts(
                 int(row["criteria_provisional"]),
                 int(row["criteria_missing"]),
             ),
-            missing=tuple(json.loads(row["missing_criteria"] or "[]")),
         )
     return GradeArtifacts(csv_path=csv_path, pdf_paths=pdf_paths)

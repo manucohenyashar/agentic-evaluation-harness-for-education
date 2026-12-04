@@ -26,6 +26,8 @@ Files:
     views.py         the per-criterion view: a composite presented as one line
     exports.py       the school-facing export: one PDF per student and a marks CSV
     results.py       the run's results records and rollup, shared by the console views and the CLI
+    results_revision.py  `prepare_results`: blank zeros apart from missing marks, and the
+                     school-facing projection every results screen and export reads
     signals.py       the grading stage's signals and alerts
 
 Detailed design notes (the full original module description): `docs/code-notes/grade.md`.
@@ -87,10 +89,48 @@ from .service import GradingService, open_grade
 from .exports import export_grade_artifacts
 from .workbook import WorkbookExport, export_grade_workbook, grade_workbook_bytes
 from .results import run_class_view, run_grade_boundaries, run_grade_records, run_results
+from .results_revision import (
+    CRITERION_NO_ANSWER,
+    CRITERION_NOT_AVAILABLE,
+    CRITERION_SCORED,
+    CriterionResult,
+    NO_ANSWER_TEXT,
+    NOT_AVAILABLE_TEXT,
+    RESULT_COMPLETE,
+    RESULT_INCOMPLETE,
+    RESULT_NOT_MARKED,
+    RESULT_WITHHELD_BY_POLICY,
+    ResultsRevision,
+    SCORE_KIND_CONFIRMED_BLANK,
+    StudentResult,
+    criterion_status,
+    is_confirmed_blank,
+    prepare_results,
+    school_facing,
+    stored_school_facing,
+)
 from .signals import evaluate_grade_alerts, GradeAlert, record_grade_signals
 
 
 __all__ = [
+    "CRITERION_NO_ANSWER",
+    "CRITERION_NOT_AVAILABLE",
+    "CRITERION_SCORED",
+    "CriterionResult",
+    "NO_ANSWER_TEXT",
+    "NOT_AVAILABLE_TEXT",
+    "RESULT_COMPLETE",
+    "RESULT_INCOMPLETE",
+    "RESULT_NOT_MARKED",
+    "RESULT_WITHHELD_BY_POLICY",
+    "ResultsRevision",
+    "SCORE_KIND_CONFIRMED_BLANK",
+    "StudentResult",
+    "criterion_status",
+    "is_confirmed_blank",
+    "prepare_results",
+    "school_facing",
+    "stored_school_facing",
     "BoundaryRisk",
     "ClassRollup",
     "Coverage",

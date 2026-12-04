@@ -8,6 +8,7 @@ writer and the byte-stability argument is made once.
 
 from __future__ import annotations
 
+import textwrap
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -18,6 +19,9 @@ from typing import Any, Sequence
 #: console's read passes its own env-gated value (seam 3) as an argument, so this module
 #: stays a pure function of its inputs.
 PDF_PAGE_LINES = 45
+
+#: The widest note line the per-student page carries (12 pt Helvetica, 72 pt margins).
+_NOTE_WIDTH = 80
 
 
 def _safe_filename_part(raw: str) -> str:
@@ -133,9 +137,15 @@ def _student_pdf_bytes(
     grade: str | None,
     state: str,
     coverage: tuple[int, int, int, int, int],
-    missing: Sequence[str],
+    subtotal: float | None = None,
+    note: str = "",
 ) -> bytes:
-    """One student's feedback document as PDF bytes, through `text_pdf_bytes`."""
+    """One student's feedback document as PDF bytes, through `text_pdf_bytes`.
+
+    `total` and `grade` are the school-facing figures (`school_facing`, FR-GRADE-24): None
+    while a required input is missing, when the partial `subtotal` is printed on its own,
+    labelled line. `note` is the teacher sentence that names what is missing and which
+    questions were `No answer — 0`, by name, never by internal id."""
     criteria_total, auto, reviewed, provisional, missing_count = coverage
     lines = [
         f"Grade report - {run_id} (revision {revision})",
@@ -148,8 +158,12 @@ def _student_pdf_bytes(
         + f"{criteria_total} total, {auto} auto, {reviewed} reviewed, "
         + f"{provisional} provisional, {missing_count} missing",
     ]
-    if missing:
-        lines.append("Missing criteria: " + ", ".join(missing))
+    if subtotal is not None:
+        lines.append(f"Partial subtotal (not the total): {float(subtotal):.2f}")
+    if note:
+        # The page's core Helvetica (standard encoding) has no em dash, and a line runs off
+        # the page past ~80 characters: the note is printed with a hyphen, wrapped.
+        lines.extend(textwrap.wrap(note.replace("\u2014", "-"), width=_NOTE_WIDTH))
     return text_pdf_bytes(lines)
 
 

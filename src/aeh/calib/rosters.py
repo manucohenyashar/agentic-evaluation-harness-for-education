@@ -210,6 +210,8 @@ def _r0_bands(store: Any, cohort_id: str, run_id: str) -> dict[tuple[str, str], 
         for row in store.cohort(cohort_id).query(
             CALIB_STATEMENTS["select_run_criterion_scores"], run_id=run_id
         )
+        # A confirmed blank's typed zero has no band (FR-DET-12, #991): no band cell.
+        if row["band"] is not None
     }
 
 

@@ -52,8 +52,11 @@ def aggregation_signals(handle: Any, run_id: str) -> AggregationSignals:
         criterion_id = str(row["criterion_id"])
         rows_seen[criterion_id] = rows_seen.get(criterion_id, 0) + 1
         band_counts = bands.setdefault(criterion_id, {})
-        band_name = str(row["band"])
-        band_counts[band_name] = band_counts.get(band_name, 0) + 1
+        if row["band"] is not None:
+            # A confirmed blank's typed zero has no band (FR-DET-12): it is not a band
+            # observation, so it never counts as a band named "None" (#991).
+            band_name = str(row["band"])
+            band_counts[band_name] = band_counts.get(band_name, 0) + 1
         spread_counts = spreads.setdefault(criterion_id, {})
         spread = int(row["band_spread"] or 0)
         spread_counts[spread] = spread_counts.get(spread, 0) + 1

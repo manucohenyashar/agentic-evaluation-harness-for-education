@@ -103,7 +103,8 @@ def _bands(store: Any, cohort_id: str, run_id: str,
            submissions: set[str]) -> dict[tuple[str, str], str]:
     return {(str(row["submission_id"]), str(row["criterion_id"])): str(row["band"])
             for row in _rows(store, cohort_id, "select_run_scores", run_id=run_id)
-            if str(row["submission_id"]) in submissions}
+            if str(row["submission_id"]) in submissions
+            and row["band"] is not None}  # a confirmed blank has no band (#991)
 
 
 def moved_counts(store: Any, package_version_id: str, previous_run: str,

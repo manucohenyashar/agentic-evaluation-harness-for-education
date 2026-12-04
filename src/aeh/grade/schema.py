@@ -29,10 +29,17 @@ GRADE_STATEMENTS: dict[str, Statement] = {
     # table's declared points — so the split dodges a false positive, not the rule.
     "select_submission_scores": Statement(
         "SELECT"
-        " submission_id, criterion_id, band, points, routing, state"
+        " submission_id, criterion_id, band, points, routing, state, score_kind"
         " FROM criterion_score WHERE run_id = :run_id"
         " AND submission_id = :submission_id"
         " ORDER BY criterion_id"
+    ),
+    # FR-GRADE-24 (#991): the run's typed confirmed-blank rows, so the exports can say
+    # `No answer — 0` beside a mark rather than only a figure. No points column is read.
+    "select_run_confirmed_blanks": Statement(
+        "SELECT submission_id, criterion_id FROM criterion_score "
+        "WHERE run_id = :run_id AND score_kind = 'confirmed_blank' "
+        "ORDER BY submission_id, criterion_id"
     ),
     # Tier R reads/writes — the grade ledger this module is the sole writer of
     # (CT-GRADE-14). The current-revision reads/writes are ADR-9's partial unique
@@ -241,7 +248,8 @@ GRADE_STATEMENTS: dict[str, Statement] = {
     # beside, not inside, the records above, whose key set `aeh results show` and the export
     # carry unchanged.
     "select_run_current_grade_boundaries": Statement(
-        "SELECT g.submission_id, g.boundary_at_risk, g.score_low, g.score_high "
+        "SELECT g.submission_id, g.boundary_at_risk, g.score_low, g.score_high, "
+        "g.criteria_missing "
         "FROM submission_grade g WHERE g.run_id = :run_id AND g.is_current = 1 "
         "ORDER BY g.submission_id"
     ),

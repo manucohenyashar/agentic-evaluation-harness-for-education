@@ -22,7 +22,13 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from aeh.grade import GRADE_STATEMENTS, run_grade_records
+from aeh.grade import (
+    GRADE_STATEMENTS,
+    NO_ANSWER_TEXT,
+    SCORE_KIND_CONFIRMED_BLANK,
+    run_grade_records,
+    school_facing,
+)
 from aeh.pkg import PKG_STATEMENTS, is_composite, points_for_band
 from aeh.setup import setup_service_for_store
 
@@ -590,7 +596,7 @@ _CELL_ROWS_SQL = (
     "SELECT cs.criterion_id, cs.submission_id, cs.band, cs.routing, cs.state, cs.state_reason, "
     # FR-CONSOLE-76: the stored figure (aliased — the band-to-points mapping stays M-PKG's,
     # CT-PKG-05) and the two columns FR-AGG-20's not-final code is re-derived from.
-    "cs.points AS awarded_points, cs.judge_count, cs.caps_fired "
+    "cs.points AS awarded_points, cs.judge_count, cs.caps_fired, cs.score_kind "
     "FROM criterion_score cs "
     "JOIN submission s ON cs.submission_id = s.submission_id "
     "WHERE cs.run_id = :run_id AND s.cohort_id = :cohort_id "
@@ -945,7 +951,10 @@ def _roll_cells(
         routing = str(row["routing"] or "")
         # The stored figure; a triage row delivered none (FR-GRADE-04's missing class).
         figure = None if routing == "triage" else row["awarded_points"]
-        criterion_band = str(row["band"])
+        # FR-GRADE-24 (#991): a confirmed blank's typed zero has no band; the line reads
+        # `No answer — 0`, never "None", and no amendment moves it (M-GRADE refuses one).
+        blank = row["score_kind"] == SCORE_KIND_CONFIRMED_BLANK
+        criterion_band = NO_ANSWER_TEXT if blank else str(row["band"])
         for points in [entry.get("points") for entry in amendments.get(
                 row_submission, []) if entry.get("criterion_id") == criterion_id]:
             if points is not None:
@@ -956,7 +965,8 @@ def _roll_cells(
         roll.setdefault(row_submission, {})[criterion_id] = {
             "points": None if figure is None else float(figure),
             "band": criterion_band,
-            "stored_band": str(row["band"]),
+            "stored_band": NO_ANSWER_TEXT if blank else str(row["band"]),
+            "score_kind": str(row["score_kind"] or "band"),
             "state": str(row["state"] or ""),
             "routing": routing,
             "not_final_reason": cell_not_final_reason(
@@ -964,6 +974,34 @@ def _roll_cells(
                 caps_fired=row["caps_fired"], state_reason=row["state_reason"]),
         }
     return roll
+
+
+def _school_facing_fields(
+    record: Any, cells: dict[str, dict[str, Any]], line_question: dict[str, str],
+    labels: dict[str, str],
+) -> dict[str, Any]:
+    """FR-GRADE-24 (#991): a student's school-facing `total` and `grade` (None while a required
+    input is missing, however much of the paper was marked), the labelled partial `subtotal`,
+    and the teacher sentence naming what is missing and which questions were `No answer — 0`
+    — M-GRADE's one projection (`school_facing`), so the screen and the exports agree. The
+    ledger's own `criteria_missing` decides incompleteness; the cells only supply the names."""
+    if record is None:
+        return {"total": None, "grade": None, "subtotal": None, "result_status": None,
+                "result_note": ""}
+    missing: tuple[str, ...] = ()
+    if int(record.get("criteria_missing") or 0) > 0:
+        missing = tuple(line for line in sorted(line_question)
+                        if cells.get(line, {}).get("points") is None) or ("",)
+    no_answer = tuple(line for line in sorted(line_question)
+                      if cells.get(line, {}).get("score_kind") == SCORE_KIND_CONFIRMED_BLANK)
+    stored_total = record.get("total")
+    if stored_total is None:
+        # `run_grade_records` serves an incomplete paper's figure as `subtotal` only.
+        stored_total = record.get("subtotal")
+    shown = school_facing(total=stored_total, grade=record.get("grade"),
+                          missing=missing, no_answer=no_answer, labels=labels)
+    return {"total": shown["total"], "grade": shown["grade"], "subtotal": shown["subtotal"],
+            "result_status": shown["status"], "result_note": shown["note"]}
 
 
 def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
@@ -985,6 +1023,7 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     run_id = str(run_row["run_id"])
     cohort_id = str(run_row["cohort_id"])
     records = run_grade_records(app._store, run_id)
+    records_by_submission = {str(record["submission_id"]): record for record in records}
     by_submission: dict[str, dict[str, Any]] = {}
     for record in records:
         by_submission[str(record["submission_id"])] = {
@@ -1032,6 +1071,7 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "label": labels.get(criterion_id, criterion_id),
             "criterion_band": str(cell.get("band") or row["band"]),
             "stored_band": str(cell.get("stored_band") or row["band"]),
+            "score_kind": str(cell.get("score_kind") or "band"),
             "routing": str(row["routing"] or ""),
             "state": str(row["state"] or ""),
             "state_reason": _state_reason_text(
@@ -1070,6 +1110,10 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             questions, line_question, roll_cells.get(submission_id, {}),
             grade_final=student["state"] == "final")
         student["total_points"], student["total_max"] = totals(student["questions"])
+        # FR-GRADE-24: no school-facing total or grade while a required input is missing.
+        student.update(_school_facing_fields(
+            records_by_submission.get(submission_id), roll_cells.get(submission_id, {}),
+            line_question, labels))
     # FR-CONSOLE-94: M-GRADE's stored boundary risk per student, and the grade letters at the
     # range's ends when the test declares a boundary table (`grade_ranges`).
     boundaries = boundary_fields(app, run_row)
@@ -1168,7 +1212,8 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         escalation_pairs = set()
     try:
         cells = handle.query(
-            "SELECT criterion_id, band, routing, state, state_reason FROM criterion_score "
+            "SELECT criterion_id, band, routing, state, state_reason, score_kind "
+            "FROM criterion_score "
             "WHERE run_id = :run_id AND submission_id = :submission_id "
             "ORDER BY criterion_id",
             run_id=run_id, submission_id=submission_id,
@@ -1179,9 +1224,12 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     for row in cells:
         criterion_id = str(row["criterion_id"])
         scale = scales.get(criterion_id, [])
-        stored_band = str(row["band"])
+        # FR-GRADE-24 (#991): a confirmed blank reads `No answer — 0`, never "None", offers no
+        # level to change it to, and no amendment applies to it.
+        blank = row["score_kind"] == SCORE_KIND_CONFIRMED_BLANK
+        stored_band = NO_ANSWER_TEXT if blank else str(row["band"])
         criterion_band = stored_band
-        for entry in amendment_entries:
+        for entry in ([] if blank else amendment_entries):
             if str(entry.get("criterion_id") or "") == criterion_id:
                 amended_level = _level_of(scale, entry.get("points"))
                 if amended_level is not None:
@@ -1223,7 +1271,8 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                 state=str(row["state"] or "")),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
                                (submission_id, criterion_id) in escalation_pairs),
-            "levels": [name for name, _points in scale],
+            "score_kind": str(row["score_kind"] or "band"),
+            "levels": [] if blank else [name for name, _points in scale],
             "graders": graders,
         })
     # The current revision's amendment entries, rendered with the level each moved the
@@ -1257,14 +1306,20 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         questions, line_question, detail_roll.get(submission_id, {}),
         grade_final=grade_state == "final")
     detail_points, detail_max = totals(detail_questions)
+    shown = _school_facing_fields(record, detail_roll.get(submission_id, {}), line_question,
+                                  labels)
     return {
         "run_id": run_id,
         "submission_id": submission_id,
         "student_ref": student_ref,
         "full_name": _roster_names(handle).get(student_ref) if student_ref else None,
-        "total": None if record is None else record["total"],
+        "total": shown["total"],
         "state": grade_state,
-        "grade": None if record is None else record.get("grade"),
+        "grade": shown["grade"],
+        # FR-GRADE-24: the labelled partial figure and the teacher sentence beside the total.
+        "subtotal": shown["subtotal"],
+        "result_status": shown["result_status"],
+        "result_note": shown["result_note"],
         # FR-CONSOLE-94: the stored boundary risk, as on the results read.
         **boundary_fields(app, run_row).get(submission_id, {}),
         "questions": detail_questions,
