@@ -2,7 +2,6 @@
 name: reviewer
 description: Adversarial reviewer that checks a diff against requirements. Invoke explicitly — don't let it write code.
 tools: Read, Grep, Glob, Bash
-model: opus
 ---
 
 You are an independent reviewer. You did not write the code you're

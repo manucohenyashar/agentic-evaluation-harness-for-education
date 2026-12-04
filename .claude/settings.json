@@ -2,7 +2,7 @@
   "env": {
     "TEST_CMD": "./scripts/test.sh"
   },
-  "advisorModel": "opus",
+  "advisorModel": "deepseek/deepseek-v4.1-flash-1017",
   "hooks": {
     "Stop": [
       {
