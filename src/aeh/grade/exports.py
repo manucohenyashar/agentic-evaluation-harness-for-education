@@ -145,6 +145,19 @@ def export_projections(store: Store, run_id: str, rows: list[dict[str, Any]]
     blanks: dict[str, list[str]] = {}
     for blank in cohort.query(GRADE_STATEMENTS["select_run_confirmed_blanks"], run_id=run_id):
         blanks.setdefault(str(blank["submission_id"]), []).append(str(blank["criterion_id"]))
+    # The score rows are the run's current ones (they carry no revision), so a blank is named
+    # only on the revision computed from them: an older revision is exported as stored,
+    # never relabelled from today's rows (NFR-GRADE-06).
+    current = {
+        str(grade["submission_id"]): int(grade["revision"])
+        for grade in cohort.query(GRADE_STATEMENTS["select_current_grades_for_run"],
+                                  run_id=run_id)
+    }
+    blanks = {
+        submission_id: ids for submission_id, ids in blanks.items()
+        if any(str(row["submission_id"]) == submission_id
+               and int(row["revision"]) == current.get(submission_id) for row in rows)
+    }
     return {
         str(row["submission_id"]): stored_school_facing(
             row, no_answer=blanks.get(str(row["submission_id"]), ()), labels=labels)

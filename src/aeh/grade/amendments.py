@@ -94,7 +94,8 @@ class AmendmentMixin:
         if blanks:
             raise GradeError(
                 f"amendment refused for submission {submission_id!r} in run {run_id!r}: "
-                f"criterion {', '.join(blanks)} is a confirmed blank (No answer — 0); a "
+                f"{', '.join(sorted({surface['labels'].get(b, b) for b in blanks}))} "
+                "is a confirmed blank (No answer — 0); a "
                 "wrongly identified blank is corrected by re-reading the paper and "
                 "regrading, not by entering a mark over it"
             )

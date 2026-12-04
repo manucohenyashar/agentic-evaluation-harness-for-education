@@ -994,7 +994,11 @@ def _school_facing_fields(
                         if cells.get(line, {}).get("points") is None) or ("",)
     no_answer = tuple(line for line in sorted(line_question)
                       if cells.get(line, {}).get("score_kind") == SCORE_KIND_CONFIRMED_BLANK)
-    shown = school_facing(total=record.get("total"), grade=record.get("grade"),
+    stored_total = record.get("total")
+    if stored_total is None:
+        # `run_grade_records` serves an incomplete paper's figure as `subtotal` only.
+        stored_total = record.get("subtotal")
+    shown = school_facing(total=stored_total, grade=record.get("grade"),
                           missing=missing, no_answer=no_answer, labels=labels)
     return {"total": shown["total"], "grade": shown["grade"], "subtotal": shown["subtotal"],
             "result_status": shown["status"], "result_note": shown["note"]}

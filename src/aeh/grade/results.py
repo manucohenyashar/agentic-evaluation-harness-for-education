@@ -50,6 +50,14 @@ def run_grade_records(store: Any, run_id: str) -> list[dict[str, Any]]:
     ]
     if records:
         release_grades(cohort, run_id, artifact="results", revision="current")
+    # FR-GRADE-24 (#991): a paper with a missing required input has no school-facing total or
+    # grade, so neither is served; the stored figure rides only as the labelled `subtotal`.
+    for record in records:
+        incomplete = int(record.get("criteria_missing") or 0) > 0
+        record["subtotal"] = record["total"] if incomplete else None
+        if incomplete:
+            record["total"] = None
+            record["grade"] = None
     return records
 
 
@@ -59,12 +67,16 @@ def run_grade_boundaries(store: Any, run_id: str) -> dict[str, dict[str, Any]]:
     and never recomputed (FR-CONSOLE-94). M-GRADE withholds the range (NULL) whenever the
     student is not at risk. Raises `GradeError` for a run no cohort ledger of this store holds."""
     cohort, _row = GradingService(store)._find_run(run_id)
+    # FR-GRADE-24 (#991): an incomplete paper has no school-facing grade, so it has no range
+    # of grades either — the stored flag is read as "not at risk" for it, never shown.
     return {
-        str(row["submission_id"]): {
-            "boundary_at_risk": row["boundary_at_risk"],
-            "score_low": row["score_low"],
-            "score_high": row["score_high"],
-        }
+        str(row["submission_id"]): (
+            {"boundary_at_risk": 0, "score_low": None, "score_high": None}
+            if int(row["criteria_missing"] or 0) > 0 else {
+                "boundary_at_risk": row["boundary_at_risk"],
+                "score_low": row["score_low"],
+                "score_high": row["score_high"],
+            })
         for row in cohort.query(
             GRADE_STATEMENTS["select_run_current_grade_boundaries"], run_id=run_id
         )

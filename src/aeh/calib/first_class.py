@@ -371,6 +371,7 @@ def _score_under_r1(store: Any, plan: FirstClassPlan, config: Mapping[str, Any],
         (str(row["submission_id"]), str(row["criterion_id"])): str(row["band"])
         for row in store.cohort(shadow).query(
             CALIB_STATEMENTS["select_run_criterion_scores"], run_id=result.run_id)
+        if row["band"] is not None  # a confirmed blank has no band to compare (#991)
     }
     r0_cells = {
         (str(row["submission_id"]), str(row["criterion_id"]))

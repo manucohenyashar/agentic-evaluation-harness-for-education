@@ -45,7 +45,8 @@ RESULT_INCOMPLETE = "incomplete"
 RESULT_WITHHELD_BY_POLICY = "withheld_by_policy"
 RESULT_NOT_MARKED = "not_marked"
 
-#: The teacher's words (FR-GRADE-24). The em dash is in cp1252, so the PDF prints it.
+#: The teacher's words (FR-GRADE-24). The per-student PDF prints the dash as a hyphen
+#: (its core font has no em dash); every other surface shows it as written.
 NO_ANSWER_TEXT = "No answer — 0"
 NOT_AVAILABLE_TEXT = "Mark not yet available"
 

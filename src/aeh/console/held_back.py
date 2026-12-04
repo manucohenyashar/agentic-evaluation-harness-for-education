@@ -41,6 +41,8 @@ LINE_KEYS: frozenset[str] = frozenset({
     # The whole-grade sample's line level (FR-CONSOLE-93): a drawn line's level, held back
     # like its band (#878).
     "level",
+    # #991: a drawn line's score kind would reveal a confirmed blank.
+    "score_kind",
 })
 
 #: A student's figures that *total − visible lines* would reveal a drawn line through.
@@ -49,6 +51,9 @@ TOTAL_KEYS: frozenset[str] = frozenset({
     "plausible_range", "boundary_risk",
     # FR-CONSOLE-94 (#869): M-GRADE's stored range and the grade letters at its ends.
     "boundary_at_risk", "score_low", "score_high", "grade_low", "grade_high",
+    # FR-GRADE-24 (#991): the labelled partial subtotal and the result sentence, which
+    # names the missing and unanswered questions.
+    "subtotal", "partial_subtotal", "result_note", "result_status",
 })
 
 #: A question's points (and its feedback), hidden for a student when the question holds a

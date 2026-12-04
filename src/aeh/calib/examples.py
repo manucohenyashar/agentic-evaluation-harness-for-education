@@ -597,7 +597,8 @@ def _compare(store: Any, package_version_id: str, *,
     model: dict[str, dict[str, Any]] = {}
     for row in _rows(store, cohort_id, "select_run_scores", run_id=run_id):
         example = by_submission.get(str(row["submission_id"]))
-        if example is None:
+        if example is None or row["band"] is None:
+            # A confirmed blank's typed zero has no band to compare (FR-DET-12, #991).
             continue
         model.setdefault(example.document_id, {})[str(row["criterion_id"])] = str(row["band"])
         scores[(example.document_id, str(row["criterion_id"]))] = row
