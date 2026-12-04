@@ -405,7 +405,8 @@ def _refusal(name: str, detail: str, next_action: str) -> dict[str, Any]:
     }
 
 
-def _preview_document(name: str, data: bytes, source: SourcePreview) -> dict[str, Any]:
+def _preview_document(name: str, data: bytes,
+                      source: SourcePreview | None = None) -> dict[str, Any]:
     """One accepted document's summary — its blocks, its stats, its warnings — or its
     refusal. A `.pdf` is read through `aeh.author`'s extractor, text layer only; a
     `.docx` or `.txt` through the library's own intake entry, the same normalization
@@ -435,7 +436,8 @@ def _preview_document(name: str, data: bytes, source: SourcePreview) -> dict[str
                 # photographed-papers case. The draft job reads such pages with the page
                 # reader (a model call a read never makes), so the file stays eligible for
                 # drafting (FR-CONSOLE-101) unless that reader is turned off.
-                return scanned_document(name, source)
+                return scanned_document(
+                    name, source if source is not None else source_preview_of(name, data))
             except Exception:  # noqa: BLE001 — one unreadable file is that file's refusal
                 return _refusal(
                     name,
