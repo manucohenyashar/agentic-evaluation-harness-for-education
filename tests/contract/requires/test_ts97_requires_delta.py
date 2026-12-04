@@ -80,6 +80,10 @@ COMPOSITION_SURFACE = {
     "command", "status", "reconcile", "is_managed_run", "managed_run_keys", "block_queued",
     "acquire_driver", "driving", "heartbeat_driver", "driver_step", "block_run",
     "commit_results_ready",
+    # #997 (FR-PIPE-26): readiness is gated on durable grading of the run's frozen expected
+    # manifest, so the supervisor reads that manifest through M-ORCH's own door (FR-ORCH-52,
+    # CT-ORCH-39) rather than the cohort table.
+    "run_manifest",
 }
 
 
