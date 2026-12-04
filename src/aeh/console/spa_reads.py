@@ -509,6 +509,7 @@ def _run_job_records(app: Any) -> list[dict[str, Any]]:
     field set, its progress from the console's own grouped report — stage and grading-point
     granularity, never a per-student figure (`CT-CONSOLE-09`)."""
     from .jobs import RUN_STATE_TO_JOB_STATE, job_record
+    from .run_truth import run_truth
 
     records: list[dict[str, Any]] = []
     for row in _run_rows(app):
@@ -519,14 +520,17 @@ def _run_job_records(app: Any) -> list[dict[str, Any]]:
             total = done + int(report.in_flight) + int(report.pending) + int(report.quarantined)
         except Exception:  # noqa: BLE001 — a run whose progress cannot be read still lists
             done, total = None, None
-        state = RUN_STATE_TO_JOB_STATE.get(str(row["status"]), "queued")
+        # FR-UI-60 (#1007): the job's state is the same truthful projection Monitor serves,
+        # never the ledger's mirrored `running`/`complete`.
+        truth = run_truth(app, str(row["cohort_id"]), run_id, row["status"])
+        state = RUN_STATE_TO_JOB_STATE.get(str(truth["status"]), "queued")
         error_detail = None
         error_next = None
         if state == "failed":
             error_detail = _strip_exception_name(row["pause_reason"]) or (
                 "The run stopped with a problem.")
             error_next = _RUN_JOB_ERROR_NEXT
-        records.append(job_record(
+        record = job_record(
             job_id=run_id,
             kind="run",
             state=state,
@@ -538,7 +542,14 @@ def _run_job_records(app: Any) -> list[dict[str, Any]]:
             cost_usd=_cost_of(row["cost_spend"]),
             error_detail=error_detail,
             error_next_action=error_next,
-        ))
+        )
+        record["revision"] = truth["revision"]
+        record["cohort_id"] = str(row["cohort_id"])
+        record["actions"] = truth["actions"]
+        record["available_actions"] = truth["available_actions"]
+        if "confirm_delete" in truth:
+            record["confirm_delete"] = truth["confirm_delete"]
+        records.append(record)
     return records
 
 

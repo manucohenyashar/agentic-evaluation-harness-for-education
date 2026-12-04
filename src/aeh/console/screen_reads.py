@@ -422,6 +422,7 @@ def monitor_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         progress_payload = None
     payload: dict[str, Any] = {
         "run_id": run_id,
+        "cohort_id": str(run_row["cohort_id"]),
         "status": str(run_row["status"]),
         "pause_reason": str(run_row.get("pause_reason") or "") or None,
         "progress": progress_payload,

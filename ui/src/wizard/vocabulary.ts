@@ -59,6 +59,23 @@ export function entityStateLabel(state: string): string {
       return "Done";
     case "failed":
       return "Failed";
+    // §4.8.7 / FR-UI-60 (#1007): the lifecycle's named states render as themselves; none of
+    // them may fall through to a Running reading.
+    case "not_started":
+    case "queued":
+      return "Waiting";
+    case "finishing":
+      return "Finishing";
+    case "results_ready":
+      return "Done";
+    case "interrupted":
+      return "Interrupted";
+    case "blocked":
+      return "Blocked";
+    case "stopped":
+      return "Stopped";
+    case "cancelled":
+      return "Cancelled";
     default:
       return "Needs attention";
   }
@@ -178,6 +195,15 @@ export function jobStateLabel(state: string): string {
       return "Failed";
     case "cancelled":
       return "Stopped";
+    // FR-UI-60 (#1007): the named run states, never a Running or Done reading.
+    case "interrupted":
+      return "Interrupted";
+    case "blocked":
+      return "Blocked";
+    case "finishing":
+      return "Finishing";
+    case "stopped":
+      return "Stopped";
     default:
       return "Needs attention";
   }
@@ -189,9 +215,14 @@ export function jobTone(state: string): "success" | "warning" | "danger" | "info
     case "succeeded":
       return "success";
     case "running":
+    case "finishing":
       return "info";
     case "failed":
       return "danger";
+    // FR-UI-60 (#1007): a run that needs the teacher's attention is a warning, not neutral.
+    case "interrupted":
+    case "blocked":
+      return "warning";
     default:
       return "neutral";
   }

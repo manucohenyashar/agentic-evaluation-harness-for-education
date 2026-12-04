@@ -1,6 +1,7 @@
 import { type MonitorState as MonitorDoc } from "../api";
 import { BLIND_SAMPLE_ROUTE } from "../components/HeldBack";
 import { BusyButton, useReportedAction } from "../components/Outcome";
+import { ConfirmDialog, useActionState, type PendingAction } from "../components/Confirm";
 import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
 import { entityStateLabel } from "../wizard/vocabulary";
@@ -145,6 +146,117 @@ export function positionLine(data: MonitorDoc): string | null {
   );
 }
 
+/**
+ * §4.8.7 / FR-UI-60 (#1007): the enumerated run controls, in the read's own order, each with
+ * the consequence its confirmation states. Stop ends the run but keeps it resumable; Cancel
+ * ends it for good; Delete removes the run and its grade data. A control the run does not
+ * permit is offered disabled with the server's reason — the server remains the authority, so a
+ * refused command is shown as the refusal it was.
+ */
+const RUN_CONTROLS: ReadonlyArray<{
+  slug: string;
+  action: string;
+  label: string;
+  confirm: string;
+  description: string;
+}> = [
+  {
+    slug: "pause-run",
+    action: "pause run",
+    label: "Pause",
+    confirm: "Pause the run",
+    description:
+      "The console will pause the grading run at its next safe point. Nothing is lost, and " +
+      "it can be resumed.",
+  },
+  {
+    slug: "resume-run",
+    action: "resume run",
+    label: "Resume",
+    confirm: "Resume the run",
+    description: "The console will let the grading run continue from where it stopped.",
+  },
+  {
+    slug: "stop-run",
+    action: "stop run",
+    label: "Stop",
+    confirm: "Stop the run",
+    description:
+      "The console will stop the grading run. It keeps what it has finished and can be " +
+      "resumed later.",
+  },
+  {
+    slug: "cancel-run",
+    action: "cancel run",
+    label: "Cancel",
+    confirm: "Cancel the run",
+    description:
+      "The console will cancel the grading run. It keeps the marks it has already written, " +
+      "but it cannot be resumed afterwards.",
+  },
+  {
+    slug: "delete-run",
+    action: "delete run",
+    label: "Delete",
+    confirm: "Delete the run",
+    description:
+      "The console will delete the grading run and its grade data. This cannot be undone.",
+  },
+];
+
+function RunControls({ data }: { data: MonitorDoc }) {
+  const action = useActionState();
+  const enumerated = new Set(data.actions ?? RUN_CONTROLS.map((control) => control.slug));
+  const controls = RUN_CONTROLS.filter((control) => enumerated.has(control.slug));
+  if (controls.length === 0) {
+    return null;
+  }
+  const open = (control: (typeof RUN_CONTROLS)[number]): void => {
+    const minted =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const body: Record<string, unknown> = {
+      cohort_id: data.cohort_id,
+      run_id: data.run_id,
+      command_id: `${data.run_id}:${control.action}:${minted}`,
+      expected_revision: data.revision ?? 0,
+    };
+    if (control.slug === "delete-run") {
+      body.confirmation = data.confirm_delete ?? "";
+    }
+    const pending: PendingAction = {
+      title: `${control.confirm}?`,
+      description: control.description,
+      confirm: control.confirm,
+      action: control.action,
+      body,
+    };
+    action.open(pending);
+  };
+  return (
+    <section className="panel run-controls" aria-label="Run controls">
+      <h2>Run controls</h2>
+      <p className="monitor-revision">Revision {data.revision ?? 0}.</p>
+      <p className="run-control-buttons">
+        {controls.map((control) => (
+          <button
+            key={control.slug}
+            type="button"
+            className="button"
+            onClick={() => open(control)}
+          >
+            {control.label}
+          </button>
+        ))}
+      </p>
+      {action.pending !== null && (
+        <ConfirmDialog pending={action.pending} onClose={action.close} onDone={action.finish} />
+      )}
+    </section>
+  );
+}
+
 export function Monitor() {
   const read = useScreenRead<MonitorDoc>("/api/v1/monitor", useRunParams(), POLL_MS);
   return (
@@ -168,6 +280,7 @@ export function Monitor() {
               {positionLine(data)}
             </p>
           )}
+          {data.run_id !== null && <RunControls data={data} />}
           {data.progress !== null && (
             <section className="panel">
               <h2>Progress</h2>

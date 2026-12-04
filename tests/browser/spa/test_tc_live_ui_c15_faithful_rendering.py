@@ -40,7 +40,7 @@ import pytest
 
 from tests.support import clarity_browser, console_redesign_world as crw, spa
 
-pytestmark = [pytest.mark.browser, pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.browser, pytest.mark.integration]
 
 VIEWPORT = {"width": 1280, "height": 720}
 

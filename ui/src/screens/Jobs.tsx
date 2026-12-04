@@ -130,18 +130,27 @@ function JobRow({
   paused,
   onPause,
   onResume,
+  onCancel,
+  onDelete,
 }: {
   job: JobRecord;
   now: number;
   paused: boolean;
   onPause: (job: JobRecord) => void;
   onResume: (job: JobRecord) => void;
+  onCancel: (job: JobRecord) => void;
+  onDelete: (job: JobRecord) => void;
 }) {
   const [open, setOpen] = useState(false);
   // The jobs read mirrors a paused run's job as `running`, so the row's own state cannot
   // tell pause from go — the context read's run state can, and it arrives as `paused`.
   const canPause = job.kind === "run" && job.state === "running" && !paused;
   const canResume = job.kind === "run" && paused;
+  // FR-UI-60 (#1007): the permitted set is the run read's own, so a control the server
+  // would refuse is not offered.
+  const permitted = new Set(job.available_actions ?? []);
+  const canCancel = job.kind === "run" && permitted.has("cancel-run");
+  const canDelete = job.kind === "run" && permitted.has("delete-run");
   return (
     <>
       <tr className="job-row">
@@ -163,6 +172,16 @@ function JobRow({
               Resume the run
             </button>
           )}
+          {canCancel && (
+            <button type="button" className="button" onClick={() => onCancel(job)}>
+              Cancel
+            </button>
+          )}
+          {canDelete && (
+            <button type="button" className="button button-danger" onClick={() => onDelete(job)}>
+              Delete
+            </button>
+          )}
           <button
             type="button"
             className="button"
@@ -182,6 +201,22 @@ function JobRow({
       )}
     </>
   );
+}
+
+/** The body a run command carries (§4.8.7): the run, the revision the row was read at, and
+ * an idempotency key for this confirmation. The key is minted once per opened action, so a
+ * second press while it is in flight replays rather than dispatching twice. */
+function runCommandBody(job: JobRecord, action: string): Record<string, unknown> {
+  const minted =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return {
+    cohort_id: job.cohort_id,
+    run_id: job.job_id,
+    command_id: `${job.job_id}:${action}:${minted}`,
+    expected_revision: job.revision ?? 0,
+  };
 }
 
 /** The run ids the context read says are paused — the one state the jobs read cannot
@@ -221,6 +256,36 @@ export function Jobs({ pausedRunIds }: { pausedRunIds: string[] }) {
     });
   };
 
+  // FR-UI-60 (#1007): Cancel and Delete confirm differently — Cancel ends the run and it
+  // cannot be resumed; Delete removes the run and its grade data. Each carries the run read's
+  // own revision and idempotency key, and Delete the confirmation token for that revision.
+  const openCancel = (job: JobRecord): void => {
+    action.open({
+      title: "Cancel this grading run",
+      description:
+        "The console will cancel the grading run. It keeps the marks it has already " +
+        "written, but it cannot be resumed afterwards — to continue later, stop it instead.",
+      confirm: "Cancel the run",
+      action: "cancel run",
+      body: runCommandBody(job, "cancel"),
+    });
+  };
+
+  const openDelete = (job: JobRecord): void => {
+    action.open({
+      title: "Delete this grading run",
+      description:
+        "The console will delete the grading run and its grade data. This cannot be undone " +
+        "and cannot be replaced by resuming; start a new run instead.",
+      confirm: "Delete the run",
+      action: "delete run",
+      body: {
+        ...runCommandBody(job, "delete"),
+        confirmation: job.confirm_delete ?? "",
+      },
+    });
+  };
+
   return (
     <ReadScreen title="Jobs" read={read}>
       {(data) => (
@@ -249,6 +314,8 @@ export function Jobs({ pausedRunIds }: { pausedRunIds: string[] }) {
                     paused={pausedRunIds.includes(job.job_id)}
                     onPause={openPause}
                     onResume={openResume}
+                    onCancel={openCancel}
+                    onDelete={openDelete}
                   />
                 ))}
               </tbody>
