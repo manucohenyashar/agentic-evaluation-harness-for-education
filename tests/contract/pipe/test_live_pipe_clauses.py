@@ -281,7 +281,6 @@ def test_tc_live_pipe_c_18_drained_scoring_is_not_ready_until_the_release_barrie
 
 
 @pytest.mark.integration
-@pytest.mark.writtenahead
 def test_tc_live_pipe_c_19_a_confirmed_blank_is_a_zero_with_no_judged_observation(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -383,7 +382,6 @@ def _drive_jev(world: Any) -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.writtenahead
 def test_tc_live_pipe_c_20_unverified_required_evidence_does_not_auto_finalize(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -397,7 +395,8 @@ def test_tc_live_pipe_c_20_unverified_required_evidence_does_not_auto_finalize(
     control = _jev_world(tmp_path / "control", JevFinalPipeWorld)
     try:
         _drive_jev(control)
-        band, points, state, routing, judge_count, _confidence, reason = cells(control)[CELL]
+        band, points, state, routing, judge_count, _confidence, reason = (
+            cells(control)[CELL]["score"])
         assert (state, routing) == ("final", "auto"), (state, routing, reason)
     finally:
         control.store.close()

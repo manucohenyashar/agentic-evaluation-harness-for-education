@@ -2380,27 +2380,8 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
-    # --- TS-176 (#974), the supervised-pipeline provider clause suite ----------------------
-    #
-    # `TC-LIVE-PIPE-C-19` and `TC-LIVE-PIPE-C-20` are written ahead of their implementing
-    # stories. Each is keyed on a symbol the story itself adds, not on a name that exists
-    # today: `NonresponseWorker` is #996's door that executes a run's nonresponse units
-    # (committing the typed zero and the unit's completion together), and `_cites_a_span`
-    # is #998's accepted-verdict citation check in the aggregate hook. Both names are
-    # implementation names in the open PRs (#1029 and #1025), so neither resolves before
-    # its story lands, and the gate fires exactly when it does.
-    "#996": (
-        "symbol",
-        "aeh.det:NonresponseWorker",
-        ("tests/contract/pipe/test_live_pipe_clauses.py::"
-         "test_tc_live_pipe_c_19_a_confirmed_blank_is_a_zero_with_no_judged_observation",),
-    ),
-    "#998": (
-        "symbol",
-        "aeh.pipeline.hooks:_cites_a_span",
-        ("tests/contract/pipe/test_live_pipe_clauses.py::"
-         "test_tc_live_pipe_c_20_unverified_required_evidence_does_not_auto_finalize",),
-    ),
+    # TS-176 (#974): its two written-ahead cases (TC-LIVE-PIPE-C-19/C-20) were unmarked when
+    # #996 and #998 landed.
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
