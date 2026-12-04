@@ -969,11 +969,45 @@ export async function fetchLogs(
   return fetchRead<LogsDoc>("/api/v1/logs", signal, { run_id: runId, page: String(page) });
 }
 
+/** One block of a display section (FR-CONSOLE-98, #999's projection): a labeled fact, a
+ * body of text that carries its own line layout, or pretty JSON already serialized by
+ * the read. The UI renders these as returned (CT-UI-15) — it manufactures no structure. */
+export type AiCallBlock =
+  | { kind: "field"; label: string; value: string }
+  | { kind: "body"; label: string | null; body: string }
+  | { kind: "json"; label: string | null; json: string };
+
+/** One labeled section of the human projection (FR-CONSOLE-98): its part of the attempt
+ * (`call` / `request` / `response` / `outcome`), whether it is `shown` or explicitly
+ * `not_recorded` / `unavailable`, and whether its shape was recognized — an unrecognized
+ * record is shown as recorded, under the names it carries, never dropped. */
+export interface AiCallSection {
+  key: string;
+  heading: string;
+  part: string;
+  state: string;
+  parsed: boolean;
+  blocks: AiCallBlock[];
+}
+
+/** The human projection attached beside one journal record (#999, FR-CONSOLE-98…100):
+ * ordered sections and — for a Jev decision — the logical request and reply as pretty
+ * JSON. `format` is what a consumer checks before reading the rest. */
+export interface AiCallDisplay {
+  format: string;
+  grammar: string;
+  sections: AiCallSection[];
+  jev_json: { request: string; response: string } | null;
+}
+
 /** One journaled AI call, as the read answers it (FR-CONSOLE-78): the journal's own
  * fields, the kind's teacher label, the student and question it belongs to, and the
  * verbatim request and response. A Jev decision carries `confidence` — the gate's value
- * and the threshold the run recorded (FR-UI-34); other kinds carry `confidence: null`. */
+ * and the threshold the run recorded (FR-UI-34); other kinds carry `confidence: null`.
+ * `display` is the served human projection (FR-UI-58) — present on every current read;
+ * absent only from an older one, in which case the UI shows the raw record as it is. */
 export interface AiCallRow {
+  display?: AiCallDisplay;
   call_id: string | null;
   attempt: number | null;
   at: string | null;
