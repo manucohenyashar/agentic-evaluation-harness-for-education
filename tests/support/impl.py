@@ -2462,6 +2462,45 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/browser/spa/test_tc_live_req_11_spa_console_pair.py::"
          "test_tc_live_req_11_a_refused_run_command_is_shown_as_a_refusal",),
     ),
+    # --- TS-186 (#984), the live amendments' functional browser cases ---------------------
+    #
+    # TC-LIVE-UI-03's J arm (FR-UI-58) landed with #1005 and its D arm (FR-UI-59) with
+    # #1006; both run unmarked. Its R arm (FR-UI-60) needs #1007's named run state and
+    # run-control actions. The probe reads the *shipped* surfaces the case asserts, not a
+    # name invented here: #1007's enumerated cancel/delete run actions beside the
+    # "Interrupted" state the bundle must render. A renamed surface fails toward unresolved,
+    # which keeps the arm outside the gate rather than unmarking it early.
+    "#1007 TS-186 TC-LIVE-UI-03 run state and controls": (
+        "command",
+        "python -c \"from aeh.console.vocabulary import CONTROL_SURFACE_ACTIONS as A; "
+        "from tests.support import spa; low = [a.lower() for a in A]; "
+        "ok = any('cancel' in a and 'run' in a for a in low) "
+        "and any('delete' in a and 'run' in a for a in low) "
+        "and bool(spa.text_in_bundle(spa.BUNDLE_DIR, 'Interrupted')); "
+        "raise SystemExit(0 if ok else 1)\"",
+        ("tests/browser/spa/test_tc_live_ui_03_faithful_rendering.py::"
+         "test_tc_live_ui_03_r_run_state_and_cancel_delete_controls",),
+    ),
+    # --- TS-186 (#984), a defect found while writing TC-LIVE-UI-02 --------------------------
+    #
+    # Not a missing story: #1004's ToastHost is on main, but its `focusWithin` state is set by
+    # the host's `onFocus` and cleared only by its `onBlur`; a keyboard dismissal removes the
+    # focused dismiss control and the restore effect focuses `main h1`, so no `focusout`
+    # reaches the host and every later toast is treated as focused, dropping its five-second
+    # timer. The red regression is `test_tc_live_ui_02_auto_dismiss_after_a_dismissal`. The
+    # probe reads the host's removal path (from `const dismiss =` to the component's first
+    # `return (`) for a `setFocusWithin(false)` reset, or accepts a second reset anywhere;
+    # today the file has exactly one, in `onBlur`. The dispatcher surfaces the fix issue.
+    "ToastHost focusWithin reset after keyboard dismissal": (
+        "command",
+        "python -c \"import pathlib, sys; "
+        "t = pathlib.Path('ui/src/state/StateDisplay.tsx').read_text(encoding='utf-8'); "
+        "body = t.split('const dismiss =', 1)[-1].split('return (', 1)[0]; "
+        "sys.exit(0 if 'setFocusWithin(false)' in body "
+        "or t.count('setFocusWithin(false)') >= 2 else 1)\"",
+        ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
+         "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
