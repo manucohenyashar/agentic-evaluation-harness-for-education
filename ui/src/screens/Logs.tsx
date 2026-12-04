@@ -106,18 +106,28 @@ function sectionText(section: AiCallSection): string {
   if (section.state !== "shown") {
     return `${section.heading} ${ABSENT_WORDS[section.state] ?? section.state}`;
   }
-  const lines = [section.heading + (section.parsed ? "" : " (as recorded)")];
+  const lines = [section.heading + (asRecordedMark(section) ?? "")];
   for (const block of section.blocks) {
     if (block.kind === "field") {
       lines.push(`${block.label}: ${block.value}`);
     } else {
       if (block.label !== null) {
-        lines.push(`${block.label}:`);
+        lines.push(block.label);
       }
       lines.push(block.kind === "body" ? block.body : block.json);
     }
   }
   return lines.join("\n");
+}
+
+/** The "(as recorded)" mark for a section whose shape was not recognized — left out
+ * when the projection's own heading already carries it (the as-recorded request's
+ * heading does), so the mark never shows twice. */
+function asRecordedMark(section: AiCallSection): string | null {
+  if (section.parsed || section.heading.endsWith("(as recorded)")) {
+    return null;
+  }
+  return " (as recorded)";
 }
 
 /** The visible text of every section of one part of the attempt. */
@@ -150,11 +160,12 @@ function DisplaySection({ section }: { section: AiCallSection }) {
   const absent = section.state === "shown"
     ? null
     : ABSENT_WORDS[section.state] ?? section.state;
+  const mark = asRecordedMark(section);
   return (
     <section className="ai-call-section">
       <h5>
         {section.heading}
-        {!section.parsed && <span className="step-note"> (as recorded)</span>}
+        {mark !== null && <span className="step-note">{mark}</span>}
       </h5>
       {absent !== null
         ? <p className="step-note">{absent}</p>
@@ -166,11 +177,12 @@ function DisplaySection({ section }: { section: AiCallSection }) {
 /** One section as its own panel: the call details, the assessment and the attempt
  * outcome each stand alone, with the section's own heading as the panel's. */
 function SectionPanel({ section }: { section: AiCallSection }) {
+  const mark = asRecordedMark(section);
   return (
     <section className="ai-call-panel">
       <h4>
         {section.heading}
-        {!section.parsed && <span className="step-note"> (as recorded)</span>}
+        {mark !== null && <span className="step-note">{mark}</span>}
       </h4>
       {section.state === "shown"
         ? section.blocks.map((block, index) => <DisplayBlock key={index} block={block} />)
@@ -237,12 +249,15 @@ function DisplayBody({ item, display, asked, answered }:
   );
 }
 
-/** The fallback when the read served no display of this format: the raw record, shown as
- * it is — its copy is the labeled JSON copy, because that is what the panels hold. */
+/** The fallback when the read served no display of this format: the raw record, shown
+ * as it is — an absent response is labeled, not rendered as the literal `null`, and a
+ * recorded string is copied by plain Copy (it is the text the panel shows); only the
+ * JSON payloads copy behind the labeled action. */
 function VerbatimBody({ item, asked, answered }:
                       { item: AiCallRow; asked: string; answered: string }) {
   const requestText = verbatim(item.request);
-  const responseText = verbatim(item.response);
+  const responseAbsent = item.response === null || item.response === undefined;
+  const responseText = responseAbsent ? null : verbatim(item.response);
   return (
     <>
       {item.error !== null && item.error !== "" && (
@@ -255,8 +270,13 @@ function VerbatimBody({ item, asked, answered }:
       </section>
       <section className="ai-call-panel">
         <h4>{answered}</h4>
-        <p className="ai-call-verbatim">{responseText}</p>
-        <CopyButton text={responseText} label="Copy JSON" warn />
+        {responseText === null
+          ? <p className="step-note">{ABSENT_WORDS.not_recorded}</p>
+          : <p className="ai-call-verbatim">{responseText}</p>}
+        {responseText !== null && (
+          <CopyButton text={responseText}
+                      label={typeof item.response === "string" ? "Copy" : "Copy JSON"} warn />
+        )}
       </section>
     </>
   );

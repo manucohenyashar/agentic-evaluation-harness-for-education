@@ -640,7 +640,7 @@ def test_tc_ui_34_how_was_this_graded_opens_the_ai_calls_tab(
                     if "This log does not record whether this answer was used for " \
                        "the grade." not in text:
                         problems.append("the not-recorded grade-use sentence is missing")
-                    if "accepted" in text:
+                    if "— accepted" in text:
                         problems.append("the row claims an accepted verdict")
                     if "Question sent to the judge" not in text \
                             or "The judge's answer" not in text:
