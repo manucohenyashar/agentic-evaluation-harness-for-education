@@ -8,8 +8,10 @@ from typing import Any
 
 from aeh.store import guard_run_write
 from aeh.agg import (
+    EVIDENCE_NOT_FOUND,
     EvenPanelError,
     MORE_GRADERS_UNAVAILABLE,
+    QUOTE_NOT_VERIFIED,
     aggregate,
     is_jev_final,
     aggregate_even_panel_after_quarantine,
@@ -92,6 +94,41 @@ def _drain(executor: Any) -> list[StageTrace]:
                 seconds=seconds))
             executor.executed[stage_name] = []
     return drained
+
+
+def _evidence_unverified(signals: Any) -> bool:
+    """FR-PIPE-28's (`#998`) reading of the gate's two evidence signals.
+
+    A citation-required cell's evidence is verified only when the gate measured BOTH
+    readings and reported `True` for each: the spans are the document's own bytes AND
+    evidence is present. `None` is "not measured" — adverse, fail-closed, the same
+    reading the cap table applies (`CT-INTEG-03`: a consumer may rely on the absence of
+    a signal being adverse)."""
+    spans = getattr(signals, "spans_verified", None)
+    present = getattr(signals, "evidence_present", None)
+    return not (spans is True and present is True)
+
+
+def _cites_a_span(verdict: Any) -> bool:
+    """Whether a stored verdict cites at least one span with byte extent (`#998`, FR-PIPE-28).
+
+    The citations a stored verdict carries were byte-verified at acceptance
+    (FR-JUDGE-30) or re-anchored (FR-JUDGE-40), so their offsets are the document's own.
+    What acceptance cannot certify is a citation with no extent: a zero-length span
+    verifies the empty slice against itself (`verify_span`'s declared pure reading) and
+    certifies no bytes — and an uncited verdict is FR-JUDGE-12's marked downgrade. A
+    verdict whose citations are only those certifies no evidence. Fail-closed: a span
+    whose offsets cannot be read counts as certifying nothing."""
+    if bool(getattr(verdict, "uncited", False)):
+        return False
+    for span in getattr(verdict, "cited_spans", None) or ():
+        start = span.get("start") if isinstance(span, dict) else getattr(span, "start", None)
+        end = span.get("end") if isinstance(span, dict) else getattr(span, "end", None)
+        if (isinstance(start, int) and not isinstance(start, bool)
+                and isinstance(end, int) and not isinstance(end, bool)
+                and end > start):
+            return True
+    return False
 
 
 def _integrity_pre_hook(orch: Any, handle: Any, gate: Any) -> StageTrace:
@@ -302,6 +339,34 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
             # FR-ORCH-45: a Jev-final cell is not an escalation candidate — nothing is enqueued
             # and no budget is consumed. Every other cell escalates exactly as before.
             escalates = bool(getattr(decision, "escalate", False)) and not is_jev_final(score)
+            # FR-PIPE-28 (#998): the Jev-final route settles a cell on the engine's acceptance
+            # and a confirming judge's agreement alone. On a citation-required criterion that
+            # agreement cannot settle a cell whose evidence is not verified — the gate's own
+            # signals say so, or the accepted verdict cites nothing, or everything it cites is
+            # a zero-length span that certifies no bytes. The cell keeps the gate's existing
+            # route (the review `gate.verify` enqueued, FR-INTEG-03) and its outcome is named
+            # by its not-final reason; a correctly cited cell keeps the ordinary
+            # decision/confirmation path. The confirmed-blank exclusion holds structurally:
+            # a nonresponse leaf dispatches no scoring (FR-PIPE-25), so no verdict reaches
+            # this hook with an unverified blank behind it. The escalation decision above was
+            # taken on the unmodified score — a held-back cell is still not an escalation
+            # candidate (FR-ORCH-45).
+            holdback = ""
+            if criterion.evidence_required and is_jev_final(score):
+                if _evidence_unverified(signals):
+                    holdback = (EVIDENCE_NOT_FOUND
+                                if getattr(signals, "evidence_present", None) is not True
+                                else QUOTE_NOT_VERIFIED)
+                elif not _cites_a_span(verdicts[0]):
+                    holdback = QUOTE_NOT_VERIFIED
+            if holdback:
+                score = replace(
+                    score, routing="provisional", state="provisional_unreviewed",
+                    not_final_reason=holdback, state_reason=holdback,
+                    notes=score.notes + (
+                        "FR-PIPE-28: the criterion requires cited evidence and the "
+                        "accepting decision's evidence is unverified - Jev and the "
+                        "confirming judge do not settle it; routed to review",))
             seatless = False
             with handle.cohort.transaction() as tx:
                 guard_run_write(tx, handle.run_id)
@@ -348,7 +413,8 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
                 f"{len(verdicts)} verdicts" + (
                     f" -> escalation wanted, no real judge for seats {terminal_units + 1}-"
                     f"{terminal_units + 2}: {score.state}" if seatless
-                    else " -> escalated" if escalates else "")
+                    else " -> escalated" if escalates else "") + (
+                    f" -> held from auto-finalization ({holdback})" if holdback else "")
             )
     except (ProviderUnavailableError, BuildChangedError):
         # Not faults: `run_to_completion` lets these two through to the stored status by type.
