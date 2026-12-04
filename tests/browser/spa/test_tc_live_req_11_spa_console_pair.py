@@ -218,7 +218,6 @@ def test_tc_live_req_11_a_refused_run_command_is_shown_as_a_refusal(
         assert_clean(page, log)
 
 
-@pytest.mark.writtenahead
 def test_tc_live_req_11_the_spa_shows_the_scan_and_its_source_layout(
     tmp_path, monkeypatch,
 ) -> None:
@@ -240,6 +239,9 @@ def test_tc_live_req_11_the_spa_shows_the_scan_and_its_source_layout(
             f"{text[-800:]!r}")
         assert "The file's own pages (its layout)" in text, (
             "the separate source-layout reference is missing: " f"{text[-800:]!r}")
+        # The layout view is opened on demand (FR-UI-59): open it and wait for the page.
+        page.get_by_text("The file's own pages (its layout)").click()
+        page.wait_for_selector(".preview-page-picture", timeout=15000)
         assert page.locator(".preview-page-picture").count() >= 1, (
             "the source-layout view drew no page")
         assert_clean(page, log)

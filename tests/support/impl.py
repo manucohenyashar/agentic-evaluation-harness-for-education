@@ -2380,6 +2380,38 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # TS-176 (#974): its two written-ahead cases (TC-LIVE-PIPE-C-19/C-20) were unmarked when
+    # #996 and #998 landed.
+    # --- TS-178 (#976), the live UI provider clause suite ------------------------------------
+    #
+    # TC-LIVE-UI-C-13 (CT-UI-13) and TC-LIVE-UI-C-14 (CT-UI-14) test surfaces #1003 and #1004
+    # already shipped: the equivalent-placement guard and the dismissable/clearable toast
+    # stack. They run unmarked. TC-LIVE-UI-C-15 (CT-UI-15) is a conjunction of FR-UI-58
+    # (#1005, landed), FR-UI-59 (#1006) and FR-UI-60 (#1007): the log projection is on main,
+    # but the separate source-layout view and the named interrupted/blocked/unavailable run
+    # truth are not. The blocker fires only when BOTH stories have rebuilt the committed
+    # bundle, because either one alone leaves the clause red — the `symbols` conjunction's
+    # rule, applied to the bundle the UI is served from. #1006 is in unmerged PR #1026 and
+    # #1007 is open, so the marker is honest today; the probe is in `tests.support.spa`.
+    "#1006+#1007 TS-178 TC-LIVE-UI-C-15 source layout and named run truth": (
+        "command",
+        "python -c \"import sys; from tests.support import spa; "
+        "sys.exit(0 if spa.live_ui_c15_surface_present() else 1)\"",
+        ("tests/browser/spa/test_tc_live_ui_c15_faithful_rendering.py",),
+    ),
+    # TS-177 (#975): TC-LIVE-CONSOLE-C-64's run-control matrix waits on #1001. The design names
+    # the five enumerated operations as URL slugs, so the probe is the route table itself: the
+    # blocker resolves when all five routes exist. A `symbol` key cannot name them (they are
+    # strings, not Python names), and keying on `aeh.console` would read resolved today.
+    "#1001 live run controls (TS-177 C-64)": (
+        "command",
+        "python -c \"from aeh.console.api import API_ROUTES; "
+        "paths = {r.path for r in API_ROUTES}; "
+        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
+        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
+        "'/api/v1/actions/delete-run'} <= paths\"",
+        ("tests/contract/console/test_tc_live_console_c64_run_controls.py",),
+    ),
 
     # --- TS-185 (#983), the live amendments' preview/journal/browser pairs --------------------
     #
@@ -2397,16 +2429,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "'/api/v1/actions/delete-run'} <= paths\"",
         ("tests/integration/console/test_tc_live_console_04_run_and_upload_controls.py::"
          "test_tc_live_console_04_run_reads_and_controls_never_fabricate_success",),
-    ),
-    # `TC-LIVE-REQ-11`'s scan arm waits on #1006: the committed SPA must render the typed
-    # `source_preview`, the `needs_reading` scan as kept for drafting, and the separate
-    # source-layout page. The probe is the bundle's own text (the same cheap probe the
-    # #635/#638 entries use); the phrase is the layout view's summary, added by the UI story.
-    "#1006 source layout and scan preview (TS-185 REQ-11)": (
-        "command",
-        "python -m tests.support.spa contains \"The file's own pages (its layout)\"",
-        ("tests/browser/spa/test_tc_live_req_11_spa_console_pair.py::"
-         "test_tc_live_req_11_the_spa_shows_the_scan_and_its_source_layout",),
     ),
     # `TC-LIVE-REQ-11`'s refused-run-command arm waits on #1007 (whose `Depends on: #1001`
     # makes the API land first). The probe is a conjunction: the five enumerated routes must

@@ -78,7 +78,9 @@ class CriterionScore:
     notes: tuple[str, ...] = ()
     #: FR-PIPE-18 (#524): why the row carries its `state` when the cause is not the state
     #: itself, recorded on the row (`criterion_score.state_reason`, cohort migration 30).
-    #: Today one value: `even_panel_after_quarantine`. `None` everywhere else.
+    #: Today: `even_panel_after_quarantine`, and FR-PIPE-28's (#998) integrity hold-back
+    #: codes `evidence_not_found`/`quote_not_verified`, which `write_score` stores so the
+    #: row alone re-derives the named outcome. `None` everywhere else.
     state_reason: str | None = None
     #: The four recorded integrity inputs (`FR-AGG-13`), passed through exactly
     #: as received — including `None` ("not measured"), which is adverse

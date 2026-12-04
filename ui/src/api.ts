@@ -1116,11 +1116,72 @@ export async function postRead<T>(
   return (await response.json()) as T;
 }
 
+/** One table cell of the typed preview, at its 0-based grid position: an empty cell has
+ * `text === ""`, and a grid position covered by another cell's span has no cell of its
+ * own. `blocks` is the cell's own typed content, ordinals restarting at 0. */
+export interface PreviewCellDoc {
+  row: number;
+  column: number;
+  text: string;
+  row_span?: number;
+  col_span?: number;
+  blocks?: PreviewBlockDoc[];
+}
+
+/** One block of the typed read-back (`M-AUTHOR`'s `PreviewBlock`, FR-AUTHOR-36): the kind
+ * names the semantics — heading, paragraph, list item, table, a picture marked where it
+ * stands, or a construct the preview cannot show — and the other fields carry that kind's
+ * own structure, so no consumer splits flattened text to get it back. `page` is a physical
+ * page (1-based, PDF only) and null where the format has none; `break_after` is the exact
+ * line break that followed in a plain-text source, so `text + break_after` over the blocks
+ * gives back every decoded character. `blocks` is a text box's own content. */
+export interface PreviewBlockDoc {
+  kind: "heading" | "paragraph" | "list_item" | "table" | "image_ref" | "unsupported";
+  text: string;
+  ordinal: number;
+  page?: number | null;
+  level?: number | null;
+  ordered?: boolean | null;
+  inferred?: boolean;
+  rows?: PreviewCellDoc[][] | null;
+  construct?: string | null;
+  within?: number | null;
+  offset?: number | null;
+  break_after?: string;
+  blocks?: PreviewBlockDoc[];
+}
+
+/** The typed preview of one selected source (FR-AUTHOR-39), beside the legacy summary:
+ * its disposition (readable, needing the page reader, refused), its semantic blocks, its
+ * page inventory, and the SHA-256 digest the separate page read binds to. A refused
+ * source carries no blocks and no pages. */
+export interface SourcePreviewDoc {
+  digest: string;
+  media_type: string | null;
+  disposition: "readable" | "needs_reading" | "refused";
+  blocks?: PreviewBlockDoc[];
+  page_count?: number | null;
+  pages?: Array<{ page: number; has_text: boolean }>;
+  warnings?: Array<{ code: string; message: string }>;
+  reason_code?: string | null;
+  reason?: string | null;
+  next_step?: string | null;
+  limit?: string | null;
+  stats?: { byte_size: number; decompressed_bytes: number; element_count: number };
+}
+
 /** One uploaded document, as the preview read answers it: accepted documents carry their
- * blocks, counts and warnings; refused ones carry the refusal with its next step. */
+ * blocks, counts and warnings; refused ones carry the refusal with its next step.
+ * `selection_id` echoes the correlation token the request gave the file, `source_preview`
+ * is the typed read of the bytes as they stand, and `eligible_for_drafting` is the
+ * console's own verdict on whether the draft would take the file (FR-CONSOLE-101) — a
+ * scan is taken even though this read shows no text for it. */
 export interface PreviewDocument {
   name: string;
   accepted: boolean;
+  selection_id?: string | null;
+  source_preview?: SourcePreviewDoc | null;
+  eligible_for_drafting?: boolean;
   pages?: number;
   blocks?: Array<{ kind: string; ordinal: number; page: number; text: string }>;
   stats?: {
@@ -1140,10 +1201,47 @@ export interface PreviewDoc {
 }
 
 export async function previewDocuments(
-  documents: Array<{ name: string; content_base64: string }>,
+  documents: Array<{ name: string; content_base64: string; selection_id: string }>,
   signal?: AbortSignal,
 ): Promise<PreviewDoc> {
   return postRead<PreviewDoc>("/api/v1/authoring/preview", { documents }, signal);
+}
+
+/** One page of one previewed source as a picture, or why there is none (FR-AUTHOR-37/38,
+ * CT-AUTHOR-32): the body carries the file's own bytes, the digest the preview reported
+ * and the one-based page, and the answer can only ever be shown for that selection,
+ * source and page. A page that cannot be drawn answers with `error`, `reason` and
+ * `next_step` on `raster_page` — a stale digest, a page out of range, a renderer the
+ * console does not have — never a blank picture. */
+export interface RasterPageDoc {
+  digest: string;
+  page: number;
+  error?: string | null;
+  cause?: string | null;
+  reason?: string | null;
+  next_step?: string | null;
+  image_base64?: string | null;
+  media_type?: string | null;
+  width?: number | null;
+  height?: number | null;
+  page_count?: number | null;
+  representation?: string | null;
+  label?: string | null;
+  limitations?: string[];
+}
+
+export async function previewSourcePage(
+  selectionId: string,
+  contentBase64: string,
+  digest: string,
+  page: number,
+  signal?: AbortSignal,
+): Promise<{ selection_id: string; raster_page: RasterPageDoc }> {
+  return postRead<{ selection_id: string; raster_page: RasterPageDoc }>(
+    "/api/v1/authoring/preview/page",
+    { selection_id: selectionId, content_base64: contentBase64, digest, page },
+    signal,
+  );
 }
 
 /** One missing piece in the draft, as the draft read carries it: the item's id, its
