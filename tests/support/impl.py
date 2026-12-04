@@ -2412,6 +2412,40 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "'/api/v1/actions/delete-run'} <= paths\"",
         ("tests/contract/console/test_tc_live_console_c64_run_controls.py",),
     ),
+
+    # --- TS-185 (#983), the live amendments' preview/journal/browser pairs --------------------
+    #
+    # `TC-LIVE-CONSOLE-04`'s run-control arm waits on #1001. The design names the five
+    # enumerated operations as URL slugs, so the probe is the route table itself: the blocker
+    # resolves when all five routes exist. A `symbol` key cannot name them (they are strings,
+    # not Python names), and keying on `aeh.console` would read resolved today. The same
+    # probe is registered by TS-177's `TC-LIVE-CONSOLE-C-64`; two cases may share one probe.
+    "#1001 live run controls (TS-185 CONSOLE-04)": (
+        "command",
+        "python -c \"from aeh.console.api import API_ROUTES; "
+        "paths = {r.path for r in API_ROUTES}; "
+        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
+        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
+        "'/api/v1/actions/delete-run'} <= paths\"",
+        ("tests/integration/console/test_tc_live_console_04_run_and_upload_controls.py::"
+         "test_tc_live_console_04_run_reads_and_controls_never_fabricate_success",),
+    ),
+    # `TC-LIVE-REQ-11`'s refused-run-command arm waits on #1007 (whose `Depends on: #1001`
+    # makes the API land first). The probe is a conjunction: the five enumerated routes must
+    # exist AND the shipped bundle must carry the enumerated slug, so the arm only re-enters
+    # the gate when both the API and the packaged console have the control it drives.
+    "#1007 packaged run controls (TS-185 REQ-11)": (
+        "command",
+        "python -c \"from aeh.console.api import API_ROUTES; "
+        "from tests.support.spa import BUNDLE_DIR, text_in_bundle; "
+        "paths = {r.path for r in API_ROUTES}; "
+        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
+        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
+        "'/api/v1/actions/delete-run'} <= paths; "
+        "assert text_in_bundle(BUNDLE_DIR, 'pause-run')\"",
+        ("tests/browser/spa/test_tc_live_req_11_spa_console_pair.py::"
+         "test_tc_live_req_11_a_refused_run_command_is_shown_as_a_refusal",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
