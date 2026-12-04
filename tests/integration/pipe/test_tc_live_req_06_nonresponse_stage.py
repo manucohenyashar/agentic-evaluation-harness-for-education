@@ -49,7 +49,7 @@ from tests.support.live_blank_intake import (
     sheet_transcript,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.integration]
 
 QUESTIONS = ("Q1", "Q2")
 _RUN_ID = "run-live-req-06"

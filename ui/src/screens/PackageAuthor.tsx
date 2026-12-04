@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fetchAuthoringDraft,
   fetchJob,
   fetchJobs,
   performAction,
   previewDocuments,
+  previewSourcePage,
   type ActionResult,
   type AuthoringDraftDoc,
   type DraftPlaceholder,
   type JobRecord,
+  type PreviewBlockDoc,
+  type PreviewCellDoc,
   type PreviewDocument,
 } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
@@ -32,15 +35,29 @@ type Phase = "loading" | "upload" | "drafting" | "report";
 /** One picked file, from the picker or a drop, as this session holds it. `reading` and
  * `ready` are both "Reading" on the screen: the bytes are in flight, or they are read
  * and the preview has not answered yet — a file says Understood only once the preview
- * read it (FR-UI-11's per-file status). */
+ * read it (FR-UI-11's per-file status). `selectionId` is the file's correlation token
+ * (FR-CONSOLE-101): the preview and the page read echo it, so every answer binds to the
+ * file it was asked for, never to a name or a position alone. */
 interface PickedFile {
   key: string;
   name: string;
   size: number;
   /** The file's content, base64 — read client-side, sent only in a request body. */
   base64: string | null;
+  selectionId: string;
   status: "reading" | "ready" | "understood" | "refused";
   refusal: { detail: string; next_action: string } | null;
+}
+
+/** The next number a fresh selection id draws from: one token per picked file, never
+ * reused, so two files can never share one answer. */
+let selectionSerial = 0;
+
+/** A fresh selection id: short, unique per pick, and never a file name or content. */
+function newSelectionId(): string {
+  selectionSerial += 1;
+  const random = globalThis.crypto?.randomUUID?.();
+  return `sel-${selectionSerial}-${(random ?? String(Math.random()).slice(2)).slice(0, 8)}`;
 }
 
 /** The draft read's own refusal wording for an over-ceiling file (`CT-CONSOLE-36`), with
@@ -71,10 +88,437 @@ function FileStatus({ file }: { file: PickedFile }) {
   return <span className="upload-state upload-state-reading">Reading…</span>;
 }
 
-/** The accepted file's preview outline ("what we understood"): its pages and text blocks
- * in page order, the counts beside them, and every warning the read carried — a page
- * with no text layer is named, never silently dropped (`CT-UI-08`). */
-function PreviewOutline({ document: doc }: { document: PreviewDocument }) {
+/** The teacher's words for a construct the typed preview marks but does not show. The
+ * read names it with a code; this is that code in plain words. */
+const CONSTRUCT_WORDS: Record<string, string> = {
+  text_box: "a text box",
+  equation: "an equation",
+  chart: "a chart",
+  diagram: "a diagram",
+  shape: "a shape",
+  embedded_object: "an embedded object",
+  embedded_document: "an embedded file",
+  tracked_deletion: "a tracked deletion",
+  footnote: "a footnote",
+  endnote: "an endnote",
+  comment: "a comment",
+  symbol: "a symbol",
+  ruby: "pronunciation text",
+  page_break: "a page break",
+  section_break: "a section break",
+  merged_cell_content: "merged-cell content",
+  cell_span: "a cell that spans others",
+  other: "something the read cannot show",
+};
+
+/** Where a physical page is known, the read-back is marked with it; where the format has
+ * no pages (a Word or text file), no page is named — the read is not the printed layout
+ * and is never dressed up as one (FR-UI-59). */
+function BlockPageMark({ block }: { block: PreviewBlockDoc }) {
+  return block.page === null || block.page === undefined ? (
+    null
+  ) : (
+    <span className="preview-page">Page {block.page}</span>
+  );
+}
+
+/** One table cell's content: the cell's text, or the typed content it holds (a cell with
+ * paragraphs and lists of its own), each rendered with its own semantics. */
+function TableCell({ cell }: { cell: PreviewCellDoc }) {
+  return (
+    <td
+      rowSpan={cell.row_span !== undefined && cell.row_span > 1 ? cell.row_span : undefined}
+      colSpan={cell.col_span !== undefined && cell.col_span > 1 ? cell.col_span : undefined}
+    >
+      {cell.blocks !== undefined && cell.blocks.length > 0
+        ? <BlockSequence blocks={cell.blocks} />
+        : cell.text}
+    </td>
+  );
+}
+
+/** One table block as a real table: every cell at its own grid position with its spans
+ * intact. A position another cell covers has no cell here, and a row opened past an
+ * empty leading run (`gridBefore`) carries no filler of its own — the cell's own
+ * `column` says where it sits, so the gaps are drawn as empty cells and the grid reads
+ * back as the grid it was. */
+function PreviewTable({ block }: { block: PreviewBlockDoc }) {
+  return (
+    <table className="preview-table">
+      <tbody>
+        {(block.rows ?? []).map((row, rowIndex) => {
+          let nextColumn = 0;
+          return (
+            <tr key={rowIndex}>
+              {row.map((cell, cellIndex) => {
+                const filler = [];
+                while (nextColumn < cell.column) {
+                  filler.push(<td key={`gap-${cellIndex}-${filler.length}`} />);
+                  nextColumn += 1;
+                }
+                nextColumn = cell.column +
+                  (cell.col_span !== undefined ? cell.col_span : 1);
+                return [
+                  ...filler,
+                  <TableCell key={cell.column} cell={cell} />,
+                ];
+              })}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** One list item in a reconstructed list tree: the block and the items nested under it. */
+interface ListNode {
+  block: PreviewBlockDoc;
+  children: ListNode[];
+}
+
+/** Consecutive list-item blocks with the same numbering, as one list. */
+interface ListGroup {
+  ordered: boolean;
+  items: Array<{ level: number | null; block: PreviewBlockDoc }>;
+}
+
+/** The run's items as a nesting tree: an item's `level` is its 1-based depth (a
+ * plain-text list's items carry none, so they take the run's own depth), a deeper run
+ * nests under the item above it, and a shallower one closes what it can no longer belong
+ * to. */
+function listTree(items: ListGroup["items"]): ListNode[] {
+  const base = Math.min(...items.map((item) => item.level ?? 1));
+  const roots: ListNode[] = [];
+  const open: Array<{ level: number; node: ListNode }> = [];
+  for (const item of items) {
+    const level = item.level ?? base;
+    const node: ListNode = { block: item.block, children: [] };
+    for (;;) {
+      const top = open[open.length - 1] as { level: number; node: ListNode } | undefined;
+      if (top === undefined || level > top.level) break;
+      open.pop();
+    }
+    const parent = open[open.length - 1] as { level: number; node: ListNode } | undefined;
+    if (parent === undefined) {
+      roots.push(node);
+    } else {
+      parent.node.children.push(node);
+    }
+    open.push({ level, node });
+  }
+  return roots;
+}
+
+/** One list — numbered or not — as nested lists: the run's own items as list items, the
+ * deeper runs as lists inside them. A list item is a list item again, never a paragraph
+ * with a bullet drawn beside it. */
+function PreviewList({ nodes, ordered }: { nodes: ListNode[]; ordered: boolean }) {
+  const Tag = ordered ? "ol" : "ul";
+  return (
+    <Tag className="preview-list">
+      {nodes.map((node, index) => (
+        <li key={node.block.ordinal ?? index}>
+          <span className="preview-text">{node.block.text}{node.block.break_after ?? ""}</span>
+          {node.children.length > 0 && (
+            <PreviewList nodes={node.children} ordered={ordered} />
+          )}
+        </li>
+      ))}
+    </Tag>
+  );
+}
+
+/** One block as its own semantics: a heading, a paragraph, a table, the marker where a
+ * picture stands, or the marker where something the read cannot show stands — with the
+ * content it did read shown inside it. Text renders as returned: the block's own line
+ * breaks and `break_after` (the exact break a plain-text source carried) stay, so
+ * whitespace is never flattened away. */
+function PreviewBlockContent({ block }: { block: PreviewBlockDoc }) {
+  switch (block.kind) {
+    case "heading": {
+      // A heading with no level is the document's title — the most prominent, not the
+      // least; levels beyond the second are the smallest this view draws.
+      const Tag = block.level === null || block.level === undefined || block.level <= 1
+        ? "h4"
+        : block.level === 2
+          ? "h5"
+          : "h6";
+      return (
+        <Tag className="preview-heading preview-text">
+          <BlockPageMark block={block} />
+          {block.text}{block.break_after ?? ""}
+        </Tag>
+      );
+    }
+    case "paragraph":
+      return (
+        <p className="preview-text">
+          <BlockPageMark block={block} />
+          {block.text}{block.break_after ?? ""}
+        </p>
+      );
+    case "table":
+      return (
+        <div className="preview-table-block">
+          <BlockPageMark block={block} />
+          <PreviewTable block={block} />
+        </div>
+      );
+    case "image_ref":
+      return (
+        <figure className="preview-omission">
+          <figcaption>
+            <BlockPageMark block={block} />
+            A picture stands here{block.text ? ` — ${block.text}` : ""}. The read shows
+            where it is, not the picture itself.
+          </figcaption>
+        </figure>
+      );
+    case "unsupported":
+      return (
+        <figure className="preview-omission">
+          <figcaption>
+            <BlockPageMark block={block} />
+            Your file has {CONSTRUCT_WORDS[block.construct ?? "other"] ?? block.construct}{" "}
+            here; the read does not show it.
+          </figcaption>
+          {(block.blocks ?? []).length > 0 && (
+            <div className="preview-omission-content">
+              <BlockSequence blocks={block.blocks ?? []} />
+            </div>
+          )}
+        </figure>
+      );
+    case "list_item":
+      // A list item renders inside the list its run builds (see `BlockSequence`).
+      return null;
+  }
+}
+
+/** Consecutive blocks of one sequence as their semantics: a run of list items with the
+ * same numbering as one nested list, every other block as its own element, all in the
+ * order the read carried. Shared by the read-back's document order and the content
+ * nested inside table cells and text boxes, so a list is a list wherever the read
+ * carried one — a nested list item is never silently dropped (CT-UI-15). */
+function BlockSequence({ blocks }: { blocks: PreviewBlockDoc[] }) {
+  return (
+    <>
+      {groupBlocks(blocks).map((group, index) =>
+        "list" in group ? (
+          <PreviewList key={index} nodes={listTree(group.list.items)} ordered={group.list.ordered} />
+        ) : (
+          <PreviewBlockContent key={index} block={group.block} />
+        ),
+      )}
+    </>
+  );
+}
+
+/** The sequence's groups: consecutive list-item blocks with the same numbering as one
+ * list, every other block standing alone. */
+function groupBlocks(blocks: PreviewBlockDoc[]): Array<{ list: ListGroup } | { block: PreviewBlockDoc }> {
+  const groups: Array<{ list: ListGroup } | { block: PreviewBlockDoc }> = [];
+  for (const block of blocks) {
+    if (block.kind === "list_item") {
+      const ordered = block.ordered === true;
+      const last = groups[groups.length - 1];
+      if (last !== undefined && "list" in last && last.list.ordered === ordered) {
+        last.list.items.push({ level: block.level ?? null, block });
+      } else {
+        groups.push({ list: { ordered, items: [{ level: block.level ?? null, block }] } });
+      }
+    } else {
+      groups.push({ block });
+    }
+  }
+  return groups;
+}
+
+/** The typed read-back in document order (CT-UI-15): every block the read carried,
+ * rendered as what it is — headings, paragraphs, tables, the markers where something
+ * stands that the read does not show — and consecutive list items as one list with its
+ * own nesting. Nothing is flattened into text, and nothing is added. */
+function PreviewReadback({ blocks }: { blocks: PreviewBlockDoc[] }) {
+  return (
+    <ol className="preview-blocks">
+      {groupBlocks(blocks).map((group, index) => (
+        <li key={index}>
+          {"list" in group ? (
+            <PreviewList nodes={listTree(group.list.items)} ordered={group.list.ordered} />
+          ) : (
+            <PreviewBlockContent block={group.block} />
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What the read-back is, said where it matters: for a file with no physical pages (a
+ * Word or plain-text file) the read is the console's own reading of the text — a Word
+ * file's is its semantic reading, not the way the pages are laid out. The typed layout
+ * reference below is where the pages are. */
+function reflowNote(source: NonNullable<PreviewDocument["source_preview"]>): string {
+  return source.media_type !== null && source.media_type.includes("wordprocessing")
+    ? "This read shows your document's parts — headings, lists and tables — as text, in " +
+      "the order they stand. It is the console's reading, not the way the pages are laid out."
+    : "This read shows the text in the order it stands in the file. Plain text has no " +
+      "printed layout to compare it with.";
+}
+
+/** The separate source-layout reference (FR-UI-59): the file's own pages, drawn one at a
+ * time on demand and only while the bytes still match the digest the preview reported
+ * (`CT-AUTHOR-32`). A page that cannot be drawn says why and what to do — a stale digest,
+ * a page out of range, a renderer this console does not have — never a blank frame. A
+ * reply that no longer belongs to the page asked for is dropped, not shown. */
+function SourceLayout({ doc, file }: { doc: PreviewDocument; file?: PickedFile }) {
+  const source = doc.source_preview ?? null;
+  const digest = source?.digest ?? null;
+  const selectionId = doc.selection_id ?? null;
+  const requestId = useRef(0);
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false);
+  type LayoutState =
+    | { kind: "idle" }
+    | { kind: "drawing" }
+    | { kind: "shown"; image: string; label: string | null; limitations: string[];
+        pageCount: number | null }
+    | { kind: "unavailable"; reason: string; nextStep: string };
+  const [shown, setShown] = useState<LayoutState>({ kind: "idle" });
+
+  const draw = (target: number): void => {
+    if (file?.base64 == null || digest === null || selectionId === null) return;
+    requestId.current += 1;
+    const asked = requestId.current;
+    setPage(target);
+    setShown({ kind: "drawing" });
+    previewSourcePage(selectionId, file.base64, digest, target).then(
+      (answer) => {
+        if (requestId.current !== asked) return;
+        const raster = answer.raster_page;
+        if (raster.error || !raster.image_base64) {
+          setShown({
+            kind: "unavailable",
+            reason: raster.reason ?? "This page could not be drawn.",
+            nextStep: raster.next_step ?? "",
+          });
+          return;
+        }
+        setShown({
+          kind: "shown",
+          image: raster.image_base64,
+          label: raster.label ?? null,
+          limitations: raster.limitations ?? [],
+          pageCount: raster.page_count ?? null,
+        });
+      },
+      (failure: unknown) => {
+        if (requestId.current !== asked) return;
+        // The read's own refusal sentence (a malformed request is the caller's mistake),
+        // or the transport's when no answer arrived at all.
+        const detail = (failure instanceof Error ? failure.message : String(failure)).trim();
+        setShown({
+          kind: "unavailable",
+          reason: detail !== "" ? detail : "The console could not answer the page request.",
+          nextStep: "Check that the console service is running, then try again.",
+        });
+      },
+    );
+  };
+
+  if (source === null || digest === null || selectionId === null) return null;
+  // A plain-text file has no pages and never will: the layout reference is not offered
+  // at all — the read-back's own note already says plain text has no printed layout, and
+  // an invitation to a guaranteed refusal is not an explicit fallback, it is a dead end.
+  if (source.media_type === "text/plain") return null;
+  const pageCount = shown.kind === "shown" ? shown.pageCount : source.page_count ?? null;
+  const drawing = shown.kind === "drawing";
+  return (
+    <details
+      className="preview-layout"
+      open={open}
+      onToggle={(event) => {
+        const nowOpen = event.currentTarget.open;
+        setOpen(nowOpen);
+        if (nowOpen && shown.kind === "idle") draw(page);
+      }}
+    >
+      <summary>The file's own pages (its layout)</summary>
+      {shown.kind === "idle" && <p className="preview-note">Choosing a page to draw…</p>}
+      {shown.kind === "drawing" && (
+        <p className="preview-note" role="status">Drawing page {page}…</p>
+      )}
+      {shown.kind === "shown" && (
+        <figure className="preview-page-figure">
+          <img
+            className="preview-page-picture"
+            src={`data:image/png;base64,${shown.image}`}
+            alt={shown.label ?? `Page ${page}`}
+          />
+          <figcaption>
+            {shown.label ?? `Page ${page}`}
+            {pageCount !== null ? ` of ${pageCount}` : ""}
+          </figcaption>
+          {shown.limitations.length > 0 && (
+            <ul className="preview-limitations">
+              {shown.limitations.map((limitation, index) => (
+                <li key={index}>{limitation}</li>
+              ))}
+            </ul>
+          )}
+        </figure>
+      )}
+      {shown.kind === "unavailable" && (
+        <p role="alert" className="preview-warning">
+          {shown.reason}
+          {shown.nextStep ? ` ${shown.nextStep}` : ""}{" "}
+          <button
+            type="button"
+            className="button button-small"
+            disabled={drawing}
+            onClick={() => draw(page)}
+          >
+            Try the page again
+          </button>
+        </p>
+      )}
+      {pageCount !== null && pageCount > 1 && (
+        <p className="preview-layout-nav">
+          <button
+            type="button"
+            className="button button-small"
+            disabled={drawing || page <= 1}
+            onClick={() => draw(page - 1)}
+          >
+            Previous page
+          </button>
+          <button
+            type="button"
+            className="button button-small"
+            disabled={drawing || page >= pageCount}
+            onClick={() => draw(page + 1)}
+          >
+            Next page
+          </button>
+        </p>
+      )}
+    </details>
+  );
+}
+
+/** The accepted file's preview outline ("what we understood"): the typed read-back — its
+ * headings, lists, tables and the parts the read cannot show — and, kept apart from it,
+ * the file's own pages. The two views are never merged into one: the read-back is the
+ * console's reading of the text, the page pictures are the file's own layout, and a file
+ * with no machine-readable text (a scan) is said to be kept for drafting, not refused
+ * (FR-UI-59, CT-UI-15). A read that answers without the typed preview — an older console
+ * — falls back to the flat blocks it carries. */
+function PreviewOutline(
+  { document: doc, file }: { document: PreviewDocument; file?: PickedFile },
+) {
+  const source = doc.source_preview ?? null;
+  const blocks = source?.blocks ?? null;
   return (
     <div className="preview-file">
       <h3>{doc.name}</h3>
@@ -88,7 +532,19 @@ function PreviewOutline({ document: doc }: { document: PreviewDocument }) {
           {warning.message}
         </p>
       ))}
-      {(doc.blocks ?? []).length > 0 && (
+      {blocks !== null && blocks.length > 0 && <PreviewReadback blocks={blocks} />}
+      {source !== null && blocks !== null && blocks.length === 0 && doc.accepted && (
+        <p className="preview-note">
+          {source.disposition === "needs_reading"
+            ? "This file has no machine-readable text for the read to show — the page reader " +
+              "reads its pages when the draft is made, so the file is kept for drafting."
+            : "The read found no text to show for this file."}
+        </p>
+      )}
+      {source !== null && (source.page_count ?? null) === null && doc.accepted && (
+        <p className="preview-note">{reflowNote(source)}</p>
+      )}
+      {blocks === null && (doc.blocks ?? []).length > 0 && (
         <ol className="preview-blocks">
           {(doc.blocks ?? []).map((block) => (
             <li key={block.ordinal}>
@@ -97,6 +553,7 @@ function PreviewOutline({ document: doc }: { document: PreviewDocument }) {
           ))}
         </ol>
       )}
+      <SourceLayout doc={doc} file={file} />
     </div>
   );
 }
@@ -225,6 +682,13 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
   const [now, setNow] = useState(() => Date.now());
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [preview, setPreview] = useState<PreviewDocument[] | null>(null);
+  // The files the shown preview was asked about — the bytes the separate page read needs
+  // (its body carries the file itself). Cleared with the preview, so a page is never
+  // drawn from bytes the view is no longer showing.
+  const [previewFiles, setPreviewFiles] = useState<PickedFile[]>([]);
+  // Bumped whenever the picked files change: a preview reply for an older selection is
+  // dropped rather than shown against files the teacher no longer picked (§4.8.8).
+  const previewSeq = useRef(0);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [scratchTitle, setScratchTitle] = useState("");
@@ -349,6 +813,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
       index += 1;
       const entry: PickedFile = {
         key, name: file.name, size: file.size, base64: null,
+        selectionId: newSelectionId(),
         status: "reading", refusal: null,
       };
       if (ceiling !== null && file.size > ceiling) {
@@ -386,13 +851,19 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
       next.push(entry);
     }
     setFiles((current) => [...current, ...next]);
+    // A new selection invalidates any preview in flight or shown: the answers that come
+    // back — or are already shown — belong to the files as they stood, not as they stand.
+    previewSeq.current += 1;
     setPreview(null);
+    setPreviewFiles([]);
     setPreviewError(null);
   };
 
   const removeFile = (key: string): void => {
     setFiles((current) => current.filter((item) => item.key !== key));
+    previewSeq.current += 1;
     setPreview(null);
+    setPreviewFiles([]);
     setPreviewError(null);
   };
 
@@ -400,24 +871,40 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     const ready = files.filter(
       (file) => file.base64 !== null && file.status !== "refused",
     );
+    previewSeq.current += 1;
+    const asked = previewSeq.current;
     setPreviewBusy(true);
     setPreviewError(null);
     previewDocuments(
-      ready.map((file) => ({ name: file.name, content_base64: file.base64 ?? "" })),
+      ready.map((file) => ({
+        name: file.name,
+        content_base64: file.base64 ?? "",
+        selection_id: file.selectionId,
+      })),
     ).then(
       (answer) => {
+        // A stale reply — the teacher picked or removed a file while the read was in
+        // flight — is dropped whole: it says nothing about the selection on the screen.
+        if (previewSeq.current !== asked) return;
         setPreviewBusy(false);
         setPreview(answer.documents);
+        setPreviewFiles(ready);
         // The per-file statuses follow the preview: a file the read took is Understood,
-        // one it refused carries the read's own reason and next step. The answers come
-        // back in the order the request named the files, so they bind by position —
-        // two files that happen to share a name must never share one answer.
+        // one it refused carries the read's own reason and next step. The read echoes
+        // each file's selection id, so answers bind to their own file — two files that
+        // happen to share a name must never share one answer; an older console that
+        // echoes nothing falls back to the order the request named the files.
         setFiles((current) => current.map((file) => {
-          const sentIndex = ready.findIndex((sent) => sent.key === file.key);
-          if (file.status === "refused" || sentIndex === -1) {
+          if (file.status === "refused") {
             return file;
           }
-          const answered = answer.documents[sentIndex];
+          const sentIndex = ready.findIndex((sent) => sent.key === file.key);
+          if (sentIndex === -1) {
+            return file;
+          }
+          const answered = answer.documents.find(
+            (entry) => entry.selection_id === file.selectionId,
+          ) ?? answer.documents[sentIndex];
           if (answered === undefined) {
             return file;
           }
@@ -427,6 +914,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
         }));
       },
       (failure: unknown) => {
+        if (previewSeq.current !== asked) return;
         setPreviewBusy(false);
         setPreviewError(failure instanceof Error ? failure.message : String(failure));
       },
@@ -678,7 +1166,13 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
                 {preview.filter((doc) => !doc.accepted).length} refused.
               </p>
               {preview.filter((doc) => doc.accepted).map((doc) => (
-                <PreviewOutline key={doc.name} document={doc} />
+                <PreviewOutline
+                  key={doc.selection_id ?? doc.name}
+                  document={doc}
+                  file={doc.selection_id === null || doc.selection_id === undefined
+                    ? undefined
+                    : previewFiles.find((file) => file.selectionId === doc.selection_id)}
+                />
               ))}
             </section>
           )}
