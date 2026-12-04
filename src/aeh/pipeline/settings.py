@@ -88,8 +88,9 @@ READ_TOKENS_OUT_PER_PAGE_DEFAULT = 1000
 
 
 #: Seam 3 (FR-PIPE-23): how often the local supervisor looks for durable Start/Resume intents no
-#: worker has taken (a lost wake, a restarted console). Read at each tick; validated below
-#: M-ORCH's pickup deadline, or every queued run would be Blocked before it was looked at.
+#: worker has taken (a lost wake, a restarted console). Read once when the supervisor's tick
+#: starts; validated there against M-ORCH's pickup deadline, or every queued run would be
+#: Blocked before it was looked at.
 SUPERVISOR_TICK_ENV = "HARNESS_PIPE_SUPERVISOR_TICK_S"
 
 

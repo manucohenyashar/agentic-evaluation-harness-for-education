@@ -606,16 +606,32 @@ def _dispatch_command(args: Any) -> int:
             # `FR-PIPE-09`: recovery runs BEFORE the socket accepts, so an expired lease is
             # reclaimed rather than sitting held while an operator watches a stalled queue.
             recover(store)
+            examples = examples_regrade_after_run(config)
             # NFR-CONSOLE-08: a run the killed server was driving continues here, on a
             # worker this server owns, once `recover` has reclaimed its leases. Like a run
             # the console starts, it re-grades the marked examples when due (FR-CALIB-19).
-            resume_runs_in_background(store, config=config,
-                                      measure_examples=examples_regrade_after_run(config))
+            resume_runs_in_background(store, config=config, measure_examples=examples)
             # FR-PIPE-23: Start/Resume intents no worker took (this process restarted, a wake
             # was lost) are picked up from the store, with no browser open.
-            from .supervisor import supervisor_for
+            from .supervisor import frozen_drive_spec, supervisor_for
+            from .graders import measure_graders_after_run
 
-            supervisor = supervisor_for(store, config=config)
+            def spec_for_restart(worker_store, key, cfg):
+                # FR-CALIB-19: a run this restarted console picks up re-grades the marked
+                # examples when due, exactly as the start's worker does — the same preparation
+                # `_drive_spec` makes on the start path.
+                spec = frozen_drive_spec(worker_store, key, cfg)
+
+                def after(after_store):
+                    handle = Orchestrator(after_store).run_handle(key.run_id)
+                    measure_graders_after_run(
+                        after_store, run_id=key.run_id, cohort_id=key.cohort_id,
+                        package_version_id=handle.package_version_id, after=examples)
+
+                spec.after = after
+                return spec
+
+            supervisor = supervisor_for(store, config=config, spec_for=spec_for_restart)
             supervisor.reconcile_once()
             supervisor.start()
             server = serve_console(store, cfg=config, config_path=args.config)

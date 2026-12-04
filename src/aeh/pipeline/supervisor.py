@@ -205,9 +205,10 @@ class _Heartbeat:
         self._thread.join()
 
     def _run(self) -> None:
-        interval = run_control_intervals().heartbeat_s
-        store = _open_store(self._data_dir) if self._data_dir is not None else self._store
+        store = self._store
         try:
+            interval = run_control_intervals().heartbeat_s
+            store = _open_store(self._data_dir) if self._data_dir is not None else self._store
             orch = Orchestrator(store, clock=self._clock)
             while not self._stop.wait(interval):
                 try:
@@ -218,7 +219,7 @@ class _Heartbeat:
                     continue  # the next beat may land; the TTL is several beats long
         except Exception as error:  # noqa: BLE001 - named: the run will read Interrupted
             LOGGER.warning("driver heartbeat stopped: run=%s error=%s",
-                           self._lease.run_key.run_id, type(error).__name__)
+                           self._lease.run_key.run_id, type(error).__name__, exc_info=True)
         finally:
             if store is not self._store:
                 store.close()
@@ -230,7 +231,7 @@ def _owner_id() -> str:
     return uuid.uuid4().hex
 
 
-def _result_revision(run_id: str, generation: int) -> str:
+def _result_revision() -> str:
     """The results revision a driver generation commits: minted, one per commit."""
     return "results-" + uuid.uuid4().hex
 
@@ -247,10 +248,14 @@ def _not_driven(key: RunKey, status: Any) -> RunResult:
 
 
 def refused_result(receipt: Any) -> RunResult:
-    """What a caller whose Start or Resume was refused gets: the refusal, named."""
+    """What a caller whose Start or Resume was refused gets: the refusal, named in the
+    teacher's words (the raw reason code stays on the trace's detail, never in pause_reason)."""
+    from .run_control_types import REASON_TEXT
+
+    text = REASON_TEXT.get(str(receipt.reason or ""), "Grading could not be started now.")
     return RunResult(
         run_id=receipt.run_key.run_id, status=receipt.state,
-        pause_reason=f"the {receipt.action} was refused: {receipt.reason}",
+        pause_reason=f"the {receipt.action} was refused: {text}",
         stages=(StageTrace("lifecycle", detail=(
             f"{receipt.action} {receipt.outcome}: {receipt.reason}",)),),
         grades_computed=0, grades_final=0)
@@ -329,6 +334,11 @@ def drive_pinned_run(
     except ConfigurationError:
         _block_queued(orch, key, "start_refused")  # FR-ORCH-37's estimate refusal
         return _not_driven(key, orch.status(key))
+    except RunControlUnavailableError:
+        # Storage is down, not the settings: blocking would fail too, so the run stays queued
+        # and the next tick retries the claim once storage answers (NFR-ORCH-07).
+        LOGGER.warning("run claim unavailable: run=%s", key.run_id)
+        return _not_driven(key, orch.status(key))
     except Exception as error:  # noqa: BLE001 - a stranded queued intent is the worst outcome
         # The claim's own preliminaries (the start estimate, FR-ORCH-15) run before the claim
         # transaction; one that raises must still name the run, not leave it queued for a
@@ -364,8 +374,7 @@ def _settle(orch: Any, store: Any, key: RunKey, lease: Any, result: RunResult) -
     if state == FINISHING and getattr(result, "status", None) == "complete" and not faulted:
         try:
             with store.cohort(key.cohort_id).transaction() as tx:
-                orch.commit_results_ready(tx, key.run_id,
-                                          _result_revision(key.run_id, lease.generation))
+                orch.commit_results_ready(tx, key.run_id, _result_revision())
         except StaleAttemptError:
             pass  # a Pause, Stop or Cancel won the revision; its own state stands
         return

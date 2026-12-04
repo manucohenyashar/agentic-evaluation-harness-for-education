@@ -375,8 +375,12 @@ def _command_and_wake(store: Any, cohort_id: str, run_id: str, spec: Any,
     if supervisor is not None and receipt.state != "queued":
         supervisor.discard(key)  # nothing is waiting for a worker (refused, or paused first)
     if not receipt.accepted:
+        # Named in the teacher's words; the raw reason code stays on the trace's detail.
+        from aeh.orch.run_control_types import REASON_TEXT
+
+        text = REASON_TEXT.get(str(receipt.reason or ""), "Grading could not be started now.")
         raise RunAlreadyStartedError(
-            f"the {action} was refused ({receipt.reason}); nothing was started")
+            f"the {action} was refused: {text} Nothing was started.")
     return receipt
 
 

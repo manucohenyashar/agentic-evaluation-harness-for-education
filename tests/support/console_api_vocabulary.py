@@ -600,7 +600,8 @@ def tier_rows(data_dir: Path, *, mask: dict[str, str] | None = None,
                             continue
                         value = row[key]
                         if isinstance(value, str) and (
-                                MINTED_ID.fullmatch(value) or PAYLOAD_DIGEST.fullmatch(value)):
+                                MINTED_ID.fullmatch(value)
+                                or (key == "payload_digest" and PAYLOAD_DIGEST.fullmatch(value))):
                             value = "<minted>"
                         if isinstance(value, str):
                             for old, new in (mask or {}).items():
