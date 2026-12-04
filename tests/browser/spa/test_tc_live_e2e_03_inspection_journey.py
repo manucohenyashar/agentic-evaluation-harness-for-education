@@ -46,7 +46,7 @@ from tests.support.console_api_vocabulary import post_json
 from tests.support.live_release_journeys import base64_document, image_only_pdf
 from tests.support import spa
 
-pytestmark = [pytest.mark.integration, pytest.mark.browser, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.integration, pytest.mark.browser]
 
 AF14 = af("AF-14") / "hist7-rome-01-test-and-grading.docx"
 AF17 = af("AF-17") / "hist6-great-fire-01-prose-test.txt"

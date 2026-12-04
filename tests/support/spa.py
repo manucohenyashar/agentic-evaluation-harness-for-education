@@ -168,6 +168,18 @@ def text_in_bundle(root: Path, phrase: str) -> list[str]:
     ]
 
 
+def live_ui_c15_surface_present() -> bool:
+    """The two surfaces TC-LIVE-UI-C-15's clause needs beyond today's bundle (FR-UI-59/60):
+    the separate source-layout view (#1006) and the named interrupted run state (#1007).
+
+    The blocker probe for `WRITTEN_AHEAD_BLOCKERS`; resolved only when **both** stories have
+    shipped into the committed bundle. The wording is the design's own for the run state
+    ("Interrupted") and #1006's rendered view heading; a renamed heading fails toward
+    *unresolved*, which keeps the case outside the gate rather than unmarking it early."""
+    return bool(text_in_bundle(BUNDLE_DIR, "Interrupted")) and bool(
+        text_in_bundle(BUNDLE_DIR, "The file's own pages"))
+
+
 def service_worker_registrations_in_bundle(root: Path) -> list[str]:
     """Files whose code could register a service worker (TC-CONSOLE-40's SPA arm)."""
     pattern = re.compile(r"serviceWorker\s*\.\s*register|navigator\s*\.\s*serviceWorker", re.I)

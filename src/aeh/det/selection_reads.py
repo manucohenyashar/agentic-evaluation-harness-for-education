@@ -23,10 +23,22 @@ class SelectionReadingMixin:
         )
 
     def _selection_reads(
-        self, cohort_handle: Any, submission_id: str
+        self, cohort_handle: Any, submission_id: str, *, document_id: str | None = None
     ) -> dict[str, SelectionRead]:
         """Every question's answer in the head document, from one query for the head and one for
-        its regions, so the cohort pass stays a single pass (NFR-DET-01)."""
+        its regions, so the cohort pass stays a single pass (NFR-DET-01).
+
+        `document_id` reads a named revision instead of the head: a pinned run's member is
+        scored on the revision the run pinned (`FR-PIPE-24`) — a paper re-read after the pin is
+        another document, and the run never reads it (`§4.8.5`). None given, or a revision the
+        paper does not hold, reads the head as before."""
+        if document_id is not None:
+            regions = cohort_handle.query(
+                DET_STATEMENTS["select_det_regions"], document_id=document_id
+            )
+            if not regions:
+                return {}
+            return self._reads_by_question(regions)
         documents = cohort_handle.query(
             DET_STATEMENTS["select_det_document_head"], submission_id=submission_id
         )
@@ -36,6 +48,10 @@ class SelectionReadingMixin:
         regions = cohort_handle.query(
             DET_STATEMENTS["select_det_regions"], document_id=head["document_id"]
         )
+        return self._reads_by_question(regions)
+
+    def _reads_by_question(self, regions: list[Any]) -> dict[str, SelectionRead]:
+        """Group one document's region rows by question and read each group."""
         mine: dict[str, list[Any]] = {}
         for row in regions:
             # Grouped by `element_kind`, DELIBERATELY, although `#373` added

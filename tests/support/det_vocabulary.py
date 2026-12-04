@@ -210,12 +210,11 @@ def seed_confirmed_blank(
 
     Since #990 a blank region alone routes; only this evidence lets M-DET score the typed zero.
     Seed it after the document's regions: the digest covers the document as it then stands.
-
-    `rule_version` is the fact's `evidence_rule_version`. It defaults to the bare rule name (what
-    the det cases need); a run's manifest qualifies a fact only under the PINNED version — the
-    rule plus its thresholds' hash (`answer_facts.blank_rule_version()`) — so a manifest-backed
-    case passes it here, at insert time: the `answer_fact_no_update` trigger refuses changing a
-    recorded fact afterwards (NFR-INGEST-09). Returns the fact id."""
+    `rule_version` names the evidence rule the fact is recorded under; it defaults to
+    `BLANK_EVIDENCE_RULE` (the bare rule). A run manifest pins the *threshold-qualified*
+    version `blank_rule_version()` gives, so a manifest case passes that here — a fact recorded
+    under the bare rule is not the same rule and does not qualify (`CT-ORCH-39`).
+    Returns the fact id."""
     from aeh.ingest import INGEST_STATEMENTS
     from aeh.ingest.answer_facts import BLANK_EVIDENCE_RULE, source_digest
 

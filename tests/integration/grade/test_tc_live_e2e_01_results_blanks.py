@@ -67,7 +67,7 @@ from tests.support.det_vocabulary import (
 from tests.support.impl import require
 from tests.support.live_release_journeys import REFUSING_PROVIDER, wait_until
 
-pytestmark = [pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.integration]
 
 BLANK = "S-blank"
 ORDINARY = "S-ordinary"

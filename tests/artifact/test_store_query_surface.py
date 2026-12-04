@@ -326,7 +326,10 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # keyword-parameterized, in the caller's transaction (FR-STORE-08).
     "aeh.orch.leasing:795",
     "aeh.orch.leasing:797",
-    "aeh.orch.dispatch:534",
+    # #996: the judged batch's claim now shares the pass with the nonresponse claim (the
+    # nonresponse units ride the same executor seam), and the per-run attempt map is merged
+    # rather than replaced — the edit above this site moved its line (534 -> 553).
+    "aeh.orch.dispatch:553",
     # #810 (FR-CONSOLE-75): `add_run_metrics` (368, the declared `add_run_metric` with
     # keyword parameters) lands above `record_run_metrics`, which moves 369 -> 389.
     "aeh.orch.reporting:381",
@@ -362,11 +365,22 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # sorted-merge comment on the cohort registry append; same statements.
     # #990: the audit append splits into the once-only confirmed-blank insert (a
     # derived id, ON CONFLICT DO NOTHING) and the ordinary insert; both declared.
-    "aeh.det.evaluator:94",
-    "aeh.det.evaluator:225",
+    "aeh.det.evaluator:95",
+    "aeh.det.evaluator:256",
     "aeh.det.rederive:159",
-    "aeh.det.evaluator:380",
-    "aeh.det.evaluator:383",
+    "aeh.det.evaluator:411",
+    "aeh.det.evaluator:414",
+    # #996: `NonresponseWorker._commit` — the guarded done-marking, its changes() read and
+    # the typed-zero upsert that commits together with it (FR-PIPE-24's atomic commit;
+    # every statement a declared constant in `ORCH_STATEMENTS`/`DET_STATEMENTS`) — and
+    # `_write_audit`'s once-only confirmed-blank insert, the same record the cohort pass
+    # appends, idempotent on its fact-derived id. Line drift above moved the evaluator
+    # sites (94 -> 95, 225 -> 256, 380/383 -> 411/414): the cohort pass is now the run's
+    # manifest members read on their pinned revisions (FR-PIPE-24).
+    "aeh.det.worker:145",
+    "aeh.det.worker:150",
+    "aeh.det.worker:152",
+    "aeh.det.worker:195",
     "aeh.det.item_stats:90",
     "aeh.det.item_stats:98",
     "aeh.det.item_stats:106",
