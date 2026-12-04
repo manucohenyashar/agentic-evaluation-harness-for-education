@@ -2380,6 +2380,19 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
         ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
     ),
+    # --- TS-183 (#981), the real Requires pairs -------------------------------------------
+    #
+    # `TC-LIVE-REQ-06` executes the run's nonresponse units, and the door that does so —
+    # `NonresponseWorker` — is #996's (open; PR #1029 unmerged). The symbol is the story's
+    # own implementation name, so it resolves exactly when the story lands. TS-176's #974
+    # carries the same symbol for its clause case; whichever PR merges second must combine
+    # the two test lists under this one key.
+    "#996": (
+        "symbol",
+        "aeh.det:NonresponseWorker",
+        ("tests/integration/pipe/test_tc_live_req_06_nonresponse_stage.py::"
+         "test_tc_live_req_06_nonresponse_stage_scores_only_eligible_leaves",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
