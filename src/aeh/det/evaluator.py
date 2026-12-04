@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from aeh.ingest import answer_facts
+from aeh.orch.run_manifest import load_manifest
 from aeh.store import guard_run_write
 from aeh.pkg import PackageCatalog
 from aeh.store import Store
@@ -124,6 +125,15 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         one Tier D transaction, and per-question summaries and scanning alerts in the returned
         report.
 
+        The pass is the RUN's, not the cohort's (`FR-PIPE-24`): a pinned run scores exactly its
+        manifest's answer-sheet members — the papers the run expects, identity held or not, its
+        admitted or not — each read on the revision the run pinned, and a blank earns the typed
+        zero only from the facts pinned with that member. A paper added to the cohort after the
+        pin is not the run's and gets no mark; a member re-read after its work finished is
+        re-evaluated on its pinned revision, never on the replacement (`§4.8.5`: the run never
+        reads another revision's facts). A run with no manifest yet is scored as before, over
+        the cohort as it stands.
+
         An unresolved rate above `HARNESS_DET_UNRESOLVED_ALERT_RATE` raises a scanning alert (a
         rescan is needed); it is never read as item difficulty."""
         run = self._run_row(run_id)
@@ -131,6 +141,10 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         package_handle = self._store.package(run["package_id"])
         catalog = self._catalog(run)
         version = run["package_version_id"]
+        manifest = load_manifest(cohort_handle.query, run_id)
+        members: dict[str, Any] = {}
+        if manifest is not None:
+            members = {m.submission_id: m for m in manifest.members if m.deterministic}
         criteria = [
             dict(row)
             for row in package_handle.query(DET_STATEMENTS["select_mcq_criteria"], v=version)
@@ -151,12 +165,16 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             )
             for criterion in criteria
         }
-        submissions = [
-            row["submission_id"]
-            for row in cohort_handle.query(
-                DET_STATEMENTS["select_cohort_submissions"], cohort_id=run["cohort_id"]
-            )
-        ]
+        submissions = (
+            list(members)
+            if manifest is not None
+            else [
+                row["submission_id"]
+                for row in cohort_handle.query(
+                    DET_STATEMENTS["select_cohort_submissions"], cohort_id=run["cohort_id"]
+                )
+            ]
+        )
         alert_rate = unresolved_alert_rate()
         tallies: dict[str, dict[str, Any]] = {}
         scored: list[tuple[str, dict[str, Any], DetOutcome, float | None]] = []
@@ -168,7 +186,19 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         }
         kept = 0
         for submission_id in submissions:
-            reads = self._selection_reads(cohort_handle, submission_id)
+            member = members.get(submission_id)
+            if member is None:
+                reads = self._selection_reads(cohort_handle, submission_id)
+            elif member.source_revision is None:
+                # Pinned to no revision: the run never saw this paper's source, so it marks
+                # nothing for it — not the head a later intake would produce (`FR-PIPE-24`:
+                # the run's marking is a function of its manifest, never of the cohort as it
+                # stands now). Every criterion reads absent and routes.
+                reads = {}
+            else:
+                reads = self._selection_reads(
+                    cohort_handle, submission_id, document_id=member.source_revision,
+                )
             for criterion in criteria:
                 outcome, points = self._score_one(
                     cohort_handle, package_handle, version, criterion, submission_id,
@@ -178,6 +208,7 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
                         criterion["question_id"], SelectionRead("absent", None, None)
                     ),
                     run_id=run_id,
+                    member=member,
                 )
                 if _keeps_legacy_blank_zero(
                     stored.get((submission_id, criterion["criterion_id"])), outcome
@@ -417,6 +448,7 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         read: SelectionRead | None = None,
         run_id: str,
         admitted_version: str | None = None,
+        member: Any = None,
     ) -> tuple[DetOutcome, float | None]:
         """Read the answer, run the scoring rule and work out the points. Returns the outcome and
         the points to store (None for an unresolved row).
@@ -426,6 +458,10 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         facts are read for the head revision the answer was read from, under
         `admitted_version` — the package version the run admitted the paper under, which a key
         correction's new version does not change (it defaults to `version`).
+
+        `member` is the paper's run-manifest member when the run is pinned (`FR-PIPE-24`): the
+        leaf is then the paper as the run pinned it — its source revision, its admitted flag and
+        the facts pinned with it — never the paper as it stands now. None keeps the live read.
 
         `option_set`, `catalog` and `read` can be passed in, so the cohort pass reads each
         criterion's options once, holds one pinned catalog, and reads each submission's regions
@@ -461,7 +497,8 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             option_set = tuple(row["option_id"] for row in option_rows) or None
         if read.content_state == "blank" and read.selection_state is None and not read.selection:
             verdict = self._nonresponse(
-                cohort_handle, run_id, submission_id, criterion, admitted_version or version
+                cohort_handle, run_id, submission_id, criterion, admitted_version or version,
+                member=member,
             )
             if isinstance(verdict, ConfirmedBlankScore):
                 return _confirmed_blank_outcome(verdict), verdict.points
@@ -483,19 +520,50 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
         submission_id: str,
         criterion: dict[str, Any],
         admitted_version: str,
+        *,
+        member: Any = None,
     ) -> Any:
-        """`score_nonresponse` for one criterion of one paper: the leaf as the paper stands now —
-        its head revision and whether it is still admitted — and that revision's recorded facts.
-        Admission is read at scoring time because facts do not follow a paper that is parked,
-        quarantined or held for identity after its intake."""
-        heads = cohort_handle.query(
-            DET_STATEMENTS["select_det_document_head"], submission_id=submission_id
-        )
-        papers = cohort_handle.query(
-            DET_STATEMENTS["select_det_admission"], submission_id=submission_id
-        )
-        paper = papers[0] if papers else None
-        revision = heads[-1]["document_id"] if heads else None
+        """`score_nonresponse` for one criterion of one paper.
+
+        Without `member` the leaf is the paper as it stands now — its head revision and whether
+        it is still admitted — and that revision's recorded facts. Admission is read at scoring
+        time because facts do not follow a paper that is parked, quarantined or held for
+        identity after its intake.
+
+        With `member` — the paper's run-manifest member, for a pinned run (`FR-PIPE-24`) — the
+        leaf is the paper as the run pinned it: its source revision, its admitted flag, and only
+        the facts the manifest pinned with it. Nothing else ever qualifies a leaf for
+        nonresponse work (`§4.8.5`): no live re-read, no other revision's facts, no fact of a
+        paper the run does not admit."""
+        if member is not None:
+            revision = member.source_revision
+            admitted = member.admitted
+            pinned = {fact_id for _, fact_id in member.blank_facts}
+            facts = (
+                [fact for fact in answer_facts(
+                    cohort_handle, submission_id, revision, admitted_version)
+                 if fact.fact_id in pinned]
+                if revision is not None and pinned else []
+            )
+        else:
+            heads = cohort_handle.query(
+                DET_STATEMENTS["select_det_document_head"], submission_id=submission_id
+            )
+            papers = cohort_handle.query(
+                DET_STATEMENTS["select_det_admission"], submission_id=submission_id
+            )
+            paper = papers[0] if papers else None
+            revision = heads[-1]["document_id"] if heads else None
+            admitted = (
+                paper is not None
+                and paper["ingest_status"] in NONRESPONSE_ADMITTED_INGEST_STATUSES
+                and not paper["quarantined"]
+                and paper["v3_identity"] == NONRESPONSE_ADMITTED_V3_IDENTITY
+            )
+            facts = (
+                answer_facts(cohort_handle, submission_id, revision, admitted_version)
+                if revision is not None else ()
+            )
         question = criterion["question_id"]
         leaf = AdmittedLeaf(
             run_id=run_id,
@@ -504,14 +572,7 @@ class DeterministicEvaluator(SelectionReadingMixin, KeyCorrectionMixin, ItemStat
             package_version_id=admitted_version,
             source_revision=revision,
             assesses=((question, None),) if question else (),
-            admitted=paper is not None
-            and paper["ingest_status"] in NONRESPONSE_ADMITTED_INGEST_STATUSES
-            and not paper["quarantined"]
-            and paper["v3_identity"] == NONRESPONSE_ADMITTED_V3_IDENTITY,
-        )
-        facts = (
-            answer_facts(cohort_handle, submission_id, revision, admitted_version)
-            if revision is not None else ()
+            admitted=admitted,
         )
         return score_nonresponse(leaf, facts)
 
