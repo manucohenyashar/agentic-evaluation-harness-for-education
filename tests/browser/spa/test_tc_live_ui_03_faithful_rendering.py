@@ -16,24 +16,22 @@ surfaces land on different stories:
   renders the served display's named sections, literal multiline text, the explicitly
   labelled **Copy JSON** with its student-work warning, the absent-reply fallback and the
   confidence-check wording without a verdict claim. This arm is green and unmarked.
-* **D — the source read-back (FR-UI-59).** #1006 is open (PR #1026 unmerged). The preview
-  must render semantic blocks *and* the separate source-layout view, warn of an image-only
-  page's real omission (AF-10's two scanned pages) rather than flattening it, and a
-  selection change must replace the shown source, not let the old one redraw. The
-  selection-change arm is the oracle's stale-redraw check at the boundary #1006 owns (its
-  per-selection ids); a separate held-reply variant would exercise the same selection
-  binding the provider clause case TC-LIVE-AUTHOR-C-32 owns. This arm carries
-  `writtenahead`, keyed on #1006's bundle surface.
+* **D — the source read-back (FR-UI-59).** #1006 is merged. The preview renders semantic
+  blocks *and* the separate source-layout view, warns of an image-only page's real fallback
+  (AF-10's two scanned pages: the per-page "very little machine-readable text; the page
+  reader will be used for it when the draft is made" note) rather than flattening it, and
+  keeps each uploaded file's own entry: the new selection's content appears in its entry and
+  an old reply never overwrites the active source. This arm is green and unmarked.
 * **R — the run truth (FR-UI-60).** #1007 is open. Monitor and Jobs must name the same
   interrupted/blocked/unavailable state at the same revision and offer Cancel/Delete with
   their differing consequences; a dismissal sends no mutation. This arm carries
   `writtenahead`, keyed on #1007's named state and run-control actions.
 
 **Written ahead of implementation: yes, in part.** The issue's blanket flag is stale for
-the J arm (its surface is on main) and honest for the D and R arms. Each blocked arm is
-registered with a `command` probe that fires only when the providing story's surface has
-actually shipped, so the marker is removed by the story that makes the arm runnable — never
-by an unrelated landing.
+the J arm (#1005 merged) and the D arm (#1006 merged); it is honest for the R arm (#1007
+open). The blocked arm is registered with a `command` probe that fires only when the
+providing story's surface has actually shipped, so the marker is removed by the story that
+makes the arm runnable — never by an unrelated landing.
 
 Isolation: `clarity_browser.serve_eng7_world` (the ENG7 Jev-final seed, its journal and the
 recorded authoring configuration) behind one loopback console; zero egress.
@@ -215,11 +213,11 @@ def test_tc_live_ui_03_j_logs_render_literal_layout_and_copy_json(tmp_path, monk
 # --- D: semantic blocks and the separate source-layout view ----------------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_live_ui_03_d_source_layout_and_selection_replacement(tmp_path, monkeypatch):
     """FR-UI-59 / CT-UI-15: the preview keeps the semantic blocks and the source layout as
-    separate views, warns of real omissions, and a selection change replaces the shown
-    source rather than letting the old one redraw. Written ahead of #1006 (PR #1026)."""
+    separate views, names an image-only page's fallback, and keeps each selection's own
+    entry so a stale reply never overwrites the active source. #1006 is merged; this arm is
+    green and unmarked."""
     root = tmp_path / "ts186-d"
     with _served_eng7(root, monkeypatch) as box:
         origin = box["origin"]
@@ -234,52 +232,99 @@ def test_tc_live_ui_03_d_source_layout_and_selection_replacement(tmp_path, monke
             preview = page.locator("section[aria-label='What we understood']")
             _wait(page, lambda: preview.locator(".preview-file").count() > 0,
                   "the authoring preview")
-            preview_text = preview.inner_text()
+            af02 = preview.locator(".preview-file").filter(
+                has_text="geo8-climate-01-marking-memo.pdf")
+            _wait(page, lambda: af02.count() == 1, "the AF-02 preview entry")
+            preview_text = af02.inner_text()
 
-            assert preview.locator(".preview-blocks").count(), (
+            assert af02.locator(".preview-blocks").count(), (
                 "TC-LIVE-UI-03: D the preview renders no semantic blocks")
             assert "MARKING MEMO" in preview_text, (
                 "TC-LIVE-UI-03: D the semantic blocks do not carry the document's known "
                 "content, so the structure could be guessed")
-            assert "The file's own pages" in preview_text, (
-                "TC-LIVE-UI-03: D the preview offers no separate source-layout view; the "
-                "semantic read-back alone flattens the source reference (FR-UI-59, #1006)")
-            assert preview.locator(".preview-layout").count() == 1, (
-                "TC-LIVE-UI-03: D the source-layout view is not separately addressable")
 
-            # An image-only scan: the read must say it cannot show the picture, not flatten
-            # the page into empty text. AF-10 is the corpus's two-page scanned test.
+            # The source-layout reference is a separate <details>: its page picture is
+            # drawn only when the teacher opens it. Assert the view renders after opening,
+            # not merely that a closed element exists.
+            layout = af02.locator("details.preview-layout")
+            _wait(page, lambda: layout.count() == 1,
+                  "the separately addressable source-layout view")
+            assert "The file's own pages (its layout)" in layout.inner_text(), (
+                "TC-LIVE-UI-03: D the layout view is not named as the file's own pages")
+            layout.locator("summary").click()
+            _wait(page, lambda: layout.locator(
+                ".preview-page-figure, .preview-warning").count() > 0,
+                  "the source-layout page to be drawn")
+            layout_text = layout.inner_text()
+            if layout.locator(".preview-page-picture").count():
+                assert layout.locator("img.preview-page-picture").count() == 1, (
+                    "TC-LIVE-UI-03: D the source-layout page picture is not rendered")
+                assert "Page" in layout.locator("figcaption").inner_text(), (
+                    "TC-LIVE-UI-03: D the source-layout picture names no page")
+            else:
+                assert "Try the page again" in layout_text, (
+                    "TC-LIVE-UI-03: D an unavailable source page offers no named next step")
+
+            # An image-only scan: the read must say it cannot show the page's text and that
+            # the page reader will be used for the draft, not flatten it into empty text.
+            # AF-10 is the corpus's two-page scanned test.
             scans = sorted(crw.af("AF-10").glob("*.pdf"))
             assert scans, "TC-LIVE-UI-03: the AF-10 fixture has no PDF"
             page.locator('input[aria-label="Choose files to upload"]').set_input_files(
                 str(scans[0]))
             page.get_by_role("button", name="Show what we understood").click()
-            _wait(page, lambda: preview.locator(".preview-file").count() > 0,
-                  "the image-only preview")
-            scan_text = preview.inner_text()
-            assert (preview.locator(".preview-omission").count() > 0
-                    or "needs reading" in scan_text.lower()), (
-                "TC-LIVE-UI-03: D the image-only page is flattened with no omission warning")
-            assert ("A picture stands here" in scan_text
-                    or "the read does not show it" in scan_text
-                    or "needs reading" in scan_text.lower()), (
-                "TC-LIVE-UI-03: D the image-only page names no omission or fallback; "
-                f"the preview reads: {scan_text[:400]!r}")
+            scan = preview.locator(".preview-file").filter(
+                has_text="geo7-mapwork-01-scanned-test.pdf")
+            _wait(page, lambda: scan.count() == 1, "the image-only preview entry")
+            _wait(page, lambda: "very little machine-readable text" in scan.inner_text(),
+                  "the image-only page's fallback note")
+            scan_text = scan.inner_text()
+            assert "very little machine-readable text" in scan_text, (
+                "TC-LIVE-UI-03: D the image-only page is flattened with no fallback note")
+            assert "page reader will be used for it when the draft is made" in scan_text, (
+                "TC-LIVE-UI-03: D the fallback note does not say the page reader will be "
+                f"used for the draft; it reads: {scan_text[:400]!r}")
+            assert "0 refused" in preview.inner_text(), (
+                "TC-LIVE-UI-03: D the valid scan was refused rather than kept for drafting")
 
-            # A selection change replaces the shown source: the first document's unique
-            # content does not survive into the second preview.
+            # The scan's own layout view renders its page picture (or a named fallback),
+            # proving the image-only content is reachable without flattening the read-back.
+            scan_layout = scan.locator("details.preview-layout")
+            _wait(page, lambda: scan_layout.count() == 1,
+                  "the scan's source-layout view")
+            scan_layout.locator("summary").click()
+            _wait(page, lambda: scan_layout.locator(
+                ".preview-page-figure, .preview-warning").count() > 0,
+                  "the scan's page to be drawn")
+            assert (scan_layout.locator(".preview-page-picture").count() == 1
+                    or "Try the page again" in scan_layout.inner_text()), (
+                "TC-LIVE-UI-03: D the image-only page renders neither a picture nor a "
+                "named fallback")
+
+            # The shipped preview keeps every uploaded file, so the first document's entry
+            # legitimately remains. The stale-redraw oracle is per selection: the new file's
+            # own entry carries the new document's content, and an old reply never overwrites
+            # the active source's entry (FR-UI-59). AF-14's known text is "THE ROMAN EMPIRE".
             second = sorted(crw.af("AF-14").glob("*.docx")) or sorted(
                 crw.af("AF-14").glob("*.pdf"))
             assert second, "TC-LIVE-UI-03: the AF-14 fixture has no document"
             page.locator('input[aria-label="Choose files to upload"]').set_input_files(
                 str(second[0]))
             page.get_by_role("button", name="Show what we understood").click()
-            _wait(page, lambda: preview.locator(".preview-file").count() > 0,
-                  "the second preview")
-            second_text = preview.inner_text()
-            assert "MARKING MEMO" not in second_text, (
-                "TC-LIVE-UI-03: D the first selection redrew into the second preview "
-                "(a stale source response was not refused)")
+            af14 = preview.locator(".preview-file").filter(
+                has_text="hist7-rome-01-test-and-grading.docx")
+            _wait(page, lambda: af14.count() == 1, "the new selection's preview entry")
+            af14_text = af14.inner_text()
+            assert "THE ROMAN EMPIRE" in af14_text, (
+                "TC-LIVE-UI-03: D the new selection's content does not appear in its own "
+                f"preview entry; it reads: {af14_text[:400]!r}")
+            assert "MARKING MEMO" not in af14_text, (
+                "TC-LIVE-UI-03: D an old reply overwrote the active source's entry "
+                "(the first document's content appears under the new file)")
+            assert preview.locator(".preview-file").filter(
+                has_text="geo8-climate-01-marking-memo.pdf").count() == 1, (
+                "TC-LIVE-UI-03: D the earlier uploaded file's own entry was lost; the "
+                "shipped preview keeps every selection")
 
             assert log.foreign_requests() == [], (
                 f"TC-LIVE-UI-03: a request left the console's origin: "
