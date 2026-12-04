@@ -40,7 +40,12 @@ from .source_preview import preview_page_read, with_verbatim_page, with_verbatim
 from .class_actions import roster_preview_read
 from .cohort_editor import roster_editor_payload
 from .config_read import config_read
-from .errors import ConsoleBindRefused
+from .errors import (
+    ConsoleBindRefused,
+    RunCommandConflict,
+    RunCommandNotFound,
+    RunCommandUnavailable,
+)
 from .refusals import (
     ACTION_NEXT,
     action_what,
@@ -493,6 +498,15 @@ class ApiRequestsMixin:
         action = str(route.control)
         try:
             outcome = self._console.app.perform(action, **{**body, **path_params})
+        except RunCommandNotFound as refusal:
+            self._respond(404, _error_json(refusal, action=action), JSON_TYPE)
+            return
+        except RunCommandConflict as refusal:
+            self._respond(409, _error_json(refusal, action=action), JSON_TYPE)
+            return
+        except RunCommandUnavailable as refusal:
+            self._respond(503, _error_json(refusal, action=action), JSON_TYPE)
+            return
         except (TypeError, ValueError, KeyError) as refusal:
             answer = _error_json(refusal, action=action)
             self._respond(400, answer, JSON_TYPE)
@@ -501,7 +515,16 @@ class ApiRequestsMixin:
             answer = _error_json(error, action=action)
             self._respond(500, answer, JSON_TYPE, close=True)
             return
-        self._respond(200, outcome_json(action, outcome, self._version_label()), JSON_TYPE)
+        # §4.8.7 (FR-CONSOLE-102): an accepted run command is an asynchronous transition, so
+        # the transport says 202 with the durable receipt; a lifecycle refusal is 409; a 200
+        # is reserved for the actions that are not run commands.
+        from .controls import RUN_COMMAND_ACTIONS
+
+        if action in RUN_COMMAND_ACTIONS:
+            status = 409 if getattr(outcome, "refused", False) else 202
+        else:
+            status = 200
+        self._respond(status, outcome_json(action, outcome, self._version_label()), JSON_TYPE)
 
     def _declared_length(self) -> int | None:
         """The declared `Content-Length`: 0 when absent, `None` when it is not a

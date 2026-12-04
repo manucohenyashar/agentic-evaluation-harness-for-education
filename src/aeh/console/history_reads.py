@@ -81,12 +81,20 @@ def past_tests_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                 "state": str(record["state"] or ""),
             })
         students.sort(key=lambda s: ((s["full_name"] or s["student_ref"] or "").casefold()))
+        # FR-CONSOLE-102 (#1001): past tests and Monitor must agree on one state, revision
+        # and enumerated operation set for the same run.
+        from .run_truth import run_truth
+
+        truth = run_truth(app, cohort_id, run_id, row["status"])
         runs.append({
             "run_id": run_id,
             "cohort_id": cohort_id,
             "package_id": str(row["package_id"]),
             "package_version_id": str(row["package_version_id"]),
-            "status": str(row["status"]),
+            "status": truth["status"],
+            "revision": truth["revision"],
+            "actions": truth["actions"],
+            "available_actions": truth["available_actions"],
             "started_at": row["started_at"],
             "completed_at": row["completed_at"],
             "students": students,

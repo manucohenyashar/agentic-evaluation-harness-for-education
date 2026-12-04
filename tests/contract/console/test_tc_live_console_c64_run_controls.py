@@ -7,11 +7,8 @@ Test plan §4.8.1.4 (`CT-CONSOLE-64`, `FR-CONSOLE-102`), consumed by `M-UI`; run
 |---|---|---|
 | `TC-LIVE-CONSOLE-C-64` | `CT-CONSOLE-64` | The run read exposes one actionable state (status, revision, enumerated operations) and the Monitor and past-tests views agree at that revision. The enumerated `pause-run`/`resume-run`/`stop-run`/`cancel-run`/`delete-run` commands answer the designed matrix: accepted async transition `202`, malformed `400`, unknown/out-of-scope run `404`, stale/illegal `409`, unavailable authority `503`. A legacy HTTP 200 carrying `dispatched:false` is never success. |
 
-**Written ahead of #1001.** `Written ahead of implementation: yes` is accurate here: the new
-run-control surface (`pause-run` and the rest, the per-run revision/actions projection) is
-#1001's and has not landed. The test is marked `writtenahead` and registered in
-`WRITTEN_AHEAD_BLOCKERS` keyed on **#1001**, so the gate tells the implementer to remove the
-marker — never the test — when that story closes. It is written against the interface named in
+**State.** The run-control surface (`pause-run` and the rest, the per-run revision/actions
+projection) is #1001's and is green on `main`; the case runs unmarked. It is written against the interface named in
 detailed design §4.8.7 ("Use explicit `pause-run`, `resume-run`, `stop-run`, `cancel-run`,
 `delete-run` semantics"; "A command carries cohort, run, idempotency key, expected revision and
 confirmation for Delete"; the `400/404/409/503/202` matrix).
@@ -31,7 +28,7 @@ import pytest
 from tests.support.console_redesign_world import _request, served_console
 from tests.support.console_world import seed_scored_run
 
-pytestmark = [pytest.mark.contract, pytest.mark.writtenahead]
+pytestmark = pytest.mark.contract
 
 ENUMERATED = ("pause-run", "resume-run", "stop-run", "cancel-run", "delete-run")
 

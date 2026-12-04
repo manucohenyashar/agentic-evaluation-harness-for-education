@@ -140,9 +140,11 @@ def test_sec_17_the_probe_set_is_non_empty_and_excludes_the_allow_list(served):
     port, _data_dir = served
     probes = (_crawled_segments(port) | set(_generated_slugs())) - set(CONTROL_ACTION_SLUGS)
 
-    assert len(probes) >= 50, (
+    assert len(probes) >= 45, (
         f"the probe set holds {len(probes)} slugs; the generated half alone is 50 and the "
-        "crawl adds the page's own segments"
+        "crawl adds the page's own segments. (Five generated combinations — the pause-, "
+        "resume-, stop-, cancel- and delete-run commands — are now declared, so 45 remain "
+        "undeclared plus the crawl.)"
     )
     assert not probes & set(CONTROL_ACTION_SLUGS), (
         "the probe set includes declared control actions, which are supposed to work"

@@ -2399,53 +2399,8 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if spa.live_ui_c15_surface_present() else 1)\"",
         ("tests/browser/spa/test_tc_live_ui_c15_faithful_rendering.py",),
     ),
-    # TS-177 (#975): TC-LIVE-CONSOLE-C-64's run-control matrix waits on #1001. The design names
-    # the five enumerated operations as URL slugs, so the probe is the route table itself: the
-    # blocker resolves when all five routes exist. A `symbol` key cannot name them (they are
-    # strings, not Python names), and keying on `aeh.console` would read resolved today.
-    "#1001 live run controls (TS-177 C-64)": (
-        "command",
-        "python -c \"from aeh.console.api import API_ROUTES; "
-        "paths = {r.path for r in API_ROUTES}; "
-        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
-        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
-        "'/api/v1/actions/delete-run'} <= paths\"",
-        ("tests/contract/console/test_tc_live_console_c64_run_controls.py",),
-    ),
-
-    # TS-187 (#985): E2E-01's #996 blocker was unmarked when #996 landed.
-    # TC-LIVE-E2E-02's Monitor arm waits on **#1001** ("Serve accurate run status and
-    # lifecycle actions"). A `symbol` key cannot name the five enumerated operations (they
-    # are URL slugs, not Python names), so the probe is the route table the story adds —
-    # the same probe PR #1037's TS-177 C-64 uses (a separate registry key, same command).
-    # The arm runs today and fails on the console read's own assertion (the required red
-    # behavior), so this is the gate that tells a reader to unmark it, not a `require()`.
-    "#1001 accurate run reads (TS-187 E2E-02)": (
-        "command",
-        "python -c \"from aeh.console.api import API_ROUTES; "
-        "paths = {r.path for r in API_ROUTES}; "
-        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
-        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
-        "'/api/v1/actions/delete-run'} <= paths\"",
-        ("tests/integration/pipe/test_tc_live_e2e_02_run_journey.py",),
-    ),
-    # --- TS-185 (#983), the live amendments' preview/journal/browser pairs --------------------
-    #
-    # `TC-LIVE-CONSOLE-04`'s run-control arm waits on #1001. The design names the five
-    # enumerated operations as URL slugs, so the probe is the route table itself: the blocker
-    # resolves when all five routes exist. A `symbol` key cannot name them (they are strings,
-    # not Python names), and keying on `aeh.console` would read resolved today. The same
-    # probe is registered by TS-177's `TC-LIVE-CONSOLE-C-64`; two cases may share one probe.
-    "#1001 live run controls (TS-185 CONSOLE-04)": (
-        "command",
-        "python -c \"from aeh.console.api import API_ROUTES; "
-        "paths = {r.path for r in API_ROUTES}; "
-        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
-        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
-        "'/api/v1/actions/delete-run'} <= paths\"",
-        ("tests/integration/console/test_tc_live_console_04_run_and_upload_controls.py::"
-         "test_tc_live_console_04_run_reads_and_controls_never_fabricate_success",),
-    ),
+    # TS-177/TS-185/TS-187's #1001 arms were unmarked when the enumerated run controls
+    # landed; #1007's packaged-control arm still waits on the shipped bundle.
     # `TC-LIVE-REQ-11`'s refused-run-command arm waits on #1007 (whose `Depends on: #1001`
     # makes the API land first). The probe is a conjunction: the five enumerated routes must
     # exist AND the shipped bundle must carry the enumerated slug, so the arm only re-enters

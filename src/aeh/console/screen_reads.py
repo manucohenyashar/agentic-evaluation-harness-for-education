@@ -426,8 +426,15 @@ def monitor_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         "pause_reason": str(run_row.get("pause_reason") or "") or None,
         "progress": progress_payload,
     }
+    # FR-CONSOLE-102 (#1001): the status is M-PIPE's projection, not the mirrored ledger row;
+    # the revision and enumerated operations travel with it so a command names what it saw.
+    from .run_truth import run_truth
+
+    payload.update(run_truth(app, str(run_row["cohort_id"]), run_id, run_row["status"]))
     payload.update(_run_position(app, run_row))
-    if payload["status"] == "complete":
+    # The projection's `results_ready` is the managed run's truthful "complete"; the outcome
+    # block (blind sample, whole-grade sample, next steps) is owed for both spellings.
+    if payload["status"] in ("complete", "results_ready"):
         payload.update(_completion_outcome(app, run_id))
     return payload
 

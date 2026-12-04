@@ -140,6 +140,12 @@ CONSOLE_WRITE_FIELDS: dict[str, tuple[str, ...]] = {
         "calibration_revision.state",
     ),
     "pause/resume": ("run.status",),
+    # §4.8.7 (FR-CONSOLE-102, #1001): the enumerated run commands.
+    "pause run": ("run.status",),
+    "resume run": ("run.status",),
+    "stop run": ("run.status",),
+    "cancel run": ("run.status",),
+    "delete run": ("run.status", "run.deleted_at"),
     # Reconciled at #126's landing: the resolve action's real write clears the park
     # flag beside the diagnosis it writes — `submission.quarantined` is the column
     # M-INGEST's CHECK constraint and the S8 close both spell, so the declared

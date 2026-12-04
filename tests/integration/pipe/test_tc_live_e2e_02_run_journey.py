@@ -56,7 +56,7 @@ from tests.support.live_release_journeys import (
     wait_until,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = pytest.mark.integration
 
 
 def _start(store, key, *, clock=None) -> None:
