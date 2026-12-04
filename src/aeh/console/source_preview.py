@@ -137,9 +137,10 @@ def scanned_document(name: str, preview: SourcePreview) -> dict[str, Any]:
                   "table_count": 0, "image_count": 0},
         "warnings": [
             {"code": "page_not_read",
-             "message": f"Page {number} has no machine-readable text; the page reader "
-                        "will be used for it when the draft is made."}
-            for number in range(1, page_count + 1)
+             "message": f"Page {page.page} has "
+                        f"{'very little' if page.has_text else 'no'} machine-readable "
+                        "text; the page reader will be used for it when the draft is made."}
+            for page in preview.pages
         ],
     }
 
