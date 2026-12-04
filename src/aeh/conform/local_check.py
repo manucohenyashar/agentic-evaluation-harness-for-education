@@ -355,7 +355,8 @@ def _run_bands(store: Any, cohort_id: str, run_id: str) -> dict[str, dict[str, s
     (the current sample materials) or the ref (an older file) finds the same cells."""
     bands: dict[str, dict[str, str]] = {}
     for row in store.cohort(cohort_id).query(_SELECT_RUN_BANDS, run_id=run_id):
-        if str(row["state"]) in _UNSCORED_STATES:
+        if str(row["state"]) in _UNSCORED_STATES or row["band"] is None:
+            # A confirmed blank's typed zero (FR-DET-12) has no band to agree on (#991).
             continue
         display = str(row["full_name"] or row["student_ref"] or "")
         ref = str(row["student_ref"] or "")

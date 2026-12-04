@@ -56,6 +56,17 @@ def _criterion_max(row: Any, band_spans: Mapping[str, tuple[float, float]]) -> f
     return float(declared) if declared is not None else None
 
 
+def criterion_labels(criteria_rows: Iterable[Any]) -> dict[str, str]:
+    """Each criterion's teacher-facing name: the question it grades, as the package spells its
+    `question_id`, falling back to the criterion id only when the package names no question
+    (the console's `CT-CONSOLE-31` rule, so the screens and the exports agree)."""
+    return {
+        str(row["criterion_id"]): str(_row_value(row, "question_id") or "")
+        or str(row["criterion_id"])
+        for row in criteria_rows
+    }
+
+
 class GradingService(
     FinalizationMixin, AmendmentMixin, ReportingMixin, CriterionViewMixin
 ):
@@ -158,23 +169,33 @@ class GradingService(
                 if not is_composite(row)
             },
             "package_version_id": version,
+            # FR-GRADE-24 / FR-UI-22 (#991): the teacher's name for each criterion — the
+            # question it grades — so results and exports never name an internal id.
+            "labels": criterion_labels(criteria_rows),
         }
 
     # -- the computation ---------------------------------------------------------
 
+    @staticmethod
     def _submission_computation(
-        self, surface: dict[str, Any], rows: Iterable[Any]
+        surface: dict[str, Any], rows: Iterable[Any]
     ) -> dict[str, Any]:
         """Compute one submission's grade from its stored criterion scores: coverage, the policy,
         the band and the boundary risk. Recomputation replays this; the stored scores plus the
-        policy version reproduce the grade exactly (FR-GRADE-13)."""
+        policy version reproduce the grade exactly (FR-GRADE-13).
+
+        A confirmed blank's typed zero (`score_kind='confirmed_blank'`, band NULL; FR-DET-12)
+        is an ordinary input here: points 0, routing `auto`, so it is counted, covered, gated,
+        weighted, selected, scaled and rounded like any other score (FR-GRADE-23). The band is
+        never read. Pure: no store, no clock (`prepare_results` calls it too)."""
         inputs = [
             CriterionInput(
                 criterion_id=row["criterion_id"],
-                band=row["band"],
+                band=_row_value(row, "band"),
                 points=float(points),
                 routing=row["routing"],
                 state=row["state"],
+                score_kind=_row_value(row, "score_kind") or "band",
             )
             for row in rows
             if (points := _row_value(row, "points")) is not None
@@ -599,6 +620,38 @@ class GradingService(
                     submission_id=submission_id,
                     run_id=run["run_id"],
                 )
+
+    def results_revision(self, run_id: str, expected_manifest: Any = None) -> Any:
+        """The run's `ResultsRevision` (CT-GRADE-23/24) from its stored typed scores under the
+        run's pinned package version, through the pure `prepare_results`. `expected_manifest`
+        is the pinned run's manifest; without one, every paper the grading pass would grade is
+        expected and admitted (the pre-manifest run shape). Read-only: nothing is written."""
+        from .results_revision import prepare_results
+
+        run = self._run_row(run_id)
+        cohort = self._store.cohort(run["cohort_id"])
+        surface = self._policy_surface(
+            self._store.package(run["package_id"]),
+            run["package_id"],
+            run["package_version_id"],
+        )
+        if expected_manifest is None:
+            expected_manifest = [
+                str(row["submission_id"])
+                for row in cohort.query(
+                    GRADE_STATEMENTS["select_run_submissions"], cohort_id=run["cohort_id"]
+                )
+            ]
+        members = getattr(expected_manifest, "members", expected_manifest)
+        scores: list[Any] = []
+        for member in members:
+            submission_id = (member if isinstance(member, str)
+                             else str(_row_value(member, "submission_id")))
+            scores.extend(dict(row) for row in cohort.query(
+                GRADE_STATEMENTS["select_submission_scores"], run_id=run_id,
+                submission_id=submission_id,
+            ))
+        return prepare_results(run_id, expected_manifest, scores, surface)
 
     # -- helpers -------------------------------------------------------------------
 

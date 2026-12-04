@@ -11,6 +11,7 @@ from .constants import STATE_FINAL, STATE_INCOMPLETE, STATE_PROVISIONAL
 from .stored_rows import _amendment_map, _row_value, _with_amendments
 from .schema import GRADE_STATEMENTS
 from .records import GradeError, GradeRevision
+from .results_revision import is_confirmed_blank
 
 
 class AmendmentMixin:
@@ -83,6 +84,20 @@ class AmendmentMixin:
             for row in rows
             if _row_value(row, "points") is not None
         }
+        # §4.8.4 (#991): a confirmed blank is a nonresponse, not a band — correcting a blank
+        # that was misidentified needs corrected source evidence and the audited regrade
+        # path, never a made-up band typed over the zero.
+        blanks = sorted(
+            row["criterion_id"] for row in rows
+            if row["criterion_id"] in overrides and is_confirmed_blank(row)
+        )
+        if blanks:
+            raise GradeError(
+                f"amendment refused for submission {submission_id!r} in run {run_id!r}: "
+                f"criterion {', '.join(blanks)} is a confirmed blank (No answer — 0); a "
+                "wrongly identified blank is corrected by re-reading the paper and "
+                "regrading, not by entering a mark over it"
+            )
         refused = sorted(set(overrides) - applicable)
         if refused:
             raise GradeError(

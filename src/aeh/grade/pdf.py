@@ -133,9 +133,15 @@ def _student_pdf_bytes(
     grade: str | None,
     state: str,
     coverage: tuple[int, int, int, int, int],
-    missing: Sequence[str],
+    subtotal: float | None = None,
+    note: str = "",
 ) -> bytes:
-    """One student's feedback document as PDF bytes, through `text_pdf_bytes`."""
+    """One student's feedback document as PDF bytes, through `text_pdf_bytes`.
+
+    `total` and `grade` are the school-facing figures (`school_facing`, FR-GRADE-24): None
+    while a required input is missing, when the partial `subtotal` is printed on its own,
+    labelled line. `note` is the teacher sentence that names what is missing and which
+    questions were `No answer — 0`, by name, never by internal id."""
     criteria_total, auto, reviewed, provisional, missing_count = coverage
     lines = [
         f"Grade report - {run_id} (revision {revision})",
@@ -148,8 +154,10 @@ def _student_pdf_bytes(
         + f"{criteria_total} total, {auto} auto, {reviewed} reviewed, "
         + f"{provisional} provisional, {missing_count} missing",
     ]
-    if missing:
-        lines.append("Missing criteria: " + ", ".join(missing))
+    if subtotal is not None:
+        lines.append(f"Partial subtotal (not the total): {float(subtotal):.2f}")
+    if note:
+        lines.append(note)
     return text_pdf_bytes(lines)
 
 

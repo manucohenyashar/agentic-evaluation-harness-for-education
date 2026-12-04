@@ -352,7 +352,7 @@ class BlindSamplingMixin:
                 f"whole_grade_sample draws {low}-{high} complete grades (FR-REVIEW-14), got "
                 f"n={count}: the range is the contract, refused rather than clamped"
             )
-        by_submission: dict[str, list[tuple[str, str]]] = {}
+        by_submission: dict[str, list[tuple[str, str | None]]] = {}
         for submission_id, criterion_id, band in self._auto_grade_population():
             by_submission.setdefault(submission_id, []).append((criterion_id, band))
         candidates = list(by_submission)
@@ -364,9 +364,11 @@ class BlindSamplingMixin:
             SubmissionGrade(
                 submission_id=submission_id,
                 criterion_bands=dict(by_submission[submission_id]),
+                # A confirmed blank (no band) contributes its actual zero (FR-GRADE-23).
                 points=float(sum(
                     self._points_for_band(criterion_id=criterion_id, band=band)
                     for criterion_id, band in by_submission[submission_id]
+                    if band is not None
                 )),
             )
             for submission_id in picked
@@ -990,7 +992,7 @@ class BlindSamplingMixin:
                 return row
         return None
 
-    def _auto_grade_population(self) -> list[tuple[str, str, str]]:
+    def _auto_grade_population(self) -> list[tuple[str, str, str | None]]:
         """The whole-grade sample's population (FR-REVIEW-14): submissions where every criterion
         was auto-accepted, as `(submission_id, criterion_id, band)` triples. A submission with any
         other routing is left out, because the grade shown must be complete and wholly the
@@ -1002,7 +1004,7 @@ class BlindSamplingMixin:
         cohort's newest run was pooled, so the console's sample for one class mixed in another
         class's papers, and an older run's sample was the newest run's."""
         if self._store is not None:
-            triples: list[tuple[str, str, str]] = []
+            triples: list[tuple[str, str, str | None]] = []
             scope = getattr(self, "_scope_run_id", None)
             for cohort_id in self._cohort_ids:
                 run_id = scope if scope is not None else _newest_run_id(self._store, cohort_id)
@@ -1014,6 +1016,13 @@ class BlindSamplingMixin:
                     mapping = _row_mapping(row)
                     submission_id = str(mapping.get("submission_id") or "")
                     criterion_id = str(mapping.get("criterion_id") or "")
+                    if mapping.get("band") is None:
+                        # A confirmed blank's typed zero (FR-DET-12) is part of the grade
+                        # the student receives: it stays in the paper's population with no
+                        # band, rather than silently dropping out of a "complete" grade (#991).
+                        if submission_id and criterion_id:
+                            triples.append((submission_id, criterion_id, None))
+                        continue
                     band = str(mapping.get("band") or "")
                     if submission_id and criterion_id and band:
                         triples.append((submission_id, criterion_id, band))

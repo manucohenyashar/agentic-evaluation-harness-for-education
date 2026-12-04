@@ -6,6 +6,8 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from aeh.grade import NO_ANSWER_TEXT
+
 from .vocabulary import _STATE_PRESENTATION
 from .html import _row_get, _section
 
@@ -93,6 +95,14 @@ def _grade_line(submission_id: Any, row: Any) -> str:
     grade = _row_get(row, "grade")
     grade_text = _NULL_GRADE_PRESENTATION if grade in (None, "") else str(grade)
     total = _row_get(row, "total")
+    if int(_row_get(row, "criteria_missing", 0) or 0) > 0:
+        # FR-GRADE-24 (#991): a required input is missing, so there is no total or grade —
+        # the stored figure is a partial subtotal and is shown only labelled as one.
+        partial = "" if total is None else f"; partial subtotal {_label_value(total)}"
+        return (
+            f"{escape(str(submission_id))}: {escape(state_text)}"
+            f" — no grade or total yet: a mark is not yet available{escape(partial)}"
+        )
     return (
         f"{escape(str(submission_id))}: {escape(state_text)}"
         f" — grade {escape(grade_text)}, total {escape(_label_value(total))}"
@@ -117,9 +127,18 @@ def _criterion_figure_lines(score_rows: Any, kinds: Any) -> str:
             figure = f"agreement figure {agreement}"
         points = _row_get(row, "points")
         points_text = "no points recorded" if points is None else f"{points} points"
+        band = _row_get(row, "band")
+        if band is None and points is not None:
+            # A confirmed blank's typed zero (FR-DET-12): no band, and the line says so in
+            # the teacher's words rather than printing "None" (FR-GRADE-24, #991).
+            lines += (
+                f"<p>criterion {escape(criterion_id)}: {escape(NO_ANSWER_TEXT)} — "
+                f"{escape(figure)}</p>"
+            )
+            continue
         lines += (
             "<p>criterion "
-            f"{escape(criterion_id)}: band {escape(str(_row_get(row, 'band')))}, "
+            f"{escape(criterion_id)}: band {escape(str(band))}, "
             f"{escape(points_text)} — {escape(figure)}</p>"
         )
     return lines

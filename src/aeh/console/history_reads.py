@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aeh.grade import run_grade_records
+from aeh.grade import run_grade_records, school_facing
 
 from . import queries as Q
 
@@ -72,7 +72,12 @@ def past_tests_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                 "submission_id": str(record["submission_id"]),
                 "student_ref": ref,
                 "full_name": names.get(ref) if ref is not None else None,
-                "total": record["total"],
+                # FR-GRADE-24 (#991): no total while a required input is missing — the
+                # stored figure of an incomplete grade is a partial subtotal, not a total.
+                "total": school_facing(
+                    total=record["total"], grade=record.get("grade"),
+                    missing=("",) if int(record.get("criteria_missing") or 0) > 0 else (),
+                )["total"],
                 "state": str(record["state"] or ""),
             })
         students.sort(key=lambda s: ((s["full_name"] or s["student_ref"] or "").casefold()))

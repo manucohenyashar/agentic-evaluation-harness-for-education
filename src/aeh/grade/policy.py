@@ -69,13 +69,15 @@ class BoundaryRisk:
 @dataclass(frozen=True)
 class CriterionInput:
     """One criterion score in the form the computation reads: `criterion_id`, `points` and
-    `routing`."""
+    `routing`. `band` is None for a confirmed blank's typed zero (FR-DET-12): the computation
+    never reads it, so the zero counts as an actual, fully covered input (FR-GRADE-23)."""
 
     criterion_id: str
-    band: str
+    band: str | None
     points: float
     routing: str
     state: str
+    score_kind: str = "band"
 
 
 # --- the pure seams ---------------------------------------------------------------------------------

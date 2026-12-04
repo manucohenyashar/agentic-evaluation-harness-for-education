@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import csv
-import json
 import math
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from .constants import export_dir
+from .constants import STATE_INCOMPLETE, export_dir
 from .schema import GRADE_STATEMENTS
 from .records import ClassRollup, GradeError, RollupSegment
 from .pdf import _safe_filename_part, _write_student_pdf
@@ -21,7 +20,9 @@ def _build_rollup(rows: Iterable[Mapping[str, Any]]) -> ClassRollup:
     for row in rows:
         version = row["package_version_id"] or ""
         by_version.setdefault(version, [])
-        if row["total"] is not None:
+        # FR-GRADE-24: an incomplete grade's stored figure is a partial subtotal, not a total,
+        # so it never enters the class mean a school reads.
+        if row["total"] is not None and row["state"] != STATE_INCOMPLETE:
             by_version[version].append(float(row["total"]))
     segments = tuple(
         RollupSegment(
@@ -122,16 +123,21 @@ class ReportingMixin:
                 f"no grade rows exist for run {run_id!r} at revision {revision} — "
                 "there is nothing to export, and an empty export would be a lie"
             )
+        from .exports import export_projections
+
+        projections = export_projections(self._store, run_id, rows)
         directory = export_dir() / f"grade-{_safe_filename_part(run_id)}-rev{revision}"
         directory.mkdir(parents=True, exist_ok=True)
         for row in rows:
+            # FR-GRADE-24: the same school-facing projection as the marks CSV.
+            shown = projections[str(row["submission_id"])]
             _write_student_pdf(
                 directory / f"{_safe_filename_part(str(row['student_ref']))}.pdf",
                 run_id=run_id,
                 revision=revision,
                 student_ref=str(row["student_ref"]),
-                total=row["total"],
-                grade=row["grade"],
+                total=shown["total"],
+                grade=shown["grade"],
                 state=row["state"],
                 coverage=(
                     int(row["criteria_total"]),
@@ -140,6 +146,7 @@ class ReportingMixin:
                     int(row["criteria_provisional"]),
                     int(row["criteria_missing"]),
                 ),
-                missing=tuple(json.loads(row["missing_criteria"] or "[]")),
+                subtotal=shown["subtotal"],
+                note=shown["note"],
             )
         return directory

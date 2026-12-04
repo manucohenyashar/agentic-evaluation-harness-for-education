@@ -297,10 +297,11 @@ class BlindSession:
 @dataclass(frozen=True)
 class SubmissionGrade:
     """One complete final grade as the student would receive it (FR-REVIEW-14): the auto-accepted
-    band for each criterion and the points they map to."""
+    band for each criterion and the points they map to. A confirmed blank's typed zero
+    (FR-DET-12) carries no band: its entry is None and it adds zero points (#991)."""
 
     submission_id: str
-    criterion_bands: Mapping[str, str]
+    criterion_bands: Mapping[str, str | None]
     points: float
     rendered_as_student_sees_it: bool = True
 

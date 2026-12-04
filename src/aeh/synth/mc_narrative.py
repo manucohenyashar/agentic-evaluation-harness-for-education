@@ -29,38 +29,46 @@ class McItemResult:
     """
 
     criterion_id: str
-    band: str
+    band: str | None
     points: float
     full_points: float
 
 
-def _counts(items: tuple[McItemResult, ...]) -> tuple[int, int, float, float]:
-    """`(correct, unresolved, earned, available)` over the question's items."""
+def _counts(items: tuple[McItemResult, ...]) -> tuple[int, int, int, float, float]:
+    """`(correct, unresolved, unanswered, earned, available)` over the question's items. An
+    item with no band is a confirmed blank's typed zero (FR-DET-12): left unanswered, counted
+    apart from a wrong answer (#991)."""
     correct = sum(1 for item in items if item.band == BAND_CORRECT)
     unresolved = sum(1 for item in items if item.band == BAND_UNRESOLVED)
+    unanswered = sum(1 for item in items if item.band is None)
     earned = sum(item.points for item in items)
     available = sum(item.full_points for item in items)
-    return correct, unresolved, earned, available
+    return correct, unresolved, unanswered, earned, available
+
+
+def _tail(unresolved: int, unanswered: int, earned: float, available: float) -> str:
+    text = ""
+    if unresolved:
+        text += f", {unresolved} unresolved"
+    if unanswered:
+        text += f", {unanswered} not answered"
+    return text + f"; {earned:g} of {available:g} points."
 
 
 def mc_question_narrative(question_id: str, items: tuple[McItemResult, ...]) -> str:
     """One question's template sentence: its multiple-choice results, nothing else."""
-    correct, unresolved, earned, available = _counts(items)
+    correct, unresolved, unanswered, earned, available = _counts(items)
     text = (
         f"Multiple-choice result for {question_id}: "
         f"{correct} of {len(items)} items correct"
     )
-    if unresolved:
-        text += f", {unresolved} unresolved"
-    return text + f"; {earned:g} of {available:g} points."
+    return text + _tail(unresolved, unanswered, earned, available)
 
 
 def mc_submission_narrative(items: tuple[McItemResult, ...]) -> str:
     """The whole-paper template sentence an MC-only submission gets at L2: the same
     results summarized across every narrated question, still from no source but the
     scores."""
-    correct, unresolved, earned, available = _counts(items)
+    correct, unresolved, unanswered, earned, available = _counts(items)
     text = f"Multiple-choice summary: {correct} of {len(items)} items correct"
-    if unresolved:
-        text += f", {unresolved} unresolved"
-    return text + f"; {earned:g} of {available:g} points."
+    return text + _tail(unresolved, unanswered, earned, available)
