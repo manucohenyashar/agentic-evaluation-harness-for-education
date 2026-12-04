@@ -8,16 +8,21 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleX, TriangleAlert, X } from "lucide-react";
 import { failureSentence, type StateMessage } from "./model";
+import { TOAST_CLEAR, TOAST_DISMISS } from "../wizard/vocabulary";
 
 /** The toast's auto-dismiss (§3.3.8: five seconds). One named constant, one meaning. */
 const TOAST_AUTO_DISMISS_MS = 5000;
 
-/** One toast raised somewhere in the shell; the host stacks them top-right. */
+/** One toast raised somewhere in the shell; the host stacks them top-right. `id` is the
+ * stable event id of a polled transition (FR-UI-57): a toast carrying one that this tab has
+ * dismissed — one at a time or with Clear — is not raised again, while a later event with a
+ * different id still is. */
 export interface Toast {
   kind: "success" | "failure";
   text: string;
+  id?: string;
 }
 
 const ToastContext = createContext<(toast: Toast) => void>(() => undefined);
@@ -28,41 +33,143 @@ export function useToast(): (toast: Toast) => void {
   return useContext(ToastContext);
 }
 
-/** The host: stacks the toasts top-right and dismisses each after five seconds. The host is
- * the live region; the outcome banner (FR-UI-24) is the one `status` a screen reader and a
- * test find for an action's outcome, so a toast repeating it is not a second one. */
+/** The host: stacks the toasts top-right and dismisses each after five seconds. Every toast
+ * carries a **Dismiss notification** control and, while any are present, the stack carries a
+ * **Clear notifications** one — both remove transient toasts only (CT-UI-14): the outcome
+ * banner, the inline notes, the dialogs and the job reads live outside this host and Clear
+ * touches none of them (FR-UI-57). Auto-dismiss pauses while focus is inside the stack and
+ * resumes when it leaves; a removal that orphans the focus moves it to the next toast's
+ * dismiss control or, when none remain, to the page heading. The host is the live region;
+ * the outcome banner (FR-UI-24) is the one `status` a screen reader and a test find for an
+ * action's outcome, so a toast repeating it is not a second one. */
 export function ToastHost({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<{ key: number; toast: Toast }[]>([]);
   const nextKey = useRef(0);
+  // The stable event ids this tab has dismissed (§4.8.8: clearing removes the existing
+  // event, not future events — a *new* event's id was never dismissed and still shows).
+  const dismissedIds = useRef(new Set<string>());
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  // Set by a user-initiated dismissal while the focus was inside the stack; consumed by the
+  // effect below once the removal has committed, so the focus is not left on a removed
+  // control (NFR-UI-07).
+  const restoreFocus = useRef(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+
   const raise = useCallback((toast: Toast) => {
+    // A dismissed event does not come back, and one already on the stack does not duplicate.
+    if (toast.id !== undefined && dismissedIds.current.has(toast.id)) return;
     const key = nextKey.current;
     nextKey.current += 1;
-    setToasts((current) => [...current, { key, toast }]);
+    setToasts((current) =>
+      toast.id !== undefined && current.some((entry) => entry.toast.id === toast.id)
+        ? current
+        : [...current, { key, toast }],
+    );
   }, []);
+
+  const remove = useCallback((key: number) => {
+    setToasts((current) => current.filter((entry) => entry.key !== key));
+  }, []);
+
+  const dismiss = useCallback((key: number, id: string | undefined) => {
+    restoreFocus.current = hostRef.current?.contains(document.activeElement) ?? false;
+    if (id !== undefined) dismissedIds.current.add(id);
+    remove(key);
+  }, [remove]);
+
+  const clearAll = useCallback(() => {
+    restoreFocus.current = hostRef.current?.contains(document.activeElement) ?? false;
+    // One pass over the entries about to go: only their events stop returning.
+    setToasts((current) => {
+      for (const { toast } of current) {
+        if (toast.id !== undefined) dismissedIds.current.add(toast.id);
+      }
+      return [];
+    });
+  }, []);
+
+  // The focus restore after a user-initiated removal: the next toast's dismiss control, or
+  // the page's own heading (a stable visible target, §4.8.8) when the stack is empty.
+  useEffect(() => {
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    const host = hostRef.current;
+    if (host === null) return;
+    const active = host.ownerDocument.activeElement;
+    if (active !== null && host.contains(active)) return; // focus stayed on a live control
+    const nextControl = host.querySelector<HTMLElement>(".toast-dismiss");
+    if (nextControl !== null) {
+      nextControl.focus();
+      return;
+    }
+    const heading =
+      host.ownerDocument.querySelector<HTMLElement>("main h1") ??
+      host.ownerDocument.querySelector<HTMLElement>("main");
+    heading?.focus();
+  }, [toasts]);
+
   return (
     <ToastContext.Provider value={raise}>
       {children}
-      <div className="toast-host" aria-live="polite">
-        {toasts.map(({ key, toast }) => (
-          <ToastItem key={key} toast={toast} onDone={() =>
-            setToasts((current) => current.filter((entry) => entry.key !== key))
-          } />
+      <div
+        className="toast-host"
+        aria-live="polite"
+        ref={hostRef}
+        onFocus={() => setFocusWithin(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setFocusWithin(false);
+          }
+        }}
+      >
+        {toasts.map((entry) => (
+          <ToastItem
+            key={entry.key}
+            entry={entry}
+            paused={focusWithin}
+            onDismiss={dismiss}
+            onDone={remove}
+          />
         ))}
+        {toasts.length > 0 && (
+          <button type="button" className="toast-clear" onClick={clearAll}>
+            {TOAST_CLEAR}
+          </button>
+        )}
       </div>
     </ToastContext.Provider>
   );
 }
 
-function ToastItem({ toast, onDone }: { toast: Toast; onDone: () => void }) {
+function ToastItem({ entry, paused, onDismiss, onDone }: {
+  entry: { key: number; toast: Toast };
+  paused: boolean;
+  onDismiss: (key: number, id: string | undefined) => void;
+  onDone: (key: number) => void;
+}) {
+  const { key, toast } = entry;
+  // Auto-dismiss while the focus is elsewhere; paused — with the timer dropped, not merely
+  // held — while the teacher works inside the stack (§4.8.8). The callbacks are stable, so
+  // an unrelated re-render neither restarts nor cancels the countdown.
   useEffect(() => {
-    const timer = window.setTimeout(onDone, TOAST_AUTO_DISMISS_MS);
+    if (paused) return;
+    const timer = window.setTimeout(() => onDone(key), TOAST_AUTO_DISMISS_MS);
     return () => window.clearTimeout(timer);
-  }, [onDone]);
+  }, [paused, key, onDone]);
   const Glyph = toast.kind === "success" ? CircleCheck : CircleX;
   return (
     <div className={`toast toast-${toast.kind}`}>
       <Glyph size={16} aria-hidden="true" />
       <span>{toast.text}</span>
+      <button
+        type="button"
+        className="toast-dismiss"
+        aria-label={TOAST_DISMISS}
+        title={TOAST_DISMISS}
+        onClick={() => onDismiss(key, toast.id)}
+      >
+        <X size={14} aria-hidden="true" />
+      </button>
     </div>
   );
 }

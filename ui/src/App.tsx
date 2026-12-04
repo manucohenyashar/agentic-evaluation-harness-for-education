@@ -290,7 +290,9 @@ export function App() {
               route={address.path}
               stageHref={stageHref}
             />
-            <main className="screen">{screen}</main>
+            {/* `tabIndex={-1}`: the fallback focus target when a screen carries no heading
+             * and the toast stack's last dismissal orphans the focus (FR-UI-57). */}
+            <main className="screen" tabIndex={-1}>{screen}</main>
           </div>
           {helpOpen && (
             <HelpPanel

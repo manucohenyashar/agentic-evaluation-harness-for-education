@@ -445,6 +445,14 @@ export const OUTCOME_DONE_FALLBACK = "Done.";
 export const OUTCOME_DISMISS = "Dismiss";
 export const OUTCOME_WORKING = "Working…";
 
+/*
+ * The toast stack's words (FR-UI-57): every visible toast offers its own dismissal, and
+ * while any are present the stack offers one Clear that removes those currently shown —
+ * the transient tier only, never the banner, an inline note, a dialog or a job.
+ */
+export const TOAST_DISMISS = "Dismiss notification";
+export const TOAST_CLEAR = "Clear notifications";
+
 /**
  * One input's expected answer (FR-UI-36): the single definition the field's format line
  * and its check both read, so the guidance can never state a range the check does not
