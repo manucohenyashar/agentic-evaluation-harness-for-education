@@ -2399,6 +2399,19 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if spa.live_ui_c15_surface_present() else 1)\"",
         ("tests/browser/spa/test_tc_live_ui_c15_faithful_rendering.py",),
     ),
+    # TS-177 (#975): TC-LIVE-CONSOLE-C-64's run-control matrix waits on #1001. The design names
+    # the five enumerated operations as URL slugs, so the probe is the route table itself: the
+    # blocker resolves when all five routes exist. A `symbol` key cannot name them (they are
+    # strings, not Python names), and keying on `aeh.console` would read resolved today.
+    "#1001 live run controls (TS-177 C-64)": (
+        "command",
+        "python -c \"from aeh.console.api import API_ROUTES; "
+        "paths = {r.path for r in API_ROUTES}; "
+        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
+        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
+        "'/api/v1/actions/delete-run'} <= paths\"",
+        ("tests/contract/console/test_tc_live_console_c64_run_controls.py",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
