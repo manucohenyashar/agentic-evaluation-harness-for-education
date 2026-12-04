@@ -72,13 +72,14 @@ def write_score(
         caps_fired=json.dumps(list(score.caps_fired)),
         routing=score.routing,
         state=score.state,
-        # FR-AGG-20: every not-final code but two is re-derivable from the row's own columns
+        # FR-AGG-20: most not-final codes are re-derivable from the row's own columns
         # (`stored_not_final_reason`), so only `more_graders_unavailable` — a fact about the
         # escalation, not the row — and FR-PIPE-28's (#998) integrity hold-back codes, whose
-        # cause is the verdict's citation inventory rather than the row's own caps, are
-        # written, in the state-reason column (no migration). An engine-off row therefore
-        # stays byte-identical to its pre-delta form (TC-REG-08), except a cell whose wanted
-        # escalation found no real judge seat, which now records it.
+        # cause the row's own caps do not always carry (an uncited or zero-length-only
+        # citation inventory leaves clean signals), are written, in the state-reason column
+        # (no migration). An engine-off row therefore stays byte-identical to its pre-delta
+        # form (TC-REG-08), except a cell whose wanted escalation found no real judge seat,
+        # which now records it.
         state_reason=(getattr(score, "state_reason", None)
                       or (MORE_GRADERS_UNAVAILABLE
                           if getattr(score, "not_final_reason", None) == MORE_GRADERS_UNAVAILABLE

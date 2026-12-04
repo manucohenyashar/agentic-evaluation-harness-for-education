@@ -355,7 +355,7 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
             if criterion.evidence_required and is_jev_final(score):
                 if _evidence_unverified(signals):
                     holdback = (EVIDENCE_NOT_FOUND
-                                if signals.evidence_present is not True
+                                if getattr(signals, "evidence_present", None) is not True
                                 else QUOTE_NOT_VERIFIED)
                 elif not _cites_a_span(verdicts[0]):
                     holdback = QUOTE_NOT_VERIFIED
