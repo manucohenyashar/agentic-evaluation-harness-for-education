@@ -417,9 +417,14 @@ def _orchestrator_estimate(world: dict[str, Any], run_id: str, tmp_path: Path) -
         run_config = resolve_run_config(dict(cfg), orchestrator.cohort_ref(world["cohort"]))
         orchestrator = Orchestrator(store, provider=_provider_for(run_config),
                                     decision_provider=_ConfirmingDecisionProvider())
-        orchestrator.enumerate_units(run_id)
-        cohort, _row = orchestrator._find_run(run_id)
-        estimate = orchestrator._run_cost_estimate(cohort, run_id)
+        # Since #995 a start is a command, so the CLI's run is MANAGED and only its driver may
+        # enumerate it (FR-ORCH-49) — the drive here is stubbed, so it has no units. The
+        # estimate is a figure of the cohort, package and configuration, not of the run id:
+        # an identical fresh run on this copy is enumerated instead.
+        fresh = orchestrator.create_run(world["cohort"], world["version"], run_config)
+        orchestrator.enumerate_units(fresh)
+        cohort, _row = orchestrator._find_run(fresh)
+        estimate = orchestrator._run_cost_estimate(cohort, fresh)
     finally:
         _close(store)
     assert estimate is not None and estimate > 0, f"fixture: no orchestrator estimate ({estimate})"
@@ -437,7 +442,10 @@ def test_tc_console_56_control_the_cli_twin_starts_a_run_and_the_orchestrator_es
     assert code == 0, f"fixture: `aeh run` did not start the twin's run: {output}"
     run = _the_run(world["cli"])
     assert run["backend_profile"] == "cloud-hosted"
-    assert run["status"] == "running", run["status"]
+    # Since #995 the start is a command and the run is driven by one claimed worker: with the
+    # drive stubbed the worker ends its ownership with a named resumable blocker instead of
+    # leaving a bare "running" nobody owns (FR-PIPE-23), so the row reads paused.
+    assert run["status"] == "paused", run["status"]
     assert _orchestrator_estimate(world, run["run_id"], tmp_path) > 0
 
 

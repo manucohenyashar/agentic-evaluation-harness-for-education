@@ -93,7 +93,10 @@ def _prepare_run(
             handle for handle in orchestrator.runs()
             if handle.cohort_id == cohort_id and handle.package_version_id == package_version_id
         ]
-        pending = [handle for handle in existing if handle.status == "pending"]
+        # A run a Start already addressed is no longer pending, whatever its row's status
+        # still says while it waits for a worker (FR-PIPE-23).
+        pending = [handle for handle in existing if handle.status == "pending"
+                   and not orchestrator.is_managed_run(handle.run_id)]
         if pending:
             run_id = max(pending, key=lambda h: (h.started_at or "", h.run_id)).run_id
         elif existing:
@@ -113,6 +116,10 @@ def _prepare_run(
                 orch_knobs=resolve_orch_knobs(config),
                 escalation_refs=tuple((drive_keywords["judge_refs"] or {}).values()))
             drive_keywords["retention_checked"] = True
+    elif orchestrator.is_managed_run(run_id):
+        # A pinned run: Start or Resume is decided by its command (`_command_for`), against the
+        # lifecycle, not the row's mirrored status.
+        pass
     else:
         status = orchestrator.run_handle(run_id).status
         if status != "pending" and not (allow_running and status == "running"):
@@ -168,6 +175,7 @@ def start_run_in_background(
     on it, and `recover` is what continues an interrupted run."""
     import threading
 
+    explicit = dict(drive_keywords)  # what the caller passed, before preparation adds to it
     run_id, run_config, bound = _prepare_run(
         store, cohort_id=cohort_id, package_version_id=package_version_id, config=config,
         run_id=run_id, provider=provider, allow_running=allow_running,
@@ -176,6 +184,34 @@ def start_run_in_background(
     if data_dir is None:
         raise ValueError("start_run_in_background needs a store with a data_dir")
     started = run_id
+    if not _legacy_running(store, run_id):
+        # FR-PIPE-23: a durable Start (or Resume) and one pinned worker, woken at once.
+        from .supervisor import supervisor_for
+
+        # Not `config=`: this request's per-run composition must not become the configuration
+        # the supervisor rehydrates every other run with.
+        supervisor = supervisor_for(store)
+        spec = _drive_spec(run_config, bound, drive_keywords, run_id=started,
+                           cohort_id=cohort_id, package_version_id=package_version_id,
+                           measure_examples=measure_examples)
+
+        def resume_spec() -> Any:
+            # A Resume drives with the run's frozen configuration. What this caller passed
+            # explicitly - its provider (a recorded replay) and drive keywords - still applies,
+            # and so does its examples re-grade (FR-CALIB-19).
+            from .supervisor import frozen_drive_spec
+
+            frozen = frozen_drive_spec(store, (cohort_id, started), supervisor.config)
+            if provider is not None:
+                frozen.provider = provider
+            frozen.drive_keywords.update(explicit)
+            frozen.after, frozen.drive = spec.after, spec.drive
+            return frozen
+
+        _command_and_wake(store, cohort_id, started, spec, supervisor,
+                          resume_spec=resume_spec)
+        worker = supervisor.worker((cohort_id, started))
+        return started, worker if worker is not None else _NoWorker()
 
     def _drive() -> None:
         worker_store = _open_store(data_dir)
@@ -234,16 +270,120 @@ def drive_run(
     `RunAlreadyStartedError` and nothing is written. `fresh=True` makes a new run beside the
     cohort's completed ones instead: M-CALIB re-grading the marked examples after a model
     change (FR-CALIB-19)."""
+    from .supervisor import drive_pinned_run
+
     run_id, run_config, bound = _prepare_run(
         store, cohort_id=cohort_id, package_version_id=package_version_id, config=config,
         run_id=None, provider=provider, allow_running=False, drive_keywords=drive_keywords,
         fresh=fresh)
-    orchestrator = Orchestrator(store, provider=bound,
-                                decision_provider=drive_keywords["decision_provider"])
-    if orchestrator.run_handle(run_id).status == "pending":
-        orchestrator.start(run_id)
-    return run_to_completion(store, run_id, provider=bound, run_config=run_config,
-                             **drive_keywords)
+    # FR-PIPE-23: the same durable Start as the console's, driven on this thread by the one
+    # worker that claims it.
+    from contextlib import nullcontext
+
+    from .supervisor import supervisor_for
+
+    spec = _drive_spec(run_config, bound, drive_keywords)
+    supervisor = supervisor_for(store)
+    # Reserved before the Start, so this process's supervisor does not take the run between
+    # the Start and this thread's claim.
+    with supervisor.reserve((cohort_id, run_id)) if supervisor is not None else nullcontext():
+        _command_and_wake(store, cohort_id, run_id, spec, None)
+        return drive_pinned_run(store, (cohort_id, run_id), spec)
+
+
+class _NoWorker:
+    """What a Start returns when its command was accepted but no local worker was launched (the
+    run was paused before it began, or no worker could take it): nothing to wait for."""
+
+    def is_alive(self) -> bool:
+        return False
+
+    def join(self, timeout: float | None = None) -> None:
+        return None
+
+
+def _legacy_running(store: Any, run_id: str) -> bool:
+    """A run no command manages that is already `running`: an earlier process was driving it
+    before Start moved onto commands, so it is continued the way it was started."""
+    orchestrator = Orchestrator(store)
+    return (not orchestrator.is_managed_run(run_id)
+            and orchestrator.run_handle(run_id).status == "running")
+
+
+def _drive_spec(run_config: Any, provider: Any, drive_keywords: dict[str, Any], *,
+                run_id: str | None = None, cohort_id: str | None = None,
+                package_version_id: str | None = None, measure_examples: Any = None) -> Any:
+    """The spec a launcher hands its run's worker. With `run_id`, the worker makes the run-side
+    graders check `aeh run` makes once results are ready (FR-STATS-36), then the caller's
+    `measure_examples` (FR-CALIB-19)."""
+    from .supervisor import DriveSpec
+
+    after = None
+    if run_id is not None:
+        def after(worker_store: Any) -> None:
+            measure_graders_after_run(
+                worker_store, run_id=run_id, cohort_id=cohort_id,
+                package_version_id=package_version_id, after=measure_examples)
+
+    import sys
+
+    # This module's `run_to_completion`, looked up when the worker drives.
+    module = sys.modules[__name__]
+    return DriveSpec(run_config=run_config, provider=provider,
+                     drive_keywords=dict(drive_keywords), after=after,
+                     drive=lambda *a, **kw: module.run_to_completion(*a, **kw))
+
+
+def _command_and_wake(store: Any, cohort_id: str, run_id: str, spec: Any,
+                      supervisor: Any, resume_spec: Any = None) -> Any:
+    """Send the run's Start (a run never started) or Resume (a pinned run nobody is executing)
+    through `run_command`, with the spec handed to `supervisor` first so the wake uses it. A
+    refusal raises `RunAlreadyStartedError` and starts nothing: a second Start of a run that is
+    queued or running is refused by its lifecycle, never given a second worker."""
+    from .supervisor import run_command
+
+    orchestrator = Orchestrator(store)
+    key = (cohort_id, run_id)
+    status = orchestrator.status(key)
+    action = "start" if "start" in status.available_actions else (
+        "resume" if "resume" in status.available_actions else None)
+    if action is None:
+        raise RunAlreadyStartedError(
+            f"grading cannot be started now: it is {status.state.replace('_', ' ')}"
+            + (f" ({status.reason_text})" if status.reason_text else "")
+            + "; nothing was started")
+    from .supervisor import WorkerBlocked
+
+    handed = spec
+    if action == "resume":
+        # A Resume is driven from the run's frozen configuration, never from what this request
+        # resolved today (§4.8.6: no silent fallback to current settings). Unbuildable, nothing
+        # is handed over and the wake names the blocker itself.
+        try:
+            handed = resume_spec() if resume_spec is not None else None
+        except WorkerBlocked:
+            handed = None
+    if supervisor is not None and handed is not None:
+        supervisor.register(key, handed)
+    try:
+        receipt = run_command(store, key, action, expected_revision=status.revision,
+                              supervisor=supervisor, wake=supervisor is not None)
+    except BaseException:
+        if supervisor is not None:
+            supervisor.discard(key)
+        raise
+    if supervisor is not None and receipt.state != "queued":
+        supervisor.discard(key)  # nothing is waiting for a worker (refused, or paused first)
+    if not receipt.accepted:
+        # Named in the teacher's words; the raw reason code stays on the trace's detail.
+        from aeh.orch.run_control_types import DELETE_REFUSAL_TEXT, REASON_TEXT
+
+        reason = str(receipt.reason or "")
+        text = REASON_TEXT.get(reason) or DELETE_REFUSAL_TEXT.get(
+            reason, "Grading could not be started now.")
+        raise RunAlreadyStartedError(
+            f"the {action} was refused: {text} Nothing was started.")
+    return receipt
 
 
 def assign_identity_parked_paper(store: Any, cohort_id: str, submission_id: str,
@@ -282,6 +422,10 @@ def resume_runs_in_background(
     orchestrator = Orchestrator(store)
     started: list[tuple[str, Any]] = []
     for handle in orchestrator.runs(statuses=("running",)):
+        if orchestrator.is_managed_run(handle.run_id):
+            # A pinned run is continued only by its own durable intent: a queued one by the
+            # supervisor, an interrupted one after a teacher's Resume (FR-ORCH-48, FR-PIPE-23).
+            continue
         try:
             resolved = resolve_run_config(dict(config), orchestrator.cohort_ref(handle.cohort_id))
         except Exception:  # noqa: BLE001 - an unresolvable profile leaves the run for recover

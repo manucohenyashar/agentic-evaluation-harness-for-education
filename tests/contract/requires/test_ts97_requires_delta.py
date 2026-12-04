@@ -74,6 +74,12 @@ COMPOSITION_SURFACE = {
     # #810 (FR-CONSOLE-75): the stage seconds, summed into `run_metrics` through M-ORCH's
     # additive door — M-ORCH stays the table's sole writer (CT-STORE-03).
     "add_run_metrics",
+    # #995 (FR-PIPE-23, CT-PIPE-17): the supervisor and its pinned worker drive a run through
+    # M-ORCH's lifecycle doors (CT-ORCH-35..37) - the durable command and status, the claim and
+    # its heartbeat, the bounded finishing step, readiness, a named blocker - never by SQL.
+    "command", "status", "reconcile", "is_managed_run", "managed_run_keys", "block_queued",
+    "acquire_driver", "driving", "heartbeat_driver", "driver_step", "block_run",
+    "commit_results_ready",
 }
 
 

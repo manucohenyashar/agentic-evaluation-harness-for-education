@@ -563,11 +563,15 @@ def route_for(routes: Iterable[Any], *, control: str | None = None,
 
 
 #: Wall-clock columns: the two paths ran at different instants, which is not a difference.
-VOLATILE_COLUMN = re.compile(r"(_at|_time)$", re.I)
+VOLATILE_COLUMN = re.compile(r"(_at|_time|_since)$", re.I)
 #: A whole cell that is a minted surrogate id (`uuid4().hex`, optionally `<prefix>-`): the two
 #: paths mint different ones for the same row (`audit_record_id`, `run-<hex>`, `control-<hex>`).
 #: Whole cells only — a content hash or a `pbr:` build ref embedded in a value is compared.
 MINTED_ID = re.compile(r"^(?:[a-z]+-)?[0-9a-f]{32}$")
+#: A whole cell that is a payload digest over a minted id (`run_command.payload_digest`, #995):
+#: the two paths command different runs, so the digest over the payload differs with the id and
+#: is not a content difference.
+PAYLOAD_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 
 
 def tier_rows(data_dir: Path, *, mask: dict[str, str] | None = None,
@@ -595,7 +599,9 @@ def tier_rows(data_dir: Path, *, mask: dict[str, str] | None = None,
                         if VOLATILE_COLUMN.search(key):
                             continue
                         value = row[key]
-                        if isinstance(value, str) and MINTED_ID.fullmatch(value):
+                        if isinstance(value, str) and (
+                                MINTED_ID.fullmatch(value)
+                                or (key == "payload_digest" and PAYLOAD_DIGEST.fullmatch(value))):
                             value = "<minted>"
                         if isinstance(value, str):
                             for old, new in (mask or {}).items():

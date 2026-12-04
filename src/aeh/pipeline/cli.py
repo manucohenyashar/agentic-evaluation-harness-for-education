@@ -606,11 +606,34 @@ def _dispatch_command(args: Any) -> int:
             # `FR-PIPE-09`: recovery runs BEFORE the socket accepts, so an expired lease is
             # reclaimed rather than sitting held while an operator watches a stalled queue.
             recover(store)
+            examples = examples_regrade_after_run(config)
             # NFR-CONSOLE-08: a run the killed server was driving continues here, on a
             # worker this server owns, once `recover` has reclaimed its leases. Like a run
             # the console starts, it re-grades the marked examples when due (FR-CALIB-19).
-            resume_runs_in_background(store, config=config,
-                                      measure_examples=examples_regrade_after_run(config))
+            resume_runs_in_background(store, config=config, measure_examples=examples)
+            # FR-PIPE-23: Start/Resume intents no worker took (this process restarted, a wake
+            # was lost) are picked up from the store, with no browser open.
+            from .supervisor import frozen_drive_spec, supervisor_for
+            from .graders import measure_graders_after_run
+
+            def spec_for_restart(worker_store, key, cfg):
+                # FR-CALIB-19: a run this restarted console picks up re-grades the marked
+                # examples when due, exactly as the start's worker does — the same preparation
+                # `_drive_spec` makes on the start path.
+                spec = frozen_drive_spec(worker_store, key, cfg)
+
+                def after(after_store):
+                    handle = Orchestrator(after_store).run_handle(key.run_id)
+                    measure_graders_after_run(
+                        after_store, run_id=key.run_id, cohort_id=key.cohort_id,
+                        package_version_id=handle.package_version_id, after=examples)
+
+                spec.after = after
+                return spec
+
+            supervisor = supervisor_for(store, config=config, spec_for=spec_for_restart)
+            supervisor.reconcile_once()
+            supervisor.start()
             server = serve_console(store, cfg=config, config_path=args.config)
             if config.get("HARNESS_PROFILE"):
                 # Which backend a run started from this console will call (seam 4): the same
@@ -774,8 +797,20 @@ def _run_command(
     # synthesis and no grades — exit 3 on a run that in fact finished its work. `start` is
     # idempotent enough to be safe on a run this command just created; an existing run that
     # is already running or paused is left to `recover` and the loop.
-    if orchestrator.run_handle(run_id).status == "pending":
-        orchestrator.start(run_id)
+    #
+    # FR-PIPE-23: a run never started is started by a durable Start command, the console's
+    # door, and this command is then its one worker, inline. A run a command already manages is
+    # driven here only while its Start or Resume waits for a worker; otherwise its lifecycle is
+    # reported as it stands (a paused run is resumed by a Resume, never by `aeh run`).
+    from .supervisor import run_command
+
+    key = (args.cohort, run_id)
+    already_pinned = orchestrator.is_managed_run(run_id)
+    pinned, refused = already_pinned, None
+    if not pinned and orchestrator.run_handle(run_id).status == "pending":
+        receipt = run_command(store, key, "start", wake=False)
+        pinned = True
+        refused = None if receipt.accepted else receipt
     # `FR-CONF-14`'s composition is only observable if the command says what it resolved, so
     # the profile summary goes to stdout before the run starts — an operator who switched
     # `HARNESS_PROFILE` can see which profile was selected and where it came from
@@ -791,11 +826,29 @@ def _run_command(
     if callable(summary):
         print(summary())
     print(f"provider: {_describe_provider(provider)}")
-    result = run_to_completion(
-        store, run_id, provider=provider, run_config=run_config,
+    drive_keywords = dict(
         decision_provider=decision_provider, judge_refs=judge_refs,
         extractor=applied.get("extractor"), synthesizer=applied.get("synthesizer"),
         retention_checked=retention_checked)
+    if refused is not None:
+        from .supervisor import refused_result
+
+        result = refused_result(refused)
+    elif already_pinned:
+        # A run a command already manages (a Resume whose wake was lost, say) is driven only
+        # with its frozen configuration, never with what this command resolved today.
+        from .supervisor import drive_frozen_run
+
+        result = drive_frozen_run(store, key, config, drive=run_to_completion)
+    elif pinned:
+        from .supervisor import DriveSpec, drive_pinned_run
+
+        result = drive_pinned_run(store, key, DriveSpec(
+            run_config=run_config, provider=provider, drive_keywords=drive_keywords,
+            drive=run_to_completion))
+    else:
+        result = run_to_completion(
+            store, run_id, provider=provider, run_config=run_config, **drive_keywords)
     # FR-STATS-36 (#889): the same run-side graders check the console's worker makes after its
     # drive, on a run stored `complete`; it never fails the run.
     measure_graders_after_run(

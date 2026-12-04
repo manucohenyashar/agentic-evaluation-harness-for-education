@@ -21,6 +21,8 @@ Files:
     graders.py          the run-side MVVP trigger both run paths call after the drive
     runtime.py          opening the store and choosing a run's provider
     background.py       the console's doors: start or resume runs on worker threads, uploads
+    supervisor.py       `run_command`/`run_status` and the supervisor that gives each durable
+                        Start or Resume one pinned worker (FR-PIPE-23)
     cli.py              the `aeh` command line (`main`)
 
 Detailed design notes (the full original module description): `docs/code-notes/pipeline.md`.
@@ -80,6 +82,23 @@ from .background import (
     RunAlreadyStartedError,
     start_run_in_background,
     uploaded_parts,
+)
+from .supervisor import (
+    command_id_for,
+    drive_frozen_run,
+    drive_pinned_run,
+    refused_result,
+    DriveSpec,
+    frozen_drive_spec,
+    inline_launcher,
+    run_command,
+    run_is_pinned,
+    run_status,
+    RunSupervisor,
+    supervisor_for,
+    SupervisorReport,
+    thread_launcher,
+    WorkerBlocked,
 )
 from .graders import (
     MEASUREMENTS_IN_FLIGHT,
