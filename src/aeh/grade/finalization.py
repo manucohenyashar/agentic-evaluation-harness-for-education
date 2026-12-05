@@ -91,6 +91,21 @@ class FinalizationMixin:
                 counts[STATE_INCOMPLETE] += 1
         return counts
 
+    def current_grade_ids(self, run_id: str) -> frozenset[str]:
+        """The submissions a current grade row exists for (FR-PIPE-26).
+
+        M-PIPE's readiness gate reads this against the run's expected manifest: a drive that
+        drained scoring but left an expected paper without a durable grade must not publish a
+        results revision. Read-only, and it does not settle or recompute anything."""
+        run = self._run_row(run_id)
+        cohort = self._store.cohort(run["cohort_id"])
+        return frozenset(
+            row["submission_id"]
+            for row in cohort.query(
+                GRADE_STATEMENTS["select_current_grades_for_run"], run_id=run["run_id"]
+            )
+        )
+
     def has_criterion_scores(self, run_id: str) -> bool:
         """Whether any submission of the run has a criterion score (FR-PIPE-16). A run with none
         has nothing to grade, and recovery leaves it alone. Read-only."""

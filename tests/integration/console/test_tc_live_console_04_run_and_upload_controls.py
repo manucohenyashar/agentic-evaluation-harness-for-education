@@ -11,12 +11,10 @@ Two arms, each a named part of the same case family:
   same class/operation/file key and digest is acknowledged without a second queue entry; a
   different class, digest or declared bytes is refused; an epoch from before a restart is
   unavailable and queues nothing. Green, unmarked.
-* **Run controls** (`FR-CONSOLE-102`) — #1001's surface is not in the tree yet: the
-  enumerated `pause-run`/`resume-run`/`stop-run`/`cancel-run`/`delete-run` routes and the
-  revision/actions projection do not exist. The arm is written against detailed design
-  §4.8.7's matrix (`202/400/404/409/503`, legacy `dispatched:false`) and carries
-  `writtenahead`; its `WRITTEN_AHEAD_BLOCKERS` entry is keyed on #1001 and resolves when all
-  five routes exist. Remove the marker, never the test, when #1001 closes.
+* **Run controls** (`FR-CONSOLE-102`) — #1001's surface: the enumerated
+  `pause-run`/`resume-run`/`stop-run`/`cancel-run`/`delete-run` routes and the
+  revision/actions projection. Green and unmarked; the arm asserts detailed design
+  §4.8.7's matrix (`202/400/404/409/503`, legacy `dispatched:false`).
 
 Isolation: rung 3. Real store, real loopback console, shipped upload handler; the reading
 worker's model boundary is the recorded provider (the uploaded blank page has no recording,
@@ -272,7 +270,6 @@ class _UnavailableStore:
         return getattr(self._inner, name)
 
 
-@pytest.mark.writtenahead
 def test_tc_live_console_04_run_reads_and_controls_never_fabricate_success(
     served_authoring,
 ) -> None:

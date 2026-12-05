@@ -22,10 +22,9 @@ surfaces land on different stories:
   reader will be used for it when the draft is made" note) rather than flattening it, and
   keeps each uploaded file's own entry: the new selection's content appears in its entry and
   an old reply never overwrites the active source. This arm is green and unmarked.
-* **R — the run truth (FR-UI-60).** #1007 is open. Monitor and Jobs must name the same
+* **R — the run truth (FR-UI-60).** #1007 landed: Monitor and Jobs name the same
   interrupted/blocked/unavailable state at the same revision and offer Cancel/Delete with
-  their differing consequences; a dismissal sends no mutation. This arm carries
-  `writtenahead`, keyed on #1007's named state and run-control actions.
+  their differing consequences; a dismissal sends no mutation. This arm is green, unmarked.
 
 **Written ahead of implementation: yes, in part.** The issue's blanket flag is stale for
 the J arm (#1005 merged) and the D arm (#1006 merged); it is honest for the R arm (#1007
@@ -334,11 +333,10 @@ def test_tc_live_ui_03_d_source_layout_and_selection_replacement(tmp_path, monke
 # --- R: the same run truth on Monitor and Jobs, with Cancel/Delete --------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypatch):
     """FR-UI-60 / CT-CONSOLE-64: Monitor and Jobs name the same interrupted state at the
     same revision and offer Cancel/Delete with their differing consequences; dismissal
-    sends no mutation. Written ahead of #1007."""
+    sends no mutation."""
     root = tmp_path / "ts186-r"
     with _served_eng7(root, monkeypatch) as box:
         origin = box["origin"]

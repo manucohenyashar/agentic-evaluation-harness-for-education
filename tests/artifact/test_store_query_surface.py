@@ -739,8 +739,8 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.grade.service:578",
     "aeh.grade.service:609",
     "aeh.grade.service:618",
-    "aeh.grade.finalization:154",
-    "aeh.grade.finalization:172",
+    "aeh.grade.finalization:169",
+    "aeh.grade.finalization:187",
     "aeh.grade.amendments:130",
     "aeh.grade.amendments:157",
     "aeh.grade.amendments:163",
@@ -886,7 +886,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # (Seventh re-pin, PR #794's follow-up: the widened `_write_rows` return
     # and its docstring reflow shifted the pause/resume site down again; same
     # statement. Re-read from the walker, never hand-unioned.)
-    "aeh.console.controls:289",
+    "aeh.console.controls:420",
     # (#875 re-pin: the blind effect's draft wording moved the quarantine site; same
     # statement. #882 re-pin: the blind effect moved to `blind_actions`, moving it up
     # again; same statement. #887 re-pin: the start-run effect's clarified-rubric check moved

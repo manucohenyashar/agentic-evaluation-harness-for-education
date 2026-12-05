@@ -397,11 +397,15 @@ def run_start_state_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     if run_row is None:
         return {"run_id": None, "cohort_id": None, "package_version_id": None,
                 "status": None, "profile": profile}
+    # FR-UI-60 (#1007): every run view serves the same projection, not the ledger mirror.
+    from .run_truth import run_truth
+
     return {
         "run_id": str(run_row["run_id"]),
         "cohort_id": str(run_row["cohort_id"]),
         "package_version_id": str(run_row["package_version_id"]),
-        "status": str(run_row["status"]),
+        "status": run_truth(app, str(run_row["cohort_id"]), str(run_row["run_id"]),
+                            run_row["status"])["status"],
         "profile": profile,
     }
 
@@ -422,12 +426,20 @@ def monitor_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         progress_payload = None
     payload: dict[str, Any] = {
         "run_id": run_id,
+        "cohort_id": str(run_row["cohort_id"]),
         "status": str(run_row["status"]),
         "pause_reason": str(run_row.get("pause_reason") or "") or None,
         "progress": progress_payload,
     }
+    # FR-CONSOLE-102 (#1001): the status is M-PIPE's projection, not the mirrored ledger row;
+    # the revision and enumerated operations travel with it so a command names what it saw.
+    from .run_truth import run_truth
+
+    payload.update(run_truth(app, str(run_row["cohort_id"]), run_id, run_row["status"]))
     payload.update(_run_position(app, run_row))
-    if payload["status"] == "complete":
+    # The projection's `results_ready` is the managed run's truthful "complete"; the outcome
+    # block (blind sample, whole-grade sample, next steps) is owed for both spellings.
+    if payload["status"] in ("complete", "results_ready"):
         payload.update(_completion_outcome(app, run_id))
     return payload
 
@@ -1345,9 +1357,12 @@ def system_status_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     run_row = _run_row_of(console, app, query)
     data_dir = getattr(app._store, "data_dir", None)
     packages = len(list(Path(data_dir, "packages").glob("*.pkg.sqlite"))) if data_dir else 0
+    from .run_truth import run_truth
+
     return {
         "run_id": None if run_row is None else str(run_row["run_id"]),
-        "run_status": None if run_row is None else str(run_row["status"]),
+        "run_status": None if run_row is None else run_truth(
+            app, str(run_row["cohort_id"]), str(run_row["run_id"]), run_row["status"])["status"],
         "package_version_id": (
             None if run_row is None else str(run_row["package_version_id"])
         ),

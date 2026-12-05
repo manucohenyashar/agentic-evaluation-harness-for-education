@@ -21,7 +21,13 @@ from typing import Any
 #: The closed state set `CT-CONSOLE-37` pins. Adding a value is additive (`CT-CONSOLE-38`):
 #: the SPA maps an unknown one to its neutral "needs attention" label rather than erroring.
 #: `paused` (FR-CONSOLE-97) is a reading job stopped at its cost limit, waiting for Resume.
-JOB_STATES: tuple[str, ...] = ("queued", "running", "succeeded", "failed", "cancelled", "paused")
+JOB_STATES: tuple[str, ...] = (
+    "queued", "running", "succeeded", "failed", "cancelled", "paused",
+    # §4.8.7 (#1007): the lifecycle states a run job now carries truthfully instead of the
+    # ledger's mirrored running/complete. Additive (`CT-CONSOLE-38`).
+    "interrupted", "blocked", "finishing", "stopped",
+    "pausing", "stopping", "cancelling", "unavailable",
+)
 
 
 def job_record(
@@ -163,8 +169,23 @@ class JobsRegistry:
 #: answers it as `queued`, the least-wrong neutral state, rather than inventing one.
 RUN_STATE_TO_JOB_STATE: dict[str, str] = {
     "pending": "queued",
+    "not_started": "queued",
+    "queued": "queued",
     "running": "running",
+    "finishing": "finishing",
+    # The transient intents render by their own name, so Monitor and Jobs agree about what
+    # the run is doing (`CT-CONSOLE-38`, FR-UI-60).
+    "pausing": "pausing",
+    "stopping": "stopping",
+    "cancelling": "cancelling",
+    "status_unavailable": "unavailable",
     "paused": "running",
+    # §4.8.7 (#1007): the named non-running states render as themselves, never as Running.
+    "interrupted": "interrupted",
+    "blocked": "blocked",
+    "stopped": "stopped",
+    "cancelled": "cancelled",
     "complete": "succeeded",
+    "results_ready": "succeeded",
     "failed": "failed",
 }

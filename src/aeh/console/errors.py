@@ -47,6 +47,29 @@ class ConsoleBindRefused(Exception):
     student records; binding only to loopback is what makes that acceptable (R68, §3.19)."""
 
 
+# --- the run-command surface's refusals (§4.8.7, FR-CONSOLE-102, #1001) ---------------------
+#
+# Each carries the HTTP status the design's matrix pins, so the transport answers 400/404/409/503
+# from the refusal itself rather than guessing from a message. Raised by `perform` and mapped in
+# `api_handler._api_control`; a refusal is never a 200 with a success payload.
+
+
+class RunCommandInvalid(ValueError):
+    """The command is malformed: a missing run, cohort, command id or revision (400)."""
+
+
+class RunCommandNotFound(LookupError):
+    """No run of that id exists in the named cohort, or it is out of this console's scope (404)."""
+
+
+class RunCommandConflict(Exception):
+    """The revision is stale or the transition is illegal, or Delete is protected (409)."""
+
+
+class RunCommandUnavailable(RuntimeError):
+    """The lifecycle authority cannot answer right now (503). Nothing was written."""
+
+
 class _RefreshRequired(Exception):
     """Raised inside a real-store action when the owning module refused because the teacher's
     screen is out of date (M-REVIEW's `StaleReviewItemError`, CT-REVIEW-15). `perform` turns it
