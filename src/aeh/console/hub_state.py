@@ -45,10 +45,13 @@ def hub_payload(console: Any) -> dict[str, Any]:
             row = app._run_row(str(run_id))
         except Exception:  # noqa: BLE001 — a store mid-write is an empty hub, not a 500
             row = None
+    from .run_truth import run_truth
+
     return {
         "run_id": run_id,
         "package_version_id": None if row is None else row.get("package_version_id"),
-        "run_status": None if row is None else row.get("status"),
+        "run_status": (None if row is None else run_truth(
+            app, str(row.get("cohort_id") or ""), str(run_id), row.get("status"))["status"]),
         "engine": engine_in_use(getattr(app, "run_config", None)),
         "poll_interval_ms": CONSOLE_POLL_INTERVAL_MS,
     }

@@ -67,12 +67,19 @@ def run_truth(app: Any, cohort_id: str, run_id: str, ledger_status: Any) -> dict
             permitted = _permitted(status, projected.available_actions)
     except Exception:  # noqa: BLE001 — an unreadable lifecycle leaves the ledger's own status
         pass
-    return {
+    payload: dict[str, Any] = {
         "status": status,
         "revision": revision,
         "actions": RUN_COMMAND_SLUGS,
         "available_actions": permitted,
     }
+    if "delete-run" in permitted:
+        # FR-ORCH-50 (§4.8.7): the confirmation the Delete commands carries for THIS
+        # revision, so the screen can ask for it without re-deriving the server's token.
+        from aeh.orch import RunKey, delete_confirmation
+
+        payload["confirm_delete"] = delete_confirmation(RunKey(cohort_id, run_id), revision)
+    return payload
 
 
 __all__ = ["RUN_COMMAND_SLUGS", "run_truth"]

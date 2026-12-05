@@ -178,7 +178,6 @@ def test_tc_live_req_11_an_upload_receipt_agrees_with_the_server(
         assert_clean(page, log)
 
 
-@pytest.mark.writtenahead
 def test_tc_live_req_11_a_refused_run_command_is_shown_as_a_refusal(
     tmp_path, monkeypatch,
 ) -> None:

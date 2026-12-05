@@ -167,6 +167,12 @@ export interface MonitorState {
   stage?: string | null;
   criterion_position?: { index: number; total: number; label: string | null } | null;
   judge_position?: { index: number; total: number } | null;
+  /** FR-CONSOLE-102 / FR-UI-60 (#1007): the truthful revision and enumerated controls. */
+  cohort_id?: string;
+  revision?: number;
+  actions?: string[];
+  available_actions?: string[];
+  confirm_delete?: string;
 }
 
 /** FR-CONSOLE-94: a student's stored boundary risk — the range unreviewed lines could move
@@ -891,6 +897,14 @@ export interface JobRecord {
   finished_at: string | null;
   cost_usd: number | null;
   error: { detail: string | null; next_action: string | null };
+  /** The truthful run revision this row was read at (FR-UI-60, #1007). */
+  revision?: number;
+  cohort_id?: string;
+  /** The enumerated operations the run surface exposes, and the subset this run permits. */
+  actions?: string[];
+  available_actions?: string[];
+  /** The confirmation a permitted Delete carries at this revision (FR-ORCH-50). */
+  confirm_delete?: string;
 }
 
 export interface JobsDoc {
