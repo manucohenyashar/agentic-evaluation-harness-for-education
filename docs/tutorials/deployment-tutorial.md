@@ -4,7 +4,7 @@
 
 This tutorial shows how to **install** the system, **configure** it, and **start** it. It covers both ways the system can work:
 
-* **Local computer mode** (the system calls this profile `edge-local`). The AI models run on the same computer as the system. Nothing leaves the building.
+* **Local computer mode** (the system calls this profile `edge-local`). The artificial intelligence (AI) models run on the same computer as the system. Nothing leaves the building.
 * **OpenRouter mode** (the system calls these profiles `cloud-hosted` and `dev-ci`). The AI models run on OpenRouter, a service on the internet. Student work is sent there.
 
 For how to *use* the system once it is running (the pages, the commands, grading a test), read the [operating tutorial](operating-tutorial.md). For the longer technical background, see [`docs/live-tests/01-hosting-and-configuration.md`](../live-tests/01-hosting-and-configuration.md).
@@ -13,7 +13,7 @@ For how to *use* the system once it is running (the pages, the commands, grading
 > Everything below was **checked against the code** and, where it says "checked", **run** on a Linux machine with Python 3.11. Things that could not be checked are labelled **not checked**. Two facts decide what you can do today:
 >
 > 1. **Local computer mode is the only mode that can run the console and grade at the same time.** But the system has **not been tried against a real local model server**. The way it talks to the server may not match what common servers (Ollama, llama.cpp, vLLM) expect. See section 6.5.
-> 2. **OpenRouter mode grades through OpenRouter; data retention is governed by your OpenRouter account's privacy settings, which you must set** (section 7.6). Use `dev-ci`: the console refuses `cloud-hosted` on purpose. The teacher's console (a browser SPA at the printed address) now drafts the test package from the teacher's own documents, and drives the day — start the run, watch it, review, blind sample, finalize, amend and read the results. What still goes in with the shipped commands of sections 8.1 to 8.3 is class creation and scan reading; the remaining gaps (browser uploads of scans, recording a parked-paper decision) are listed in [`02-live-readiness-and-blockers.md`](../live-tests/02-live-readiness-and-blockers.md).
+> 2. **OpenRouter mode grades through OpenRouter; data retention is governed by your OpenRouter account's privacy settings, which you must set** (section 7.6). Use `dev-ci`: the console refuses `cloud-hosted` on purpose. The teacher's console (a browser app at the printed address) now drafts the test package from the teacher's own documents, and drives the day — start the run, watch it, review, blind sample, finalize, amend and read the results. What still goes in with the shipped commands of sections 8.1 to 8.3 is class creation and scan reading; the remaining gaps (browser uploads of scans, recording a parked-paper decision) are listed in [`02-live-readiness-and-blockers.md`](../live-tests/02-live-readiness-and-blockers.md).
 >
 > So: you can follow every step here and get a correct setup. What still stands between this setup and a teacher running the live test alone is listed in the readiness document.
 
@@ -21,7 +21,7 @@ For how to *use* the system once it is running (the pages, the commands, grading
 
 ## 1. The big picture
 
-The console opens as a **single-page browser app (SPA)** at the loopback URL printed at startup. Its hash-routed screens are the teacher-facing surface; the older S1–S14 HTML pages remain available for operator/audit reads, but are not the SPA's navigation or the tutorial's primary workflow.
+The console opens as a **single-page application (SPA)** at the local web address printed at startup. Its hash-routed screens are the teacher-facing surface; the older S1–S14 web pages remain available for operator/audit reads, but are not the SPA's navigation or the tutorial's primary workflow.
 
 ```
    Browser (same computer only: http://127.0.0.1:<port>)
@@ -74,9 +74,9 @@ All of the above was read from the code and checked with the configuration check
 | Operating system | Windows, macOS or Linux | Linux checked |
 | Python | **3.11 or newer** | Checked on 3.11 |
 | A browser | Any current one, on the same computer | Checked with Chromium; the console opens it by itself |
-| Disk space | Room for the PDFs you load, plus page pictures the system keeps. The practice folder for three students is about 1 MB. | Real sizes not measured |
+| Disk space | Room for the Portable Document Format (PDF) files you load and the page pictures the system keeps. The practice folder for three students is about one megabyte. | Real sizes not measured |
 | **Local mode only:** model files and a model server | See section 6 | Not checked with a real server |
-| **OpenRouter mode only:** an OpenRouter account and key, and outbound HTTPS to `openrouter.ai` | See section 7 | Not checked (no network access to OpenRouter here) |
+| **OpenRouter mode only:** an OpenRouter account and key, and an outbound connection to `openrouter.ai` over Hypertext Transfer Protocol Secure (HTTPS), which encrypts the connection | See section 7 | Not checked (no network access to OpenRouter here) |
 
 The one install command in section 4 brings every Python library the system uses with it. You do not install anything else by hand.
 
@@ -135,7 +135,7 @@ positional arguments:
                         facing set
 ```
 
-`python -m aeh ...` does exactly the same thing and works even if the `aeh` command is not on your PATH.
+`python -m aeh ...` does exactly the same thing and works even if the `aeh` command is not on your terminal’s command search path (`PATH`).
 
 **Two details people trip over (both checked):**
 
@@ -148,7 +148,7 @@ People who will also run the project's own test suite use `pip install -e . -r r
 
 `pip install .` fetches the system's libraries from the internet. If the school computer has no internet, build a *wheelhouse* (a folder of ready-made install files) on a computer that has it, carry the folder across, and install from it.
 
-The connected computer must run the **same operating system, the same processor type (for example Intel/AMD or ARM) and the same Python version** as the school computer: some of the libraries ship a different file for each.
+The connected computer must run the **same operating system, the same processor architecture (for example x86-64 or Arm64) and the same Python version** as the school computer: some of the libraries ship a different file for each.
 
 On the connected computer, in the project folder, with its own `.venv` switched on:
 
@@ -300,7 +300,7 @@ Where each server gets the `served_as` name from (check it against your server's
 | llama.cpp (`llama-server`) | The `--alias` you started it with; without one, the server picks a name from the file, so set an alias |
 | vLLM | The `--served-model-name` you started it with; without one, the `--model` value |
 
-**On Windows**, write the path with forward slashes (`C:/models/x.gguf@sha256:...`) or in single quotes (`'C:\models\x.gguf@sha256:...'`). Both were accepted by the checker. In double quotes a backslash is a special character in TOML.
+**On Windows**, write the path with forward slashes (`C:/models/x.gguf@sha256:...`) or in single quotes (`'C:\models\x.gguf@sha256:...'`). Both were accepted by the checker. In double quotes a backslash is a special character in `.toml` configuration files.
 
 **Do not use a moving tag.** A name ending in `latest`, `stable`, `main`, `head` or `newest` (after `@` or `:`) is refused, because it does not say which model really answered.
 
@@ -348,11 +348,11 @@ console listening on port 8765 (pid 1016); Ctrl-C to stop
   Next step:        create a class, then a test package — the home page walks you through it.
 ```
 
-The `provider` line prints only when a profile is set, and it names the backend any run started from the console will call — the same line `aeh run` prints, so a stray `HARNESS_FIXTURE_DIR` shows up here. The port is different every time unless you choose one. To choose, set `CONSOLE_PORT` first (`export CONSOLE_PORT=8765`, or in PowerShell `$env:CONSOLE_PORT = "8765"`). The default browser then opens at `http://127.0.0.1:8765/` — the SPA. Disable the auto-open with `--no-open` or `HARNESS_CONSOLE_AUTO_OPEN=0` (for example when the console runs headless over SSH). The command keeps running; press **Ctrl-C** to stop it.
+The `provider` line prints only when a profile is set, and it names the backend any run started from the console will call — the same line `aeh run` prints, so a stray `HARNESS_FIXTURE_DIR` shows up here. The port is different every time unless you choose one. To choose, set `CONSOLE_PORT` first (`export CONSOLE_PORT=8765`, or in PowerShell `$env:CONSOLE_PORT = "8765"`). The default browser then opens at `http://127.0.0.1:8765/` — the SPA. Disable the auto-open with `--no-open` or `HARNESS_CONSOLE_AUTO_OPEN=0` (for example when the console runs without a browser over a Secure Shell (SSH) remote session). The command keeps running; press **Ctrl-C** to stop it.
 
 On start the console runs recovery first: it reclaims expired leases, resumes runs that were running when interrupted and paused runs carrying an unapplied queued Resume request, and settles completed runs with ungraded or non-final scores. It does not start pending runs or override an operator pause, and it only resumes runs whose frozen profile is the one in use (section 8).
 
-Checked: with this file the console started and `/runs/run-dev-pipe/monitor` returned the page (HTTP 200) on the practice data from section 9.
+Checked: with this file the console started and `/runs/run-dev-pipe/monitor` returned the page with Hypertext Transfer Protocol (HTTP) status `200`, meaning success on the practice data from section 9.
 
 **What was and was not checked in local mode:**
 
@@ -392,7 +392,7 @@ So use `dev-ci`. The two files are almost the same; the differences are in the t
 
 ### 7.2 Get an OpenRouter key
 
-1. Create an account at openrouter.ai and make an API key. *(Not checked here.)*
+1. Create an account at openrouter.ai and make an application programming interface (API) key, the secret that authenticates the software’s requests. *(Not checked here.)*
 2. **Set a spending limit** in OpenRouter's own dashboard. This is the real stop. The system's cost ceiling (7.3) only checks an *estimate* before each call. For the real cost the system uses the figure OpenRouter reports in each reply (read from the code). If a reply has none, it uses fixed rates of $0.000001 per input token and $0.000002 per output token (checked with a stand-in server: 3 tokens in and 2 out gave $0.000007). Those fixed rates are **not** the models' real prices.
 3. **Never write the key in a file.** The system reads it only from the environment variable `OPENROUTER_API_KEY`. It lasts for that terminal window only, so set it in each window that starts the console or a run:
 
@@ -404,7 +404,7 @@ So use `dev-ci`. The two files are almost the same; the differences are in the t
 
 ### 7.3 The configuration files
 
-**`dev-ci`** (two files ship for the live tests, both accepted by the checker, checked. [`docs/live-tests/config/live-test.dev-ci.toml`](../live-tests/config/live-test.dev-ci.toml) is the smoke profile: one judge, so it cannot show agreement. [`docs/live-tests/config/live-test.panel.toml`](../live-tests/config/live-test.panel.toml) is the one that can: three judges from three model families, three escalation judges, and the random extra-grader sample at 0.07. The smallest form of the file is):
+**`dev-ci`** ships two configurations for the live tests. [`live-test.dev-ci.toml`](../live-tests/config/live-test.dev-ci.toml) uses one judge for a smoke test. [`live-test.panel.toml`](../live-tests/config/live-test.panel.toml) can also exercise grader-to-grader consistency: three judges from three model families, three escalation judges, and the random extra-grader sample at 0.07. Either can compare system grades with blind reference bands. The smallest form of the file is:
 
 ```toml
 HARNESS_PROFILE = "dev-ci"
@@ -455,7 +455,7 @@ What each part means, and the rules (all checked unless said):
 * **`retention_setting`** is required for `cloud-hosted` only. It must be `provider-default` or `zero-retention`. It *records* the retention policy you set on your OpenRouter account. The system does **not** request or enforce it (see 7.6). Leaving it out is refused: *"retention_setting is required for backend_profile 'cloud-hosted'"*.
 * **Model names** are written `openrouter/<vendor>/<model>@<pin>`. The three parts mean different things and come from different places — the table under this list explains each one and how to obtain it. The `@...` part is required, and a moving tag such as `@latest` is refused. Do **not** give these a `quantization` line (the provider owns it).
 * **Do the models exist?** Yes, for the two names in the example above: both answered real calls on 2026-10-03 (checked). The judges in `live-test.panel.toml` were listed on openrouter.ai, each with a zero-retention host, on 2026-11-19 (that matters only if your account's privacy settings require zero retention); apart from `qwen3-30b-a3b`, they have not yet answered a real call from this system. How to confirm any model yourself is in the table below.
-* **Judges:** one judge is the smallest test, but with one judge nobody can disagree, so the system cannot show agreement figures. For a real accuracy test, use **three** judges from different model families (add two more `[[profiles....panel]]` blocks), or start from `live-test.panel.toml`, which already has them. An even number such as two is refused: *"panel must hold [1, 3, 5] judges, got 2"*.
+* **Judges:** one judge is the smallest test. Use **three** judges from different model families to exercise panel consistency, for example with `live-test.panel.toml`. Agreement between judges is not accuracy, and the small live samples do not reach the teacher-facing reporting floor. An even number such as two is refused: *"panel must hold [1, 3, 5] judges, got 2"*.
 * **`HARNESS_CONCURRENCY`** sets how many calls run at once. The default is 8. Here it *sets* the number (it does not just lower it): `20` is accepted. OpenRouter's own rate limits may refuse a high number.
 
 **The model string, part by part.** A model name such as `openrouter/qwen/qwen3-30b-a3b@2026-06-01` is three parts glued together, each with its own meaning and its own source:
@@ -560,12 +560,12 @@ If a teacher at another desk must see the console, they connect to *your* comput
 Every class you grade is a **cohort** with two things fixed when it is created:
 
 * its **consent class**: `synthetic` (made-up practice papers), `consented` (the students or guardians agreed), or `real` (everything else). In OpenRouter mode only `synthetic` and `consented` classes may be graded (section 7.4). There is no default, and it can never be changed later.
-* its **student list** (the roster): each student's **full name**, as they write it on their papers, and optionally a student ID. The intake check V3 reads the name the page reader transcribes after `Student:` and matches it to the list forgiving case, extra spaces, accents (`Chloé` = `Chloe`) and order (`Volkov Dmitri` = `Dmitri Volkov`); nothing else is guessed. A name that matches no one, or matches two students equally, waits in quarantine for the operator with the possible students listed. A student ID is never required and never enough on its own. If two students share a name, their papers wait in quarantine with both listed, for the operator to settle.
+* its **student list** (the roster): each student's **full name**, as they write it on their papers, and optionally a student identifier (ID). The intake check V3 reads the name the page reader transcribes after `Student:` and matches it to the list forgiving case, extra spaces, accents (`Chloé` = `Chloe`) and order (`Volkov Dmitri` = `Dmitri Volkov`); nothing else is guessed. A name that matches no one, or matches two students equally, waits in quarantine for the operator with the possible students listed. A student ID is never required and never enough on its own. If two students share a name, their papers wait in quarantine with both listed, for the operator to settle.
 
 Write the list in a file, in one of two shapes:
 
 * one full name per line (blank lines and lines starting with `#` are skipped), or
-* a CSV whose first row names a `full_name` column, and optionally a `student_ref` column of IDs. Other columns are ignored, so a sheet exported from Excel works once that header is there. A student with no ID gets an internal reference made up for them.
+* a comma-separated values (CSV) file whose first row names a `full_name` column, and optionally a `student_ref` column of IDs. Other columns are ignored, so a sheet exported from Excel works once that header is there. A student with no ID gets an internal reference made up for them.
 
 ```
 full_name,student_ref
@@ -603,7 +603,7 @@ Not yet recorded: who created the class. Only the time is stored.
 
 ### 8.2 Build a package (the test, its rubric and keys)
 
-A **package** is everything about one test: its questions, the rubric lines and their bands, the multiple-choice keys and the grade boundaries. Once built it is published and can never be changed. The spec file below is the **debugging/export path**, not the teacher's path (FR-PKG-27): the system creates the valid package file itself from what the teacher confirmed in setup, so a teacher never authors a spec. A published version's spec is a **system-emitted export** — `aeh package export --data-dir ~/aeh-data --package-version <version> --spec out.toml` writes it, and the `aeh package build --spec` command below accepts that export unchanged — and the command is kept so an engineer can build a package without the setup flow, as this tutorial does with the sample physics test. Write it as a TOML file; [`docs/live-tests/config/ps9-forces-01.package.toml`](../live-tests/config/ps9-forces-01.package.toml) is a complete example, the sample physics test. In short:
+A **package** is everything about one test: its questions, the rubric lines and their bands, the multiple-choice keys and the grade boundaries. Once built it is published and can never be changed. The spec file below is the **debugging/export path**, not the teacher's path (FR-PKG-27): the system creates the valid package file itself from what the teacher confirmed in setup, so a teacher never authors a spec. A published version's spec is a **system-emitted export** — `aeh package export --data-dir ~/aeh-data --package-version <version> --spec out.toml` writes it, and the `aeh package build --spec` command below accepts that export unchanged — and the command is kept so an engineer can build a package without the setup flow, as this tutorial does with the sample physics test. Write it as a configuration file with the `.toml` extension; [`docs/live-tests/config/ps9-forces-01.package.toml`](../live-tests/config/ps9-forces-01.package.toml) is a complete example, the sample physics test. In short:
 
 * `package`: the test's name **exactly as printed on the paper** (`Assessment: PS9-FORCES-01`). Intake's right-test check compares the two, ignoring case.
 * `approved_by`: who approved the questions, keys and rubric.
@@ -779,7 +779,7 @@ All are optional. The default is the production value. They exist so a slower co
 | `HARNESS_INGEST_V4_SEMANTIC_FLOOR` | How much a paper's words must overlap the test's questions | 0.10 |
 | `HARNESS_INGEST_RETAIN_PAGE_RASTERS` | Keep the page pictures | on |
 | `HARNESS_INGEST_BLANK_RULE` | Let a paper's empty answer areas be confirmed as not answered, and let such a paper pass intake. Try it on real scans first | off |
-| `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` | Console upload read size (not scan ingestion) | 4 MiB |
+| `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` | Console upload read size (not scan ingestion) | Four mebibytes (MiB), or 4,194,304 bytes |
 | `HARNESS_AUTHOR_DOC_MAX_BYTES` | Largest teacher-authored document accepted for package drafting | 10 MiB |
 | `HARNESS_AUTHOR_PREVIEW_MAX_DECOMPRESSED_BYTES` | Most a teacher document may unpack to while it is previewed | 200 MiB |
 | `HARNESS_AUTHOR_PREVIEW_MAX_PAGES` | Most pages a previewed PDF may have | 200 |
@@ -791,7 +791,7 @@ All are optional. The default is the production value. They exist so a slower co
 | `HARNESS_AUTHOR_RENDITION_MAX_CONCURRENT` | Most pages drawn at once | 2 |
 | `HARNESS_AUTHOR_RENDITION_DPI` | Resolution a previewed page is drawn at | 150 |
 | `HARNESS_AUTHOR_RENDITION_START_SECONDS` | Longest the page-drawing process may take to start | 30 |
-| `HARNESS_AUTHOR_DOCX_RENDERER` | Local program that turns a Word file into a PDF for the page view, as a JSON array: its full path, then fixed arguments. The input and output paths are added at the end. It must work offline and run no macros. It gets an empty profile and a deadline, but the harness does not block its network access. | none (Word files have no page view) |
+| `HARNESS_AUTHOR_DOCX_RENDERER` | Local program that turns a Word file into a PDF for the page view, as a JavaScript Object Notation (JSON) list: its full path, then fixed arguments. The input and output paths are added at the end. It must work offline and run no macros. It gets an empty profile and a deadline, but the harness does not block its network access. | none (Word files have no page view) |
 | `HARNESS_ROSTER_IMPORT_MAX_BYTES` | Largest roster import accepted | 2 MiB |
 
 A wrong value is refused with the variable's name in the message. Some are checked at the start; others only when first used. So a typo can show up late: watch the first minutes of a run.

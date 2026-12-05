@@ -4,7 +4,7 @@
 
 Everything here is **made up**. The students do not exist, so these papers are marked `synthetic`, which is what lets them go to OpenRouter without anyone's consent (see [01, section 7](01-hosting-and-configuration.md)).
 
-All files are in [`sample-materials/pdf/`](sample-materials/pdf/). They are produced by one script, and every claim below about what the intake does with them was checked by running them through the real intake rules.
+The printable materials use Portable Document Format (PDF) and are in [`sample-materials/pdf/`](sample-materials/pdf/). They are produced by one script, and every claim below about what the intake does with them was checked by running them through the real intake rules.
 
 ---
 
@@ -26,15 +26,15 @@ sample-materials/pdf/
     └── answer-sheets/              four finished sheets (E7-001 Ines Moreau … E7-004 Luis Ortega)
 ```
 
-Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`) and the class list (`ps9-roster.txt`, `eng7-roster.txt`: a `full_name,student_ref` CSV). Between them, the two tests use every way the system can score a rubric line (section 4a).
+Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`) and the class list (`ps9-roster.txt`, `eng7-roster.txt`: a comma-separated values (CSV) file with a `full_name,student_ref` header). Between them, the two tests use every way the system can score a rubric line (section 4a).
 
 The four setup files per test are the ones the design says a teacher uploads: **test paper, model answer, rubric** (and, optionally, marked papers). The `answer-sheets/` are the "students" for the run.
 
-**Honest limit:** the sheets are *typed*, not handwritten. A typed page is the easy case for a page-reading model. These sheets rehearse the paper trail (names, ticks, wrong tests, blanks), not handwriting. To test handwriting, print the `04-blank-answer-sheet.pdf`, have two or three people fill it in by pen, scan to PDF, and add those files next to these. Keep the printed `Assessment: …` and `Student: …` lines legible; the `Student ID:` line is optional.
+**Honest limit:** the sheets are *typed*, not handwritten. A typed page is the easy case for a page-reading model. These sheets rehearse the paper trail (names, ticks, wrong tests, blanks), not handwriting. To test handwriting, print the `04-blank-answer-sheet.pdf`, have two or three people fill it in by pen, scan to PDF, and add those files next to these. Keep the printed `Assessment: …` and `Student: …` lines legible; the student identifier (ID) line, labelled `Student ID:`, is optional.
 
 ## 2. Test 1: Grade 9 Physical Science, "Forces and Motion" (`PS9-FORCES-01`)
 
-Time 25 minutes, 10 marks. Three multiple-choice questions, one written explanation, and one question that is half multiple choice, half explanation (the design's "circle the answer and explain" case).
+Time 25 minutes, 10 marks. Units in the question table: kg means kilograms, m/s² means metres per second squared, and N means newtons. Three multiple-choice questions (MCQs), one written explanation, and one question that is half multiple choice, half explanation (the design's "circle the answer and explain" case).
 
 | Question | What is asked | Answer key / best answer |
 |---|---|---|
@@ -59,7 +59,7 @@ The exact band wording (what *Full*, *Adequate*, *Limited*, *None* each require)
 
 ### The six answer sheets
 
-"Expected" is what a careful teacher would mark by hand (the *reference marks*, used for your blind sample in [04](04-test-day-plan.md)); they are judgment calls and are **not** output of the system. The "intake" column was **checked**: it is what the real intake rules do with the sheet when the page is read well.
+"Expected" is the sample author's reference mark, **not** system output or an independent teacher's mark. The scripted live check uses those bands; in the teacher walk, mark from the answer and rubric before consulting this table. The "intake" column was **checked**: it is what the real intake rules do with the sheet when the page is read well.
 
 | Sheet | Student | Story | Q1 | Q2 | Q3 | Q4 | Q5a | Q5b | Expected total / grade | Intake (checked) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -74,7 +74,7 @@ What each parked sheet is there to prove:
 
 * **Dalia Haddad's sheet (`S9-004`)**: the system must not guess which tick the student meant, and must not treat a **blank answer** as a scanning error. The operator looks at the image crop on S8, if one was stored, and decides (B8 applies here too).
 * **Elif Demir's sheet (`S9-005`)**: the "confident zero" trap. A paper for the wrong test would otherwise be scored 0 by every judge in agreement. The system must stop it before any judge sees it.
-* **Farah Nasser's sheet (`S9-006`)**: nobody is silently assigned a grade they did not earn. Because V3 did not match an identity, `matched` release is refused. Give it to Farah Nasser on the Parked screen (`assigned`; B8 in [02](02-live-readiness-and-blockers.md)), or have their full name written on the `Student:` line, rescan and read it again with `aeh ingest`. An ID alone would not resolve it.
+* **Farah Nasser's sheet (`S9-006`)**: nobody is silently assigned a grade they did not earn. Because V3 did not match an identity, `matched` release is refused. Give it to Farah Nasser on the Parked screen (`assigned`; B8 in [02](02-live-readiness-and-blockers.md)), or have their full name written on the `Student:` line, rescan and read it again with `aeh ingest`. An identifier alone would not resolve it.
 
 **What you should see in the class view** after the three parked sheets are handled: the three admitted sheets have grades (A, B, D). Dalia Haddad's S9-004 may be released after an operator checks the mark, or closed as unresolvable; Elif Demir's S9-005 should be closed or re-ingested under the correct package; Farah Nasser's S9-006 is assigned to Farah Nasser and graded (10 / A), or closed. Q3 shows two of the three initially admitted students correct; Q1 shows one wrong option chosen (D), the "needs a constant push" misconception.
 
@@ -111,6 +111,46 @@ What each method is there to prove in the live run:
 * **C2 (bands).** The classic case, the same as the physics written lines.
 * **C3 (in the teacher's own words).** Grades exactly as a bands line would. The teacher's paragraph is stored with the package as a record of where the bands came from, and no model ever reads it.
 
+## Rubric clarity examples: keep separate
+
+Copy the answers below onto three separate **unmarked** copies of the blank ENG7 answer sheet,
+write the example name on each, and scan one PDF per example. These three are enough for a
+short rehearsal; the console recommends 10–15 for regular use. Do not upload the author bands
+as part of the page. Enter them on **Mark examples** only if you are acting as the simulated
+teacher; a teacher making an independent judgment should enter their own bands first.
+
+| Example name | Q1 | Q2 | Q3 | Simulated author bands (C1a / C1b / C2 / C3) |
+|---|---|---|---|---|
+| Practice Example One | Tomas looks after the light. Each night he lights the lamp. | Smaller boats might need the light even if the big ships have stopped coming. | He starts out wondering whether it makes a difference. By the end he is proud that it does. | present / present / adequate / change |
+| Practice Example Two | The keeper lights the lamp when it gets dark. | A fishing boat could hit the rocks; in the storm a boat followed the light to the safe channel. | A boat appears in the storm and follows the light. | absent / present / full / retell |
+| Practice Example Three | Tomas climbs the lighthouse steps. | He keeps lighting it every evening. | At first he doubts that the lamp matters. Afterwards he knows it helped, and he walks up the steps a little taller. | present / absent / limited / evidenced |
+
+These are chosen to probe adjacent descriptors, such as a plausible reason alone versus a
+reason supported by the passage. The console shows the differences, not an agreement rate.
+Keep these papers out of both the live classes and the offline paired-score rehearsal. Follow
+[05's marked-examples steps](05-console-teacher-walk.md#rubric-clarity-rehearsal-optional).
+
+## Paired grades for the offline rehearsal
+
+[`agreement-pairs.csv`](sample-materials/agreement-pairs.csv) contains 32 fictional answers,
+each with a stable answer identifier, a simulated teacher band and a scripted machine band. The question is:
+**Why does a book resting on a table not accelerate?** For this rehearsal's one holistic line
+(`C-11`), the ordered rubric is:
+
+| Band | What the answer does |
+|---|---|
+| B1 | Does not identify a relevant force on the book. |
+| B2 | Identifies at least one relevant force but does not correctly explain the balance. |
+| B3 | Explains how upward support and downward weight balance, leaving no net force or acceleration. |
+| B4 | Explains that balance and predicts that the book will accelerate downward if the support is removed. |
+
+The scripted machine column deliberately over- and under-marks some answers. None of the
+responses tries the B4 extension. These are grades to feed the **agreement workflow**, not model
+recordings or teacher evidence. The text is for inspection in the CSV; the script seeds only
+machine bands, then drafts the teacher bands on the matching test-store cells. A skipped class
+contributes zero, and the other two contribute 12 and 20 pairs at full size. See the
+[rehearsal commands and expected figures](README.md#rehearse-and-check-rubric-agreement).
+
 ## 4. The class list
 
 The identity check (V3) matches the **full name** written after `Student:` to the roster, so the roster must hold exactly these names before intake. Both lists ship as small CSVs with a `full_name,student_ref` header, ready for `aeh cohort create --roster`:
@@ -124,7 +164,7 @@ Aisha Bello,S9-001
 * `PS9-FORCES-01` cohort: Aisha Bello … Farah Nasser (refs `S9-001` … `S9-006`), in [`config/ps9-roster.txt`](config/ps9-roster.txt)
 * `ENG7-READ-01` cohort: Ines Moreau … Luis Ortega (refs `E7-001` … `E7-004`), in [`config/eng7-roster.txt`](config/eng7-roster.txt)
 
-The `student_ref` is the internal handle the tools and traces use; the screens, reports and these guides show the name. Cohort IDs used by the check script are `coh-ps9-forces-01` and `coh-eng7-read-01`; the deployment tutorial's walkthrough uses `ps9-class` and `eng7-class`. Mark both `synthetic`. Note that Farah Nasser is on the roster even though their page carries no name; that is the point.
+The `student_ref` is the internal handle the tools and traces use; the screens, reports and these guides show the name. Cohort identifiers used by the check script are `coh-ps9-forces-01` and `coh-eng7-read-01`; the deployment tutorial's walkthrough uses `ps9-class` and `eng7-class`. Mark both `synthetic`. Note that Farah Nasser is on the roster even though their page carries no name; that is the point.
 
 ## 4a. The package specs
 
@@ -146,7 +186,7 @@ Each rule is there because a check in the code depends on it:
 3. **The package's ID is the test ID.** In the check script the package is created under that exact name.
 4. **Reprint each question above its answer space.** The right-test check compares the answer's words with the question's words (floor 0.10). With the question reprinted and transcribed, the admitted sheets scored 0.24 to 0.93. With only the handwriting transcribed, six of the seven good sheets scored 0.00 to 0.04 and were parked (`verify_sample_materials.py --answers-only` reproduces it). See the risk in [02](02-live-readiness-and-blockers.md).
 5. **Tick boxes for multiple choice, one per option, one tick per question.** Two ticks make the mark unreadable and the paper is parked, by design.
-6. **Paper intake accepts PDF only**, starting with the `%PDF-` marker; this applies to the scanned test and answer sheets sent through `aeh ingest` (checked). It does not constrain package authoring: the SPA's package-authoring screen accepts PDF, DOCX and TXT source documents.
+6. **Paper intake accepts PDF only**, starting with the `%PDF-` marker; this applies to the scanned test and answer sheets sent through `aeh ingest` (checked). It does not constrain package authoring: the browser console's package-authoring screen accepts PDF files, Word documents (`.docx`) and plain-text files (`.txt`).
 7. **Do not put instructions after `Student:` or `Student ID:`.** Whatever follows either label on its line is read as the value.
 
 ## 6. Rebuilding and checking the files
@@ -209,7 +249,7 @@ If the live run works, the **deterministic** parts are exact and you can check t
 
 The **judged** parts (the written lines C4, C6 on the physics test; the checklist items C1a, C1b and the lines C2, C3 on the English test) are what the system is being tested on. Compare them to the reference marks. The teacher guide's own warning applies: the middle bands are the hard ones, so treat a miss of one band as normal and a miss of two or more as a finding. The full scoring plan is in [04](04-test-day-plan.md).
 
-That one-band check is a reference-mark comparison for the readiness decision, not a chance-corrected statistic. The statistical evaluation — Cohen's κ, QWK, ordinal α, the 30-answer minimum and what to record — is in [04's statistical evaluation section](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean).
+That one-band check is a reference-mark comparison for the readiness decision, not a chance-corrected statistic. The statistical evaluation — Cohen's kappa, quadratic weighted kappa, ordinal Krippendorff's alpha, the 30-answer minimum and what to record — is in [04's statistical evaluation section](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean).
 
 One part of the English test is **deterministic once its items are judged**, and can be checked to the mark: **C1 must equal C1a + C1b** for every student, whatever the judges decided about each item. `aeh results show` prints only each student's total and grade, so the line-by-line view comes from a read-only helper, which also does this check and exits 1 if a sum is wrong:
 

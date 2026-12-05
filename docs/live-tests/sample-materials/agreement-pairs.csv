@@ -1,0 +1,33 @@
+answer_id,administration,response,simulated_teacher_band,simulated_machine_band
+A-01,A,It stays because the table is flat.,B1,B1
+A-02,A,The book stays still because the cover has friction.,B1,B2
+A-03,A,The table is balanced so the book does not move.,B1,B2
+A-04,A,Gravity pulls the book down.,B2,B2
+A-05,A,The tabletop pushes up on the book.,B2,B2
+A-06,A,The table pushes upwards and gravity pulls down.,B2,B2
+A-07,A,There is weight and a support force.,B2,B2
+A-08,A,The surface of the table exerts an upward force.,B2,B2
+A-09,A,Gravity still acts even when the book is at rest.,B2,B2
+A-10,A,The push of the table matches the pull of gravity so the speed cannot change.,B3,B2
+A-11,A,The downward weight and the upward support cancel so the book does not accelerate.,B3,B2
+A-12,A,The equal upward and downward forces give zero net force and no acceleration.,B3,B3
+C-01,C,The table supplies a contact force.,B2,B2
+C-02,C,The weight acts downward and the surface pushes back.,B2,B2
+C-03,C,The book is pulled by the Earth and pushed up by the table.,B2,B2
+C-04,C,The book has weight even though it is not falling.,B2,B2
+C-05,C,The normal force is directed upwards.,B2,B2
+C-06,C,Gravity acts down and the table has a normal force.,B2,B2
+C-07,C,Weight and the force from the tabletop point in opposite directions.,B2,B2
+C-08,C,There must be an upward support force on the book.,B2,B2
+C-09,C,The table pushes as much as the weight pulls so the two forces add to nothing.,B3,B2
+C-10,C,The forces on the book balance because the surface pushes up as hard as Earth pulls down.,B3,B2
+C-11,C,The forces are balanced because the table is stronger than gravity.,B2,B3
+C-12,C,The upward normal force and downward weight have equal size so the book has no acceleration.,B3,B3
+C-13,C,The forces cancel because they point in opposite directions and have the same size.,B3,B3
+C-14,C,Gravity pulls downward while the table pushes upward just as much so the resultant force is zero.,B3,B3
+C-15,C,The supporting push equals the weight and the book remains at rest with zero net force.,B3,B3
+C-16,C,The table's force is equal and opposite to the weight so there is no acceleration.,B3,B3
+C-17,C,There are two opposite forces of equal size and their resultant is zero.,B3,B3
+C-18,C,The downward gravitational force and upward contact force cancel so the book keeps its velocity of zero.,B3,B3
+C-19,C,The book is not force-free; its upward contact force balances its weight so the net force is zero.,B3,B3
+C-20,C,The upward support exactly balances the downward pull of Earth so the book stays at rest.,B3,B3

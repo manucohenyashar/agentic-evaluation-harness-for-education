@@ -1,11 +1,9 @@
-# Configuration for a live test that can show agreement: the "dev-ci" profile with a three-judge
-# panel, grading through OpenRouter.
+# Panel leg of the live validity check: the "dev-ci" profile with three judges from different
+# model families, three escalation judges and the random extra-grader sample on.
 #
-# Use this file, not live-test.dev-ci.toml, when the test should say how far the system's marks
-# agree with the teacher's. live-test.dev-ci.toml is the smoke profile: one judge, so nobody can
-# disagree with it and it cannot show agreement. This file has three judges from three different
-# model families, three escalation judges for the answers that need more judges, and the random
-# extra-grader sample switched on, so every figure the agreement read needs can be produced.
+# Unlike the one-judge smoke file, this can exercise grader-to-grader consistency. Both files
+# can be used to compare the resulting system grades with blind reference bands. The small live
+# classes still cannot reach the per-criterion headline sample size.
 #
 # Everything else works as in live-test.dev-ci.toml (read its comments first): only cohorts
 # marked "synthetic" or "consented" may be graded, no request asks OpenRouter for zero

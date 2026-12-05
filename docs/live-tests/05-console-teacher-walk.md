@@ -11,7 +11,7 @@
 | Test package | `aeh package build --spec …` | **Set up a test package → From your documents**: the test paper, model answer and rubric drafted, reviewed and approved |
 | Reading the papers | `aeh ingest …` | **Load papers**: choose the test paper and the answer sheets, confirm, watch them read |
 | Grading | `aeh run …` | **Start a run**: choose the test version, confirm the priced start, watch it on **Monitor run** / **Jobs** |
-| Results | `aeh results show`, `aeh results export` | **Results**: marks, each student, change a grade, finalize, and download the spreadsheet, CSV, a student's report or the test itself |
+| Results | `aeh results show`, `aeh results export` | **Results**: marks, each student, change a grade, finalize, and download the spreadsheet, a comma-separated values (CSV) text file, a student's report or the test itself |
 
 The reading and the grading go through exactly the same code as the terminal commands: the console's papers upload calls the same intake door `aeh ingest` uses (same page reader, same five checks, same parking), and its run start is the same run `aeh run` starts.
 
@@ -41,7 +41,7 @@ Open **Set up a class** in the left sidebar (`/#/class`).
 1. **Class name:** `eng7-class` (lower-case letters, digits, `-`, `_` or `.`).
 2. **Whose work is this?** choose **made-up practice work**. This is the consent class; it can never be changed afterwards, and only made-up work may go to OpenRouter without consent ([01, the consent rule](01-hosting-and-configuration.md)).
 3. **Students:** either
-   * **Type or paste them** — one full name per line: `Ines Moreau`, `Jonas Berg`, `Keiko Tanaka`, `Luis Ortega` (the paste also accepts first name, last name and an optional ID, separated by tabs); or
+   * **Type or paste them** — one full name per line: `Ines Moreau`, `Jonas Berg`, `Keiko Tanaka`, `Luis Ortega` (the paste also accepts first name, last name and an optional student identifier, separated by tabs); or
    * **Import a class list file** — choose `docs\live-tests\config\eng7-roster.txt`, a `full_name,student_ref` CSV. The screen lists the four students by name (and any problem line, with its line number) before anything is written.
 4. **Make the class.**
 
@@ -76,12 +76,28 @@ Record it as an operator step. The teacher then sees the package as *Published* 
 
 **Expect (either route):** the home page's stages 2–4 are *Done* and the top bar's package badge says *Published*.
 
+### Rubric clarity rehearsal (optional)
+
+1. In **Set up a test package**, choose **Mark examples** for the published ENG7 version.
+2. Upload the three clean [calibration-only answer sheets](03-sample-tests-and-answer-sheets.md#rubric-clarity-examples-keep-separate)
+   as made-up practice work. Mark each line in the form and save the marks. Do not send the
+   calibration examples through the class inbox or use them for the blind check later.
+3. Choose **Check my examples**. On **Where the system read your rubric differently**, compare
+   *You* with *The system* and its reason. If both readings are defensible, identify the descriptor
+   that needs a concrete distinction. If the rule is already clear, record a grading or reading
+   error rather than rewrite the rubric to match the machine. Record what you see even if no
+   disagreement appears. This screen should not show an agreement percentage or a statistical agreement score.
+4. Answer a clarification question if offered, or skip. Record the resulting version or pending
+   gate status. A clarified version is not an on-the-spot replacement for a delivered grade.
+   To compare with the sample author's preassigned bands later, keep the exact original ENG7
+   version for the scored class; if practising revisions, use a separate rehearsal folder.
+
 ## Step 3: reading the papers (teacher or operator)
 
 Open **Load papers** (`/#/papers`).
 
 1. **Test these papers answer:** the published version (`ENG7-READ-01@…`).
-2. **The test paper (PDF):** `docs\live-tests\sample-materials\pdf\ENG7-READ-01\01-test-paper.pdf`. Needed once per class: every sheet is checked against it. (Afterwards the screen says *Already in for this class.*)
+2. **The test paper in Portable Document Format (PDF):** `docs\live-tests\sample-materials\pdf\ENG7-READ-01\01-test-paper.pdf`. Needed once per class: every sheet is checked against it. (Afterwards the screen says *Already in for this class.*)
 3. **Answer sheets:** select all four files in `…\ENG7-READ-01\answer-sheets\`. The list of files to read appears under the button.
 4. **Read the papers**, then **Read them** in the confirmation (it says the files go to the page reader in the console's settings).
 
@@ -109,15 +125,28 @@ Choose the class in the top bar if it is not already chosen, then open **Start a
 2. **Start a new grading run.** The confirmation says what will be graded, under which settings profile (`dev-ci`), and the **estimated cost**.
 3. **Start.** The console opens **Monitor run**, which refreshes itself; **Jobs** shows the run's progress and cost so far.
 
-**Expect:** the run moves to *complete* (the jobs page says *Done*). Watch OpenRouter's own dashboard for the real spend. If it pauses, the monitor names the reason — the [README's table](README.md#if-something-goes-wrong) explains each one; resume from **Jobs**.
+**Expect:** Monitor offers **Mark the sample** once results are ready (`results_ready`, or
+`complete` on older runs). This is not a claim that every grade is final. Watch OpenRouter's
+dashboard for spend. If the run pauses, see the [README's troubleshooting table](README.md#if-something-goes-wrong).
 
-## Step 5: review, blind sample, finalize, change a grade (teacher)
+## Step 5: blind sample, then review and results
 
-As in [04](04-test-day-plan.md), 11:00–11:40:
-
-* **Review queue** (`/#/review`): what is flagged, and how many marks are still provisional.
-* **Blind sample** (`/#/review/blind`): each drawn answer offers **that question's own levels** from the package (for example *Full, Adequate, Limited, None*), with nothing preselected and no system mark shown. Choose the level you would give. After Finish, Results shows *agreement beyond chance* per question with its answer count; that is chance-corrected agreement (Cohen's κ), not a percentage or an accuracy score. [04's statistical evaluation section](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean) explains the figure and the 30-answer minimum.
-* **Results** (`/#/results`): every student's total and grade; open a student for the feedback and each line's level. **Change a final grade** needs a reason and keeps the original. **Finalize the batch** stamps the run as delivered.
+1. On Monitor choose **Mark the sample** (`/#/review/blind`). Do **not** open the review queue,
+   Results, the sample answer key, or downloads before making your own marks. Exports are not
+   held back by the blind screen. Use the answer text or scanned page and that line's rubric
+   descriptions only; no system level should be preselected or revealed.
+2. Choose a level for each drawn answer. Choices are saved as **drafts**; only **Finish** writes
+   blind labels. If some seats are unmarked, record how many. If you deliberately skip, record
+   that no comparison was collected, rather than treating the class as a passing comparison.
+3. After Finish, inspect **You / The system** together. Record more/less credit by rubric line
+   before amending anything. On **Results**, look for **How closely the marking matched yours**;
+   on the test's package page, look for this class's contribution to **How well this test has been
+   marked so far**. A recorded class with *too few* is expected; a finished draw with no recorded
+   contribution is a finding. [04's record sheet](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean)
+   separates paired counts, Cohen's kappa (κ), quadratic weighted kappa (QWK), and exclusions. Both statistics adjust for chance; QWK gives larger differences between rubric levels more weight.
+4. Now open **Review** (`/#/review`) and inspect the flagged marks, then open student results
+   to see feedback and rubric levels. Finalize the batch, and try **Change a final grade** with
+   a reason. The change is recorded but is not a new blind label.
 
 ## Step 6: download the results (teacher)
 

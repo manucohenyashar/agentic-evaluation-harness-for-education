@@ -82,6 +82,12 @@ RUN_TIMEOUT_ENV = "HARNESS_LIVE_CHECK_RUN_TIMEOUT_S"
 RUN_TIMEOUT_DEFAULT_S = 3600.0
 POLL_INTERVAL_ENV = "HARNESS_LIVE_CHECK_POLL_S"
 POLL_INTERVAL_DEFAULT_S = 2.0
+
+# Managed Monitor reads use results_ready; older and unmanaged reads use complete.
+_READY_STATES = frozenset({"results_ready", "complete"})
+_NOT_READY_STATES = frozenset({"failed", "paused", "stopped", "cancelled", "deleted",
+                               "blocked", "interrupted", "status_unavailable"})
+
 #: One request to the console's API: `(port, method, path, json_body_or_None) -> (status,
 #: decoded JSON or text)`. The command passes a loopback HTTP client.
 ConsoleRequest = Callable[[int, str, str, "Mapping[str, Any] | None"], "tuple[int, Any]"]
@@ -163,6 +169,7 @@ class ClassFigures:
     labels: dict[str, Any] = dataclasses.field(default_factory=dict)
     validity: Any = None
     record: Any = None
+    agreement_checked: bool = False
     routing_verdict: dict[str, Any] = dataclasses.field(default_factory=dict)
     purge: dict[str, Any] = dataclasses.field(default_factory=dict)
 
@@ -377,11 +384,16 @@ def _start_and_wait(console: _Console, store: Any, test: SampleTest, version: st
     poll = _env_float(POLL_INTERVAL_ENV, POLL_INTERVAL_DEFAULT_S)
     while True:
         status, monitor = console.get("/api/v1/monitor", run_id=run_id)
-        run_status = str((monitor or {}).get("status") or "") if status == 200 else ""
-        if run_status in ("complete", "failed", "paused"):
+        if status != 200 or not isinstance(monitor, dict) or monitor.get("run_id") != run_id:
+            raise ConformanceError(f"Monitor did not serve run {run_id}: {status} {monitor!r}")
+        run_status = str(monitor.get("status") or "")
+        if run_status in _READY_STATES:
             return run_id, run_status
+        if run_status in _NOT_READY_STATES:
+            reason = monitor.get("pause_reason")
+            return run_id, f"{run_status} ({reason})" if reason else run_status
         if time.monotonic() > deadline:
-            return run_id, f"timed out ({run_status or status})"
+            return run_id, f"timed out ({run_status or 'no status'})"
         time.sleep(poll)
 
 
@@ -426,17 +438,21 @@ def _read_run_figures(store: Any, figures: ClassFigures) -> None:
 
 def _play_blind(console: _Console, figures: ClassFigures,
                 bands: Mapping[str, Mapping[str, str]]) -> None:
-    """Open the draw, draft each seat from the intended band, finish. A seat whose student or
-    line has no intended band (a parked sheet, an unknown name) is left undrafted and counted;
-    no band is invented for it."""
+    """Draft and finish only real blind seats, using the fixed author-intended bands."""
     status, read = console.get("/api/v1/blind-seats", run_id=figures.run_id)
-    if status != 200 or not isinstance(read, dict) or read.get("state") != "open":
-        figures.blind = {"state": (read or {}).get("state") if isinstance(read, dict) else status,
-                         "seats": 0, "drafted": 0, "undrafted": 0}
-        return
+    seats = read.get("seats") if isinstance(read, dict) else None
+    if status != 200 or not isinstance(seats, list) or not seats or read.get("state") != "open":
+        state = read.get("state") if isinstance(read, dict) else None
+        figures.blind = {"state": state, "seats": 0, "drafted": 0, "undrafted": 0}
+        raise ConformanceError(f"no open, nonempty blind sample (HTTP {status}, state {state!r})")
+    status, before = console.get("/api/v1/results/validity", run_id=figures.run_id)
+    if (status != 200 or not isinstance(before, dict) or before.get("run_id") != figures.run_id
+            or before.get("state") != "in_progress"
+            or any(before.get(key) != [] for key in ("compared", "disagreements", "criteria"))):
+        raise ConformanceError("the validity read did not confirm a still-blind, open sample")
     drafted = 0
     undrafted: list[str] = []
-    for seat in read.get("seats", []):
+    for seat in seats:
         name = str(seat.get("student_name") or "")
         # The intended-band table is keyed by the roster's full name, which is what the seat
         # carries. Exact, not substring: a name that is not in the table is a parked/unknown
@@ -449,17 +465,26 @@ def _play_blind(console: _Console, figures: ClassFigures,
             continue
         status, outcome = console.action("blind-sample draft", run_id=figures.run_id,
                                          seat_id=seat["seat_id"], band=band)
-        if status == 200 and isinstance(outcome, dict) and outcome.get("dispatched"):
+        if (status == 200 and isinstance(outcome, dict) and outcome.get("dispatched")
+                and not outcome.get("refused")):
             drafted += 1
         else:
-            undrafted.append(f"{name} / {seat.get('criterion_id')} (refused: {status})")
+            detail = outcome.get("detail") if isinstance(outcome, dict) else outcome
+            undrafted.append(f"{name} / {seat.get('criterion_id')} (HTTP {status}: {detail})")
+    figures.blind = {"state": "open", "seats": len(seats), "drafted": drafted,
+                     "undrafted": len(undrafted), "undrafted_seats": undrafted}
+    if not drafted:
+        raise ConformanceError("no blind marks were drafted; the sample was left open")
+
     status, finished = console.action("blind-sample finish", run_id=figures.run_id)
-    figures.blind = {
-        "state": "finished" if status == 200 else f"finish refused ({status})",
-        "seats": len(read.get("seats", [])), "drafted": drafted, "undrafted": len(undrafted),
-        "undrafted_seats": undrafted,
-        "rows_written": finished.get("rows_written") if isinstance(finished, dict) else None,
-    }
+    if (status != 200 or not isinstance(finished, dict) or not finished.get("dispatched")
+            or finished.get("refused")):
+        raise ConformanceError(f"Finish did not dispatch: HTTP {status} {finished!r}")
+    written = finished.get("rows_written")
+    figures.blind.update(state="finished", rows_written=written, detail=finished.get("detail"))
+    if written != drafted or undrafted:
+        raise ConformanceError(f"blind sample incomplete: {written} labels written, "
+                               f"{drafted} drafted of {len(seats)} seats")
 
 
 def _read_labels(store: Any, figures: ClassFigures) -> None:
@@ -588,7 +613,7 @@ def _class_steps(console: _Console, store: Any, data_dir: Path, test: SampleTest
         ("pipeline figures", lambda: _read_run_figures(store, figures)),
         ("blind sample", lambda: _play_blind(console, figures, bands)),
         ("labels", lambda: _read_labels(store, figures)),
-        ("administration record", lambda: _read_record(console, figures)),
+        ("administration record", lambda: _read_record(console, figures, bands)),
         ("routing verdict", lambda: _read_routing_verdict(data_dir, figures)),
         ("purge", lambda: (store.close(), _purge(console, data_dir, figures))[1]),
     )
@@ -601,12 +626,10 @@ def _class_steps(console: _Console, store: Any, data_dir: Path, test: SampleTest
                 break
             continue
         status = "ok"
-        if name == "run" and figures.run_status != "complete":
+        if name == "run" and figures.run_status not in _READY_STATES:
             status = "failed"
         if name == "purge" and not (figures.purge.get("dispatched")
                                     and figures.purge.get("papers_left") == 0):
-            status = "failed"
-        if name == "blind sample" and figures.blind.get("state") != "finished":
             status = "failed"
         result.stage(name, test.name, status, str(detail))
         if name == "run" and status != "ok":
@@ -620,10 +643,59 @@ def _run_step(console: _Console, store: Any, test: SampleTest, version: str,
     return f"{figures.run_id} {figures.run_status}"
 
 
-def _read_record(console: _Console, figures: ClassFigures) -> None:
-    _status, figures.validity = console.get("/api/v1/results/validity", run_id=figures.run_id)
-    _status, figures.record = console.get("/api/v1/packages/record",
-                                          package_version_id=figures.package_version)
+def _read_record(console: _Console, figures: ClassFigures,
+                 bands: Mapping[str, Mapping[str, str]]) -> str:
+    """Reconcile the Finish outcome with durable labels and both console reads."""
+    status, validity = console.get("/api/v1/results/validity", run_id=figures.run_id)
+    record_status, record = console.get("/api/v1/packages/record",
+                                        package_version_id=figures.package_version)
+    figures.validity, figures.record = validity, record
+    if status != 200 or not isinstance(validity, dict) or validity.get("run_id") != figures.run_id:
+        raise ConformanceError(f"validity read did not serve run {figures.run_id} (HTTP {status})")
+    if validity.get("state") != "recorded":
+        raise ConformanceError(f"validity is {validity.get('state')!r}, not recorded after Finish")
+    if (record_status != 200 or not isinstance(record, dict)
+            or record.get("package_version_id") != figures.package_version):
+        raise ConformanceError(f"package record did not serve {figures.package_version} "
+                               f"(HTTP {record_status})")
+
+    written = figures.blind.get("rows_written")
+    labels = figures.labels.get("by_type", {}).get("blind", 0)
+    entries = [entry for entry in record["administrations"]
+               if entry["class_name"] == figures.cohort_id]
+    if (not written or written != labels or len(entries) != 1 or entries[0].get("absence_reason")
+            or entries[0].get("blind_count") != written):
+        raise ConformanceError(f"blind label counts did not reconcile: Finish wrote {written}, "
+                               f"durable labels {labels}, package contribution {entries!r}")
+
+    pairs = validity["compared"]
+    if not isinstance(pairs, list) or not 0 < len(pairs) <= written:
+        raise ConformanceError("no usable teacher/system pairs, or more pairs than blind marks")
+    criteria = {figure["criterion_id"]: figure for figure in validity["criteria"]}
+    per_line: Counter[str] = Counter()
+    matches: Counter[str] = Counter()
+    seen: set[tuple[str, str]] = set()
+    for pair in pairs:
+        criterion = pair["criterion_id"]
+        cell = (pair["student_ref"], criterion)
+        teacher = bands.get(pair["student"], {}).get(criterion)
+        if (not cell[0] or cell in seen or not teacher or pair["teacher_band"] != teacher
+                or not pair["system_band"] or criterion not in criteria):
+            raise ConformanceError(f"unexpected or repeated comparison for {cell!r}")
+        seen.add(cell)
+        per_line[criterion] += 1
+        matches[criterion] += pair["system_band"] == teacher
+    entry = entries[0]
+    cumulative = {figure["criterion_id"]: figure for figure in record["criteria"]
+                  if figure["backend"] == entry["backend"]
+                  and figure["panel_build_ref"] == entry["panel_build_ref"]}
+    for criterion, figure in criteria.items():
+        if figure["n"] < per_line[criterion] or figure["matched"] != matches[criterion]:
+            raise ConformanceError(f"stored counts disagree with the comparisons for {criterion}")
+        if criterion not in cumulative or cumulative[criterion]["n"] < figure["n"]:
+            raise ConformanceError(f"package record is missing this class's evidence for {criterion}")
+    figures.agreement_checked = True
+    return f"{len(pairs)} paired of {written} blind marks; {sum(matches.values())} exact matches"
 
 
 # --- the printout --------------------------------------------------------------------------------
@@ -633,13 +705,67 @@ def _pct(value: Any) -> str:
     return "n/a" if value is None else f"{100 * float(value):.1f} %"
 
 
+def _coefficient(value: float | None, absence: str) -> str:
+    return f"{value:.4f}" if value is not None else f"not available ({absence})"
+
+
+def _agreement_lines(figures: ClassFigures) -> list[str]:
+    lines = ["Teacher/system agreement (using the sample author's intended bands):"]
+    if not figures.agreement_checked:
+        return [*lines, "  No verified comparison; see the stage trace."]
+
+    pairs = figures.validity["compared"]
+    written = figures.blind["rows_written"]
+    minimum = figures.validity["min_n_for_headline"]
+    lines.append(f"  {len(pairs)} paired of {written} written; {written - len(pairs)} without "
+                 f"a usable pair; {figures.blind['undrafted']} seats unmarked.")
+    for criterion in figures.validity["criteria"]:
+        cells = [pair for pair in pairs if pair["criterion_id"] == criterion["criterion_id"]]
+        reason = criterion.get("reason") or "not computed"
+        kappa = _coefficient(criterion.get("kappa"), reason)
+        qwk = _coefficient(criterion.get("qwk"), criterion.get("reason")
+                           or "requires an ordered line with at least three bands")
+        floor = (f"; too few for a headline ({len(cells)} of {minimum}), diagnostic only"
+                 if len(cells) < minimum else "")
+        # The raw validity read carries the package-declared model; conformance does not
+        # interpret that field (CT-AGG-09). Each displayed figure stays on its own rubric line.
+        lines.append(f"  {criterion['label']} [{criterion['criterion_id']}]: "
+                     f"{criterion['matched']} exact / {len(cells)} paired "
+                     f"({criterion['n']} admissible blind labels); "
+                     f"Cohen's kappa {kappa}; QWK {qwk}{floor}")
+        for pair in cells:
+            if pair["system_band"] == pair["teacher_band"]:
+                continue
+            direction = {"more_credit": "more credit", "less_credit": "less credit"}.get(
+                pair.get("direction"), "different band")
+            lines.append(f"    {pair['student']}: teacher {pair['teacher_band']} / "
+                         f"system {pair['system_band']} ({direction})")
+    lines.append("  Cumulative package record (not the current administration):")
+    for criterion in figures.record.get("criteria", []):
+        if criterion["too_few"]:
+            reading = f"too few ({criterion['n']} of {criterion['min_n_for_headline']})"
+        else:
+            reason = criterion.get("reason") or "not computed"
+            reading = f"Cohen's kappa {_coefficient(criterion.get('kappa'), reason)}"
+            if "qwk" in criterion:
+                reading += f"; QWK {_coefficient(criterion['qwk'], reason)}"
+        lines.append(f"    {criterion['label']} [{criterion['backend']}, "
+                     f"{criterion['panel_build_ref']}]: {criterion['n']} labels; {reading}")
+    return lines
+
+
 def format_report(result: ValidityCheckResult) -> str:
     """The printed report: per class, each FR-CONFORM-20 section under its own heading, then the
     stage trace, then the intended-bands disclaimer."""
     lines = [f"Live validity check - profile {result.profile}, data folder {result.data_dir}", ""]
     for figures in result.classes:
+        # Keep the report's completion summary stable across both Monitor vocabularies.
+        # The actual lifecycle state is printed separately and kept in the run-stage trace.
+        outcome = "complete" if figures.run_status in _READY_STATES else figures.run_status
         lines.append(f"== {figures.test} (class {figures.cohort_id}, run {figures.run_id or '-'}, "
-                     f"{figures.run_status or 'not run'})")
+                     f"{outcome or 'not run'})")
+        if figures.run_status and figures.run_status != outcome:
+            lines.append(f"Monitor lifecycle state: {figures.run_status}")
         lines.append("Cells scored per sheet:")
         for sheet, cell in figures.cells_per_sheet.items():
             lines.append(f"  {sheet}: {cell['scored']} of {cell['lines']} lines scored")
@@ -659,6 +785,7 @@ def format_report(result: ValidityCheckResult) -> str:
         lines.append(f"Labels: {json.dumps(figures.labels)}")
         lines.append(f"Administration record: validity {json.dumps(figures.validity, default=str)}")
         lines.append(f"  package record {json.dumps(figures.record, default=str)}")
+        lines.extend(_agreement_lines(figures))
         lines.append(f"Routing verdict: {json.dumps(figures.routing_verdict, default=str)}")
         lines.append(f"Purge outcome: {json.dumps(figures.purge, default=str)}")
         lines.append("")
@@ -679,8 +806,8 @@ def main(argv: Sequence[str] | None = None, *, console_request: ConsoleRequest) 
 
     parser = argparse.ArgumentParser(
         prog="live_validity_check.py",
-        description="Run ENG7 and PS9 through a profile and the console's blind flow, and print "
-                    "the validity figures (FR-CONFORM-20). Synthetic sample work only.")
+        description="Run ENG7 and PS9, then verify and print the console's blind "
+                    "teacher/system comparison (FR-CONFORM-20). Synthetic sample work only.")
     parser.add_argument("--profile", required=True, choices=sorted(PROFILES))
     parser.add_argument("--data-dir", default=None,
                         help="the data folder (default: a fresh temporary folder)")

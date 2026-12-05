@@ -7,7 +7,8 @@ Builds both sample tests, reads in their synthetic answer sheets, grades them on
 profile through the console's `start run`, marks the blind sample from the sample author's
 intended bands through the console's API, and prints: cells scored per sheet, the
 verification-refusal rate, the cited share, the confidence distribution, the labels, the
-administration record, the routing verdict and the purge outcome.
+administration record, per-line teacher/system agreement, the routing verdict and the purge
+outcome. The workflow check fails if Finish produces no verified paired comparison.
 
 It sends only the synthetic sample materials (R31) and refuses a class that is not `synthetic`.
 Its "teacher" bands are the sample author's intended bands, not a teacher's marks. With
@@ -27,7 +28,8 @@ import sys
 from pathlib import Path
 from typing import Any, Mapping
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+REPO = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(REPO), str(REPO / "src")]
 
 from aeh.conform.validity_check import main  # noqa: E402
 

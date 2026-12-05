@@ -2,7 +2,7 @@
   "env": {
     "TEST_CMD": "./scripts/test.sh"
   },
-  "advisorModel": "deepseek/deepseek-v4.1-flash-1017",
+  "advisorModel": "openai/gpt-6.2-sol",
   "hooks": {
     "Stop": [
       {

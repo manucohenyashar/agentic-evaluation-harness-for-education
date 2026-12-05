@@ -8,6 +8,8 @@
 
 ## 1. The picture
 
+The browser talks to the console on this computer. The console connects to OpenRouter using Hypertext Transfer Protocol Secure (HTTPS), which encrypts the connection.
+
 ```
    Teacher / operator's browser
             |   (same computer only: http://127.0.0.1:<port>)
@@ -47,8 +49,8 @@ A **profile** tells the system where its models run. There are three.
 |---|---|---|
 | Operating system | Windows, macOS or Linux. The project is developed on Windows and on Linux containers. | Linux checked |
 | Python | **3.11 or newer** to run the system. (The project's own test suite needs 3.13; if your helper will run the tests, use 3.13.) | Checked: all 20 modules import and compile on 3.11, 3.12 and 3.13 |
-| Memory and CPU | Modest. With OpenRouter nothing heavy runs locally. | Not measured on a 350-paper run |
-| Disk | Room for the PDFs you load plus the page pictures the system keeps (kept by default, `HARNESS_INGEST_RETAIN_PAGE_RASTERS`). The practice data folder for three students is about 1 MB. | Real sizes not measured |
+| Memory and processor | Modest. With OpenRouter nothing heavy runs locally. | Not measured on a 350-paper run |
+| Disk | Room for the Portable Document Format (PDF) files you load plus the page pictures the system keeps (kept by default, `HARNESS_INGEST_RETAIN_PAGE_RASTERS`). The practice data folder for three students is about one megabyte. | Real sizes not measured |
 | Network | Outbound HTTPS to `openrouter.ai`. No inbound access needed or allowed. | Could not be tested from here |
 | A browser | Any current one, on the same computer | Checked with Chromium |
 
@@ -82,9 +84,9 @@ You should see `usage: aeh [-h] {run,recover,console,cohort,package,author,inges
 - `author` (draft from teacher-authored documents, then review the draft)
 - `ingest` (read test papers and answer sheets)
 - `results` (show or export grades)
-- `logs` (read the AI-call log, by student name)
+- `logs` (read the model-call log, by student name)
 
-(`python -m aeh ...` does the same thing and always works, even if `aeh` is not on your PATH.) The install and this `aeh --help` output were checked in a clean environment; reading a PDF through it was checked with the sample-sheet script.
+(`python -m aeh ...` does the same thing and always works, even if `aeh` is not on your terminal’s command search path (`PATH`).) The install and this `aeh --help` output were checked in a clean environment; reading a PDF through it was checked with the sample-sheet script.
 
 The Jev decision engine's library (a pinned `typesafe-sdk==0.7.2`) is already part of that install. The shipped configuration names a Jev build; the engine may be enabled or disabled by configuration. Before a live run, verify the setting and pinned model with the engineer. For a run with the engine off, set `HARNESS_DECISION_ENGINE=off` in the terminal — the terminal wins.
 
@@ -100,7 +102,7 @@ The Jev decision engine's library (a pinned `typesafe-sdk==0.7.2`) is already pa
 
 ## 6. OpenRouter: account, key, limits
 
-1. Create an account at openrouter.ai and an API key. *(Advice, not checked here.)*
+1. Create an account at openrouter.ai and an application programming interface (API) key. This is the secret the software uses to authenticate its requests. *(Advice, not checked here.)*
 2. **Set a spending limit on the key or the account in OpenRouter's own dashboard.** The system's own cost ceiling (section 8) is a guard that checks an estimate before each call; it is not your bill. The provider code uses the cost OpenRouter reports in each reply when there is one, and otherwise fixed rates of $0.000001 per input token and $0.000002 per output token, which are **not** the models' real prices. So treat OpenRouter's limit as the real stop.
 3. **Never write the key into a file.** The system reads it only from the environment variable `OPENROUTER_API_KEY`:
 
@@ -129,7 +131,7 @@ The ready-made file is [`config/live-test.dev-ci.toml`](config/live-test.dev-ci.
 | Setting | What it does | Value in the file |
 |---|---|---|
 | `[profiles.dev-ci]` | The profile this section configures | `dev-ci` |
-| `HARNESS_COST_CEILING`, `HARNESS_COST_CURRENCY` | Spend guard for one run. Required for `dev-ci` and `cloud-hosted`. Currency is a three-letter code such as `USD`. | `5`, `USD` |
+| `HARNESS_COST_CEILING`, `HARNESS_COST_CURRENCY` | Spend guard for one run. Required for `dev-ci` and `cloud-hosted`. Currency is a three-letter code such as `USD` for United States dollars. | `5`, `USD` |
 | `HARNESS_JEV_BUILD` | The Jev decision engine, which pre-screens every rubric cell before the judge panel sees it. Written with an `@<date>` like the other model names. It is OpenRouter's alias `typesafe/jev-latest` (owner decision 2026-11-20), which serves `typesafe/jev-1.14` on 2026-11-20, so a run's recorded build is expected to read `jev-1.14-<date>`. Two runs may be graded by different Jev versions. While one process drives a run it stays on one (an answer from a different build stops the run); a run resumed in a new process may continue on a newer build, which then shows in its recorded builds. Like every OpenRouter model, Jev is not checked for zero retention (owner decisions 2026-11-20 and 2026-11-22) and is recorded under `retention_account_managed`, not as confirmed. | `openrouter/typesafe/jev-latest@2026-11-20` |
 | `HARNESS_PROFILE` (top of the file) | Which profile this file selects when the terminal does not say. The terminal wins if both are set. | `dev-ci` |
 | `[profiles.dev-ci.transcriber]` | The model that reads page images | the repository's example model, **unconfirmed** |
@@ -186,7 +188,7 @@ All are optional. Production values are the defaults; they exist so a slower mac
 | `HARNESS_INGEST_V4_SEMANTIC_FLOOR` | How much a paper's words must overlap the test's questions (right-test check) | 0.10 |
 | `HARNESS_INGEST_RETAIN_PAGE_RASTERS` | Keep the page pictures | on |
 | `HARNESS_INGEST_BLANK_RULE` | Let a paper's empty answer areas be confirmed as not answered, and let such a paper pass intake. Try it on real scans first | off |
-| `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` | Upload read size | 4 MiB |
+| `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` | Upload read size | Four mebibytes (MiB), or 4,194,304 bytes |
 
 A malformed value is refused with the variable's name in the message. Some are checked at the start (`HARNESS_PIPE_*`, the profile and cost settings); others are checked when first used (the `HARNESS_INGEST_*` and `HARNESS_CONSOLE_*` knobs, and the retry settings when the provider is built). So a typo can show up late: check the first minutes of a run.
 
@@ -218,6 +220,8 @@ Tick each before the test.
 - [ ] Nobody will try to bind the console to a network address.
 
 ## 12. Quick reference: what the system refused during checking
+
+Hypertext Transfer Protocol (HTTP) status numbers, such as `404`, are web response codes.
 
 | Situation | Real message | Fix |
 |---|---|---|

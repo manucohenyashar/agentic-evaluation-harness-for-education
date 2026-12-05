@@ -1,10 +1,8 @@
 # Configuration for the first live teacher test: the "dev-ci" profile, grading through OpenRouter.
 #
-# This is a SMOKE profile: one judge, which proves the whole path works end to end but cannot
-# show agreement (with one judge nobody can disagree, and the random extra-grader sample stays
-# off). For a test that should say how far the system's marks agree with the teacher's, use
-# live-test.panel.toml in this folder: three judges from three model families, three escalation
-# judges and the random sample on.
+# This is a SMOKE profile: one judge. It cannot show agreement between graders, and the random
+# extra-grader sample stays off. It can still compare the system's bands with blind reference
+# marks. For the panel leg of the live check use live-test.panel.toml in this folder.
 #
 # Why dev-ci and not cloud-hosted: the console refuses to start under cloud-hosted (it has no
 # login, so it may only run on one machine, for one person). "dev-ci" also sends student work

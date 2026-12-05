@@ -6,9 +6,9 @@ Everything needed to host, configure and run a live grading test of the system t
 
 * **You can run a live test today, from the terminal.** The shipped commands create the class, publish the test, read the scanned answer sheets with a real page-reading model, and grade them with real judge models on OpenRouter. Data retention is governed by your OpenRouter account's privacy settings, which you must set; the system does not ask for zero retention (owner decision 2026-11-22). The steps are [below](#run-the-live-test-step-by-step).
 * **Run it with an engineer beside you the first time.** The physics sample was exercised against real OpenRouter on 2026-10-09 and 2026-10-10; the latest recorded run completed but Mateo Rossi's (S9-003) Q4 mark was missing after citation verification, so it was not a clean pass. The cause was fixed afterwards by quote-anchored citations (#918), but a fresh live pass has not been recorded. A clean end-to-end pass across both sample classes has not been demonstrated. A separate one-student authoring walk on 2026-10-12 had citation refusals that left grades provisional and a decision-engine call that faulted before dispatch. The next supervised run may still surface surprises (see [what to watch for](#what-to-watch-for-on-the-first-run)).
-* **The console now covers the whole teacher day — [`05-console-teacher-walk.md`](05-console-teacher-walk.md) is this test without the terminal.** In the browser the teacher makes the class (typed or from a class list file), drafts the test from their own documents, reviews and approves it, uploads the test paper and answer sheets and has them read through the same intake checks as `aeh ingest`, starts and watches the grading run, reviews flagged marks, completes the blind sample on the package's own levels, finalizes and amends a grade, and downloads the marks (spreadsheet or CSV), a student's report and the test itself. The operator starts the console once from a terminal with the key and settings. The console path was checked offline against a stand-in page reader on 2026-10-18; it has not yet run against real OpenRouter. Every parked-paper decision is recorded (who, when, the student, the operator's note), and a nameless or unmatched paper can be given to the student it belongs to. See [`02-live-readiness-and-blockers.md`](02-live-readiness-and-blockers.md) for the remaining gaps.
+* **The console now covers the whole teacher day — [`05-console-teacher-walk.md`](05-console-teacher-walk.md) is this test without the terminal.** In the browser the teacher makes the class (typed or from a class list file), drafts the test from their own documents, reviews and approves it, uploads the test paper and answer sheets and has them read through the same intake checks as `aeh ingest`, starts and watches the grading run, reviews flagged marks, completes the blind sample on the package's own levels, finalizes and amends a grade, and downloads the marks as a spreadsheet or a comma-separated values (CSV) file, plus a student's report and the test itself. The operator starts the console once from a terminal with the key and settings. The console path was checked offline against a stand-in page reader on 2026-10-18; it has not yet run against real OpenRouter. Every parked-paper decision is recorded (who, when, the student, the operator's note), and a nameless or unmatched paper can be given to the student it belongs to. See [`02-live-readiness-and-blockers.md`](02-live-readiness-and-blockers.md) for the remaining gaps.
 * **The two sample tests cover every kind of rubric line.** The physics test has multiple-choice keys and band lines. The English test has one line of each scoring method: an evidence checklist (`evidence_sum`), a band line (`bands`) and a line the teacher described in their own words (`general`). Run both to grade every rubric type.
-* **The live test is a readiness test, not an accuracy measurement.** Ten sheets cannot produce a meaningful per-question agreement figure: the system needs 30 blind answers for a question and shows *"too few"* below that. The figures are chance-corrected — Cohen's κ for your blind sample, ordinal Krippendorff's α for graders on System status, and QWK in the detailed validation record. [04's statistical evaluation section](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean) explains what they mean and what to record.
+* **Run the rubric-validity check in two parts.** The [offline rehearsal](#rehearse-and-check-rubric-agreement) has 32 inspectable simulated teacher–machine pairs with known values for Cohen's kappa (κ) and quadratic weighted kappa (QWK). Both measure agreement beyond chance; QWK gives larger disagreements more weight. The supervised live check compares grades from real model calls with the sample author's preassigned bands, through the real blind and package-record flow. These ten live sheets are enough to check that comparison works, not to estimate accuracy. The teacher-facing headline needs 30 blind answers per rubric line; the live classes will show *too few*.
 
 ## Run the live test, step by step
 
@@ -27,7 +27,7 @@ Windows PowerShell, from the project folder (the one that contains `pyproject.to
    ```
    The last line should list `run, recover, console, cohort, package, author, ingest, results, logs`.
 2. **Get an OpenRouter key** at openrouter.ai, and **set a spending limit in OpenRouter's dashboard** (for example $5). That limit is the real stop: the system's own ceiling only checks an estimate.
-3. **Look at the models** in [`config/live-test.dev-ci.toml`](config/live-test.dev-ci.toml). It ships with one page-reading model and one judge, both of which answered real zero-retention calls on 2026-10-03 (retention is now governed by your OpenRouter account's privacy settings, which you must set; the system no longer requests it). If you change them, check the new ones on openrouter.ai/models first. Every line of that file is explained in its comments. That file is a **smoke profile**: with one judge nobody can disagree, so it cannot show agreement. When the test should say how far the system's marks agree with the teacher's, use [`config/live-test.panel.toml`](config/live-test.panel.toml) instead: three judges from three model families, three escalation judges and the random extra-grader sample on (`$CFG` in Step 0 is the line to change).
+3. **Look at the models** in [`config/live-test.dev-ci.toml`](config/live-test.dev-ci.toml). It ships with one page-reading model and one judge, both of which answered real zero-retention calls on 2026-10-03 (retention is now governed by your OpenRouter account's privacy settings, which you must set; the system no longer requests it). If you change them, check the new ones on openrouter.ai/models first. Every line of that file is explained in its comments. That file is a **smoke profile**. It can compare the system with a blind marker, but one judge cannot establish inter-grader consistency. For the panel leg of statistical-validity acceptance, use [`config/live-test.panel.toml`](config/live-test.panel.toml): three judges from three model families, three escalation judges and the random extra-grader sample on (`$CFG` in Step 0 is the line to change).
 
 ### Step 0: open a terminal and set it up (every new window)
 
@@ -56,7 +56,7 @@ $P = "docs\live-tests\sample-materials\pdf\PS9-FORCES-01"
 # 2a. The class: six made-up students, marked synthetic
 python -m aeh cohort create --data-dir $D --cohort ps9-class --consent synthetic --roster docs\live-tests\config\ps9-roster.txt
 
-# 2b. The test: questions, keys, rubric, grade boundaries. Keeps the printed version id in $V.
+# 2b. The test: questions, keys, rubric, grade boundaries. Keeps the printed version identifier in $V.
 $V = (python -m aeh package build --data-dir $D --spec docs\live-tests\config\ps9-forces-01.package.toml | ConvertFrom-Json).package_version
 $V                                          # should print PS9-FORCES-01@ and 12 characters
 
@@ -69,7 +69,7 @@ python -m aeh run --data-dir $D --cohort ps9-class --package-version $V --config
 ```
 
 **Expect at 2c:** three sheets `ok`, two `incomplete` (Dalia Haddad's S9-004 has two ticks on one question; Farah Nasser's S9-006 has no name) and one `unmatched_assessment` (Elif Demir's S9-005 is the wrong test). Those three are parked on purpose.
-**Expect at 2d:** a line starting `provider: OpenRouter`, then a JSON result. Copy its `run_id`. `"status": "complete"` and exit code 0 mean the run finished — also read its `grades_final`: if some judge answers were refused, the marks are held provisional and `grades_final` is 0 even though the run finished (see the table below).
+**Expect at 2d:** a line starting `provider: OpenRouter`, then a result in JavaScript Object Notation (JSON), a structured text format. Copy its `run_id`. `"status": "complete"` and exit code 0 mean the run finished — also read its `grades_final`: if some judge answers were refused, the marks are held provisional and `grades_final` is 0 even though the run finished (see the table below).
 
 ### Step 3: the English test (evidence checklist, bands, teacher's own words)
 
@@ -87,7 +87,7 @@ python -m aeh run --data-dir $D --cohort eng7-class --package-version $VE --conf
 
 ### Step 3b: a test from the teacher's own documents (the authoring walk)
 
-The two sample tests above use packages this repository already ships. For the teacher's own test, the **teacher's path is the SPA's authoring screen** (`/#/package/author`): upload the documents as PDF, DOCX or TXT, preview what was understood, start the draft job, answer the draft's open questions at `/#/package/review` (edit at `/#/package/edit`), and approve — the operating tutorial's section 5.1 walks it screen by screen. Drafting needs a configured profile, so start the console with `--config $CFG` first. The commands below are the **terminal equivalent** of the same walk (checked end to end on 2026-10-12); use them when no browser is at hand or when scripting the day. Either way, the draft reads the documents with the real page-reading model and works out the questions, rubric and grade boundaries; the teacher fills what it leaves open; the build publishes exactly as in 2b; and the class, the reading and the grading then run exactly as in 2a–2d with the teacher's package in `$V`. Allow a few minutes of model time for one document.
+The two sample tests above use packages this repository already ships. For the teacher's own test, the **teacher's path is the browser console's authoring screen** (`/#/package/author`): upload the documents in Portable Document Format (PDF), as Word documents (`.docx`), or as plain text (`.txt`), preview what was understood, start the draft job, answer the draft's open questions at `/#/package/review` (edit at `/#/package/edit`), and approve — the operating tutorial's section 5.1 walks it screen by screen. Drafting needs a configured profile, so start the console with `--config $CFG` first. The commands below are the **terminal equivalent** of the same walk (checked end to end on 2026-10-12); use them when no browser is at hand or when scripting the day. Either way, the draft reads the documents with the real page-reading model and works out the questions, rubric and grade boundaries; the teacher fills what it leaves open; the build publishes exactly as in 2b; and the class, the reading and the grading then run exactly as in 2a–2d with the teacher's package in `$V`. Allow a few minutes of model time for one document.
 
 ```powershell
 # The teacher's test paper (PDF) -> a draft spec and an authoring report (this calls OpenRouter)
@@ -117,9 +117,13 @@ python -m aeh run --data-dir $D --cohort teachers-class --package-version $V --c
 
 **Expect at draft:** a summary line `Drafted <package-id>: N item(s) resolved, N placeholder(s) to fill, ...` naming the models used. The authoring report sits next to the draft (`<package-id>.authoring-report.md`) — read it before reviewing: it says what was resolved and what the draft left open.
 **Expect at review:** one prompt per open item, ending with `The draft is ready` and the build command — that line is printed only when nothing is left open. The draft you reviewed is the same file the build takes.
-**Expect at build:** the version id, exactly like 2b. A draft that still carries an open item is refused, naming the field and the reason (see the table below).
+**Expect at build:** the version identifier, exactly like 2b. A draft that still carries an open item is refused, naming the field and the reason (see the table below).
 
 ### Step 4: read the results
+
+If a teacher will give independent marks, use the console's [blind flow](05-console-teacher-walk.md#step-5-blind-sample-then-review-and-results)
+first. Do not show the teacher the commands' results, exports, or the author's reference marks
+until they have finished the blind sample.
 
 ```powershell
 # Totals and grades, per student and for the class
@@ -161,19 +165,48 @@ provisional), and whether the Jev decision engine answers (it has still never an
 stopped before dispatching to it). The full list is in
 [`02`](02-live-readiness-and-blockers.md).
 
-## Statistical evaluation, in one paragraph
+## Rehearse and check rubric agreement
 
-The live test is a readiness test, not an accuracy measurement. Ten sheets cannot give a
-per-question agreement figure; the system needs 30 blind answers per question and shows
-*"too few"* below that. When it does show one, it is chance-corrected — **Cohen's κ** for your
-blind sample on Results, **ordinal Krippendorff's α** when several graders or Jev are compared
-on System status, and **QWK** in the test's detailed validation record. 1.00 is perfect, 0.00 is
-chance, below 0 is worse; none is a percentage or an accuracy score, and none changes a mark.
-Rules of thumb: 0.6–0.8 substantial, above 0.8 near-perfect; the system sets no pass mark. Read
-the figure with its answer count and the differences by student and question, and let the
-evidence accumulate across classes on the same test version. The full section — including what
-to record on the day and what to do with a low figure — is in
-[04](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean).
+This is the operator flow for the blind comparison in the
+[statistical-validity design delta](../design/statistical_validity_design_delta.md#8-live-acceptance-real-openrouter-panel-profile).
+
+**1. Rehearse the numbers offline.** From a checkout with the developer install
+(`python -m pip install -e . -r requirements-dev.txt`), run:
+
+```powershell
+python docs/live-tests/sample-materials/rehearse_agreement.py
+python docs/live-tests/sample-materials/rehearse_agreement.py --pairs 29
+python docs/live-tests/sample-materials/rehearse_agreement.py --pairs 30
+```
+
+The default run should report **25 exact matches out of 32, Cohen's κ 0.6049, QWK 0.6836**.
+At 29 it must withhold the coefficients; at 30 it must report **23 exact, κ 0.5706, QWK 0.6535**.
+This uses the real blind label and package-record code with [scripted grade pairs](sample-materials/agreement-pairs.csv),
+not a model or a teacher. It needs no key and uses a disposable store.
+
+**2. Exercise the live comparison on the small samples.** After the privacy and cost checks
+above, use a fresh data folder (not the terminal or browser walk's folder), with no
+`HARNESS_FIXTURE_DIR` or profile override if you mean to call real models:
+
+```powershell
+python tools/live_validity_check.py --profile panel --data-dir "$HOME/aeh-validity-panel"
+```
+
+Use `--profile smoke` and a different empty folder for a cheaper trial. The check reads and
+grades the synthetic ENG7 and PS9 papers, marks real blind seats from the author's intended
+bands, finishes the sample, checks the recorded comparisons, and attempts to purge the two
+synthetic classes. Save the printed report; the purged classes are not available for a follow-up
+teacher walk. Exit 0 means each
+workflow stage ran and each class has a verified comparison; 1 means a required stage failed or
+agreement was not exercised; 2 means the check refused to start. *Too few* is expected, not a
+failing κ. All costs must be approved before running this step. An offline stand-in run is not a
+new live result.
+
+**3. For the teacher walk**, follow [05](05-console-teacher-walk.md#step-5-blind-sample-then-review-and-results)
+for independent blind marks. Rehearse **Mark examples** separately with the
+[calibration-only sheets](03-sample-tests-and-answer-sheets.md#rubric-clarity-examples-keep-separate).
+See [04](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean) for what to record and
+what differences can tell you about the rubric.
 
 ## Read in this order
 
@@ -184,14 +217,14 @@ to record on the day and what to do with a low figure — is in
 | 3 | [`../tutorials/deployment-tutorial.md`](../tutorials/deployment-tutorial.md) | The engineer beside the operator | The full command-line path (section 8), with what each command prints and every refusal explained |
 | 4 | [`../tutorials/operating-tutorial.md`](../tutorials/operating-tutorial.md) | The operator and the teacher | How the console works, all its pages and commands, and the phases of the grading life cycle |
 | 5 | [`03-sample-tests-and-answer-sheets.md`](03-sample-tests-and-answer-sheets.md) | Preparing the test | Two sample tests covering every rubric scoring method, rubrics, keys, ten answer sheets (including three awkward ones), expected results |
-| 6 | [`04-test-day-plan.md`](04-test-day-plan.md) | Running the day | Stages, roles, timeline, record sheet, pass criteria, teacher questions, and the statistical evaluation (Cohen's κ/QWK/α, the 30-answer minimum, what to record) |
+| 6 | [`04-test-day-plan.md`](04-test-day-plan.md) | Running the day | Stages, roles, timeline, record sheet, pass criteria, teacher questions, and the statistical evaluation (Cohen's kappa, quadratic weighted kappa, ordinal Krippendorff's alpha, the 30-answer minimum, and what to record) |
 | 7 | [`05-console-teacher-walk.md`](05-console-teacher-walk.md) | The teacher and the operator on the day | The same test driven entirely from the console: class, test, papers, run, review, downloads |
 
 ## What is in the other folders
 
 | Path | What it is |
 |---|---|
-| [`config/live-test.dev-ci.toml`](config/live-test.dev-ci.toml) | The configuration for the test, with every line explained: the `dev-ci` profile, the page-reading model, the judge, the cost ceiling, the Jev decision engine. A smoke profile: one judge, so it cannot show agreement. |
+| [`config/live-test.dev-ci.toml`](config/live-test.dev-ci.toml) | The configuration for the test, with every line explained: the `dev-ci` profile, the page-reading model, the judge, the cost ceiling, the Jev decision engine. A smoke profile: one judge, so it cannot show agreement between graders. |
 | [`config/live-test.panel.toml`](config/live-test.panel.toml) | The same `dev-ci` profile with a panel that can show agreement: three judges from three model families, three escalation judges, and the random extra-grader sample at 0.07 (its comment says how to raise it for a small class). |
 | [`config/live-test.edge-local.toml`](config/live-test.edge-local.toml) | The local-mode template `tools/live_local_check.py` takes: the `edge-local` profile with the two model blocks (and `served_as`) to fill in. Nothing leaves the machine. |
 | [`config/ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml), [`config/eng7-read-01.package.toml`](config/eng7-read-01.package.toml) | The two package specs `aeh package build` publishes. Physics: multiple-choice keys and band lines. English: one line of each scoring method — evidence checklist (`evidence_sum`), `bands`, and the teacher's own words (`general`). Build both to grade every rubric type. |
