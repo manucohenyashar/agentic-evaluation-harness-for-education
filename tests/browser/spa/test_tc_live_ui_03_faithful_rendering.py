@@ -336,7 +336,7 @@ def test_tc_live_ui_03_d_source_layout_and_selection_replacement(tmp_path, monke
 def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypatch):
     """FR-UI-60 / CT-CONSOLE-64: Monitor and Jobs name the same interrupted state at the
     same revision and offer Cancel/Delete with their differing consequences; dismissal
-    sends no mutation. Written ahead of #1007."""
+    sends no mutation."""
     root = tmp_path / "ts186-r"
     with _served_eng7(root, monkeypatch) as box:
         origin = box["origin"]

@@ -19,12 +19,8 @@ Three arms, one served ENG7 world:
   offers the shared Cancel/Delete controls with their differing consequences. #1007 ships
   this.
 
-**Written ahead of implementation: yes, in part.** FR-UI-58 (#1005) landed as `22dcbd78`,
-but FR-UI-59 (#1006, unmerged PR #1026) and FR-UI-60 (#1007, open) are not on main. The J
-arm passes today; the D and R arms fail for their missing surfaces, which is the expected
-red. The `writtenahead` marker keeps the case outside the fast tier and its
-`WRITTEN_AHEAD_BLOCKERS` entry (keyed on both stories' bundle surfaces) fires only when
-both have landed — never weakening the oracle to manufacture green.
+**State.** FR-UI-58 (#1005), FR-UI-59 (#1006) and FR-UI-60 (#1007) have all landed, so
+every arm runs unmarked and green.
 
 Isolation: `clarity_browser.serve_eng7_world` (the ENG7 Jev-final seed, its journal, and
 the recorded authoring configuration) behind one loopback console; zero egress.

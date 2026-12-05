@@ -26,6 +26,7 @@ JOB_STATES: tuple[str, ...] = (
     # §4.8.7 (#1007): the lifecycle states a run job now carries truthfully instead of the
     # ledger's mirrored running/complete. Additive (`CT-CONSOLE-38`).
     "interrupted", "blocked", "finishing", "stopped",
+    "pausing", "stopping", "cancelling", "unavailable",
 )
 
 
@@ -172,9 +173,12 @@ RUN_STATE_TO_JOB_STATE: dict[str, str] = {
     "queued": "queued",
     "running": "running",
     "finishing": "finishing",
-    "pausing": "running",
-    "stopping": "running",
-    "cancelling": "running",
+    # The transient intents render by their own name, so Monitor and Jobs agree about what
+    # the run is doing (`CT-CONSOLE-38`, FR-UI-60).
+    "pausing": "pausing",
+    "stopping": "stopping",
+    "cancelling": "cancelling",
+    "status_unavailable": "unavailable",
     "paused": "running",
     # §4.8.7 (#1007): the named non-running states render as themselves, never as Running.
     "interrupted": "interrupted",

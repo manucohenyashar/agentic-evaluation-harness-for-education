@@ -29,6 +29,8 @@ import {
  * console does not know renders as the neutral wording (CT-CONSOLE-38).
  */
 
+const NOT_PERMITTED_NOW = "Not available for this run at this revision";
+
 function JobStateBadge({ state }: { state: string }) {
   const tone = jobTone(state);
   const Glyph =
@@ -146,11 +148,13 @@ function JobRow({
   // tell pause from go — the context read's run state can, and it arrives as `paused`.
   const canPause = job.kind === "run" && job.state === "running" && !paused;
   const canResume = job.kind === "run" && paused;
-  // FR-UI-60 (#1007): the permitted set is the run read's own, so a control the server
-  // would refuse is not offered.
+  // FR-UI-60 (#1007): the same enumerated set Monitor shows. `available_actions` is the
+  // permitted subset the screen marks; the server still decides, and a refusal is shown as
+  // the refusal it was.
+  const enumerated = new Set(job.actions ?? []);
   const permitted = new Set(job.available_actions ?? []);
-  const canCancel = job.kind === "run" && permitted.has("cancel-run");
-  const canDelete = job.kind === "run" && permitted.has("delete-run");
+  const canCancel = job.kind === "run" && enumerated.has("cancel-run");
+  const canDelete = job.kind === "run" && enumerated.has("delete-run");
   return (
     <>
       <tr className="job-row">
@@ -173,12 +177,22 @@ function JobRow({
             </button>
           )}
           {canCancel && (
-            <button type="button" className="button" onClick={() => onCancel(job)}>
+            <button
+              type="button"
+              className={permitted.has("cancel-run") ? "button" : "button button-secondary"}
+              title={permitted.has("cancel-run") ? undefined : NOT_PERMITTED_NOW}
+              onClick={() => onCancel(job)}
+            >
               Cancel
             </button>
           )}
           {canDelete && (
-            <button type="button" className="button button-danger" onClick={() => onDelete(job)}>
+            <button
+              type="button"
+              className={permitted.has("delete-run") ? "button button-danger" : "button button-secondary"}
+              title={permitted.has("delete-run") ? undefined : NOT_PERMITTED_NOW}
+              onClick={() => onDelete(job)}
+            >
               Delete
             </button>
           )}

@@ -153,6 +153,8 @@ export function positionLine(data: MonitorDoc): string | null {
  * permit is offered disabled with the server's reason — the server remains the authority, so a
  * refused command is shown as the refusal it was.
  */
+const NOT_PERMITTED_NOW = "Not available for this run at this revision";
+
 const RUN_CONTROLS: ReadonlyArray<{
   slug: string;
   action: string;
@@ -207,6 +209,7 @@ const RUN_CONTROLS: ReadonlyArray<{
 function RunControls({ data }: { data: MonitorDoc }) {
   const action = useActionState();
   const enumerated = new Set(data.actions ?? RUN_CONTROLS.map((control) => control.slug));
+  const permitted = new Set(data.available_actions ?? []);
   const controls = RUN_CONTROLS.filter((control) => enumerated.has(control.slug));
   if (controls.length === 0) {
     return null;
@@ -243,7 +246,8 @@ function RunControls({ data }: { data: MonitorDoc }) {
           <button
             key={control.slug}
             type="button"
-            className="button"
+            className={permitted.has(control.slug) ? "button" : "button button-secondary"}
+            title={permitted.has(control.slug) ? undefined : NOT_PERMITTED_NOW}
             onClick={() => open(control)}
           >
             {control.label}

@@ -76,6 +76,15 @@ export function entityStateLabel(state: string): string {
       return "Stopped";
     case "cancelled":
       return "Cancelled";
+    case "pausing":
+      return "Pausing";
+    case "stopping":
+      return "Stopping";
+    case "cancelling":
+      return "Cancelling";
+    case "status_unavailable":
+    case "unavailable":
+      return "Unavailable";
     default:
       return "Needs attention";
   }
@@ -204,6 +213,14 @@ export function jobStateLabel(state: string): string {
       return "Finishing";
     case "stopped":
       return "Stopped";
+    case "pausing":
+      return "Pausing";
+    case "stopping":
+      return "Stopping";
+    case "cancelling":
+      return "Cancelling";
+    case "unavailable":
+      return "Unavailable";
     default:
       return "Needs attention";
   }
@@ -222,6 +239,7 @@ export function jobTone(state: string): "success" | "warning" | "danger" | "info
     // FR-UI-60 (#1007): a run that needs the teacher's attention is a warning, not neutral.
     case "interrupted":
     case "blocked":
+    case "unavailable":
       return "warning";
     default:
       return "neutral";
