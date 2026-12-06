@@ -59,6 +59,56 @@ _LADDER_BODY = (
 )
 _MARKDOWN = build_markdown(_LADDER_BODY)
 
+
+def test_tc_extract_c01_clean_layout_cites_the_original_bytes_and_question():
+    import json
+
+    from aeh.extract.spans import parse_spans, unit_region
+    from aeh.ingest.layout_text import extraction_layout
+
+    raw = ("Student: Example Student\n"
+           "<!-- region: kind=transcribed_text question_id=Q1 conf=0.91 -->"
+           "  Café by Example Student\n  `literal <s>` and ~~ marks\n"
+           "<!-- /region -->\n\n<!-- page break -->\n\n"
+           "<!-- region: kind=transcribed_text question_id=Q2 conf=0.88 -->"
+           "Second answer<!-- /region -->")
+    canonical = raw.encode("utf-8")
+    layout = extraction_layout(raw, "Example Student", "ref-1")
+    visible = layout.text.encode("utf-8")
+    assert "Example Student" not in layout.text
+    assert "<!--" not in layout.text and "conf=0.91" not in layout.text
+    assert "  Café by ref-1\n  `literal <s>`" in layout.text
+    scope = unit_region(canonical, "Q1")
+
+    def parse(quote: str):
+        start = visible.index(quote.encode("utf-8"))
+        reply = json.dumps({"spans": [{"start": start, "end": start + len(quote.encode("utf-8")),
+                                      "text": quote}]})
+        return parse_spans(reply, canonical, layout=layout, region=scope)
+
+    (span,) = parse("Café by ref-1")
+    assert span.text == "Café by Example Student"
+    assert canonical[span.start:span.end] == span.text.encode("utf-8")
+    with pytest.raises(ValueError, match="this answer"):
+        parse("Second answer")
+    with pytest.raises(ValueError, match="this answer"):
+        parse(layout.text[layout.text.index("marks"):layout.text.index("Second answer") + 6])
+
+    from aeh.ingest import project_ocr
+
+    selection = ("<!-- region: kind=transcribed_text question_id=Q1 -->Calculate<!-- /region -->\n"
+                 "<!-- region: kind=selection_mark question_id=Q1 selection_state=resolved "
+                 "selection=C --><!-- /region -->")
+    presentation = project_ocr(selection, selections=True)
+    assert presentation.text == "Calculate\nC"
+    assert extraction_layout(selection, None, None).text == "Calculate\n"
+    assert project_ocr(selection.replace("selection_state=resolved ", ""), selections=True).text == "Calculate\n"
+    location = len(presentation.text.encode()) - 1
+    reply = json.dumps({"spans": [{"start": location, "end": location + 1, "text": "C"}]})
+    with pytest.raises(ValueError, match="this answer"):
+        parse_spans(reply, selection.encode(), layout=presentation,
+                    region=unit_region(selection.encode(), "Q1"))
+
 #: Hand-computed byte offsets (unicode.org UTF-8 widths: é = 2 bytes, 中/心 = 3,
 #: U+1F6A8 = 4; `UNTRUSTED_OPEN` + newline = 28 bytes of preamble). Recorded as
 #: literals deliberately — re-deriving them with `find()` would make the oracle

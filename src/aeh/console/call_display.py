@@ -76,9 +76,6 @@ JEV_STATE_FIELDS: tuple[str, ...] = (
 #: `aeh.ingest.markup`.
 UNTRUSTED_OPEN = "<untrusted_student_content>"
 UNTRUSTED_CLOSE = "</untrusted_student_content>"
-REGION_OPEN = "<!-- region:"
-REGION_CLOSE = "<!-- /region -->"
-PAGE_BREAK = "<!-- page break -->"
 
 #: The prompt renderers' fixed lines (`_render_question`, `_render_submission`, …).
 _NO_QUESTION = "(no question: the criterion grades the submission directly)"
@@ -95,10 +92,6 @@ _NO_EXEMPLARS = "exemplars: (none supplied)"
 #: The kinds whose prompt fields follow the scoring/extraction renderers' grammar.
 _PROMPT_GRAMMAR_KINDS: frozenset[str] = frozenset({"ai_judge", "answer_extraction"})
 
-_REGION = re.compile(
-    re.escape(REGION_OPEN) + r"(?P<header>[^>]*?)-->(?P<body>.*?)" + re.escape(REGION_CLOSE),
-    re.DOTALL)
-_REGION_ATTRIBUTE = re.compile(r"[A-Za-z_]+=\S*")
 _JEV_SPAN_LINE = re.compile(r"\[span (?P<label>[a-z])\] (?P<json>\{.*\})")
 
 # --- teacher words --------------------------------------------------------------------------------
@@ -190,63 +183,24 @@ def pretty_json(value: Any) -> str:
     return json.dumps(value, indent=2, ensure_ascii=False)
 
 
-def _strip_newlines(text: str) -> str:
-    return text.strip("\n")
-
-
-# --- the transcript (FR-CONSOLE-99) ---------------------------------------------------------------
-
-
 def transcript_pages(transcript: str) -> list[str] | None:
-    """The transcript with its recognized markup removed, one string per page, or None when the
-    markup is not the grammar's (the caller then shows the transcript untouched).
+    """A known transcript projected as text per page; None for unreadable layout."""
+    import aeh.ingest
 
-    A complete region pair loses its two markers and keeps its body exactly (one newline the
-    harness put inside each marker aside); a selection mark whose body is empty keeps its
-    `selection=` value, the student's answer. Page markers between regions split the pages.
-    Anything else — text outside regions, comments that are not region or page markers — is
-    kept as it is."""
-    pages: list[list[str]] = [[]]
-
-    def outside(text: str) -> bool:
-        if REGION_OPEN in text or REGION_CLOSE in text:
-            return False
-        pieces = text.split(PAGE_BREAK)
-        pages[-1].append(pieces[0])
-        for piece in pieces[1:]:
-            pages.append([piece])
-        return True
-
-    cursor = 0
-    for match in _REGION.finditer(transcript):
-        if not outside(transcript[cursor:match.start()]):
-            return None
-        tokens = match.group("header").split()
-        if not all(_REGION_ATTRIBUTE.fullmatch(token) for token in tokens):
-            return None
-        body = match.group("body")
-        if REGION_OPEN in body:
-            return None
-        if body.startswith("\n"):
-            body = body[1:]
-        if body.endswith("\n"):
-            body = body[:-1]
-        if not body.strip():
-            attributes = dict(token.split("=", 1) for token in tokens)
-            selection = attributes.get("selection") or attributes.get("SELECTION")
-            if selection:
-                body = selection
-        pages[-1].append(body)
-        cursor = match.end()
-    if not outside(transcript[cursor:]):
+    separator = "\x00"
+    while separator in transcript:
+        separator += "\x00"
+    try:
+        layout = aeh.ingest.project_ocr(transcript, page_separator=separator, selections=True)
+    except ValueError:
         return None
-    return [_strip_newlines("".join(parts)) for parts in pages]
+    return layout.text.split(separator)
 
 
 def _submission_blocks(transcript: str) -> tuple[list[dict[str, Any]], bool]:
     pages = transcript_pages(transcript)
     if pages is None:
-        return [_body(transcript)], False
+        return [_body("The recorded page layout could not be read.")], False
     if len(pages) == 1:
         return [_body(pages[0])], True
     return [_body(page, f"Page {number}") for number, page in enumerate(pages, start=1)], True
@@ -314,7 +268,7 @@ def _evidence_and_transcript(interior: str, *, jev: bool,
     return None
 
 
-def _submission_sections(value: str, kind: str) -> list[dict[str, Any]]:
+def _submission_sections(value: str, kind: str, *, layout: bool = False) -> list[dict[str, Any]]:
     interior = _unfence(value)
     if interior is None:
         return [_section("submission", PART_REQUEST, [_body(value)], parsed=False)]
@@ -330,7 +284,7 @@ def _submission_sections(value: str, kind: str) -> list[dict[str, Any]]:
         else:
             # The renderer recorded that there was none: a shown fact, not a gap in the log.
             sections.append(_section("evidence", PART_REQUEST, [_body(_NO_EVIDENCE)]))
-    blocks, recognized = _submission_blocks(transcript)
+    blocks, recognized = ([_body(transcript)], True) if layout else _submission_blocks(transcript)
     sections.append(_section("submission", PART_REQUEST, blocks, parsed=recognized))
     return sections
 
@@ -464,7 +418,8 @@ def _jev_request_sections(request: Any) -> tuple[list[dict[str, Any]], str]:
         _criterion_section(fields["criterion"], "jev_decision"),
         *_question_sections(fields["question"]),
         _listing_section("exemplars", fields["exemplars"], _EXEMPLARS_HEADER, _NO_EXEMPLARS),
-        *_submission_sections(fields["submission"], "jev_decision"),
+        *_submission_sections(fields["submission"], "jev_decision",
+                              layout="The submission is laid-out page text." in fields["jev_directive"]),
         _section("instructions", PART_REQUEST, [_body(fields["jev_directive"])]),
         questions,
     ]
@@ -510,7 +465,8 @@ def _prompt_request_sections(pairs: list[tuple[str, str]], kind: str,
         elif name == "question":
             known.extend(_question_sections(value))
         elif name == "submission":
-            known.extend(_submission_sections(value, kind))
+            known.extend(_submission_sections(
+                value, kind, layout="The submission is laid-out page text." in dict(pairs).get("directive", "")))
         elif name == "bands":
             known.append(_listing_section("bands", value, _BANDS_HEADER))
         elif name == "exemplars":
@@ -712,11 +668,30 @@ def call_display(record: Mapping[str, Any], item: Mapping[str, Any]) -> dict[str
         jev_json = {"request": pretty_json(request), "response": pretty_json(response)}
     else:
         pairs = _prompt_pairs(request)
-        if pairs is not None:
-            requested, grammar = _prompt_request_sections(pairs, kind)
+        fields = dict(pairs or ())
+        version = str(fields.get("prompt_template_version", ""))
+        if (kind == "page_reading" and "page_no" in fields
+                and re.fullmatch(r"ingest-transcribe-v[1-5]", version)):
+            # This is the page OCR protocol, not a semantic assessment-match call.
+            # The protocol's instructions and the raw reply remain in the authorized record.
+            requested = [_section("request", PART_REQUEST, [
+                _body("Read the text and layout of the page."), _field("Page", fields["page_no"]),
+            ])]
+            grammar = "ocr_layout"
+            if response is None:
+                answered = [_section("answer", PART_RESPONSE, state=NOT_RECORDED)]
+            elif isinstance(response, str):
+                blocks, parsed = _submission_blocks(response)
+                answered = [_section("answer", PART_RESPONSE, blocks)] if parsed else [
+                    _section("answer", PART_RESPONSE, state=UNAVAILABLE)]
+            else:
+                answered = [_section("answer", PART_RESPONSE, state=UNAVAILABLE)]
         else:
-            requested, grammar = _as_recorded_request(request), GRAMMAR_AS_RECORDED
-        answered = _answer_sections(response)
+            if pairs is not None:
+                requested, grammar = _prompt_request_sections(pairs, kind)
+            else:
+                requested, grammar = _as_recorded_request(request), GRAMMAR_AS_RECORDED
+            answered = _answer_sections(response)
     sections.extend(requested)
     sections.extend(answered)
     sections.append(_outcome_section(record))

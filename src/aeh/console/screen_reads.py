@@ -428,19 +428,24 @@ def monitor_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         "run_id": run_id,
         "cohort_id": str(run_row["cohort_id"]),
         "status": str(run_row["status"]),
-        "pause_reason": str(run_row.get("pause_reason") or "") or None,
         "progress": progress_payload,
     }
     # FR-CONSOLE-102 (#1001): the status is M-PIPE's projection, not the mirrored ledger row;
     # the revision and enumerated operations travel with it so a command names what it saw.
     from .run_truth import run_truth
 
-    payload.update(run_truth(app, str(run_row["cohort_id"]), run_id, run_row["status"]))
+    payload.update(run_truth(app, str(run_row["cohort_id"]), run_id, run_row["status"],
+                             run_row.get("pause_reason")))
+    payload["pause_reason"] = payload["error"]["detail"]
     payload.update(_run_position(app, run_row))
     # The projection's `results_ready` is the managed run's truthful "complete"; the outcome
     # block (blind sample, whole-grade sample, next steps) is owed for both spellings.
     if payload["status"] in ("complete", "results_ready"):
+        from .run_advisory import no_grade_award_notice
+
         payload.update(_completion_outcome(app, run_id))
+        payload["award_warning"] = no_grade_award_notice(
+            app._store, str(run_row["cohort_id"]), run_id, payload["status"])
     return payload
 
 
@@ -1136,9 +1141,14 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     # finality to — both additive; the students and the stats above are unchanged.
     clock = _run_clock(app, cohort_id, run_id)
     started_at = clock["started_at"] if clock is not None else None
+    from .run_advisory import no_grade_award_notice
+    from .run_truth import run_truth
+
+    status = run_truth(app, cohort_id, run_id, run_row["status"])["status"]
     return {
         "run_id": run_id,
         "cohort_id": cohort_id,
+        "award_warning": no_grade_award_notice(app._store, cohort_id, run_id, status),
         # The test version the run graded against: the screen's download of the test
         # itself (FR-CONSOLE-59's readable export) names it.
         "package_version_id": str(run_row["package_version_id"]),

@@ -64,6 +64,8 @@ class ScoringWorker:
     (`FR-JUDGE-16`).
     """
 
+    _layout = False
+
     def __init__(self, store: Any = None, provider: Any = None, judge: Any = None, *,
                  decision_provider: Any = None, run_config: Any = None) -> None:
         self._store = store
@@ -73,6 +75,9 @@ class ScoringWorker:
         #: engine and panel). With either absent, `dispatch` is byte-identical to today's.
         self._decision_provider = decision_provider
         self._run_config = run_config
+        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION
+
+        self._layout = getattr(run_config, "prompt_template_v", None) == LAYOUT_PROMPT_VERSION
 
     def assemble(self, unit: Any) -> ScoringRequest:
         """Build the whitelisted request for one unit. It takes exactly one parameter.
@@ -81,7 +86,15 @@ class ScoringWorker:
         by `work_id` (#593): the request never carries the name, but the citation gate needs
         it to verify a span whose text assembly pseudonymized (`_verifies_as_pseudonymized`).
         """
-        request = assemble(unit, store=self._store)
+        if self._layout:
+            from aeh.ingest.layout_text import OcrLayoutError
+
+            try:
+                request = assemble(unit, store=self._store, layout=True)
+            except OcrLayoutError as error:
+                raise JudgmentError("The recorded page layout could not be read for this answer.") from error
+        else:
+            request = assemble(unit, store=self._store)
         name = _field_of(unit, "student_name")
         if isinstance(name, str) and name:
             self.__dict__.setdefault("_roster_names", {})[request.work_id] = name
@@ -110,7 +123,8 @@ class ScoringWorker:
         with the unit's roster name and question."""
         return _refuse_unverified_citations(cited, request, self._store,
                                             self._roster_name_of(request),
-                                            question_id=self._question_id_of(request))
+                                            question_id=self._question_id_of(request),
+                                            **({"require_scope": True} if self._layout else {}))
 
     def dispatch(self, request: ScoringRequest, judge: Any) -> ScoringResult:
         """Produce one verdict for one unit (FR-JUDGE-22, FR-JUDGE-31). On the decision seat, with
@@ -168,7 +182,7 @@ class ScoringWorker:
                 "no provider bound to this worker — the model boundary is injected "
                 "(the third seam's knob is the strike budget, not the boundary itself)"
             )
-        payload = prompt_fields(request)
+        payload = prompt_fields(request, layout=True) if self._layout else prompt_fields(request)
         params = SamplingParams(
             temperature=_env_float(
                 TEMPERATURE_ENV, JUDGE_TEMPERATURE, low=0.0, high=2.0
@@ -354,14 +368,15 @@ class ScoringWorker:
                 return accepted if kind == CONFIRMED_BY else UNCONFIRMED
             return self._confirm(request, judge, accepted)
         capabilities = self._decision_provider.decision_capabilities(engine.model)
-        eligibility = decision_eligibility(request, engine, capabilities)
+        layout = {"layout": True} if self._layout else {}
+        eligibility = decision_eligibility(request, engine, capabilities, **layout)
         if isinstance(eligibility, Ineligible):
             self._write_prescreen(request, engine, "ineligible", reason=eligibility.reason)
             return "ineligible"
         from aeh.prov import DecisionRequestError
 
         try:
-            decision_req = decision_request(request, engine)
+            decision_req = decision_request(request, engine, **layout)
         except DecisionRequestError as error:
             # Design §3.3 error handling: a request that cannot be built is a harness defect,
             # a strike, surfaced as JudgmentError (the executor's strike path), never a fallback.

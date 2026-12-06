@@ -48,7 +48,17 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from .html import _now
+from .jobs import job_failure_detail
 from .spa_reads import _strip_exception_name
+
+_MISSING_TEST_PAPER = "This class has no test paper yet: upload the test paper first."
+
+
+def _reading_failure(error: BaseException) -> str:
+    # The reader checks this prerequisite locally before contacting the model service.
+    if isinstance(error, ValueError) and str(error).startswith("this class has no test paper yet:"):
+        return _MISSING_TEST_PAPER
+    return job_failure_detail(error, "The reader could not read a file.")
 
 #: Content-free outcomes of keyed uploads (accepted, replayed, conflict, stale epoch,
 #: invalid key): no key, digest, file name or class is logged.
@@ -165,7 +175,7 @@ def _enqueue_locked(app: Any, cohort_id: str, item: Mapping[str, Any]) -> tuple[
     job_id = f"papers-{cohort_id}-{attempts}"
     app._jobs.register(job_id=job_id, kind=INTAKE_JOB_KIND, total=1,
                        current=f"{item['filename']} is waiting to be read",
-                       started_at=_now())
+                       started_at=_now(), cohort_id=cohort_id)
     app._intake_jobs[cohort_id] = job_id
     return job_id, True
 
@@ -187,8 +197,7 @@ def _start_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any])
             app._intake_queues.pop(cohort_id, None)
             _withdraw_receipts_locked(app, job_id)
         app._jobs.finish(job_id, state="failed", finished_at=_now(),
-                         error_detail=_strip_exception_name(error)
-                         or "the papers reader could not start.",
+                         error_detail=job_failure_detail(error, "The papers reader could not start."),
                          error_next_action="upload the papers again.")
         return False
 
@@ -502,7 +511,7 @@ def _intake_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any]
                     data=_reassembled(worker_store, item["chunk_refs"]))
                 line, counted = _sheet_line(filename, result)
             except Exception as error:  # noqa: BLE001 - one file's failure, never the queue's
-                tally["last_error"] = _strip_exception_name(error) or "the read failed."
+                tally["last_error"] = _reading_failure(error)
                 line, counted = f"{filename}: not read — {tally['last_error']}", "failed"
             done += 1
             if counted is not None:
@@ -522,6 +531,8 @@ def _intake_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any]
                 job_id, state="failed", finished_at=_now(), cost_usd=spend,
                 error_detail=tally["last_error"] or "no file could be read.",
                 error_next_action=(
+                    "Open Papers and load the test paper, then upload the answer sheets again."
+                    if tally["last_error"] == _MISSING_TEST_PAPER else
                     "check the page reader's key, credit and model name in the settings, "
                     "then upload the papers again — papers already read are skipped."))
         else:
@@ -535,7 +546,7 @@ def _intake_worker(app: Any, cohort_id: str, job_id: str, config: dict[str, Any]
         registry.finish(
             job_id, state="failed", finished_at=_now(),
             cost_usd=float(session.spent) if session is not None else None,
-            error_detail=_strip_exception_name(error) or "the papers could not be read.",
+            error_detail=job_failure_detail(error, "The papers could not be read."),
             error_next_action="upload the papers again; papers already read are skipped.")
     finally:
         if paused_waiting is None:
@@ -603,8 +614,7 @@ def resume_reading(app: Any, params: Mapping[str, Any]) -> Any:
             _withdraw_receipts_locked(app, job_id)
         getattr(app, "_intake_tallies", {}).pop(job_id, None)
         app._jobs.finish(job_id, state="failed", finished_at=_now(),
-                         error_detail=_strip_exception_name(error)
-                         or "the papers reader could not start.",
+                         error_detail=job_failure_detail(error, "The papers reader could not start."),
                          error_next_action="upload the papers again; papers already read "
                                            "are skipped.")
         return refused("the reading could not resume: the papers reader could not start.",

@@ -221,6 +221,15 @@ def load_manifest(read: Reader, run_id: str) -> RunManifest | None:
         frozen_at=row["frozen_at"], members=members)
 
 
+def has_expected_papers(read: Reader, run_id: str) -> bool:
+    """Check Start against the existing pin, or the papers it would pin in this transaction."""
+    rows = read(MANIFEST_STATEMENTS["select_run_manifest"], run_id=run_id)
+    if rows:
+        return bool(read(MANIFEST_STATEMENTS["select_run_manifest_members"], run_id=run_id))
+    run = read(MANIFEST_STATEMENTS["select_manifest_run"], run_id=run_id)[0]
+    return bool(read(MANIFEST_STATEMENTS["select_manifest_submissions"], cohort_id=run["cohort_id"]))
+
+
 def replay_hold(read: Reader, run_id: str) -> str | None:
     """Why the run may not be started or resumed under its pin, or None. A pinned run answers from
     its manifest; a run not yet pinned answers what pinning it now would record."""

@@ -198,6 +198,8 @@ export function jobStateLabel(state: string): string {
       return "Waiting";
     case "running":
       return "Running";
+    case "paused":
+      return "Paused";
     case "succeeded":
       return "Done";
     case "failed":
@@ -237,6 +239,7 @@ export function jobTone(state: string): "success" | "warning" | "danger" | "info
     case "failed":
       return "danger";
     // FR-UI-60 (#1007): a run that needs the teacher's attention is a warning, not neutral.
+    case "paused":
     case "interrupted":
     case "blocked":
     case "unavailable":

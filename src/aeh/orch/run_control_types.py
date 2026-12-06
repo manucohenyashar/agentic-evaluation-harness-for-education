@@ -66,6 +66,7 @@ TRANSITIONS: Mapping[str, Mapping[str, str]] = MappingProxyType({
 #: What each reason means, in words a teacher reads: content-free, no ids.
 REASON_TEXT: Mapping[str, str] = MappingProxyType({
     "start_requested": "Grading is waiting for a worker.",
+    "no_expected_papers": "There are no answer sheets for this class. Load the papers before starting grading.",
     "resume_requested": "Grading is waiting for a worker.",
     "pause_requested": "Grading was paused.",
     "stop_requested": "Grading was stopped.",
@@ -181,6 +182,7 @@ class RunStatus:
     ended_at: str | None = None
     elapsed_seconds: float | None = None
     state_age_seconds: float | None = None
+    resume_hold: str | None = None
 
 
 @dataclass(eq=False)

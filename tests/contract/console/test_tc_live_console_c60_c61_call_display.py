@@ -186,6 +186,27 @@ def test_tc_live_console_c60_display_keeps_real_breaks_and_only_removes_grammar(
 # --- TC-LIVE-CONSOLE-C-61 -----------------------------------------------------------------------
 
 
+def test_tc_live_console_c60_page_reading_reply_shows_layout_not_ocr_tags():
+    from aeh.console.call_display import call_display
+
+    reply = ("<!-- region: kind=transcribed_text conf=0.9 state=present -->"
+             "  café\n    next line\n`literal <s>`\n<s>old</s> new"
+             "<!-- /region -->")
+    record = {"kind": "page_reading", "response": reply, "request": [
+        ["instruction", "example: <!-- region: kind=transcribed_text -->"],
+        ["prompt_template_version", "ingest-transcribe-v5"], ["page_no", "1"],
+    ]}
+    view = call_display(record, {})
+    bodies = "\n".join(block.get("body", "") for section in view["sections"]
+                       for block in section["blocks"])
+    assert "  café\n    next line\n`literal <s>`\n~~old~~ new" in bodies
+    assert "<!--" not in bodies and "conf=0.9" not in bodies
+    assert record["response"] == reply  # the exact audit reply is still available
+    malformed = call_display({**record, "response": reply.removesuffix("<!-- /region -->")}, {})
+    answer = next(section for section in malformed["sections"] if section["heading"] == "Answer")
+    assert answer["state"] == "unavailable"
+
+
 def test_tc_live_console_c61_jev_json_round_trips_the_complete_logical_objects(journal_world):
     """`TC-LIVE-CONSOLE-C-61` / `CT-CONSOLE-61`: the pretty JSON decodes to the journaled
     request and reply exactly — probabilities, confidence and evidence included — and an absent

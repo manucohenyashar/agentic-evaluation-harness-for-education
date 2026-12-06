@@ -152,9 +152,11 @@ export interface RunStartState {
 }
 
 export interface MonitorState {
+  award_warning?: string | null;
   run_id: string | null;
   status: string | null;
   pause_reason: string | null;
+  error?: JobRecord["error"];
   progress: Record<string, unknown> | null;
   /** FR-CONSOLE-82 / FR-UI-39, on a completed run: the blind draw's state, and while it is
    * open the number of answers drawn and the minutes reserved for marking them. */
@@ -452,6 +454,7 @@ export interface CriterionScale {
 }
 
 export interface ResultsScreen {
+  award_warning?: string | null;
   run_id: string | null;
   cohort_id: string | null;
   /** The test version the run graded against (absent when no run is shown). */
@@ -882,6 +885,7 @@ export async function fetchParked(signal?: AbortSignal): Promise<ParkedDoc> {
 /** The jobs read's records (`CT-CONSOLE-37`'s field set) — the grading-point progress the
  * stepper's grading row renders. */
 export interface JobRecord {
+  award_warning?: string | null;
   job_id: string;
   kind: string;
   state: string;

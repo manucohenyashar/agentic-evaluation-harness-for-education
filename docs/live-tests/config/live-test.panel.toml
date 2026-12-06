@@ -31,7 +31,7 @@
 # in their judges, not in their profile.
 HARNESS_PROFILE = "dev-ci"
 
-prompt_template_v = "judge-prompt/4"
+prompt_template_v = "judge-prompt/5"
 
 [profiles.dev-ci]
 # Spending limit for the whole run, in the currency below. It counts the system's estimate of

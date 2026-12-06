@@ -173,14 +173,14 @@ def test_tc_live_grade_02_all_formats_keep_a_literal_zero_apart_from_a_missing_m
         assert records["S-MISS"]["grade"] is None
         assert records["S-MISS"]["subtotal"] == 3.0
 
-        # The run's real pinned manifest: S-PARKED is held by its refused intake, so the
-        # manifest itself — not a hand-built stand-in — carries the named hold.
+        # The run's real pinned manifest holds S-PARKED without any figure. A held
+        # paper with an already-awarded deterministic figure must still count as an award.
         from aeh.orch.run_manifest import freeze_manifest
 
         with cohort.transaction() as tx:
             tx.execute(
                 "UPDATE submission SET ingest_status = 'incomplete', quarantined = 1 "
-                "WHERE submission_id = 'S-PARKED'")
+                "WHERE submission_id IN ('S-PARKED', 'S-ZERO')")
         with cohort.transaction() as tx:
             manifest = freeze_manifest(tx.execute, run_id, "2026-12-04T00:00:00Z")
         parked_member = manifest.member("S-PARKED")
@@ -197,6 +197,10 @@ def test_tc_live_grade_02_all_formats_keep_a_literal_zero_apart_from_a_missing_m
         assert by_id["S-PARKED"].total is None and by_id["S-PARKED"].grade is None
         assert by_id["S-ZERO"].status == RESULT_COMPLETE
         assert by_id["S-MISS"].status == RESULT_INCOMPLETE
+        from aeh.console.run_advisory import grade_award_count, no_grade_award_notice
+
+        assert grade_award_count(store, ORCH_COHORT_ID, run_id) == 1
+        assert no_grade_award_notice(store, ORCH_COHORT_ID, run_id, "results_ready") is None
         assert by_id["S-ZERO"].criteria[0].status == CRITERION_NO_ANSWER
         assert by_id["S-ZERO"].criteria[0].text == NO_ANSWER_TEXT
 

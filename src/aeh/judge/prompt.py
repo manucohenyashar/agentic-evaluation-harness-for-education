@@ -195,7 +195,18 @@ def _span_document(span: Any) -> dict:
     return {"span": str(span)}
 
 
-def _render_submission(request: ScoringRequest) -> str:
+_LAYOUT_INSTRUCTIONS = (
+    " The submission is laid-out page text. Text between ~~ is crossed out;"
+    " text marked unclear is not a confirmed answer. Cite exact answer text or the offered evidence."
+)
+
+
+def _offered_span(span: Any, layout: bool) -> dict:
+    record = _span_document(span)
+    return {key: value for key, value in record.items() if key != "region_kind"} if layout else record
+
+
+def _render_submission(request: ScoringRequest, *, layout: bool = False) -> str:
     """Render the submission, with its evidence, last and inside exactly one delimited block.
 
     `FR-JUDGE-17`: the submission AND its extracted evidence travel inside the SINGLE
@@ -209,7 +220,7 @@ def _render_submission(request: ScoringRequest) -> str:
     `_render_submission`, extended to carry the spans).
     """
     lines: list[str] = []
-    own = [json.dumps(_span_document(span), sort_keys=True) for span in request.evidence]
+    own = [json.dumps(_offered_span(span, layout), sort_keys=True) for span in request.evidence]
     if own:
         lines.append("extracted evidence for this criterion (byte offsets into the "
                      "canonical document):")
@@ -217,7 +228,7 @@ def _render_submission(request: ScoringRequest) -> str:
     for entry in request.dependency_evidence:
         lines.append(f"extracted evidence for parent criterion {entry.criterion_id}:")
         lines.extend(
-            json.dumps(_span_document(span), sort_keys=True) for span in entry.spans
+            json.dumps(_offered_span(span, layout), sort_keys=True) for span in entry.spans
         )
     if not request.evidence and not request.dependency_evidence:
         lines.append("(no extracted evidence)")
@@ -229,7 +240,7 @@ def _render_submission(request: ScoringRequest) -> str:
     return f"{UNTRUSTED_OPEN}\n{interior}\n{UNTRUSTED_CLOSE}"
 
 
-def prompt_fields(request: "ScoringRequest | None" = None) -> Any:
+def prompt_fields(request: "ScoringRequest | None" = None, *, layout: bool = False) -> Any:
     """The scoring prompt as fields in the fixed order, or, with no request, just the field order.
 
     With a request, the `PromptPayload` the provider boundary hashes (`CT-PROV-05`
@@ -251,7 +262,7 @@ def prompt_fields(request: "ScoringRequest | None" = None) -> Any:
             f"prompt_fields renders a ScoringRequest, got {type(request).__name__}"
         )
     fields: list[tuple[str, str]] = [
-        ("directive", _render_directive()),
+        ("directive", _render_directive() + (_LAYOUT_INSTRUCTIONS if layout else "")),
         ("criterion", _render_criterion(request.criterion)),
     ]
     if request.criterion.bands:
@@ -261,7 +272,7 @@ def prompt_fields(request: "ScoringRequest | None" = None) -> Any:
             ("question", _render_question(request.question)),
             ("exemplars", _render_exemplars(request.criterion.exemplars)),
             ("evidence_rules", _EVIDENCE_RULES),
-            ("submission", _render_submission(request)),
+            ("submission", _render_submission(request, layout=layout)),
         )
     )
     return PromptPayload(fields=tuple(fields))

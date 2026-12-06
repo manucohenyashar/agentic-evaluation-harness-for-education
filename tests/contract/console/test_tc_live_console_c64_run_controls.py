@@ -192,3 +192,38 @@ def test_tc_live_console_c64_run_reads_and_controls_never_fabricate_success(serv
     assert not problems, (
         "TC-LIVE-CONSOLE-C-64 (written ahead of #1001): the run-control surface does not yet "
         "satisfy the clause:\n  " + "\n  ".join(problems))
+
+
+def test_tc_live_console_c64_jobs_explain_a_blocker_without_leaking_the_ledger(served_console):
+    """The readable blocker, its remedy and permitted control are one run projection."""
+    _server, port, store, _ = served_console
+    world = seed_scored_run(store, submissions=1)
+    with store.cohort(world.cohort_id).transaction() as tx:
+        tx.execute("UPDATE run SET status='paused', pause_reason=:why WHERE run_id=:r",
+                   r=world.run_id, why="RuntimeError: private-provider-body-sentinel")
+        tx.execute(
+            "INSERT OR REPLACE INTO run_lifecycle "
+            "(run_id, revision, state, phase, reason, config_digest, generation, state_entered_at) "
+            "VALUES (:r, 7, 'blocked', 'finishing', 'results_not_committed', 'fixture', 1, "
+            "'2026-12-05T14:07:03+00:00')", r=world.run_id)
+
+    listing = _get(port, "/api/v1/jobs")
+    row = next(item for item in listing["jobs"] if item["job_id"] == world.run_id)
+    detail = _get(port, f"/api/v1/jobs/{world.run_id}")
+    monitor = _get(port, f"/api/v1/monitor?run_id={world.run_id}")
+    assert row["state"] == detail["state"] == monitor["status"] == "blocked"
+    assert row["revision"] == detail["revision"] == monitor["revision"] == 7
+    assert row["error"] == detail["error"] == monitor["error"]
+    assert row["error"]["detail"] == "Grading stopped before its results were prepared."
+    assert "finishing steps" in row["error"]["next_action"]
+    assert "resume-run" in row["available_actions"]
+    assert "private-provider-body-sentinel" not in json.dumps([row, detail, monitor])
+
+    stale, refused = _post(port, "resume-run", {
+        "cohort_id": world.cohort_id,
+        "run_id": world.run_id,
+        "command_id": "stale-job-resume",
+        "expected_revision": 6,
+    })
+    assert stale == 409 and not _success(refused)
+    assert _get(port, f"/api/v1/jobs/{world.run_id}")["revision"] == 7

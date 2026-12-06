@@ -179,10 +179,16 @@ class ProductionStageExecutor:
         to improvise a door for, so it raises.
         """
         if unit.stage == STAGE_EXTRACT:
+            from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION
+
+            layout = ({"clean_layout": True} if
+                      getattr(self._run_config, "prompt_template_v", None) == LAYOUT_PROMPT_VERSION
+                      else {})
             worker = ExtractionWorker(
                 self._store, governed, self._extractor,
                 second_family_model=self._second_family,
                 high_risk_criteria=self._high_risk,
+                **layout,
             )
             result = worker.process(unit)
             # `M-EXTRACT` quarantines at its strike ceiling and RETURNS the outcome rather

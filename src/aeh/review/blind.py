@@ -907,6 +907,7 @@ class BlindSamplingMixin:
         the canonical Markdown's region bodies (the region the judge is scoped to, ADR-63);
         a document whose Markdown carries no tagged region falls back to the stored region
         rows' text. None when there is no document."""
+        from aeh.ingest.layout_text import clean_ocr_body
         from aeh.integ import answer_regions
 
         documents = cohort.query(
@@ -922,10 +923,10 @@ class BlindSamplingMixin:
         pages = sorted({int(region["page_no"]) for region in regions if region.get("page_no")})
         spans = answer_regions(str(document.get("markdown") or ""), question_id)
         if spans:
-            text = "\n".join(span.text.strip() for span in spans)
+            text = "\n".join(clean_ocr_body(span.text, framed=True) for span in spans)
         else:
             text = "\n".join(
-                str(region.get("content") or "").strip() for region in regions
+                clean_ocr_body(str(region.get("content") or "")) for region in regions
                 if region.get("content"))
         return text, pages
 

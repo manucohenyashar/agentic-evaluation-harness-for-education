@@ -103,6 +103,7 @@ def parse_spans(
     region: Any = None,
     roster_name: Any = None,
     student_ref: Any = None,
+    layout: Any = None,
 ) -> tuple[ExtractionSpan, ...]:
     """Turn the model's reply into spans, before anything is stored (NFR-EXTRACT-02).
 
@@ -164,9 +165,13 @@ def parse_spans(
         start = _offset_of(raw.get("start"), where=f"reply span {index} start")
         end = _offset_of(raw.get("end"), where=f"reply span {index} end")
         if markdown_bytes is not None:
-            start, end = _anchored(
-                index, raw.get("text"), start, end, markdown_bytes, byte_offsets,
-                answer_texts, region, roster_name, student_ref)
+            if layout is not None:
+                start, end = _layout_span(layout, start, end, raw.get("text"),
+                                          markdown_bytes, region)
+            else:
+                start, end = _anchored(
+                    index, raw.get("text"), start, end, markdown_bytes, byte_offsets,
+                    answer_texts, region, roster_name, student_ref)
         if total is not None and not (0 <= start <= end <= total):
             raise ValueError(
                 f"reply span {index} [{start}:{end}] violates the span invariant "
@@ -184,7 +189,7 @@ def parse_spans(
                 f"reply span {index} [{start}:{end}] splits a UTF-8 code point — "
                 f"refused"
             )
-        region_kind = raw.get("region_kind")
+        region_kind = raw.get("region_kind") if layout is None else None
         if region_kind is not None and region_kind not in REGION_KINDS:
             raise ValueError(
                 f"reply span {index} carries region_kind {region_kind!r}, outside "
@@ -207,6 +212,42 @@ def parse_spans(
             region_kind=region_kind,
         ))
     return tuple(spans)
+
+
+def _layout_span(layout: Any, start: int, end: int, quote: Any, canonical: bytes,
+                 scope: tuple[Span, ...]) -> tuple[int, int]:
+    """Only the transmitted layout has reply coordinates; never retry as raw offsets."""
+    visible = layout.text.encode("utf-8")
+    needle = quote.encode("utf-8") if isinstance(quote, str) and quote else None
+
+    def accept(lo: int, hi: int) -> tuple[int, int] | None:
+        pair = layout.canonical_span(lo, hi)
+        if pair is None or not any(area.start <= pair[0] < pair[1] <= area.end for area in scope):
+            return None
+        if not clear_of_region_markup(canonical, {"start": pair[0], "end": pair[1]}):
+            return None
+        return pair
+
+    if 0 <= start < end <= len(visible) and (needle is None or visible[start:end] == needle):
+        pair = accept(start, end)
+        if pair is not None:
+            return pair
+        # The model cited these exact visible bytes, but their location is not
+        # citable. Don't silently substitute identical words elsewhere.
+        raise ValueError("The extraction reply does not address mappable text in this answer.")
+    if needle is not None:
+        hits = set()
+        offset = visible.find(needle)
+        while offset >= 0:
+            match = accept(offset, offset + len(needle))
+            if match is not None:
+                hits.add(match)
+                if len(hits) > 1:
+                    break
+            offset = visible.find(needle, offset + 1)
+        if len(hits) == 1:
+            return hits.pop()
+    raise ValueError("The extraction reply does not uniquely address text in this answer.")
 
 
 def _anchored(

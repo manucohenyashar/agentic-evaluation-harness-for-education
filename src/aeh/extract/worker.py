@@ -61,6 +61,7 @@ class ExtractionWorker:
         *,
         second_family_model: Any | None = None,
         high_risk_criteria: Sequence[str] = (),
+        clean_layout: bool = False,
     ) -> None:
         if getattr(model_ref, "role", None) != "extractor":
             raise ValueError(
@@ -91,6 +92,7 @@ class ExtractionWorker:
         self._model_ref = model_ref
         self._second_family_model = second_ref
         self._high_risk = tuple(high_risk_criteria)
+        self._clean_layout = clean_layout
         self._orchestrator = Orchestrator(store)
 
     def process(self, unit: Any) -> ExtractionResult:
@@ -122,7 +124,21 @@ class ExtractionWorker:
             # (#516); the transcript is already resolved above.
             store=self._store,
         )
-        payload = prompt_fields(request)
+        layout = None
+        layout_refused = False
+        if self._clean_layout:
+            from aeh.ingest.layout_text import OcrLayoutError, extraction_layout
+
+            try:
+                layout = extraction_layout(md_bytes.decode("utf-8"), getattr(unit, "student_name", None),
+                                           getattr(unit, "student_ref", None))
+            except OcrLayoutError:
+                layout_refused = True
+            else:
+                request = dataclasses.replace(
+                    request, submission=dataclasses.replace(request.submission, transcript=layout.text))
+        payload = (None if layout_refused else
+                   prompt_fields(request, layout=True) if layout is not None else prompt_fields(request))
         params = SamplingParams(temperature=0.0)
         # FR-EXTRACT-14: spans land on the answer text of the unit's question. The model's
         # offsets are its own count, so a span is re-anchored on its quoted words within this
@@ -133,6 +149,8 @@ class ExtractionWorker:
             "roster_name": getattr(unit, "student_name", None),
             "student_ref": getattr(unit, "student_ref", None),
         }
+        if layout is not None:
+            anchoring["layout"] = layout
         budget = _env_int(MAX_ATTEMPTS_ENV, ORCH_MAX_ATTEMPTS)
         completion = None
         # `FR-EXTRACT-13`: the latency persisted is the SUCCESSFUL attempt's, so it is set
@@ -143,6 +161,8 @@ class ExtractionWorker:
         error_text: str | None = None
         for attempt in range(1, budget + 1):
             try:
+                if payload is None:
+                    raise ValueError("The recorded page layout could not be read for this answer.")
                 with call_context(kind="answer_extraction"):
                     completion = self._provider.complete(
                         payload, self._model_ref, params

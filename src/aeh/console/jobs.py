@@ -70,6 +70,17 @@ def job_record(
     }
 
 
+def job_failure_detail(error: BaseException, fallback: str) -> str:
+    """Recognize operational failure categories without copying exception payloads."""
+    return {
+        "ProviderUnavailableError": "The model service could not answer.",
+        "BuildChangedError": "The model service answered with a different version than expected.",
+        "ConfigurationError": "The job’s settings could not be used.",
+        "RateLimitedError": "The model service is receiving too many requests.",
+        "TransportError": "The model service connection failed.",
+    }.get(type(error).__name__, fallback)
+
+
 class JobsRegistry:
     """The console's in-memory registry of the jobs it started (`ADR-47`).
 
@@ -83,7 +94,7 @@ class JobsRegistry:
 
     def register(
         self, *, job_id: str, kind: str, total: int | None = None, current: str | None = None,
-        started_at: str | None = None,
+        started_at: str | None = None, cohort_id: str | None = None,
     ) -> dict[str, Any]:
         """Declare a new job, `queued`. A re-register of a live id is refused — two pieces of
         work answering to one id would let a poller read the wrong one's progress."""
@@ -94,6 +105,8 @@ class JobsRegistry:
                 job_id=job_id, kind=kind, state="queued", total=total, current=current,
                 started_at=started_at,
             )
+            if cohort_id is not None:
+                record["cohort_id"] = cohort_id
             self._jobs[job_id] = record
             return dict(record)
 
@@ -161,12 +174,8 @@ class JobsRegistry:
             return [dict(record) for record in self._jobs.values()]
 
 
-#: The run states the run row's CHECK domain admits, mapped onto the job states (`ADR-47`:
-#: a run job mirrors the run row). `paused` reads as `running` — the job is the work, and a
-#: paused run is work mid-flight, not finished work; the run's own status is what the SPA
-#: renders beside it. A state outside the map means the ledger grew a new one, which the
-#: additive rule (`CT-CONSOLE-38`) expects the SPA to treat as needs-attention — the mirror
-#: answers it as `queued`, the least-wrong neutral state, rather than inventing one.
+#: The run projection's states mapped onto job states (`ADR-47`). A paused run remains
+#: visibly paused; an unknown state falls through to the browser's neutral label.
 RUN_STATE_TO_JOB_STATE: dict[str, str] = {
     "pending": "queued",
     "not_started": "queued",
@@ -179,7 +188,7 @@ RUN_STATE_TO_JOB_STATE: dict[str, str] = {
     "stopping": "stopping",
     "cancelling": "cancelling",
     "status_unavailable": "unavailable",
-    "paused": "running",
+    "paused": "paused",
     # §4.8.7 (#1007): the named non-running states render as themselves, never as Running.
     "interrupted": "interrupted",
     "blocked": "blocked",

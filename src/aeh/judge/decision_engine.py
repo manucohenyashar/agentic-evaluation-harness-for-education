@@ -21,7 +21,6 @@ from .prompt import (
     _render_criterion,
     _render_exemplars,
     _render_question,
-    _span_document,
 )
 from .assembly import _field_of
 
@@ -98,18 +97,20 @@ def is_decision_seat(unit: Any, run_config: Any) -> bool:
     return bool(judge) and judge == panel[0].build_id
 
 
-def _render_decision_submission(request: ScoringRequest) -> str:
+def _render_decision_submission(request: ScoringRequest, *, layout: bool = False) -> str:
     """`_render_submission` with each evidence line labelled `[span a]`, `[span b]`, ... inside the
     fence; the citation questions name these labels. Delimiters are neutralized the same way."""
+    from .prompt import _offered_span
+
     lines: list[str] = []
-    own = [f"[span {_span_label(i)}] " + json.dumps(_span_document(span), sort_keys=True)
+    own = [f"[span {_span_label(i)}] " + json.dumps(_offered_span(span, layout), sort_keys=True)
            for i, span in enumerate(request.evidence)]
     if own:
         lines.append("extracted evidence for this criterion (byte offsets into the canonical document):")
         lines.extend(own)
     for entry in request.dependency_evidence:
         lines.append(f"extracted evidence for parent criterion {entry.criterion_id}:")
-        lines.extend(json.dumps(_span_document(span), sort_keys=True) for span in entry.spans)
+        lines.extend(json.dumps(_offered_span(span, layout), sort_keys=True) for span in entry.spans)
     if not request.evidence and not request.dependency_evidence:
         lines.append("(no extracted evidence)")
     lines.append("the submission follows:")
@@ -120,23 +121,25 @@ def _render_decision_submission(request: ScoringRequest) -> str:
     return f"{UNTRUSTED_OPEN}\n{interior}\n{UNTRUSTED_CLOSE}"
 
 
-def _decision_sections(request: ScoringRequest) -> tuple[tuple[str, str], ...]:
+def _decision_sections(request: ScoringRequest, *, layout: bool = False) -> tuple[tuple[str, str], ...]:
+    from .prompt import _LAYOUT_INSTRUCTIONS
+
     return (
-        ("jev_directive", _JEV_DIRECTIVE),
+        ("jev_directive", _JEV_DIRECTIVE + (_LAYOUT_INSTRUCTIONS if layout else "")),
         ("criterion", _render_criterion(request.criterion)),
         ("question", _render_question(request.question)),
         ("exemplars", _render_exemplars(request.criterion.exemplars)),
-        ("submission", _render_decision_submission(request)),
+        ("submission", _render_decision_submission(request, layout=layout)),
     )
 
 
-def decision_fields(request: ScoringRequest) -> str:
+def decision_fields(request: ScoringRequest, *, layout: bool = False) -> str:
     """The decision request's `state` text: `### <name>\n<value>` for each field in
     `DECISION_FIELD_NAMES` order, separated by blank lines (design §3.3.1). Everything before `###
     submission` is identical across a (question, criterion) batch (NFR-JUDGE-09)."""
     if not isinstance(request, ScoringRequest):
         raise TypeError(f"decision_fields renders a ScoringRequest, got {type(request).__name__}")
-    return "\n\n".join(f"### {name}\n{value}" for name, value in _decision_sections(request))
+    return "\n\n".join(f"### {name}\n{value}" for name, value in _decision_sections(request, layout=layout))
 
 
 def _ordered_bands(request: ScoringRequest) -> tuple[BandView, ...]:
@@ -147,7 +150,7 @@ def _band_level(view: BandView) -> str:
     return f"{view.band}: {view.descriptor}" if view.descriptor else view.band
 
 
-def decision_request(request: ScoringRequest, engine: Any) -> DecisionRequest:
+def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = False) -> DecisionRequest:
     """The decision-engine request for one unit, built only from the whitelisted scoring request
     (FR-JUDGE-24).
 
@@ -171,7 +174,7 @@ def decision_request(request: ScoringRequest, engine: Any) -> DecisionRequest:
     for index in range(len(request.evidence)):
         label = _span_label(index)
         questions.append(NoulQuestion(f"cite_{label}", _cite_instructions(label)))
-    return DecisionRequest(decision_fields(request), tuple(questions))
+    return DecisionRequest(decision_fields(request, layout=layout), tuple(questions))
 
 
 #: The decision path's numeral scan (FR-JUDGE-25). A numeral counts only in a token with no
@@ -261,7 +264,7 @@ ELIGIBILITY_REASONS: tuple[str, ...] = ("no_band_set", "band_count", "too_many_s
 
 
 def decision_eligibility(request: ScoringRequest, engine: Any,
-                         capabilities: DecisionCapabilities) -> Eligible | Ineligible:
+                         capabilities: DecisionCapabilities, *, layout: bool = False) -> Eligible | Ineligible:
     """Whether the decision engine may answer this unit (FR-JUDGE-26). Checked in this order,
     reporting the first failure: no declared band set; a band count outside 2..10; more evidence
     spans than `max_citation_questions`; an estimated context over 90% of the engine's window
@@ -275,7 +278,7 @@ def decision_eligibility(request: ScoringRequest, engine: Any,
     spans = len(request.evidence)
     if spans > engine.max_citation_questions or spans > len(_SPAN_LABELS):
         return Ineligible("too_many_spans")
-    state = decision_fields(request)
+    state = decision_fields(request, layout=layout)
     question_bytes = sum(
         len(text.encode("utf-8"))
         for text in (_JEV_BAND_INSTRUCTIONS, _JEV_SUFFICIENT_INSTRUCTIONS, _JEV_SUFFICIENT_TRUE,

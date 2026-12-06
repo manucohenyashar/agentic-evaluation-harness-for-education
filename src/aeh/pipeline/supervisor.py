@@ -120,9 +120,15 @@ def run_command(
         command_id = command_id_for(key, action, expected_revision, origin)
     receipt = orch.command(key, action, command_id, expected_revision, confirmation)
     if wake and receipt.accepted and receipt.state == QUEUED:
-        target = supervisor if supervisor is not None else supervisor_for(store)
-        if target is not None:
-            target.wake(key)
+        try:
+            target = supervisor if supervisor is not None else supervisor_for(store)
+            if target is not None:
+                target.wake(key)
+        except Exception as error:  # noqa: BLE001 — the receipt is already durable
+            # A supervisor tick can pick up the queued run later. A lost wake is not a
+            # rejected command, and its exception may contain configuration or file details.
+            LOGGER.warning("run wake unavailable: run=%s error=%s", key.run_id,
+                           type(error).__name__)
     return receipt
 
 
@@ -353,10 +359,18 @@ def drive_pinned_run(
     data_dir = getattr(store, "data_dir", None)
     with _Heartbeat(data_dir, store, lease, clock), orch.driving(lease):
         try:
-            result = run_to_completion(
-                store, key.run_id, provider=spec.provider, run_config=spec.run_config,
-                finishing_step=lambda step: orch.driver_step(lease, step),
-                **spec.drive_keywords)
+            if orch.finish_parked_run(lease):
+                result = RunResult(
+                    run_id=key.run_id, status="complete", pause_reason=None,
+                    stages=(StageTrace("grade", detail=(
+                        "No papers were admitted. The results record why each paper was held back.",
+                    )),), grades_computed=0, grades_final=0,
+                )
+            else:
+                result = run_to_completion(
+                    store, key.run_id, provider=spec.provider, run_config=spec.run_config,
+                    finishing_step=lambda step: orch.driver_step(lease, step),
+                    **spec.drive_keywords)
         except StaleAttemptError:
             return _not_driven(key, orch.status(key))
         except Exception as error:  # noqa: BLE001 - named on the run, never a stuck owner
@@ -386,10 +400,10 @@ def _readiness_blocker(store: Any, orch: Any, key: RunKey) -> str | None:
     if manifest is None:
         return None
     admitted = set(manifest.admitted)
-    if not admitted:
-        return None  # an all-parked cohort has no admitted work to grade
+    if not manifest.expected:
+        return "results_not_committed"
     grading = open_grade(store)
-    if not admitted <= grading.current_grade_ids(key.run_id):
+    if admitted and not admitted <= grading.current_grade_ids(key.run_id):
         return "results_not_committed"
     grading.results_revision(key.run_id, manifest)
     return None

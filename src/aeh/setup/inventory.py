@@ -284,7 +284,9 @@ class InventoryStepMixin:
                         proposal.proposal_id, v)
             return proposal
 
-        markdown = self._ingestor.read_document(assessment_doc)
+        from aeh.ingest import clean_ocr_text
+
+        markdown = clean_ocr_text(self._ingestor.read_document(assessment_doc))
         payload = PromptPayload(fields=(
             ("instruction", _INVENTORY_INSTRUCTION),
             ("assessment_transcript", markdown),

@@ -523,8 +523,10 @@ class ReadbackStepMixin:
                 "is either hand-authored or read back, not both; a fresh read-back is "
                 "a new version (FR-PKG-02)."
             )
-        rubric_markdown = self._ingestor.read_document(rubric_doc)
-        assessment_markdown = self._ingestor.read_document(assessment_doc)
+        from aeh.ingest import clean_ocr_text
+
+        rubric_markdown = clean_ocr_text(self._ingestor.read_document(rubric_doc))
+        assessment_markdown = clean_ocr_text(self._ingestor.read_document(assessment_doc))
         confirmed_ids = frozenset(
             row["question_id"] for row in self._catalog.questions(v)
         )

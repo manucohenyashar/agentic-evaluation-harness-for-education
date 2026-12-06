@@ -36,7 +36,7 @@ RUN_COMMAND_ACTIONS: dict[str, str] = {
 
 _RUN_COMMAND_DETAIL: dict[str, str] = {
     "pause": "Pause requested: grading stops once the work in progress is saved.",
-    "resume": "Resume requested: grading continues as soon as a worker picks it up.",
+    "resume": "Resume requested. This run is queued for a worker.",
     "stop": "Stop requested: the run keeps what it has finished and can be resumed.",
     "cancel": "Cancel requested: the run ends and cannot be resumed.",
     "delete": "Delete confirmed: the run and its grade data are removed.",
@@ -275,7 +275,7 @@ class ControlActionsMixin:
         if receipt.accepted:
             detail = ("Pause requested: grading stops once the work in progress is saved."
                       if action == "pause" else
-                      "Resume requested: grading continues as soon as a worker picks it up.")
+                      "Resume requested. This run is queued for a worker.")
             return (receipt.command_id,), detail, True, False, None
         status = run_status(self._store, key)
         verb = "paused" if action == "pause" else "resumed"
@@ -332,7 +332,7 @@ class ControlActionsMixin:
         try:
             actual_cohort = self._cohort_for_run(run_id)
         except sqlite3.OperationalError as refused:
-            raise RunCommandUnavailable(str(refused)) from refused
+            raise RunCommandUnavailable("The run state could not be read. Refresh and try again.") from refused
         if actual_cohort is None or actual_cohort != cohort_id:
             raise RunCommandNotFound(
                 "no run of that id exists in the named cohort")
@@ -348,7 +348,7 @@ class ControlActionsMixin:
         except RunNotFoundError as refused:
             raise RunCommandNotFound(str(refused)) from refused
         except sqlite3.OperationalError as refused:
-            raise RunCommandUnavailable(str(refused)) from refused
+            raise RunCommandUnavailable("The run state could not be read. Refresh and try again.") from refused
         if unmanaged:
             if revision not in (None, 0):
                 # An unmanaged run has no lifecycle revision to match; a caller naming one
@@ -373,11 +373,11 @@ class ControlActionsMixin:
         except RunNotFoundError as refused:
             raise RunCommandNotFound(str(refused)) from refused
         except RunControlUnavailableError as refused:
-            raise RunCommandUnavailable(str(refused)) from refused
+            raise RunCommandUnavailable("The run state could not be read. Refresh and try again.") from refused
         except WorkLedgerError as refused:
             raise RunCommandInvalid(str(refused)) from refused
         except sqlite3.OperationalError as refused:
-            raise RunCommandUnavailable(str(refused)) from refused
+            raise RunCommandUnavailable("The run state could not be read. Refresh and try again.") from refused
         if not receipt.accepted:
             from aeh.orch.run_control_types import DELETE_REFUSAL_TEXT, REASON_TEXT
 

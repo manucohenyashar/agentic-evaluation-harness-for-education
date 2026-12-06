@@ -61,17 +61,19 @@ def _render_question(question: Question) -> str:
     )
 
 
-def _render_dependency(entries: tuple[DependencyEvidence, ...]) -> str:
+def _render_dependency(entries: tuple[DependencyEvidence, ...], *, layout: bool = False) -> str:
     if not entries:
         return "(no dependency evidence)"
+
+    def offered(span: Any) -> dict[str, Any]:
+        record = span if isinstance(span, dict) else dataclasses.asdict(span)
+        return {key: value for key, value in record.items() if key != "region_kind"} if layout else record
+
     return json.dumps(
         [
             {
                 "criterion_id": entry.criterion_id,
-                "spans": [
-                    span if isinstance(span, dict) else dataclasses.asdict(span)
-                    for span in entry.spans
-                ],
+                "spans": [offered(span) for span in entry.spans],
             }
             for entry in entries
         ],
@@ -111,7 +113,7 @@ def _render_submission(transcript: str) -> str:
     return f"{UNTRUSTED_OPEN}\n{interior}\n{UNTRUSTED_CLOSE}"
 
 
-def prompt_fields(request: ExtractionRequest | None = None) -> Any:
+def prompt_fields(request: ExtractionRequest | None = None, *, layout: bool = False) -> Any:
     """The extraction prompt as fields in a fixed order, or, with no request, just the field order.
 
     With a request, the `PromptPayload` the provider boundary hashes (`CT-PROV-05`
@@ -128,10 +130,13 @@ def prompt_fields(request: ExtractionRequest | None = None) -> Any:
         )
     return PromptPayload(
         fields=(
-            ("directive", _DIRECTIVE),
+            ("directive", _DIRECTIVE + (
+                " The submission is laid-out page text. Text between ~~ is crossed out,"
+                " and text marked unclear is not a confirmed answer. Do not cite layout cues."
+                if layout else "")),
             ("criterion", _render_criterion(request.criterion)),
             ("question", _render_question(request.question)),
-            ("dependency_evidence", _render_dependency(request.dependency_evidence)),
+            ("dependency_evidence", _render_dependency(request.dependency_evidence, layout=layout)),
             (
                 "submission",
                 _render_submission(request.submission.transcript),

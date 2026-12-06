@@ -42,7 +42,7 @@ from .run_fencing import (
     check_authority, config_digest, count_event, current_authority, headway_limit, is_managed, load_lifecycle,
     project, reject_stale,
 )
-from .run_manifest import RunManifest, freeze_manifest, load_manifest, replay_hold
+from .run_manifest import RunManifest, freeze_manifest, has_expected_papers, load_manifest, replay_hold
 from .run_records import _refuse_profile_switch
 from .statements import ORCH_STATEMENTS
 
@@ -251,6 +251,8 @@ class RunCommandsMixin:
         if refusal is None and action in (START, RESUME):
             # FR-ORCH-52: a run whose pin cannot be honoured is not executed under it.
             refusal = replay_hold(tx.execute, run.run_id)
+        if refusal is None and action == START and not has_expected_papers(tx.execute, run.run_id):
+            refusal = "no_expected_papers"
         if refusal is not None:
             return receipt(
                 "conflict" if refusal == "stale_revision" else "refused", refusal, seen)
@@ -428,31 +430,31 @@ class RunCommandsMixin:
                     run = self._lifecycle(read, key)
                 except RunDeletedError as deleted:
                     return _deleted_status(key, deleted, at)
-                actions = self._actions(read, run, at)
+                actions, resume_hold = self._actions(read, run, at)
         except RunControlUnavailableError:
             moment = instant(now) if now is not None else datetime.now(timezone.utc)
             return RunStatus(
                 run_key=key, revision=0, state=STATUS_UNAVAILABLE, observed_at=_stamp(moment),
                 reason="control_storage_unavailable",
                 reason_text="The state of grading could not be read.")
-        return self._status_of(key, run, at, actions)
+        return self._status_of(key, run, at, actions, resume_hold)
 
     @staticmethod
-    def _actions(read: Any, run: Lifecycle, at: datetime) -> tuple[str, ...]:
-        """The commands a teacher may give now. Delete is listed only when a confirmed Delete
-        would be accepted: quiescent, nothing active, nothing protected."""
+    def _actions(read: Any, run: Lifecycle, at: datetime) -> tuple[tuple[str, ...], str | None]:
+        """The permitted commands and the reason a pinned source prevents Start or Resume."""
         seen = project(run, at)
         actions = tuple(TRANSITIONS.get(seen.state, {}))
-        if (START in actions or RESUME in actions) and replay_hold(read, run.run_id):
-            # FR-ORCH-52: listed only when it would be accepted, like Delete.
+        hold = replay_hold(read, run.run_id) if START in actions or RESUME in actions else None
+        if hold:
             actions = tuple(a for a in actions if a not in (START, RESUME))
         if seen.state in DELETABLE_STATES and deletable(read, run, seen):
             actions += (DELETE,)
-        return actions
+        return actions, hold
 
     @staticmethod
     def _status_of(
         key: RunKey, run: Lifecycle, at: datetime, actions: tuple[str, ...] | None = None,
+        resume_hold: str | None = None,
     ) -> RunStatus:
         seen = project(run, at)
         waiting = seen.state == run.state and run.drained
@@ -472,7 +474,8 @@ class RunCommandsMixin:
                              max((end - instant(run.started_at)).total_seconds(), 0.0)),
             state_age_seconds=(
                 None if run.state_entered_at is None or seen.state != run.state
-                else max((at - instant(run.state_entered_at)).total_seconds(), 0.0)))
+                else max((at - instant(run.state_entered_at)).total_seconds(), 0.0)),
+            resume_hold=resume_hold)
 
     def reconcile(self, run_key: Any, now: datetime | None = None) -> RunStatus:
         """Persist what `status` projects, and finish an accepted Stop or Cancel without a driver
@@ -491,11 +494,11 @@ class RunCommandsMixin:
                             self._enter(tx, run, done, run.reason, at)
                         else:
                             self._settle(tx, run, at)
-                    actions = self._actions(tx.execute, run, at)
+                    actions, resume_hold = self._actions(tx.execute, run, at)
             except RunDeletedError as deleted:
                 return _deleted_status(key, deleted, at)
         self._invalidate_order_cache(key.run_id)
-        return self._status_of(key, run, at, actions)
+        return self._status_of(key, run, at, actions, resume_hold)
 
     def managed_run_keys(self, states: tuple[str, ...]) -> tuple[RunKey, ...]:
         """The runs a command manages whose stored lifecycle state is one of `states`, across
@@ -535,9 +538,9 @@ class RunCommandsMixin:
                         "for want of a worker")
                 run.pickup_deadline_at = None
                 self._enter(tx, run, BLOCKED, code, at)
-                actions = self._actions(tx.execute, run, at)
+                actions, resume_hold = self._actions(tx.execute, run, at)
         self._invalidate_order_cache(key.run_id)
-        return self._status_of(key, run, at, actions)
+        return self._status_of(key, run, at, actions, resume_hold)
 
     # -- ownership -----------------------------------------------------------------------------------
 
@@ -872,12 +875,38 @@ class RunCommandsMixin:
                     or tx.execute(ORCH_STATEMENTS["select_run_open_units"],
                                   run_id=run_id)[0]["n"]):
                 return
-            tx.execute(
-                ORCH_STATEMENTS["transition_run_status"], run_id=run_id, to_status="complete",
-                pause_reason=None, completed_at=_stamp(now), from_status="running")
-            self._progressed(run, now)
-            run.checkpoint = "scoring_drained"
-            self._enter(tx, run, FINISHING, None, now)
+            self._scoring_drained(tx, run, now)
+
+    def finish_parked_run(self, lease: DriverLease) -> bool:
+        """Enter finishing for a pinned, nonempty run whose real plan has no scoring work.
+
+        Enumeration also checks the deterministic-only exception for held papers. The
+        ordinary completion probe still requires work rows; an unplanned ledger is not proof.
+        """
+        run_id = lease.run_key.run_id
+        manifest = self.run_manifest(run_id)
+        if manifest is None or not manifest.expected or manifest.admitted:
+            return False
+        report = self.enumerate_units(run_id)
+        if report.units_enumerated or report.by_status:
+            return False
+        with self._owned(lease) as (tx, run, now):
+            if run.active_attempts or tx.execute(ORCH_STATEMENTS["select_any_work_unit"], run_id=run_id):
+                return False
+            state = project(run, now).state
+            if state == RUNNING:
+                self._scoring_drained(tx, run, now)
+                return True
+            # A resumed finishing pass rechecks the same manifest and does not rescore.
+            return state == FINISHING
+
+    def _scoring_drained(self, tx: Any, run: Lifecycle, now: datetime) -> None:
+        tx.execute(
+            ORCH_STATEMENTS["transition_run_status"], run_id=run.run_id, to_status="complete",
+            pause_reason=None, completed_at=_stamp(now), from_status="running")
+        self._progressed(run, now)
+        run.checkpoint = "scoring_drained"
+        self._enter(tx, run, FINISHING, None, now)
 
 
 def _deleted_status(key: RunKey, deleted: RunDeletedError, at: datetime) -> RunStatus:

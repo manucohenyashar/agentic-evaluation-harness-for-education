@@ -51,7 +51,6 @@ from typing import Any
 import pytest
 
 import aeh.pipeline as pipe
-import aeh.pipeline.supervisor as supervisor_module
 from aeh.conf import CohortRef, resolve_run_config
 from aeh.ingest import INGEST_STATEMENTS
 from aeh.ingest.answer_facts import blank_rule_version, source_digest
@@ -184,18 +183,23 @@ def test_tc_live_pipe_c_17_console_resume_is_driven_by_the_shared_headless_super
                        wake=False).accepted
     assert run_status(world.store, key).state == "paused"
 
-    # The console's pinned-run Resume persists the intent through the same door. The wake is
-    # lost: no browser is open and no live supervisor answers, so only the durable intent
-    # survives.
-    monkeypatch.setattr(supervisor_module, "supervisor_for", lambda *a, **k: None)
-    monkeypatch.setattr(pipe, "supervisor_for", lambda *a, **k: None)
+    # The console's Resume persists the intent. A wake failing to open the worker store
+    # after that commit must not turn the accepted command into a refusal.
+    class LostWake:
+        def wake(self, run_key: Any) -> None:
+            assert run_key == key
+            raise OSError("worker storage temporarily unavailable")
+
+    monkeypatch.setattr(pipe, "supervisor_for", lambda *a, **k: LostWake())
     from aeh.console.app import ConsoleApp
 
     app = ConsoleApp(store=world.store)
     app.run_config = {"HARNESS_PROFILE": "dev-ci"}  # ambient, not the run's frozen edge-local
     revision = run_status(world.store, key).revision
-    rows, _detail, ok, failed, _reason = app._pinned_run_control(
-        world.cohort_id, world.run_id, "resume", {"revision": revision})
+    rows, _detail, ok, failed, _reason = app._run_command_effect("resume run", {
+        "cohort_id": world.cohort_id, "run_id": world.run_id,
+        "command_id": "jobs-resume-test", "expected_revision": revision,
+    })
     assert rows and ok and not failed
     assert run_status(world.store, key).state == "queued", (
         "the console's Resume did not persist the intent the headless boundary reads")
@@ -275,6 +279,85 @@ def test_tc_live_pipe_c_18_drained_scoring_is_not_ready_until_the_release_barrie
     assert ready.result_revision, "a ready run carries no readable results revision"
     assert run_status(world.store, key).result_revision == ready.result_revision, (
         "the results revision is not durable/readable on a second projection")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("fail_revision", [False, True])
+def test_tc_live_pipe_c_18_parked_results_use_the_readiness_gate(
+    tmp_path: Path, monkeypatch: Any, fail_revision: bool,
+) -> None:
+    """The pinned held outcomes, not grades or a work-unit count, make a result readable."""
+    from aeh.grade import GradingService, open_grade
+
+    world = replay_world(tmp_path / "data", monkeypatch=monkeypatch)
+    monkeypatch.delenv("HARNESS_PROFILE", raising=False)
+    with world.handle.transaction() as tx:
+        tx.execute("UPDATE submission SET v3_identity = 'unmatched'")
+    _build_without_enumeration(world)
+    _start_queued(world)
+    manifest = world.orchestrator.run_manifest(world.run_id)
+    assert manifest and manifest.expected and not manifest.admitted
+
+    def unexpected_drive(*args: Any, **kwargs: Any) -> Any:
+        pytest.fail("a verified all-parked run reached the grading driver")
+
+    if fail_revision:
+        def unavailable(*args: Any, **kwargs: Any) -> Any:
+            raise OSError("results store unavailable")
+
+        monkeypatch.setattr(GradingService, "results_revision", unavailable)
+    supervisor = _supervisor(tmp_path, world, launcher=inline_launcher, drive=unexpected_drive)
+    assert world.run_id in supervisor.reconcile_once().launched
+    status = run_status(world.store, _key(world))
+    if fail_revision:
+        assert (status.state, status.reason) == ("blocked", "results_not_committed")
+        assert status.result_revision is None
+    else:
+        assert status.state == "results_ready" and status.result_revision
+        outcomes = open_grade(world.store).results_revision(world.run_id, manifest).students
+        assert {paper.submission_id for paper in outcomes} == set(manifest.expected)
+        assert all(paper.status == "not_marked" and paper.reason and paper.total is None
+                   and paper.grade is None for paper in outcomes)
+    for table in ("work_unit", "criterion_score", "submission_grade"):
+        assert not world.handle.query(f"SELECT 1 FROM {table} WHERE run_id = :r", r=world.run_id)
+
+    from aeh.console.app import ConsoleApp
+    from aeh.console.screen_reads import monitor_read, results_screen_read
+    from aeh.console.spa_reads import job_read, jobs_read
+
+    app = ConsoleApp(store=world.store)
+    listing = jobs_read(None, app, {})["jobs"]
+    row = next(job for job in listing if job["job_id"] == world.run_id)
+    detail = job_read(None, app, {"job_id": world.run_id})
+    assert detail["statistics"]["items_graded"] == 0
+    if fail_revision:
+        assert row["state"] == "blocked" and "award_warning" not in row
+    else:
+        assert row["state"] == "succeeded" and row["error"]["detail"] is None
+        assert "no papers received a grade" in row["award_warning"]
+        assert detail["award_warning"] == row["award_warning"]
+        query = {"run_id": world.run_id}
+        assert monitor_read(None, app, query)["award_warning"] == row["award_warning"]
+        assert results_screen_read(None, app, query)["award_warning"] == row["award_warning"]
+
+
+def test_tc_live_pipe_c_18_empty_start_is_refused_before_queuing(tmp_path: Path) -> None:
+    from aeh.store import open_store
+    from tests.support.orch_run import ORCH_COHORT_ID, seed_run
+
+    store = open_store(tmp_path / "data")
+    try:
+        _, run_id, _ = seed_run(
+            store, submissions=(),
+            criteria=[{"criterion_id": "C1", "kind": "open", "scoring_model": "atomic"}],
+        )
+        key = (ORCH_COHORT_ID, run_id)
+        revision = run_status(store, key).revision
+        receipt = run_command(store, key, "start", expected_revision=revision, wake=False)
+        assert not receipt.accepted and receipt.reason == "no_expected_papers"
+        assert run_status(store, key).state == "not_started"
+    finally:
+        store.close()
 
 
 # --- TC-LIVE-PIPE-C-19 --------------------------------------------------------------------------

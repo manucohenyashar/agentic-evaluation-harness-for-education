@@ -306,6 +306,7 @@ _NO_QUESTION_GIVEN = None
 def _refuse_unverified_citations(
     cited: tuple, request: ScoringRequest, store: Any, roster_name: Any = None, *,
     question_id: "str | None" = _NO_QUESTION_GIVEN,
+    require_scope: bool = False,
 ) -> "tuple[tuple, bool]":
     """Accept every cited span against the canonical document, or refuse the reply (FR-JUDGE-17,
     FR-JUDGE-40). Returns the spans to store and whether any was relocated (`reanchored`).
@@ -356,7 +357,15 @@ def _refuse_unverified_citations(
     reanchored = False
     for index, span in enumerate(cited):
         span = _with_offered_text(span, request)
-        if ((verify_span(raw, span) or _verifies_as_pseudonymized(raw, span, roster_name, ref))
+        if not require_scope or region is None:
+            in_scope = True
+        else:
+            start, end = _span_field(span, "start"), _span_field(span, "end")
+            in_scope = (any(area.start <= start < end <= area.end for area in region)
+                        or any(all(_span_field(span, field) == _span_field(offered, field)
+                                   for field in ("start", "end", "text"))
+                               for offered in _offered_spans(request)))
+        if (in_scope and (verify_span(raw, span) or _verifies_as_pseudonymized(raw, span, roster_name, ref))
                 and clear_of_region_markup(raw, span)):
             accepted.append(span)
             continue

@@ -310,9 +310,11 @@ _SELECT_RUN_UNFINALIZED = (
 )
 
 
-#: The run's papers holding a current grade: the jobs read's per-job `items graded`
-#: figure (FR-CONSOLE-52), read from the ledger that holds the run.
+#: Count awards, not grade rows: a partial subtotal and a policy-withheld total are
+#: not awards; a complete numeric zero is. An identity-matched held paper can still
+#: earn a deterministic-only total, so do not filter out awards by intake status.
 _SELECT_RUN_GRADED_STUDENTS = (
     "SELECT COUNT(DISTINCT submission_id) AS n FROM submission_grade "
-    "WHERE run_id = :run_id AND is_current = 1"
+    "WHERE run_id = :run_id AND is_current = 1 "
+    "AND criteria_missing = 0 AND total IS NOT NULL"
 )

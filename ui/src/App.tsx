@@ -140,17 +140,6 @@ export function App() {
     reads.parked.error !== null ||
     reads.jobs.error !== null ||
     reads.impact.error !== null;
-  // Which runs are actually paused: the jobs read mirrors a paused run's job as
-  // `running`, so the jobs page takes the real states from here (the context read's own).
-  const pausedRunIds = useMemo(
-    () =>
-      context === null
-        ? []
-        : context.runs
-            .filter((run) => run.state === "paused")
-            .map((run) => run.run_id),
-    [context],
-  );
   const retryAll = (): void => {
     retry();
     reads.papers.retry();
@@ -244,7 +233,7 @@ export function App() {
   } else if (address.path === "/past") {
     screen = <PastTests classId={selection.classId} />;
   } else if (address.path === "/jobs") {
-    screen = <Jobs pausedRunIds={pausedRunIds} />;
+    screen = <Jobs />;
   } else if (address.path === "/settings") {
     screen = <Settings />;
   } else if (address.path === "/package/author") {

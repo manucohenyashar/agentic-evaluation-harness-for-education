@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AiCallBlock, AiCallDisplay, AiCallRow, AiCallSection, AiCallsDoc, LogsDoc }
   from "../api";
 import { Screen } from "../components/Screen";
+import { ShortTimestamp } from "../components/ShortTimestamp";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
 import { durationLabel } from "../wizard/vocabulary";
@@ -298,7 +299,7 @@ function AiCallRowView({ item }: { item: AiCallRow }) {
           <span className="ai-call-kind">{item.kind_label}</span>{" "}
           <strong>{head}</strong>{" "}
           <span className="step-note">
-            {item.model ?? "—"} · {item.at ?? "—"} ·{" "}
+            {item.model ?? "—"} · <ShortTimestamp value={item.at} missing="—" /> ·{" "}
             {item.latency_ms === null ? "—" : durationLabel(item.latency_ms / 1000)} ·{" "}
             {item.cost === null ? "—" : `$${String(item.cost)}`}
           </span>
@@ -406,7 +407,7 @@ function LogRow({ record }: { record: LogsDoc["records"][number] }) {
     <li className={`log-row log-${record.kind}`}>
       <div className="log-head">
         {record.stage !== null && <span className="log-stage">{record.stage}</span>}
-        {record.at !== null && <time className="log-at">{record.at}</time>}
+        {record.at !== null && <ShortTimestamp className="log-at" value={record.at} />}
         <span className="visually-hidden">
           {record.kind === "problem" ? "problem" : record.kind === "milestone" ? "milestone" : "summary"}
         </span>

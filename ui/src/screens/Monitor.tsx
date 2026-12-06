@@ -1,8 +1,9 @@
 import { type MonitorState as MonitorDoc } from "../api";
 import { BLIND_SAMPLE_ROUTE } from "../components/HeldBack";
 import { BusyButton, useReportedAction } from "../components/Outcome";
-import { ConfirmDialog, useActionState, type PendingAction } from "../components/Confirm";
+import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { ReadScreen } from "../components/ReadScreen";
+import { RUN_CONTROLS, runCommandDialog } from "../components/RunCommands";
 import { useNavigate } from "../navigate";
 import { entityStateLabel } from "../wizard/vocabulary";
 import { useScreenRead } from "../useScreenRead";
@@ -146,97 +147,16 @@ export function positionLine(data: MonitorDoc): string | null {
   );
 }
 
-/**
- * §4.8.7 / FR-UI-60 (#1007): the enumerated run controls, in the read's own order, each with
- * the consequence its confirmation states. Stop ends the run but keeps it resumable; Cancel
- * ends it for good; Delete removes the run and its grade data. A control the run does not
- * permit is offered disabled with the server's reason — the server remains the authority, so a
- * refused command is shown as the refusal it was.
- */
 const NOT_PERMITTED_NOW = "Not available for this run at this revision";
 
-const RUN_CONTROLS: ReadonlyArray<{
-  slug: string;
-  action: string;
-  label: string;
-  confirm: string;
-  description: string;
-}> = [
-  {
-    slug: "pause-run",
-    action: "pause run",
-    label: "Pause",
-    confirm: "Pause the run",
-    description:
-      "The console will pause the grading run at its next safe point. Nothing is lost, and " +
-      "it can be resumed.",
-  },
-  {
-    slug: "resume-run",
-    action: "resume run",
-    label: "Resume",
-    confirm: "Resume the run",
-    description: "The console will let the grading run continue from where it stopped.",
-  },
-  {
-    slug: "stop-run",
-    action: "stop run",
-    label: "Stop",
-    confirm: "Stop the run",
-    description:
-      "The console will stop the grading run. It keeps what it has finished and can be " +
-      "resumed later.",
-  },
-  {
-    slug: "cancel-run",
-    action: "cancel run",
-    label: "Cancel",
-    confirm: "Cancel the run",
-    description:
-      "The console will cancel the grading run. It keeps the marks it has already written, " +
-      "but it cannot be resumed afterwards.",
-  },
-  {
-    slug: "delete-run",
-    action: "delete run",
-    label: "Delete",
-    confirm: "Delete the run",
-    description:
-      "The console will delete the grading run and its grade data. This cannot be undone.",
-  },
-];
-
-function RunControls({ data }: { data: MonitorDoc }) {
-  const action = useActionState();
+function RunControls({ data, refresh }: { data: MonitorDoc; refresh: () => void }) {
+  const action = useActionState(refresh);
   const enumerated = new Set(data.actions ?? RUN_CONTROLS.map((control) => control.slug));
   const permitted = new Set(data.available_actions ?? []);
   const controls = RUN_CONTROLS.filter((control) => enumerated.has(control.slug));
   if (controls.length === 0) {
     return null;
   }
-  const open = (control: (typeof RUN_CONTROLS)[number]): void => {
-    const minted =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const body: Record<string, unknown> = {
-      cohort_id: data.cohort_id,
-      run_id: data.run_id,
-      command_id: `${data.run_id}:${control.action}:${minted}`,
-      expected_revision: data.revision ?? 0,
-    };
-    if (control.slug === "delete-run") {
-      body.confirmation = data.confirm_delete ?? "";
-    }
-    const pending: PendingAction = {
-      title: `${control.confirm}?`,
-      description: control.description,
-      confirm: control.confirm,
-      action: control.action,
-      body,
-    };
-    action.open(pending);
-  };
   return (
     <section className="panel run-controls" aria-label="Run controls">
       <h2>Run controls</h2>
@@ -248,7 +168,10 @@ function RunControls({ data }: { data: MonitorDoc }) {
             type="button"
             className={permitted.has(control.slug) ? "button" : "button button-secondary"}
             title={permitted.has(control.slug) ? undefined : NOT_PERMITTED_NOW}
-            onClick={() => open(control)}
+            onClick={() => {
+              if (data.run_id !== null) action.open(runCommandDialog(control, data.cohort_id,
+                data.run_id, data.revision, data.confirm_delete));
+            }}
           >
             {control.label}
           </button>
@@ -267,16 +190,16 @@ export function Monitor() {
     <ReadScreen title="Monitor run" read={read}>
       {(data) => (
         <>
-          {data.status === "complete" && data.blind_sample === "open" && (
+          {data.award_warning && <p className="panel" role="status">{data.award_warning}</p>}
+          {(data.status === "complete" || data.status === "results_ready") && data.blind_sample === "open" && (
             <BlindFirstBanner data={data} />
           )}
-          {data.status === "complete" && data.blind_sample !== "open" &&
+          {(data.status === "complete" || data.status === "results_ready") && data.blind_sample !== "open" &&
             (data.next ?? []).length > 0 && <CompletionBanner next={data.next ?? []} />}
           <p className="hub-state">
             {data.run_id === null
               ? "The console serves no run."
               : `The grading run — ${(data.status ? entityStateLabel(data.status) : "Not known yet")}` +
-                (data.pause_reason ? ` (paused: ${data.pause_reason})` : "") +
                 "."}
           </p>
           {positionLine(data) !== null && (
@@ -284,7 +207,10 @@ export function Monitor() {
               {positionLine(data)}
             </p>
           )}
-          {data.run_id !== null && <RunControls data={data} />}
+          {(data.error?.detail ?? data.pause_reason) && <p>{data.error?.detail ?? data.pause_reason}</p>}
+          {data.error?.next_action && <p><strong>Next:</strong> {data.error.next_action}</p>}
+          {data.run_id !== null && data.status !== "status_unavailable" &&
+            <RunControls data={data} refresh={read.retry} />}
           {data.progress !== null && (
             <section className="panel">
               <h2>Progress</h2>

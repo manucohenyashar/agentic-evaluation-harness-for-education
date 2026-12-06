@@ -689,6 +689,12 @@ These are distinct consuming-boundary cases, not reruns of a provider in isolati
 | M-UI | No module consumer; run teacher/operator browser journeys |
 | M-PROV / M-STORE | Existing provider suite plus TC-LIVE-REQ-10 or TC-LIVE-REQ-04 respectively |
 
+Jobs diagnostic regression (TC-LIVE-CONSOLE-C-64 and TC-LIVE-UI-03): with a persisted finishing blocker and a legacy paused row containing an unsafe error sentinel, Jobs list, Jobs detail and Monitor report the same safe reason and revision. The row gives a next step and opens Resume for the permitted revision; dismissing the confirmation writes nothing, and an old revision is refused without changing state. Jobs and the run timeline display their stored timestamps through seconds, without changing the original timestamps.
+
+Zero-award completion (TC-LIVE-PIPE-02, TC-LIVE-PIPE-C-18, TC-UI-16): a nonempty pinned run with no eligible work reaches Results ready through the normal finishing barrier. Held papers have explicit unmarked outcomes and no fabricated marks; an unreadable revision still blocks. The completed job and Results show a non-blocking double-check advisory only for a known zero awards; an awarded zero counts as one grade.
+
+Clean page-text regression (TC-LIVE-CONSOLE-C-60, TC-EXTRACT-C01, TC-JUDGE-48): the page-reading response and clean grading request preserve the answer text and layout without reader-generated wrappers or attributes. Literal markup in code remains literal. Translation of offsets through a longer pseudonym and a removed wrapper still verifies against the original bytes; wrong-question and cross-boundary spans are refused. The raw record and legacy pinned render remain inspectable.
+
 Local change gate (once implemented): `./scripts/test.sh -k 'tc_live'` for supplemental automation, or run that set sequentially by test directories. Review `--collect-only -k 'tc_live'` and the UAT sign-off log separately; neither can replace the other. Always regenerate the selection when a provider changes, including the affected legacy cases from historical sections and deltas. The historical blast selector is **not** evidence that the supplement ran. Every provider/double suite and consuming pair must be run before release; local gates only, not newly enabled CI.
 
 ##### 4.8.1.6 Cross-cutting suites

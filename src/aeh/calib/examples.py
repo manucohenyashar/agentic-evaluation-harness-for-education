@@ -529,9 +529,18 @@ class Comparison:
 
 
 def _answer_text(store: Any, cohort_id: str, document_id: str, question_id: str) -> str:
+    from aeh.ingest.layout_text import clean_ocr_body
+    from aeh.ingest import INGEST_STATEMENTS
+    from aeh.integ import answer_regions
+
+    docs = store.cohort(cohort_id).query(INGEST_STATEMENTS["select_document"],
+                                       document_id=document_id)
+    spans = answer_regions(str(docs[0]["markdown"] or ""), question_id) if docs else ()
+    if spans:
+        return "\n".join(clean_ocr_body(span.text, framed=True) for span in spans)
     regions = _rows(store, cohort_id, "select_question_regions", document_id=document_id,
                     question_id=question_id)
-    return "\n".join(str(r["content"] or "").strip() for r in regions if r["content"]).strip()
+    return "\n".join(clean_ocr_body(str(row["content"])) for row in regions if row["content"])
 
 
 def _category(paper: str, criterion_id: str, model: dict[str, dict[str, Any]],

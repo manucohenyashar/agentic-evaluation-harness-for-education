@@ -1412,8 +1412,23 @@ textarea:focus-visible {
 }
 
 /* The jobs page: the jobs as a table, each row's details on demand (FR-UI-19). */
+.jobs-table-wrap {
+  overflow-x: auto;
+}
+
 .jobs-table {
   width: 100%;
+}
+
+.job-started,
+.log-at {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.job-diagnostic {
+  margin-block: var(--space-xs) 0;
+  overflow-wrap: anywhere;
 }
 
 .job-row-actions {

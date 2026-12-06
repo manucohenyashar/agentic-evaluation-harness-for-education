@@ -1,44 +1,18 @@
 import { useEffect, useState } from "react";
-import {
-  CircleCheck,
-  CircleDot,
-  CircleHelp,
-  CirclePause,
-  CircleX,
-} from "lucide-react";
+import { CircleCheck, CircleDot, CircleHelp, CirclePause, CircleX } from "lucide-react";
 import { fetchJob, type JobDetailDoc, type JobRecord, type JobsDoc } from "../api";
-import { ConfirmDialog, useActionState } from "../components/Confirm";
+import { ConfirmDialog, useActionState, type PendingAction } from "../components/Confirm";
 import { ReadScreen } from "../components/ReadScreen";
+import { RUN_CONTROLS, runCommandDialog } from "../components/RunCommands";
+import { ShortTimestamp } from "../components/ShortTimestamp";
+import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
-import {
-  durationLabel,
-  jobCostLabel,
-  jobKindLabel,
-  jobStateLabel,
-  jobTone,
-} from "../wizard/vocabulary";
-
-/**
- * The jobs page (FR-UI-19): every job as the jobs read holds it — what it is, its state,
- * its progress in the server's own counts ("12 of 40", never a percentage, never a
- * per-student figure — CT-CONSOLE-09, RS-05), how long it has run and what it has cost.
- * A job's row opens into its measured statistics (the one job's read), and a grading run
- * offers the pause and resume controls behind their confirmations (CT-UI-09). The jobs
- * read mirrors a paused run as `running`, so which runs are paused comes from the context
- * read's own run states, threaded in from the shell — the row never guesses. A state the
- * console does not know renders as the neutral wording (CT-CONSOLE-38).
- */
-
-const NOT_PERMITTED_NOW = "Not available for this run at this revision";
+import { durationLabel, jobCostLabel, jobKindLabel, jobStateLabel, jobTone } from "../wizard/vocabulary";
 
 function JobStateBadge({ state }: { state: string }) {
   const tone = jobTone(state);
-  const Glyph =
-    tone === "success" ? CircleCheck
-    : tone === "info" ? CircleDot
-    : tone === "danger" ? CircleX
-    : tone === "warning" ? CirclePause
-    : CircleHelp;
+  const Glyph = tone === "success" ? CircleCheck : tone === "info" ? CircleDot
+    : tone === "danger" ? CircleX : tone === "warning" ? CirclePause : CircleHelp;
   return (
     <span className={`badge badge-${tone}`}>
       <Glyph size={14} aria-hidden="true" />
@@ -49,270 +23,139 @@ function JobStateBadge({ state }: { state: string }) {
 
 function elapsedLabel(job: JobRecord, now: number): string {
   const started = job.started_at === null ? NaN : Date.parse(job.started_at);
-  if (Number.isNaN(started)) {
-    return "—";
-  }
+  if (Number.isNaN(started)) return "—";
   const finished = job.finished_at === null ? NaN : Date.parse(job.finished_at);
-  const end = Number.isNaN(finished) ? now : finished;
-  return durationLabel((end - started) / 1000);
+  return durationLabel(((Number.isNaN(finished) ? now : finished) - started) / 1000);
 }
 
 function progressLabel(job: JobRecord): string {
   const { done, total, current } = job.progress;
-  if (done !== null && total !== null) {
-    return `${done} of ${total}`;
-  }
-  if (current !== null) {
-    return current;
-  }
-  return "—";
+  return done !== null && total !== null ? `${done} of ${total}` : current ?? "—";
 }
 
-/** One row's opened body: the one job's read, fetched on demand — a statistic is shown
- * only under the read's own key (CT-UI-08), and a failed read is a named line. */
-function JobDetail({ jobId }: { jobId: string }) {
+/** Extra statistics are fetched on demand. The inline reason comes from the polled row. */
+function JobDetail({ jobId, reason }: { jobId: string; reason: string | null }) {
   const [detail, setDetail] = useState<JobDetailDoc | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-
   useEffect(() => {
     const controller = new AbortController();
     setDetail(null);
-    setError(null);
+    setFailed(false);
     fetchJob(jobId, controller.signal).then(
-      (answer) => {
-        if (!controller.signal.aborted) setDetail(answer);
-      },
-      (failure: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(failure instanceof Error ? failure.message : String(failure));
-        }
-      },
+      (answer) => { if (!controller.signal.aborted) setDetail(answer); },
+      () => { if (!controller.signal.aborted) setFailed(true); },
     );
     return () => controller.abort();
   }, [jobId, attempt]);
 
-  if (error !== null) {
+  if (failed) {
     return (
       <p role="alert" className="job-detail-line">
-        The console could not read this job's details ({error}).{" "}
+        The console could not read this job’s statistics.{" "}
         <button type="button" className="button" onClick={() => setAttempt(attempt + 1)}>
           Try again
         </button>
       </p>
     );
   }
-  if (detail === null) {
-    return <p className="job-detail-line">Reading.</p>;
-  }
-  const statistics = detail.statistics;
+  if (detail === null) return <p className="job-detail-line">Reading.</p>;
   return (
     <div className="job-detail">
-      <p className="job-detail-line">
-        Time taken: {durationLabel(statistics.duration_seconds)}.
-      </p>
-      {statistics.items_graded !== null && (
-        <p className="job-detail-line">
-          Papers with a grade: {statistics.items_graded}.
-        </p>
-      )}
-      {detail.error.detail !== null && (
-        <p className="job-detail-line">
-          What went wrong: {detail.error.detail}
-          {detail.error.next_action !== null ? ` — ${detail.error.next_action}` : ""}.
-        </p>
+      {reason && <p className="job-detail-line">What went wrong: {reason}</p>}
+      <p className="job-detail-line">Time taken: {durationLabel(detail.statistics.duration_seconds)}.</p>
+      {detail.statistics.items_graded !== null && (
+        <p className="job-detail-line">Papers with a grade: {detail.statistics.items_graded}.</p>
       )}
     </div>
   );
 }
 
-function JobRow({
-  job,
-  now,
-  paused,
-  onPause,
-  onResume,
-  onCancel,
-  onDelete,
-}: {
-  job: JobRecord;
-  now: number;
-  paused: boolean;
-  onPause: (job: JobRecord) => void;
-  onResume: (job: JobRecord) => void;
-  onCancel: (job: JobRecord) => void;
-  onDelete: (job: JobRecord) => void;
-}) {
+function JobRow({ job, now, confirm }: { job: JobRecord; now: number; confirm: (action: PendingAction) => void }) {
   const [open, setOpen] = useState(false);
-  // The jobs read mirrors a paused run's job as `running`, so the row's own state cannot
-  // tell pause from go — the context read's run state can, and it arrives as `paused`.
-  const canPause = job.kind === "run" && job.state === "running" && !paused;
-  const canResume = job.kind === "run" && paused;
-  // FR-UI-60 (#1007): the same enumerated set Monitor shows. `available_actions` is the
-  // permitted subset the screen marks; the server still decides, and a refusal is shown as
-  // the refusal it was.
-  const enumerated = new Set(job.actions ?? []);
+  const navigate = useNavigate();
+  const run = job.kind === "run";
   const permitted = new Set(job.available_actions ?? []);
-  const canCancel = job.kind === "run" && enumerated.has("cancel-run");
-  const canDelete = job.kind === "run" && enumerated.has("delete-run");
+  const controls = run ? RUN_CONTROLS.filter((control) => permitted.has(control.slug)) : [];
+  const attention = ["failed", "blocked", "paused", "interrupted", "stopped", "unavailable"].includes(job.state);
+  const reason = attention ? job.error.detail ?? "No specific reason was recorded for this job." : null;
+  const next = attention ? job.error.next_action ?? "Ask an operator to check this job." : null;
+  const readingPaused = job.kind === "paper_intake" && job.state === "paused" && Boolean(job.cohort_id);
   return (
     <>
       <tr className="job-row">
         <th scope="row">{jobKindLabel(job.kind)}</th>
         <td>
           <JobStateBadge state={job.state} />
+          {job.award_warning && <p className="job-diagnostic"><strong>Double-check:</strong> {job.award_warning}</p>}
+          {reason && <p className="job-diagnostic">{reason}</p>}
+          {next && <p className="job-diagnostic"><strong>Next:</strong> {next}</p>}
         </td>
+        <td><ShortTimestamp value={job.started_at} className="job-started"
+          missing={job.state === "queued" ? "Not started" : "Not recorded"} /></td>
         <td>{progressLabel(job)}</td>
         <td>{elapsedLabel(job, now)}</td>
         <td>{jobCostLabel(job.cost_usd)}</td>
-        <td className="job-row-actions">
-          {canPause && (
-            <button type="button" className="button" onClick={() => onPause(job)}>
-              Pause the run
+        <td><div className="job-row-actions">
+          {controls.map((control) => (
+            <button key={control.slug} type="button"
+              className={control.slug === "delete-run" ? "button button-danger" : "button"}
+              onClick={() => confirm(runCommandDialog(control, job.cohort_id, job.job_id,
+                job.revision, job.confirm_delete))}>
+              {control.slug === "pause-run" || control.slug === "resume-run" ? control.confirm : control.label}
             </button>
+          ))}
+          {readingPaused && (
+            <button type="button" className="button" onClick={() => confirm({
+              title: "Resume reading the papers?",
+              description: "Reading continues from the next unread file and can spend up to another reading allowance. Papers already read are kept.",
+              confirm: "Resume reading",
+              action: "resume reading",
+              body: { cohort_id: job.cohort_id, job_id: job.job_id },
+            })}>Resume reading</button>
           )}
-          {canResume && (
-            <button type="button" className="button" onClick={() => onResume(job)}>
-              Resume the run
-            </button>
+          {job.award_warning && run && job.cohort_id && (
+            <button type="button" className="button" onClick={() => navigate("/results", {
+              class: job.cohort_id, run: job.job_id,
+            })}>Review results</button>
           )}
-          {canCancel && (
-            <button
-              type="button"
-              className={permitted.has("cancel-run") ? "button" : "button button-secondary"}
-              title={permitted.has("cancel-run") ? undefined : NOT_PERMITTED_NOW}
-              onClick={() => onCancel(job)}
-            >
-              Cancel
-            </button>
+          {attention && run && job.cohort_id && (
+            <button type="button" className="button" onClick={() => navigate("/logs", {
+              class: job.cohort_id, run: job.job_id,
+            })}>Open run log</button>
           )}
-          {canDelete && (
-            <button
-              type="button"
-              className={permitted.has("delete-run") ? "button button-danger" : "button button-secondary"}
-              title={permitted.has("delete-run") ? undefined : NOT_PERMITTED_NOW}
-              onClick={() => onDelete(job)}
-            >
-              Delete
-            </button>
+          {attention && job.kind === "paper_intake" && job.cohort_id && !readingPaused && (
+            <button type="button" className="button" onClick={() => navigate("/papers", {
+              class: job.cohort_id, run: null,
+            })}>Open papers</button>
           )}
-          <button
-            type="button"
-            className="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            {job.state === "failed" && !open ? "What went wrong" : open ? "Hide details" : "Details"}
+          <button type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Hide details" : job.state === "failed" ? "What went wrong" : "Details"}
           </button>
-        </td>
+        </div></td>
       </tr>
-      {open && (
-        <tr className="job-detail-row">
-          <td colSpan={6}>
-            <JobDetail jobId={job.job_id} />
-          </td>
-        </tr>
-      )}
+      {open && <tr className="job-detail-row"><td colSpan={7}><JobDetail jobId={job.job_id} reason={reason} /></td></tr>}
     </>
   );
 }
 
-/** The body a run command carries (§4.8.7): the run, the revision the row was read at, and
- * an idempotency key for this confirmation. The key is minted once per opened action, so a
- * second press while it is in flight replays rather than dispatching twice. */
-function runCommandBody(job: JobRecord, action: string): Record<string, unknown> {
-  const minted =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  return {
-    cohort_id: job.cohort_id,
-    run_id: job.job_id,
-    command_id: `${job.job_id}:${action}:${minted}`,
-    expected_revision: job.revision ?? 0,
-  };
-}
-
-/** The run ids the context read says are paused — the one state the jobs read cannot
- * carry, since it mirrors a paused run's job as `running`. */
-export function Jobs({ pausedRunIds }: { pausedRunIds: string[] }) {
-  // The table re-reads on the shell's cadence; `now` marks the render so a running job's
-  // elapsed time advances with each poll without its own timer.
-  const [now, setNow] = useState(() => Date.now());
+export function Jobs() {
   const read = useScreenRead<JobsDoc>("/api/v1/jobs", undefined, 3000);
-  useEffect(() => {
-    if (read.data !== null) {
-      setNow(Date.now());
-    }
-  }, [read.data]);
   const action = useActionState(read.retry);
-
-  const openPause = (job: JobRecord): void => {
-    action.open({
-      title: "Pause this run",
-      description:
-        "The console will pause the grading run as soon as the grading point it is on " +
-        "finishes. Nothing is lost; while it is paused, this page's row offers Resume.",
-      confirm: "Pause",
-      action: "pause/resume",
-      body: { run_id: job.job_id, state: "paused" },
-    });
-  };
-
-  const openResume = (job: JobRecord): void => {
-    action.open({
-      title: "Resume this run",
-      description:
-        "The console will let the grading run continue from the grading point it paused on.",
-      confirm: "Resume",
-      action: "pause/resume",
-      body: { run_id: job.job_id, state: "running" },
-    });
-  };
-
-  // FR-UI-60 (#1007): Cancel and Delete confirm differently — Cancel ends the run and it
-  // cannot be resumed; Delete removes the run and its grade data. Each carries the run read's
-  // own revision and idempotency key, and Delete the confirmation token for that revision.
-  const openCancel = (job: JobRecord): void => {
-    action.open({
-      title: "Cancel this grading run",
-      description:
-        "The console will cancel the grading run. It keeps the marks it has already " +
-        "written, but it cannot be resumed afterwards — to continue later, stop it instead.",
-      confirm: "Cancel the run",
-      action: "cancel run",
-      body: runCommandBody(job, "cancel"),
-    });
-  };
-
-  const openDelete = (job: JobRecord): void => {
-    action.open({
-      title: "Delete this grading run",
-      description:
-        "The console will delete the grading run and its grade data. This cannot be undone " +
-        "and cannot be replaced by resuming; start a new run instead.",
-      confirm: "Delete the run",
-      action: "delete run",
-      body: {
-        ...runCommandBody(job, "delete"),
-        confirmation: job.confirm_delete ?? "",
-      },
-    });
-  };
-
+  const now = Date.now();
   return (
     <ReadScreen title="Jobs" read={read}>
       {(data) => (
         <>
-          {data.jobs.length === 0 ? (
-            <p>No jobs have run yet.</p>
-          ) : (
+          {data.jobs.length === 0 ? <p>No jobs have run yet.</p> : (
+            <div className="jobs-table-wrap" role="region" aria-label="Jobs table" tabIndex={0}>
             <table className="results jobs-table">
-              <caption className="visually-hidden">The console's jobs</caption>
+              <caption className="visually-hidden">The console’s jobs. Start times are shown in local time.</caption>
               <thead>
                 <tr>
                   <th scope="col">What</th>
                   <th scope="col">State</th>
+                  <th scope="col">Started (local time)</th>
                   <th scope="col">Progress</th>
                   <th scope="col">Elapsed</th>
                   <th scope="col">Cost, US dollars</th>
@@ -320,20 +163,10 @@ export function Jobs({ pausedRunIds }: { pausedRunIds: string[] }) {
                 </tr>
               </thead>
               <tbody>
-                {data.jobs.map((job) => (
-                  <JobRow
-                    key={job.job_id}
-                    job={job}
-                    now={now}
-                    paused={pausedRunIds.includes(job.job_id)}
-                    onPause={openPause}
-                    onResume={openResume}
-                    onCancel={openCancel}
-                    onDelete={openDelete}
-                  />
-                ))}
+                {data.jobs.map((job) => <JobRow key={job.job_id} job={job} now={now} confirm={action.open} />)}
               </tbody>
             </table>
+            </div>
           )}
           {action.pending !== null && (
             <ConfirmDialog pending={action.pending} onClose={action.close} onDone={action.finish} />

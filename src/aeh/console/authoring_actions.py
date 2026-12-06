@@ -98,6 +98,7 @@ from .version_labels import (
     read_version_label,
 )
 from .settings import author_doc_max_bytes
+from .jobs import job_failure_detail
 from .spa_reads import _strip_exception_name
 from .write_rows import _rows_for
 
@@ -341,17 +342,16 @@ def _draft_worker(
         registry.finish(
             job_id, state="cancelled", finished_at=_now(), error_detail=str(stopped),
             error_next_action="start the draft again from the documents.")
-    except OverwriteRefusedError as refused:
+    except OverwriteRefusedError:
         registry.finish(
-            job_id, state="failed", finished_at=_now(), error_detail=str(refused),
+            job_id, state="failed", finished_at=_now(), error_detail="A draft already exists.",
             error_next_action=(
                 "the draft already stands: open it on the authoring screen, or start "
                 "the job again with replace confirmed."))
     except Exception as error:  # noqa: BLE001 - recorded on the job, never swallowed
         registry.finish(
             job_id, state="failed", finished_at=_now(),
-            error_detail=_strip_exception_name(error)
-            or "the draft job failed for a reason the console could not name.",
+            error_detail=job_failure_detail(error, "The draft job hit an internal error."),
             error_next_action=(
                 "read the authoring report and the server log; correct the documents "
                 "or the profile and start the draft again."))

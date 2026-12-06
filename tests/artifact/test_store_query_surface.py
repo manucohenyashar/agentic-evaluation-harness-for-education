@@ -394,9 +394,9 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # artifact read `M-EXTRACT` shares with `M-JUDGE`, ~48 lines — landed above the
     # sites; the statements are the same three. Re-read from the walker, never
     # hand-unioned.)
-    "aeh.extract.worker:200",
-    "aeh.extract.worker:205",
-    "aeh.extract.worker:207",
+    "aeh.extract.worker:220",
+    "aeh.extract.worker:225",
+    "aeh.extract.worker:227",
     # The judge sites are #80's line numbers (moved from #79's 1453/1458/1460 by the
     # response-contract work above them: the v17 migration block, the prose-assessment
     # gate, the amendment payload, the extended dispatch loop — then re-pinned once
@@ -417,17 +417,17 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # statements are the same three. Re-read from the walker, never hand-unioned.)
     # #361's durable write: `_record_contract_violations`' `tx.execute` of the declared
     # `JUDGE_STATEMENTS["add_contract_violations"]` upsert (FR-JUDGE-21).
-    "aeh.judge.worker:497",
+    "aeh.judge.worker:512",
     # #806 FR-JUDGE-39: the confirming judge recorded on the accepted pre-screen row
     # (`record_prescreen_confirmation`), and the changed-row count that tells it it won.
-    "aeh.judge.worker:473",
-    "aeh.judge.worker:475",
-    "aeh.judge.worker:538",
+    "aeh.judge.worker:488",
+    "aeh.judge.worker:490",
     "aeh.judge.worker:553",
-    "aeh.judge.worker:543",
+    "aeh.judge.worker:568",
+    "aeh.judge.worker:558",
     # #448 (Jev design delta FR-JUDGE-34): the decision-seat pre-screen row, one declared
     # JUDGE_STATEMENTS["insert_prescreen"] with keyword parameters, INSERT OR IGNORE on the work id.
-    "aeh.judge.worker:279",
+    "aeh.judge.worker:293",
     # The ingest sites are #220's line numbers (the transcription strike loop
     # and the honest-quarantine catch shifted the module; every statement
     # verified unchanged against the prior baseline, the tripwire diff being
@@ -454,8 +454,8 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.ingest.submissions:231",
     "aeh.ingest.submissions:491",
     "aeh.ingest.submissions:503",
-    "aeh.ingest.assessment_match:425",
-    "aeh.ingest.assessment_match:448",
+    "aeh.ingest.assessment_match:431",
+    "aeh.ingest.assessment_match:454",
     "aeh.ingest.uploads:19",
     # #988: an answer's recorded evidence, one declared INSERT per question.
     "aeh.ingest.answer_facts:742",
@@ -684,7 +684,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # again with #523's MC-only helpers landing in the resolution section above the
     # write, again with #668's roster-identity read landing beside `_evidence` — same
     # statement, re-pinned from the walker each time.)
-    "aeh.synth.worker:362",
+    "aeh.synth.worker:379",
     # The grade sites are #104's line numbers (the module's own write surface, every
     # one from GRADE_STATEMENTS or a raw fixture DDL string, keyword-parameterized):
     # `compute_all`'s five pass writes (demote/insert/settle/queue-row/queue-clear),
@@ -815,7 +815,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # into another cohort's administration. Pinned from the walker.
     "aeh.review.labels:206",
     # (#875 re-pin: the system-band join moved down; same statement.)
-    "aeh.review.blind:1163",
+    "aeh.review.blind:1164",
     # #869: the whole-grade answer's one audit row (`record_whole_grade_check`), a declared
     # statement with keyword parameters; the review.blind and ingest.documents pins moved with it.
     "aeh.review.blind:408",
@@ -940,28 +940,29 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # `ORCH_STATEMENTS` entry with keyword parameters (FR-STORE-08).
     "aeh.orch.run_commands:191",
     "aeh.orch.run_commands:216",
-    "aeh.orch.run_commands:325",
     "aeh.orch.run_commands:327",
     "aeh.orch.run_commands:329",
-    "aeh.orch.run_commands:344",
-    "aeh.orch.run_commands:357",
-    "aeh.orch.run_commands:370",
-    "aeh.orch.run_commands:358",
-    "aeh.orch.run_commands:394",
-    "aeh.orch.run_commands:399",
-    "aeh.orch.run_commands:402",
+    "aeh.orch.run_commands:331",
+    "aeh.orch.run_commands:346",
+    "aeh.orch.run_commands:359",
+    "aeh.orch.run_commands:360",
+    "aeh.orch.run_commands:372",
+    "aeh.orch.run_commands:396",
+    "aeh.orch.run_commands:401",
+    "aeh.orch.run_commands:404",
+    "aeh.orch.run_commands:570",
     "aeh.orch.run_commands:582",
-    "aeh.orch.run_commands:567",
-    "aeh.orch.run_commands:579",
-    "aeh.orch.run_commands:757",
-    "aeh.orch.run_commands:781",
-    "aeh.orch.run_commands:800",
-    "aeh.orch.run_commands:808",
-    "aeh.orch.run_commands:821",
-    "aeh.orch.run_commands:826",
-    "aeh.orch.run_commands:828",
+    "aeh.orch.run_commands:585",
+    "aeh.orch.run_commands:760",
+    "aeh.orch.run_commands:784",
+    "aeh.orch.run_commands:803",
+    "aeh.orch.run_commands:811",
+    "aeh.orch.run_commands:824",
+    "aeh.orch.run_commands:829",
+    "aeh.orch.run_commands:831",
     "aeh.orch.run_commands:875",
-    "aeh.orch.run_commands:872",
+    "aeh.orch.run_commands:894",
+    "aeh.orch.run_commands:904",
     "aeh.orch.run_fencing:377",
     "aeh.orch.run_deletion:128",
     "aeh.orch.run_deletion:136",

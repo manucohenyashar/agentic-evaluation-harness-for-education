@@ -153,6 +153,26 @@ def test_tc_judge_48_a_reply_built_from_the_rendered_prompt_is_stored_cited(
     assert verify_span(world.doc, row["cited_spans"][0])
 
 
+def test_tc_judge_48_new_run_renders_clean_text_for_both_scoring_seats(store, make_fixture_provider):
+    from types import SimpleNamespace
+
+    from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION
+    from aeh.judge import ScoringWorker, prompt_fields
+    from aeh.judge.decision_engine import decision_fields
+
+    world, _ = _round_trip_world(store, make_fixture_provider)
+    worker = ScoringWorker(store=store, run_config=SimpleNamespace(prompt_template_v=LAYOUT_PROMPT_VERSION))
+    clean = worker.assemble(world.unit)
+    assert "<!-- region" in world.request.submission_text  # the legacy replay contract
+    assert "<!-- region" not in clean.submission_text
+    assert clean.evidence == world.request.evidence  # evidence coordinates are still canonical
+    llm = dict(prompt_fields(clean, layout=True).fields)["submission"]
+    jev = decision_fields(clean, layout=True)
+    for wire in (llm, jev):
+        assert "<!--" not in wire and '"region_kind"' not in wire
+        assert QUOTE_A in wire
+
+
 def test_tc_judge_48_sensitivity_the_reverted_declaration_is_refused(
         store, make_fixture_provider, monkeypatch):
     """TC-JUDGE-48's named mutation, run as a sensitivity arm: the rendered declaration reverted

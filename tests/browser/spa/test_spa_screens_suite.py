@@ -1288,7 +1288,7 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
 def test_tc_ui_13_every_failure_renders_its_template_and_every_success_a_toast(
         tmp_data_dir, network_guard, monkeypatch):
     """`TC-UI-13` / FR-UI-14 (P0) — the failure template, asserted on each injected failure's
-    own surface: (i) a failed grading run renders stage 7 failed with the stripped reason and
+    own surface: (i) a failed grading run renders stage 7 failed with a safe explanation and
     the jobs page's own what-went-wrong line; (ii) the upload refusal renders inline with its
     next step; (iii) a field error renders inline beside the field; (iv) a read that can no
     longer be satisfied (the console gone — the plan's stale-read arm) renders the banner with
@@ -1312,8 +1312,8 @@ def test_tc_ui_13_every_failure_renders_its_template_and_every_success_a_toast(
         world = _seed_failed.world
         jobs = crw._get_json(served.port, "/api/v1/jobs")
         run_job = next(job for job in jobs["jobs"] if job["kind"] == "run")
-        assert run_job["error"]["detail"] == "the judge gave up", (
-            f"the jobs read strips to {run_job['error']['detail']!r}")
+        assert run_job["error"]["detail"] == "A grading step hit an internal error."
+        assert "the judge gave up" not in str(run_job["error"])
         with spa.spa_page(served.origin) as (page, log):
             problems: list[str] = []
             # Stage 7 reads the run the address names — an explicit ref wins, so name it.
@@ -1323,9 +1323,9 @@ def test_tc_ui_13_every_failure_renders_its_template_and_every_success_a_toast(
                 problems.append(f"arm (i): stage 7's badge reads "
                                 f"{row.locator('span.badge').inner_text()!r}, not Failed")
             detail = row.locator("span.stage-detail").inner_text()
-            if detail != "the judge gave up":
+            if detail != run_job["error"]["detail"]:
                 problems.append(f"arm (i): stage 7's detail reads {detail!r}, not the jobs "
-                                f"read's own stripped reason")
+                                f"read's own safe reason")
             _goto(page, served.origin, "/jobs")
             failed_row = page.locator("tr.job-row", has_text="Failed").first
             failed_row.get_by_role("button", name="What went wrong").click()
@@ -1333,8 +1333,8 @@ def test_tc_ui_13_every_failure_renders_its_template_and_every_success_a_toast(
             # The detail row opens at once but reads its own job read async ("Reading."
             # first) — wait for the line, not the row.
             if not _wait_for(problems, "arm (i)", page,
-                             lambda: "the judge gave up" in detail_row.inner_text(),
-                             "the job's what-went-wrong line to name the stripped reason"):
+                             lambda: run_job["error"]["detail"] in detail_row.inner_text(),
+                             "the job’s what-went-wrong line to show the safe reason"):
                 problems.append(f"arm (i): the detail row reads {detail_row.inner_text()!r}")
             problems += _health(page, log, "arm (i)")
             problems += _egress_problems(log, "arm (i)")
@@ -1969,6 +1969,10 @@ def test_tc_ui_16_the_parked_cards_and_the_jobs_table_render_the_reads_own_figur
                 if not re.search(r"\d+ min \d+ s", auth_row.inner_text()):
                     problems.append(f"arm (b): the row carries no elapsed time: "
                                     f"{auth_row.inner_text()!r}")
+                stamp = auth_row.locator("time.job-started")
+                if (stamp.get_attribute("datetime") != started
+                        or not re.search(r"\d{2}:\d{2}:\d{2}", stamp.inner_text())):
+                    problems.append("arm (b): the start time lost its recorded instant or seconds")
                 if "$1.25" not in auth_row.inner_text():
                     problems.append(f"arm (b): the row does not read the record's own cost "
                                     f"($1.25): {auth_row.inner_text()!r}")
@@ -2009,6 +2013,27 @@ def test_tc_ui_16_the_parked_cards_and_the_jobs_table_render_the_reads_own_figur
                     problems.append("arm (d): a percentage reached the jobs screen")
                 if "ref-" in table.inner_text():
                     problems.append("arm (d): a per-student ref reached the jobs table")
+                warning = "no papers received a grade"
+                assert warning not in run_row.inner_text().lower(), "an active run warned too early"
+                # A separate completed run keeps an expected paper, but no award. The
+                # running fixture above has real grades, so it cannot prove this warning.
+                from tests.support.orch_run import ORCH_COHORT_ID, seed_run
+
+                store = served.server.app._store
+                _, ungraded_id, _ = seed_run(store, submissions=("S-UNMARKED",),
+                    criteria=[{"criterion_id": "C1", "kind": "open", "scoring_model": "atomic"}])
+                with store.cohort(ORCH_COHORT_ID).transaction() as tx:
+                    tx.execute("UPDATE run SET status='complete' WHERE run_id=:r", r=ungraded_id)
+                page.reload()
+                spa.wait_for_screen(page)
+                zero_row = page.locator("tr.job-row").filter(has_text="Double-check:")
+                assert zero_row.locator(".badge").inner_text() == "Done"
+                assert warning in zero_row.inner_text().lower()
+                zero_row.get_by_role("button", name="Review results").click()
+                _wait_for(problems, "arm (d)", page,
+                          lambda: warning in page.locator("main").inner_text().lower(),
+                          "the zero-award warning to appear on Results")
+                assert "All grades are final" not in page.locator("main").inner_text()
             problems += _health(page, log, "arms (b)+(d)")
             problems += _egress_problems(log, "all arms")
             _fail_with(problems)

@@ -233,7 +233,13 @@ class AssessmentMatchMixin:
         # The written name never reaches a model (NFR-PROV-04, CT-INGEST-23): the
         # `Student:` head is replaced (by the resolved ref, else a placeholder) before the
         # transcript is fenced, whatever V3 decided.
-        markdown = redact_identity_head(markdown, student_ref)
+        from .layout_text import clean_ocr_text
+
+        try:
+            markdown = redact_identity_head(clean_ocr_text(markdown), student_ref)
+        except ValueError:
+            signals["semantic_escalation"].update(outcome="unavailable", reason="invalid OCR layout")
+            return
         declared = {row["question_id"]: row["kind"]
                     for row in package_catalog.criteria(package_version)}
         fence_terminators = markdown.count(UNTRUSTED_CLOSE)

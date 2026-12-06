@@ -272,7 +272,7 @@ export function Results() {
       confirm: "Approve all",
       action: "finalize batch",
       body: { run_id: doc.run_id, actor: "operator" },
-      said: "All grades are final.",
+      said: doc.award_warning ? "Review decision recorded." : "All grades are final.",
     });
   };
 
@@ -291,11 +291,21 @@ export function Results() {
           doc.scales.find((scale) => scale.criterion_id === criterionId)?.levels ?? [];
         return (
           <>
+            {doc.award_warning && (
+              <section className="panel" aria-label="Double-check the grading results">
+                <p role="status">{doc.award_warning}</p>
+                <button type="button" className="button" onClick={() => navigate("/parked", {
+                  class: doc.cohort_id, run: doc.run_id,
+                })}>Review parked papers</button>
+              </section>
+            )}
             {doc.students.length === 0 ? (
-              <p className="panel">The run holds no computed grades.</p>
+              !doc.award_warning && <p className="panel">The run holds no computed grades.</p>
             ) : (
               <>
-                <FinalGradesBanner doc={doc} onApproveAll={() => openFinalize(doc)} />
+                {(!doc.award_warning || (doc.not_final_questions ?? 0) > 0) && (
+                  <FinalGradesBanner doc={doc} onApproveAll={() => openFinalize(doc)} />
+                )}
                 {doc.run_id !== null && <AgreementBlock runId={doc.run_id} />}
                 <section className="results-overview">
                   <h2>The run</h2>

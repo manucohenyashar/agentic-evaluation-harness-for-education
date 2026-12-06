@@ -499,9 +499,14 @@ def impact_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
 
 # --- the jobs reads (FR-CONSOLE-52, ADR-47) -------------------------------------------------------------
 
-_RUN_JOB_ERROR_NEXT = (
-    "Open the run's monitor to see why it stopped, then resume it or start a new run."
-)
+def _registry_job_view(record: dict[str, Any]) -> dict[str, Any]:
+    """The same reading-pause diagnostic on the list and detail reads."""
+    if record["kind"] == "paper_intake" and record["state"] == "paused":
+        return {**record, "error": {
+            "detail": record["progress"]["current"] or "Reading paused at its cost limit.",
+            "next_action": "Resume reading from the next unread file when you approve the additional cost.",
+        }}
+    return record
 
 
 def _run_job_records(app: Any) -> list[dict[str, Any]]:
@@ -509,6 +514,7 @@ def _run_job_records(app: Any) -> list[dict[str, Any]]:
     field set, its progress from the console's own grouped report — stage and grading-point
     granularity, never a per-student figure (`CT-CONSOLE-09`)."""
     from .jobs import RUN_STATE_TO_JOB_STATE, job_record
+    from .run_advisory import no_grade_award_notice
     from .run_truth import run_truth
 
     records: list[dict[str, Any]] = []
@@ -522,14 +528,11 @@ def _run_job_records(app: Any) -> list[dict[str, Any]]:
             done, total = None, None
         # FR-UI-60 (#1007): the job's state is the same truthful projection Monitor serves,
         # never the ledger's mirrored `running`/`complete`.
-        truth = run_truth(app, str(row["cohort_id"]), run_id, row["status"])
-        state = RUN_STATE_TO_JOB_STATE.get(str(truth["status"]), "queued")
-        error_detail = None
-        error_next = None
-        if state == "failed":
-            error_detail = _strip_exception_name(row["pause_reason"]) or (
-                "The run stopped with a problem.")
-            error_next = _RUN_JOB_ERROR_NEXT
+        truth = run_truth(app, str(row["cohort_id"]), run_id, row["status"], row["pause_reason"])
+        if truth["status"] == "deleted":
+            continue
+        state = RUN_STATE_TO_JOB_STATE.get(truth["status"], "unknown")
+        diagnostic = truth["error"]
         record = job_record(
             job_id=run_id,
             kind="run",
@@ -540,8 +543,8 @@ def _run_job_records(app: Any) -> list[dict[str, Any]]:
             started_at=row["started_at"],
             finished_at=row["completed_at"],
             cost_usd=_cost_of(row["cost_spend"]),
-            error_detail=error_detail,
-            error_next_action=error_next,
+            error_detail=diagnostic["detail"],
+            error_next_action=diagnostic["next_action"],
         )
         record["revision"] = truth["revision"]
         record["cohort_id"] = str(row["cohort_id"])
@@ -549,6 +552,9 @@ def _run_job_records(app: Any) -> list[dict[str, Any]]:
         record["available_actions"] = truth["available_actions"]
         if "confirm_delete" in truth:
             record["confirm_delete"] = truth["confirm_delete"]
+        warning = no_grade_award_notice(app._store, str(row["cohort_id"]), run_id, truth["status"])
+        if warning is not None:
+            record["award_warning"] = warning
         records.append(record)
     return records
 
@@ -559,7 +565,7 @@ def jobs_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     row. Writes nothing; a console restart drops the finished history by design."""
     del console, query
     before = _skipped_before(app)
-    registry_jobs = app._jobs.all()
+    registry_jobs = [_registry_job_view(record) for record in app._jobs.all()]
     run_jobs = _run_job_records(app)
     return {
         "jobs": registry_jobs + run_jobs,
@@ -599,7 +605,7 @@ def job_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             job_id=job_id, kind="run", state="queued")
         started_at, finished_at = row["started_at"], row["completed_at"]
     duration_seconds = _duration(started_at, finished_at)
-    payload = dict(record)
+    payload = dict(_registry_job_view(record))
     payload["statistics"] = {"duration_seconds": duration_seconds, "items_graded": None}
     if kind == "run":
         payload["statistics"]["items_graded"] = _graded_students(app, job_id)
@@ -619,18 +625,14 @@ def _duration(started_at: Any, finished_at: Any) -> float | None:
 
 
 def _graded_students(app: Any, run_id: str) -> int | None:
-    """How many of the run's papers hold a current grade, read from the ledger that holds
-    the run; `None` when no ledger answers (never a fabricated zero)."""
-    key = app._cohort_for_run(run_id)
-    if key is None:
-        return None
+    """Count the run’s awarded grades; a query without an answer is not zero."""
+    from .run_advisory import grade_award_count
+
     try:
-        rows = list(app._store.cohort(key).query(
-            Q._SELECT_RUN_GRADED_STUDENTS, run_id=run_id,
-        ))
-    except Exception:  # noqa: BLE001 — an unreadable ledger leaves the figure unknown
+        key = app._cohort_for_run(run_id)
+    except Exception:  # noqa: BLE001 — the ledger is unavailable
         return None
-    return int(rows[0]["n"]) if rows else 0
+    return grade_award_count(app._store, key, run_id) if key is not None else None
 
 
 # --- the issues read (FR-CONSOLE-51) ---------------------------------------------------------------------

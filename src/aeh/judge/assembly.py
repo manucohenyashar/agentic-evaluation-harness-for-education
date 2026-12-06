@@ -272,7 +272,7 @@ def _evidence_spans(cohort: Any, run_id: str, submission_id: str, criterion_id: 
     return tuple(spans)
 
 
-def assemble(unit: Any, *, store: Any = None) -> ScoringRequest:
+def assemble(unit: Any, *, store: Any = None, layout: bool = False) -> ScoringRequest:
     """Build the `ScoringRequest` for one work unit: exactly one criterion and one submission, in a
     context built from nothing else (FR-JUDGE-02, FR-JUDGE-05, design §3.10).
 
@@ -353,6 +353,10 @@ def assemble(unit: Any, *, store: Any = None) -> ScoringRequest:
         # identity-only row honestly renders (the contract door's disclosed reading).
         transcript = ""
 
+    if layout:
+        from aeh.ingest.layout_text import clean_ocr_text
+
+        transcript = clean_ocr_text(transcript)
     transcript = _pseudonymize(transcript, student_name, student_ref)
     # The paper's `Student:` head carries the written name (#620, ADR-38), which no roster
     # string match is guaranteed to catch (case, accents, order): the head's value becomes the

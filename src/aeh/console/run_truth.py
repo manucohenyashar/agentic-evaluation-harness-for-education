@@ -1,83 +1,120 @@
-"""The one truthful run read every run surface shares (FR-CONSOLE-102, CT-CONSOLE-64).
-
-Jobs, Monitor and past tests used to render the ledger's mirrored `run.status`, which says
-`complete` the moment scoring drained and says `running` after its owner expired. §4.8.7 (#1001)
-pins the read to M-PIPE's projection instead — `results_ready` only once a results revision is
-durable, `interrupted` once a claim lapsed — and exposes the revision a command must name
-beside the enumerated operations the screen may offer.
-
-A run no command manages has no lifecycle row to project; its ledger status is the only truth
-there is, and it is served as-is at revision 0.
-"""
+"""The shared state, controls and safe diagnostic for a grading run (FR-CONSOLE-102)."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Mapping
 
-#: §4.8.7's five enumerated operations, spelled as their API slugs. Rendered in this order on
-#: every run read so Jobs and Monitor cannot disagree about the catalogue.
 RUN_COMMAND_SLUGS: tuple[str, ...] = (
     "pause-run", "resume-run", "stop-run", "cancel-run", "delete-run",
 )
+_SLUG_ACTION = {slug: slug.removesuffix("-run") for slug in RUN_COMMAND_SLUGS}
+_ATTENTION_STATES = frozenset({
+    "paused", "blocked", "interrupted", "failed", "stopped", "status_unavailable",
+})
 
-#: The M-ORCH action code a slug names, for the projection's permitted set.
-_SLUG_ACTION = {
-    "pause-run": "pause", "resume-run": "resume", "stop-run": "stop",
-    "cancel-run": "cancel", "delete-run": "delete",
+# The ledger can contain an exception type followed by untrusted text (provider response,
+# document or local configuration). Recognize only known prefixes; never return the suffix.
+_PAUSE_CATEGORIES = {
+    "operator request": "pause_requested",
+    "cost ceiling reached": "cost_ceiling",
+    "ProviderUnavailableError": "provider_unavailable",
+    "BuildChangedError": "provider_build_changed",
+    "composition fault": "composition_fault",
+    "ConfigurationError": "configuration_error",
 }
-
-#: A ledger status as the lifecycle state it stands for when no command manages the run.
-#: A complete-but-unmanaged run is read as interrupted (its grades may not be prepared),
-#: never as ready.
-_LEDGER_STATE = {
-    "pending": "not_started", "running": "running", "paused": "paused",
-    "failed": "failed", "complete": "interrupted",
+_PAUSE_DETAILS = {
+    "provider_unavailable": "The model service this run uses could not answer.",
+    "provider_build_changed": "The model service answered with a different version than this run uses.",
+    "composition_fault": "A grading step hit an internal error.",
+    "configuration_error": "The grading configuration could not be used.",
 }
+_NEXT_STEPS = {
+    "backend_profile_changed": "Start the console with the run’s original settings profile, then resume.",
+    "run_config_unavailable": "Ask an operator to restore access to the run’s original settings before resuming.",
+    "frozen_config_changed": "Ask an operator to check the original configuration. If it cannot be restored, a fresh run is required.",
+    "cost_ceiling": "Ask an operator to review spending. Changing Settings does not raise the limit for this run.",
+    "provider_unavailable": "Check access, credentials and credit for the original model service, or check that the local model server is running.",
+    "provider_build_changed": "Restore the model version this run started with before resuming.",
+    "composition_fault": "Ask an operator to inspect the run log and fix the grading step before resuming.",
+    "configuration_error": "Ask an operator to check the run’s original grading configuration before resuming.",
+    "start_refused": "Ask an operator to check the original grading settings and the run log before resuming.",
+    "owner_clock_unverifiable": "Check the computer’s clock before resuming.",
+    "results_not_committed": "Ask an operator to inspect the finishing steps in the run log and fix the problem before resuming.",
+    "legacy_source_unpinned": "A fresh grading run is required. The previous run cannot resume safely.",
+    "pinned_source_changed": "A fresh grading run is required. The previous run cannot resume on changed papers.",
+}
+_WORKER_BLOCKERS = frozenset({
+    "no_worker_picked_up", "worker_unavailable", "earlier_run_has_no_worker", "owner_expired",
+    "no_headway", "step_deadline_passed", "wait_deadline_passed",
+})
 
 
-def _permitted(state: str, actions: Any = None) -> tuple[str, ...]:
-    """The enumerated slugs the lifecycle state permits, in the catalogue's order."""
-    from aeh.orch.run_control_types import DELETABLE_STATES, TRANSITIONS
+def _diagnostic(status: str, reason: str | None, reason_text: str | None,
+                hold: str | None, ledger_reason: Any, permitted: tuple[str, ...],
+                reason_words: Mapping[str, str]) -> dict[str, str | None]:
+    if status not in _ATTENTION_STATES and not hold:
+        return {"detail": None, "next_action": None}
+    if status == "status_unavailable":
+        return {"detail": "The console could not read this run’s state.",
+                "next_action": "Check that the data folder is accessible, then refresh Jobs."}
+    if hold:
+        # The lifecycle reason explains why the run stopped; the hold explains why it
+        # cannot continue. Both are useful even when they describe different events.
+        detail = " ".join(dict.fromkeys(filter(None, (reason_text, reason_words.get(hold)))))
+        return {"detail": detail or "This run cannot resume on its original inputs.",
+                "next_action": _NEXT_STEPS.get(hold, "Ask an operator to check the original inputs.")}
+    if reason in (None, "policy_pause"):
+        prefix = str(ledger_reason or "").partition(":")[0].strip()
+        category = _PAUSE_CATEGORIES.get(prefix)
+        if category:
+            reason = category
+            reason_text = _PAUSE_DETAILS.get(category) or reason_words.get(category)
+    detail = reason_text or "No specific reason was recorded for this run."
+    if status == "failed":
+        advice = "This run cannot resume. Ask an operator to review the run log and correct the problem before grading again."
+    elif reason in _WORKER_BLOCKERS:
+        advice = "Check that the console is running with the original settings and the model service is available, then resume."
+    elif reason in _NEXT_STEPS:
+        advice = _NEXT_STEPS[reason]
+    elif reason in ("pause_requested", "stop_requested") or status == "stopped":
+        advice = "Resume when you are ready to continue this run."
+    elif "resume-run" in permitted:
+        advice = "Check the run log. Fix any reported problem before resuming this run."
+    else:
+        advice = "Check the run log or ask an operator to investigate."
+    return {"detail": detail, "next_action": advice}
 
-    allowed = set(actions or ())
-    if actions is None:
-        allowed |= set(TRANSITIONS.get(state, {}))
-        if state in DELETABLE_STATES:
-            allowed.add("delete")
-    return tuple(slug for slug in RUN_COMMAND_SLUGS if _SLUG_ACTION[slug] in allowed)
 
+def run_truth(app: Any, cohort_id: str, run_id: str, ledger_status: Any,
+              ledger_reason: Any = None) -> dict[str, Any]:
+    """Use the managed lifecycle when it exists; old runs retain their legacy controls."""
+    from aeh.orch import Orchestrator, RunKey, delete_confirmation
+    from aeh.orch.run_control_types import REASON_TEXT
 
-def run_truth(app: Any, cohort_id: str, run_id: str, ledger_status: Any) -> dict[str, Any]:
-    """The run's truthful state, revision and enumerated controls for one read.
-
-    The projection wins for a managed run; `ledger_status` answers only when no command has
-    ever managed the run (there is nothing to project) or the lifecycle cannot be read (the
-    screen still renders, on the ledger's own word, counted nowhere as success).
-    """
     status, revision = str(ledger_status or ""), 0
-    permitted = _permitted(_LEDGER_STATE.get(status, "interrupted"))
+    catalogue = RUN_COMMAND_SLUGS
+    permitted = {"running": ("pause-run",), "paused": ("resume-run",)}.get(status, ())
+    reason = reason_text = hold = None
     try:
-        from aeh.orch import Orchestrator
-
-        orchestrator = Orchestrator(app._store)
-        if orchestrator.is_managed_run(run_id):
-            projected = orchestrator.status((cohort_id, run_id))
-            status = projected.state
-            revision = projected.revision
-            permitted = _permitted(status, projected.available_actions)
-    except Exception:  # noqa: BLE001 — an unreadable lifecycle leaves the ledger's own status
-        pass
+        if getattr(app._store, "data_dir", None) is not None:
+            orchestrator = Orchestrator(app._store)
+            if orchestrator.is_managed_run(run_id):
+                projected = orchestrator.status((cohort_id, run_id))
+                status, revision = projected.state, projected.revision
+                reason, reason_text = projected.reason, projected.reason_text
+                hold = projected.resume_hold
+                permitted = tuple(slug for slug in catalogue
+                                  if _SLUG_ACTION[slug] in projected.available_actions)
+    except Exception:  # noqa: BLE001 — uncertain authority is never permission to act
+        status, revision, permitted = "status_unavailable", 0, ()
     payload: dict[str, Any] = {
         "status": status,
         "revision": revision,
-        "actions": RUN_COMMAND_SLUGS,
+        "actions": catalogue,
         "available_actions": permitted,
+        "error": _diagnostic(status, reason, reason_text, hold, ledger_reason, permitted, REASON_TEXT),
     }
     if "delete-run" in permitted:
-        # FR-ORCH-50 (§4.8.7): the confirmation the Delete commands carries for THIS
-        # revision, so the screen can ask for it without re-deriving the server's token.
-        from aeh.orch import RunKey, delete_confirmation
-
         payload["confirm_delete"] = delete_confirmation(RunKey(cohort_id, run_id), revision)
     return payload
 

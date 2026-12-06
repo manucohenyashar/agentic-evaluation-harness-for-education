@@ -83,7 +83,7 @@ COMPOSITION_SURFACE = {
     # #997 (FR-PIPE-26): readiness is gated on durable grading of the run's frozen expected
     # manifest, so the supervisor reads that manifest through M-ORCH's own door (FR-ORCH-52,
     # CT-ORCH-39) rather than the cohort table.
-    "run_manifest",
+    "run_manifest", "finish_parked_run",
 }
 
 

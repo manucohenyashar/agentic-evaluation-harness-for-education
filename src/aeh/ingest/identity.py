@@ -223,9 +223,14 @@ def redact_identity_head(markdown: str, student_ref: str | None = None) -> str:
     (so a request whose head already carried the ref is byte-identical) — and a fixed
     placeholder otherwise. The `Student ID:` line is left: it is an ID. Stored text is never
     changed; callers apply this to the copy they send."""
-    replacement = (student_ref if student_ref and student_ref != UNRESOLVED_REF
-                   else REDACTED_IDENTITY)
     out = markdown
-    for start, end in reversed(_identity_head_values(markdown)):
+    for start, end, replacement in reversed(identity_head_edits(markdown, student_ref)):
         out = out[:start] + replacement + out[end:]
     return out
+
+
+def identity_head_edits(markdown: str, student_ref: str | None) -> tuple[tuple[int, int, str], ...]:
+    """The exact redactions, usable by a view that maps text back to evidence bytes."""
+    replacement = (student_ref if student_ref and student_ref != UNRESOLVED_REF
+                   else REDACTED_IDENTITY)
+    return tuple((start, end, replacement) for start, end in _identity_head_values(markdown))

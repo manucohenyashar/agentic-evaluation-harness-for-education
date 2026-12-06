@@ -39,6 +39,7 @@ recorded authoring configuration) behind one loopback console; zero egress.
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -414,8 +415,10 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             # Blocked on both surfaces at the store's current revision, never Running.
             with store.cohort(seed.cohort_id).transaction() as tx:
                 tx.execute(
-                    "UPDATE run_lifecycle SET state = 'blocked', revision = 4 "
-                    "WHERE run_id = :r", r=seed.run_id)
+                    "UPDATE run_lifecycle SET state = 'blocked', revision = 4, "
+                    "reason = 'results_not_committed' WHERE run_id = :r", r=seed.run_id)
+                tx.execute("UPDATE run SET started_at = :at WHERE run_id = :r", r=seed.run_id,
+                           at="2026-12-05T14:07:03+00:00")
             page.goto(origin + f"/#/monitor?run={seed.run_id}")
             spa.wait_for_screen(page)
             _wait(page, lambda: "Blocked" in spa.main_text(page),
@@ -430,6 +433,46 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             jobs_blocked = spa.main_text(page)
             assert "Running" not in jobs_blocked, (
                 "TC-LIVE-UI-03: R Jobs still shows Running for the blocked run")
+            blocked_row = page.locator("tr.job-row").filter(has_text="Blocked")
+            assert "results were prepared" in blocked_row.inner_text()
+            assert "finishing steps" in blocked_row.inner_text()
+            stamp = blocked_row.locator("time.job-started")
+            assert stamp.get_attribute("datetime") == "2026-12-05T14:07:03+00:00"
+            assert re.search(r"\d{2}:\d{2}:03", stamp.inner_text())
+            before = list(log.api_requests())
+            blocked_row.get_by_role("button", name="Resume the run").click()
+            resume_dialog = page.get_by_role("dialog")
+            resume_dialog.wait_for(state="visible")
+            assert "same run" in resume_dialog.inner_text()
+            page.keyboard.press("Escape")
+            resume_dialog.wait_for(state="hidden")
+            assert not [url for url in log.api_requests()
+                        if "/api/v1/actions/" in url and url not in before]
+
+            blocked_row.get_by_role("button", name="Open run log").click()
+            log_stamp = page.locator('time.log-at[datetime="2026-12-05T14:07:03+00:00"]')
+            log_stamp.wait_for(state="visible")
+            assert re.search(r"\d{2}:\d{2}:03", log_stamp.inner_text())
+
+            # Prove the actual row confirmation addresses the right run and revision. Leave
+            # worker pickup to the supervisor contract case; no provider is needed here.
+            import aeh.pipeline as pipeline
+            import aeh.pipeline.supervisor as supervisor_module
+
+            monkeypatch.setattr(pipeline, "supervisor_for", lambda *args, **kwargs: None)
+            monkeypatch.setattr(supervisor_module, "supervisor_for", lambda *args, **kwargs: None)
+            monkeypatch.delenv("HARNESS_PROFILE", raising=False)
+            page.goto(origin + f"/#/jobs?run={seed.run_id}")
+            spa.wait_for_screen(page)
+            blocked_row.get_by_role("button", name="Resume the run").click()
+            with page.expect_response(lambda response: response.url.endswith("/actions/resume-run")
+                                      and response.request.method == "POST") as posted:
+                page.get_by_role("dialog").get_by_role("button", name="Resume the run").click()
+            response = posted.value
+            command = response.request.post_data_json
+            assert command["cohort_id"] == seed.cohort_id and command["run_id"] == seed.run_id
+            assert command["expected_revision"] == 4 and command["command_id"]
+            assert response.status == 202, response.text()
 
             # An unavailable read is named as unavailable, never as a running run.
             for pattern in ("**/api/v1/monitor*", "**/api/v1/jobs*"):

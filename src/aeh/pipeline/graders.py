@@ -89,7 +89,11 @@ def measure_graders_after_run(
         from aeh.orch import Orchestrator
         from aeh.stats import grader_configuration, mvvp_due
 
-        handle = Orchestrator(store).run_handle(run_id)
+        orchestrator = Orchestrator(store)
+        manifest = orchestrator.run_manifest(run_id)
+        if manifest is not None and not manifest.admitted:
+            return None  # a run of held papers produced no grader evidence to measure
+        handle = orchestrator.run_handle(run_id)
         persisted = handle.persisted_config
         if str(handle.status) != "complete" or not isinstance(persisted, Mapping):
             return None

@@ -206,7 +206,7 @@ class SynthesisWorker:
 
     def _evidence(self, cohort: Any, units: list[dict],
                   criterion_ids: tuple[str, ...],
-                  submission_id: str) -> tuple[str, ...]:
+                  submission_id: str, *, layout_question: str | None = None) -> tuple[str, ...]:
         """The question's evidence: each criterion's evidence rows decoded from their stored spans,
         or the document's Markdown when a row has no span payload. That fallback only reads a
         document that belongs to this submission.
@@ -246,17 +246,34 @@ class SynthesisWorker:
                         row["evidence_id"], document_id, submission_id,
                     )
                     continue
-                if documents[0]["markdown"]:
+                markdown = documents[0]["markdown"]
+                if not markdown:
+                    continue
+                if layout_question is not None:
+                    from aeh.ingest.layout_text import clean_ocr_body
+                    from aeh.integ import answer_regions
+
+                    # A missing payload cannot authorize another question’s answer.
+                    markdown = "\n".join(clean_ocr_body(part.text, framed=True)
+                                         for part in answer_regions(markdown, layout_question))
+                if markdown:
                     # Two layers: the `Student:` head's written name never reaches the
                     # narrative model (`NFR-PROV-04`, CT-INGEST-23, #620) — the resolved
                     # ref stands in for it — and the rostered name the body carries is
                     # pseudonymized with the roster join above (#668).
                     texts.append(pseudonymize_name(
-                        redact_identity_head(documents[0]["markdown"],
+                        redact_identity_head(markdown,
                                              documents[0]["student_ref"]),
                         student_name, student_ref,
                     ))
         return tuple(texts)
+
+    @staticmethod
+    def _layout_scope(run_row: Any, question_id: str) -> dict[str, str]:
+        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION
+
+        return ({"layout_question": question_id}
+                if run_row["prompt_template_v"] == LAYOUT_PROMPT_VERSION else {})
 
     def _question_complete(self, cohort: Any, units: list[dict],
                            criterion_ids: tuple[str, ...]) -> bool:
@@ -481,7 +498,8 @@ class SynthesisWorker:
                 ),
                 (),
             ),
-            evidence=self._evidence(cohort, units, criterion_ids, submission_id),
+            evidence=self._evidence(cohort, units, criterion_ids, submission_id,
+                                    **self._layout_scope(run_row, question_id)),
         )
         text, citations, flagged = self._call(
             prompt_for(request), run_row=run_row, submission_id=submission_id)
