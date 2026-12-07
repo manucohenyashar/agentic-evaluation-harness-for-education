@@ -216,6 +216,35 @@ def test_tc_console_44_row5_start_run(tmp_path, monkeypatch):
     assert len(_rows(root, "SELECT run_id FROM run")) == runs_before, "a refused start wrote a run row"
 
 
+def test_tc_console_44_row5_a_start_with_no_run_id_grades_again(tmp_path, monkeypatch):
+    """A class may be graded again: a start naming no run creates a NEW run beside the
+    completed one, instead of resuming it or refusing (the screen's "Start a new grading
+    run", and the Jobs "Grade again" control)."""
+    from tests.support.conf_builders import edge_cfg
+
+    root = tmp_path / "w"
+    world = _pipe_world(root, monkeypatch)
+    # The console builds its provider from the configuration; point it at the corpus so the
+    # second run replays instead of reaching for a socket (the fast tier's network guard).
+    monkeypatch.setenv("HARNESS_FIXTURE_DIR", world._fixture_dir_for_cfg)
+    before = {row["run_id"] for row in _rows(root, "SELECT run_id FROM run")}
+    try:
+        app = build_console(store=world.store)
+        outcome = app.perform("start run", cohort_id=world.cohort_id,
+                              package_version=world.version,
+                              config=edge_cfg(panel=world.panel_refs))
+        assert outcome.dispatched, outcome
+        after = {row["run_id"] for row in _rows(root, "SELECT run_id FROM run")}
+        assert len(after) == len(before) + 1, (before, after)
+        new_run = (after - before).pop()
+        app._run_threads[new_run].join(timeout=120)
+        run_row = _rows(root, "SELECT status, pause_reason FROM run WHERE run_id = ?", new_run)[0]
+        assert run_row["status"] == "complete", (run_row["status"], run_row["pause_reason"])
+        assert world.run_id in after, "the completed run was replaced instead of kept"
+    finally:
+        world.store.close()
+
+
 def test_tc_console_44_row6_pause_queues_a_control_row(tmp_path, monkeypatch):
     root = tmp_path / "w"
     world = _pipe_world(root, monkeypatch, run=False)

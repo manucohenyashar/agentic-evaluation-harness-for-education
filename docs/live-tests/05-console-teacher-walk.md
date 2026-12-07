@@ -132,6 +132,10 @@ Choose the class in the top bar if it is not already chosen, then open **Start a
 
 1. **Test version:** the published version.
 2. **Start a new grading run.** The confirmation says what will be graded, under which settings profile (`dev-ci`), and the **estimated cost**.
+   A class can be graded again after a run ends: **Jobs → Grade again** opens this screen for the
+   same class, and starting creates a **new run beside the old one** — the earlier run, its
+   Issues and its Results stay available. A run still being driven must be resumed or cancelled
+   first, so two workers never grade the same class at once.
 3. **Start.** The console opens **Monitor run**, which refreshes itself; **Jobs** shows the run's progress and cost so far.
 
 **Expect:** Monitor offers **Mark the sample** once results are ready (`results_ready`, or

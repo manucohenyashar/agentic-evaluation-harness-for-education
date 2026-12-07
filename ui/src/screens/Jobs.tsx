@@ -121,6 +121,11 @@ function JobRow({ job, now, confirm }: { job: JobRecord; now: number; confirm: (
               class: job.cohort_id, run: job.job_id,
             })}>Review results</button>
           )}
+          {run && job.state === "succeeded" && job.cohort_id && (
+            <button type="button" className="button" onClick={() => navigate("/run", {
+              class: job.cohort_id,
+            })}>Grade again</button>
+          )}
           {attention && run && job.cohort_id && (
             <button type="button" className="button" onClick={() => navigate("/issues", {
               class: job.cohort_id, run: job.job_id,

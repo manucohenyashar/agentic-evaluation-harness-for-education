@@ -477,7 +477,7 @@ class DomainEffectsMixin:
             # drive, as `aeh run` does, and re-grades the marked examples when they are due.
             started, thread = start_run_in_background(
                 self._store, cohort_id=cohort_id, package_version_id=package_version,
-                config=config, run_id=run_id,
+                config=config, run_id=run_id, fresh=run_id is None,
                 measure_examples=examples_regrade_after_run(config))
         except Exception as exc:  # noqa: BLE001 — a refusal is the honest outcome
             return f"M-ORCH refused to start the run: {exc} — nothing was started", False

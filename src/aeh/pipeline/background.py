@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from contextlib import contextmanager
+from typing import Any, Iterator, Mapping
 
 from aeh.orch import Orchestrator
 
@@ -37,6 +38,11 @@ class RunAlreadyStartedError(ValueError):
     already owns the run (FR-CONSOLE-02)."""
 
 
+#: A run still being driven. A fresh start beside it would be a second concurrent worker on
+#: the same class, so it is refused: resume or cancel that run first.
+_OPEN_RUN_STATUSES = frozenset({"pending", "running", "finishing", "pausing", "queued"})
+
+
 def _reapply_frozen_pins(handle: Any, drive_keywords: dict[str, Any]) -> None:
     """Re-apply a run's recorded model pins as drive keywords (FR-PIPE-19).
 
@@ -69,9 +75,10 @@ def _prepare_run(
     """Resolve the configuration exactly as `aeh run` does, then create the run, or reuse a
     `pending` run for the same cohort and package version (or the one `run_id` names). A run
     that already left `pending` raises `RunAlreadyStartedError` and nothing is written —
-    unless `fresh`, which always creates a new run beside the earlier ones. Fills
-    `drive_keywords` with what `run_to_completion` needs and returns `(run_id, run_config,
-    provider)`. Shared by the worker-thread start and the in-process drive."""
+    unless `fresh`, which creates a new run beside the cohort's completed ones (a run still
+    `pending` is reused, never duplicated). Fills `drive_keywords` with what
+    `run_to_completion` needs and returns `(run_id, run_config, provider)`. Shared by the
+    worker-thread start and the in-process drive."""
     from aeh.conf import resolve_orch_knobs, resolve_run_config
 
     run_config = resolve_run_config(dict(config), Orchestrator(store).cohort_ref(cohort_id))
@@ -89,7 +96,7 @@ def _prepare_run(
     orchestrator = Orchestrator(store, provider=bound,
                                 decision_provider=drive_keywords["decision_provider"])
     if run_id is None:
-        existing = [] if fresh else [
+        existing = [
             handle for handle in orchestrator.runs()
             if handle.cohort_id == cohort_id and handle.package_version_id == package_version_id
         ]
@@ -99,11 +106,22 @@ def _prepare_run(
                    and not orchestrator.is_managed_run(handle.run_id)]
         if pending:
             run_id = max(pending, key=lambda h: (h.started_at or "", h.run_id)).run_id
-        elif existing:
+        elif existing and not fresh:
             latest = max(existing, key=lambda h: (h.started_at or "", h.run_id))
             raise RunAlreadyStartedError(
                 f"run {latest.run_id} for cohort {cohort_id!r} and package version "
                 f"{package_version_id!r} is already {latest.status}; nothing was started"
+            )
+        elif any(handle.status in _OPEN_RUN_STATUSES for handle in existing):
+            # A fresh start is for a finished run. A second run beside one still being driven
+            # would put two workers on the class at once; the teacher resumes or cancels it.
+            latest = max((handle for handle in existing
+                          if handle.status in _OPEN_RUN_STATUSES),
+                         key=lambda h: (h.started_at or "", h.run_id))
+            raise RunAlreadyStartedError(
+                f"run {latest.run_id} for cohort {cohort_id!r} and package version "
+                f"{package_version_id!r} is still {latest.status}; resume or cancel it before "
+                f"starting a new one"
             )
         else:
             # FR-CONF-36 / CT-CONF-25: the same resolved budget and random-arm rate `aeh run`
@@ -144,6 +162,7 @@ def start_run_in_background(
     thread_name: str = "aeh-run",
     provider: Any = None,
     allow_running: bool = False,
+    fresh: bool = False,
     measure_examples: Any = None,
     **drive_keywords: Any,
 ) -> tuple[str, Any]:
@@ -158,7 +177,10 @@ def start_run_in_background(
     Synchronously, on the caller's store: resolve the run configuration exactly as
     `aeh run` does, then create the run, or reuse a `pending` run for the same cohort and
     package version (or the one `run_id` names). A run that already left `pending`
-    raises `RunAlreadyStartedError` and nothing is written.
+    raises `RunAlreadyStartedError` and nothing is written — unless `fresh`, which creates
+    a new run beside the cohort's completed ones. The console's "start a new grading run"
+    passes `fresh=True`: a class may be graded again after a run ends, and that is a new
+    run, not a resumed one (FR-CONF-04).
 
     Then return at once, with the run driven on a **server-owned worker thread** that
     opens its own store at the same data directory (SQLite connections belong to their
@@ -179,7 +201,7 @@ def start_run_in_background(
     run_id, run_config, bound = _prepare_run(
         store, cohort_id=cohort_id, package_version_id=package_version_id, config=config,
         run_id=run_id, provider=provider, allow_running=allow_running,
-        drive_keywords=drive_keywords)
+        drive_keywords=drive_keywords, fresh=fresh)
     data_dir = getattr(store, "data_dir", None)
     if data_dir is None:
         raise ValueError("start_run_in_background needs a store with a data_dir")
@@ -288,7 +310,28 @@ def drive_run(
     # the Start and this thread's claim.
     with supervisor.reserve((cohort_id, run_id)) if supervisor is not None else nullcontext():
         _command_and_wake(store, cohort_id, run_id, spec, None)
-        return drive_pinned_run(store, (cohort_id, run_id), spec)
+        with _journal_for(store):
+            return drive_pinned_run(store, (cohort_id, run_id), spec)
+
+
+@contextmanager
+def _journal_for(store: Any) -> Iterator[None]:
+    """Journal this drive's AI calls under the data folder unless a sink is already in force.
+
+    `aeh run` and the console install one process-wide; a caller driving in-process
+    (`drive_run`: calibration, or a headless re-grade) has none, so its calls would be
+    invisible to the journal — no cost, no per-call audit trail (FR-PROV-44/-45,
+    FR-CONSOLE-77). The sink writes under the run's own data folder, so an outer caller that
+    installed one keeps it.
+    """
+    from aeh.prov import JsonlCallJournal, installed_call_journal, journal_installed
+
+    data_dir = getattr(store, "data_dir", None)
+    if data_dir is None or installed_call_journal() is not None:
+        yield
+        return
+    with journal_installed(JsonlCallJournal(data_dir)):
+        yield
 
 
 class _NoWorker:
