@@ -67,15 +67,26 @@ Open **Set up a test package → From your documents** (`/#/package/author`).
 
 A drafted package's rubric is the model's reading of `03-rubric.pdf`, so its marks can differ from the expected-marks tables in [03](03-sample-tests-and-answer-sheets.md), which were written for the spec package. That difference is itself something to record.
 
-### Route B — the exact sample package (operator, before the session)
+### Route B — the exact sample package (console import)
 
-When the session must reproduce [03](03-sample-tests-and-answer-sheets.md)'s expected marks exactly, the operator publishes the shipped package once, in the same terminal, **before** the teacher starts (stop the console with Ctrl-C, run this, start it again as in step 0):
+When the session must reproduce [03](03-sample-tests-and-answer-sheets.md)'s expected marks exactly, import the shipped backup of that package:
+
+1. Open **Set up a test package** (`/#/package`).
+2. Under **Import a test from its backup file**, choose
+   `docs\live-tests\config\eng7-read-01.aehpkg` and press **Import the test**.
+3. Confirm **Import**. The console adds it as a **published** test named `ENG7-READ-01`,
+   with the rubric and answer keys the expected-marks tables were written for.
+
+The `.package.toml` beside the backup is the package **spec**, not a backup: it is text, and
+the console's import accepts only `.aehpkg` archives. A developer who wants to build from the
+spec can do so with the console stopped (or in a separate data folder):
 
 ```powershell
 python -m aeh package build --data-dir $D --spec docs\live-tests\config\eng7-read-01.package.toml
 ```
 
-Record it as an operator step. The teacher then sees the package as *Published* in the top bar and skips to step 3.
+That publishes the same package; the teacher then sees it as *Published* in the top bar and skips
+to step 3.
 
 **Expect (either route):** the home page's stages 2–4 are *Done* and the top bar's package badge says *Published*.
 
@@ -83,7 +94,7 @@ Record it as an operator step. The teacher then sees the package as *Published* 
 
 Try three made-up papers to see whether the system reads the marking guide the way you do. No printing, scanning, or calculations are needed.
 
-**Before you start:** Ask the operator to publish the sample version of **The Lighthouse Keeper (`ENG7-READ-01`)** using Route B above. The practice marks below match that version.
+**Before you start:** Import the sample version of **The Lighthouse Keeper (`ENG7-READ-01`)** using Route B above (or ask the operator to import it). The practice marks below match that version.
 
 **Get the files:**
 
@@ -118,7 +129,7 @@ Sending a sheet again is harmless: it is reported *already read* and never grade
 
 ### The physics class (the parking drill)
 
-Repeat steps 1–3 for physics: class `ps9-class` from `docs\live-tests\config\ps9-roster.txt`, package `PS9-FORCES-01` (route A from `…\PS9-FORCES-01\`'s three documents, or route B with `ps9-forces-01.package.toml`), and the test paper plus the six sheets in `…\PS9-FORCES-01\answer-sheets\`.
+Repeat steps 1–3 for physics: class `ps9-class` from `docs\live-tests\config\ps9-roster.txt`, package `PS9-FORCES-01` (route A from `…\PS9-FORCES-01\`'s three documents, or route B: import `ps9-forces-01.aehpkg`), and the test paper plus the six sheets in `…\PS9-FORCES-01\answer-sheets\`.
 
 **Expect:** *3 paper(s) ready to grade, 3 parked* — Dalia Haddad (S9-004, `incomplete`, a doubled tick), Elif Demir (S9-005, `unmatched assessment`, the wrong test), Farah Nasser (S9-006, `incomplete`, no name). The screen links to **Parked**, where each paper is resolved with a note that is recorded with your name and the time:
 
@@ -200,7 +211,7 @@ cannot prove this live path.
 | What | Why | Instead |
 |---|---|---|
 | Starting the console, with the key and the config file | Environment settings are read when the console starts | Step 0, once |
-| The exact sample package (route B) | Building from a spec file is a developer route | Route A, or the one `aeh package build` line |
+| The exact sample package (route B) | The console imports only `.aehpkg` backups; building from a spec is a developer route | Import `eng7-read-01.aehpkg` (or `ps9-forces-01.aehpkg`) on **Set up a test package**, or use the one `aeh package build` line |
 | `show_criterion_marks.py` (C1 = C1a + C1b) | It is an engineer's check script | Run it after the session, as the README's step 4 says |
 
 ## If something goes wrong in the console

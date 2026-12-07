@@ -757,6 +757,21 @@ class DomainEffectsMixin:
         with tempfile.TemporaryDirectory(prefix="aeh-import-") as folder:
             archive = Path(folder, "package.aehpkg")
             archive.write_bytes(data)
+            # A package SPEC (the `.package.toml` a developer builds from) is the most common
+            # wrong file here: it is text, never an archive. Name the fix instead of letting
+            # zipfile say "File is not a zip file".
+            import zipfile
+
+            looks_like_spec = (name.lower().endswith(".toml")
+                               or b"[[question]]" in data[:65536]
+                               or data.lstrip()[:9] == b"package =")
+            if looks_like_spec and not zipfile.is_zipfile(archive):
+                return (
+                    f"{name} is a package spec (TOML), not a backup file. Build it with "
+                    "`python -m aeh package build --data-dir <data folder> --spec <file>`, or "
+                    "import the package's ready-made .aehpkg backup. Nothing was imported.",
+                    False,
+                )
             try:
                 report = PackageCatalog.for_import(
                     Path(data_dir, "packages"), blobs=self._store.blobs()).import_file(archive)

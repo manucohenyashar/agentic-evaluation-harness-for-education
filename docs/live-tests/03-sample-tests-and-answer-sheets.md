@@ -26,7 +26,7 @@ sample-materials/pdf/
     └── answer-sheets/              four finished sheets (E7-001 Ines Moreau … E7-004 Luis Ortega)
 ```
 
-Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`) and the class list (`ps9-roster.txt`, `eng7-roster.txt`: a comma-separated values (CSV) file with a `full_name,student_ref` header). Between them, the two tests use every way the system can score a rubric line (section 4a).
+Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`), the ready-made backups the console imports (`ps9-forces-01.aehpkg`, `eng7-read-01.aehpkg`), and the class list (`ps9-roster.txt`, `eng7-roster.txt`: a comma-separated values (CSV) file with a `full_name,student_ref` header). Between them, the two tests use every way the system can score a rubric line (section 4a).
 
 The four setup files per test are the ones the design says a teacher uploads: **test paper, model answer, rubric** (and, optionally, marked papers). The `answer-sheets/` are the "students" for the run.
 
@@ -169,6 +169,7 @@ Each test has a package spec in [`config/`](config/), built and published with `
 |---|---|---|
 | [`ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml) | 4 multiple-choice keys, 2 four-band lines | key lookup, `bands` |
 | [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml) | 1 evidence checklist (2 items), 1 four-band line, 1 line in the teacher's own words | `evidence_sum`, `bands`, `general` |
+| [`eng7-read-01.aehpkg`](config/eng7-read-01.aehpkg), [`ps9-forces-01.aehpkg`](config/ps9-forces-01.aehpkg) | The same two packages as console-importable `.aehpkg` backups (Route B in [05](05-console-teacher-walk.md)) | Console **Set up a test package → Import a test from its backup file** |
 
 **Run both to grade every kind of rubric line the system supports.** The comments in each file say what every field means.
 

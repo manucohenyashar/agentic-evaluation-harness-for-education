@@ -9,7 +9,10 @@ only the transport (the file's bytes in the action's body, never a URL, `CT-CONS
 Arms: (a) a published package's backup imports into an EMPTY data folder — no package yet, so
 nothing may be opened just to find the packages directory — and the imported version is the one
 exported; (b) importing it again is refused (a package is never overwritten); (c) bytes that are
-not an archive, or an archive whose content was altered, are refused and write no package file.
+not an archive, or an archive whose content was altered, are refused and write no package file;
+(d) the shipped `.aehpkg` backup imports; (e) a package SPEC (`.package.toml`) is refused with
+the build line, because it is text, never an archive — the 2026-12-07 live walkthrough's
+"I chose Route B and loaded the TOML" failure.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from aeh.store import open_store
 
 REPO = Path(__file__).resolve().parents[3]
 SAMPLE_SPEC = REPO / "docs" / "live-tests" / "config" / "eng7-read-01.package.toml"
+SAMPLE_BACKUP = REPO / "docs" / "live-tests" / "config" / "eng7-read-01.aehpkg"
 
 
 def _backup(tmp_path: Path) -> tuple[bytes, str, str]:
@@ -86,5 +90,31 @@ def test_tc_console_79_a_damaged_backup_is_refused_and_writes_nothing(tmp_path):
             assert not outcome.dispatched, outcome.detail
             assert "not imported" in outcome.detail, outcome.detail
         assert not list(Path(target.data_dir, "packages").glob("*.pkg.sqlite"))
+    finally:
+        target.close()
+
+
+def test_tc_console_79_e_the_shipped_backup_imports_as_a_published_test(tmp_path):
+    target = open_store(tmp_path / "shipped")
+    try:
+        outcome = _import(target, SAMPLE_BACKUP.read_bytes())
+        assert outcome.dispatched, outcome.detail
+        assert "ENG7-READ-01" in outcome.detail
+    finally:
+        target.close()
+
+
+def test_tc_console_79_e_a_package_spec_is_refused_with_the_build_line(tmp_path):
+    target = open_store(tmp_path / "spec")
+    try:
+        outcome = build_console(store=target).perform(
+            "export/import package",
+            content_base64=base64.b64encode(SAMPLE_SPEC.read_bytes()).decode("ascii"),
+            name="eng7-read-01.package.toml",
+        )
+        assert not outcome.dispatched, outcome.detail
+        assert "package spec" in outcome.detail and "aeh package build" in outcome.detail, outcome.detail
+        assert not list(Path(target.data_dir, "packages").glob("*.pkg.sqlite")), (
+            "a spec file wrote a package")
     finally:
         target.close()

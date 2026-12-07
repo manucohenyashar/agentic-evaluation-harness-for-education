@@ -894,7 +894,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # again; same statement. #887 re-pin: the start-run effect's clarified-rubric check moved
     # it down; same statement. #889 regression-fix re-pin: the graders check left the
     # start-run effect for the worker, moving it up; same statement.)
-    "aeh.console.effects:834",
+    "aeh.console.effects:849",
     "aeh.console.key_correction:142",
     "aeh.console.driver:120",
     "aeh.console.driver:159",
