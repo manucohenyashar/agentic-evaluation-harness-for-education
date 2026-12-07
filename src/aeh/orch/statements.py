@@ -168,8 +168,12 @@ ORCH_STATEMENTS: dict[str, Statement] = {
     # neither its own criterion's extraction nor any dependency's is in this set. One
     # indexed query per run per claim pass; the set it returns is what the gate diffs.
     "select_not_done_extracts": Statement(
-        "SELECT criterion_id, submission_id FROM work_unit "
+        "SELECT criterion_id, submission_id, status FROM work_unit "
         "WHERE run_id = :run_id AND stage = 'extract' AND status != 'done'"
+    ),
+    "quarantine_unscorable_unit": Statement(
+        "UPDATE work_unit SET status = 'quarantined', last_error = :reason "
+        "WHERE run_id = :run_id AND work_id = :work_id AND stage = 'score' AND status = 'pending'"
     ),
     "select_work_unit_row": Statement(
         "SELECT * FROM work_unit WHERE work_id = :work_id"

@@ -206,7 +206,8 @@ class SynthesisWorker:
 
     def _evidence(self, cohort: Any, units: list[dict],
                   criterion_ids: tuple[str, ...],
-                  submission_id: str, *, layout_question: str | None = None) -> tuple[str, ...]:
+                  submission_id: str, *, layout_question: str | None = None,
+                  question_only: bool = False) -> tuple[str, ...]:
         """The question's evidence: each criterion's evidence rows decoded from their stored spans,
         or the document's Markdown when a row has no span payload. That fallback only reads a
         document that belongs to this submission.
@@ -232,6 +233,8 @@ class SynthesisWorker:
                         for text in _payload_span_texts(row["payload"])
                     )
                     continue
+                if question_only:
+                    continue  # no verified quote: never substitute a paper
                 document_id = row["document_id"]
                 if not document_id or document_id in seen_documents:
                     continue
@@ -269,9 +272,11 @@ class SynthesisWorker:
         return tuple(texts)
 
     @staticmethod
-    def _layout_scope(run_row: Any, question_id: str) -> dict[str, str]:
-        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION
+    def _layout_scope(run_row: Any, question_id: str) -> dict[str, Any]:
+        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION
 
+        if run_row["prompt_template_v"] == SCOPED_PROMPT_VERSION:
+            return {"question_only": True}
         return ({"layout_question": question_id}
                 if run_row["prompt_template_v"] == LAYOUT_PROMPT_VERSION else {})
 

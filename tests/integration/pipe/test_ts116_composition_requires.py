@@ -188,7 +188,15 @@ def test_tc_pipe_18_trace_suffixes_on_and_none_off(engine_on, tmp_path) -> None:
                            for line in s.detail
                            if not line.startswith("aggregate stage report:"))
         assert not [line for line in off_lines if line.endswith("]")]
-        assert off_lines == sorted(line for stage in golden["trace"] for line in stage[4])
+        # #1001 follow-up (FR-PIPE-02): the gate no longer re-enters a verified cell as an
+        # extract unit, so the second `extract` pass the fb12d1e capture carries is gone.
+        # Asserted once, then projected from the golden like the additive stages above.
+        extract_at = [index for index, stage in enumerate(golden["trace"])
+                      if stage[0] == "extract"]
+        assert len(extract_at) == 2, extract_at
+        golden_lines = sorted(line for index, stage in enumerate(golden["trace"])
+                              if index != extract_at[1] for line in stage[4])
+        assert off_lines == golden_lines
     finally:
         off.store.close()
 

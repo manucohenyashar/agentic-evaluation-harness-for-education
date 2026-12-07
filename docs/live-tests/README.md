@@ -204,7 +204,7 @@ new live result.
 
 **3. For the teacher walk**, follow [05](05-console-teacher-walk.md#step-5-blind-sample-then-review-and-results)
 for independent blind marks. Rehearse **Mark examples** separately with the
-[calibration-only sheets](03-sample-tests-and-answer-sheets.md#rubric-clarity-examples-keep-separate).
+[ready-to-upload practice sheets and simulated teacher marks](03-sample-tests-and-answer-sheets.md#rubric-clarity-examples-keep-separate).
 See [04](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean) for what to record and
 what differences can tell you about the rubric.
 
@@ -229,7 +229,7 @@ what differences can tell you about the rubric.
 | [`config/live-test.edge-local.toml`](config/live-test.edge-local.toml) | The local-mode template `tools/live_local_check.py` takes: the `edge-local` profile with the two model blocks (and `served_as`) to fill in. Nothing leaves the machine. |
 | [`config/ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml), [`config/eng7-read-01.package.toml`](config/eng7-read-01.package.toml) | The two package specs `aeh package build` publishes. Physics: multiple-choice keys and band lines. English: one line of each scoring method — evidence checklist (`evidence_sum`), `bands`, and the teacher's own words (`general`). Build both to grade every rubric type. |
 | [`config/ps9-roster.txt`](config/ps9-roster.txt), [`config/eng7-roster.txt`](config/eng7-roster.txt) | The two class lists for `aeh cohort create --roster`: a `full_name,student_ref` CSV. The screens and reports show the names; the refs are internal. |
-| [`sample-materials/pdf/`](sample-materials/pdf/) | The sample PDFs (18 files): tests, model answers, rubrics, blank answer sheets, finished answer sheets |
+| [`sample-materials/pdf/`](sample-materials/pdf/) | The sample PDFs (22 files): tests, model answers, rubrics, answer sheets, three practice sheets for Mark examples, and a teacher reference |
 | [`sample-materials/build_sample_materials.py`](sample-materials/build_sample_materials.py) | Rebuilds those PDFs, identically every time (standard library only) |
 | [`sample-materials/verify_sample_materials.py`](sample-materials/verify_sample_materials.py) | Builds both packages from their specs, runs every sample sheet through the system's real intake checks, and checks that a run would grade every rubric method, with no network and no cost |
 | [`sample-materials/check_config.py`](sample-materials/check_config.py) | Tells you whether a configuration file will be accepted, before you start anything |

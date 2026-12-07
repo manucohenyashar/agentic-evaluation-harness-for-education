@@ -682,20 +682,34 @@ def issues_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     issues: list[dict[str, Any]] = []
     sources: dict[str, int] = {}
     if cohort_key is not None:
+        from .run_truth import run_truth
+        from .screen_reads import _grading_point_labels
+
+        state = run_truth(app, str(row["cohort_id"]), run_id, row["status"])["status"]
+        ready = state in ("complete", "results_ready")
+        labels = _grading_point_labels(app, row)
+        seen: set[tuple[str, str]] = set()
         for unit in _cohort_query(app, cohort_key, Q._SELECT_RUN_WORK_UNITS, run_id=run_id):
-            if str(unit["status"]) != "failed":
+            if unit["status"] not in ("failed", "quarantined"):
                 continue
+            cell = (str(unit["submission_id"]), str(unit["criterion_id"]))
+            if cell in seen:
+                continue
+            seen.add(cell)
             sources["grading step"] = sources.get("grading step", 0) + 1
-            attempts = int(unit["attempts"] or 0)
+            point = labels.get(cell[1], "a grading point")
+            paper = f"Paper {unit['student_ref']}" if unit["student_ref"] else "A paper"
             issues.append({
                 "issue_id": f"work-unit:{unit['work_id']}",
                 "source": "grading step",
-                "what": (
-                    f"A grading step gave up after {attempts} tries."
-                    if attempts > 1 else "A grading step gave up."
-                ),
-                "affects": "The paper it was grading may be missing a score.",
-                "next_step": "Use the console's recover action to pick the work back up.",
+                "what": ("The system could not verify evidence for this answer."
+                         if unit["stage"] == "extract" or
+                         unit["last_error"] == "extract_dependency_quarantined" else
+                         "A judging step could not produce a usable mark."),
+                "affects": f"{paper} may need a check for {point}.",
+                "next_step": ("Check the affected answer in Results. An unmarked answer is not zero."
+                              if ready else "Open Monitor for the steps to continue this run."),
+                "next_route": "results" if ready else "monitor",
             })
         for parked in _cohort_query(app, cohort_key, Q._SELECT_COHORT_QUARANTINE,
                                     cohort_id=str(row["cohort_id"])):

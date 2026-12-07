@@ -22,11 +22,14 @@ The reading and the grading go through exactly the same code as the terminal com
 Windows PowerShell, from the project folder:
 
 ```powershell
-.venv\Scripts\Activate.ps1
-$env:OPENROUTER_API_KEY = "sk-or-..."            # your key; never write it in a file
 $D = "$HOME\aeh-console-1"                       # a NEW, empty data folder for this test
-python -m aeh console --data-dir $D --config docs\live-tests\config\live-test.dev-ci.toml
+.venv\Scripts\python.exe tools\start_live_console.py --data-dir $D `
+  --config docs\live-tests\config\live-test.dev-ci.toml --env-file .env-dev
 ```
+
+The launcher refuses to start unless the process will serve this checkout's code and browser
+files, and it reads the OpenRouter key only from `.env-dev` (never from a command line). That
+prevents an older installed copy from silently grading with the wrong settings.
 
 It prints `provider for runs started here: OpenRouter …` and the console's address, and opens the browser. Leave this window open: closing it stops the console (the work already done is kept).
 
@@ -78,19 +81,25 @@ Record it as an operator step. The teacher then sees the package as *Published* 
 
 ### Rubric clarity rehearsal (optional)
 
-1. In **Set up a test package**, choose **Mark examples** for the published ENG7 version.
-2. Upload the three clean [calibration-only answer sheets](03-sample-tests-and-answer-sheets.md#rubric-clarity-examples-keep-separate)
-   as made-up practice work. Mark each line in the form and save the marks. Do not send the
-   calibration examples through the class inbox or use them for the blind check later.
-3. Choose **Check my examples**. On **Where the system read your rubric differently**, compare
-   *You* with *The system* and its reason. If both readings are defensible, identify the descriptor
-   that needs a concrete distinction. If the rule is already clear, record a grading or reading
-   error rather than rewrite the rubric to match the machine. Record what you see even if no
-   disagreement appears. This screen should not show an agreement percentage or a statistical agreement score.
-4. Answer a clarification question if offered, or skip. Record the resulting version or pending
-   gate status. A clarified version is not an on-the-spot replacement for a delivered grade.
-   To compare with the sample author's preassigned bands later, keep the exact original ENG7
-   version for the scored class; if practising revisions, use a separate rehearsal folder.
+Try three made-up papers to see whether the system reads the marking guide the way you do. No printing, scanning, or calculations are needed.
+
+**Before you start:** Ask the operator to publish the sample version of **The Lighthouse Keeper (`ENG7-READ-01`)** using Route B above. The practice marks below match that version.
+
+**Get the files:**
+
+| File | What to do with it |
+|---|---|
+| [The Lighthouse Keeper test paper](sample-materials/pdf/ENG7-READ-01/01-test-paper.pdf) | Upload in **Test paper** if asked. It contains the questions, not the students’ answers. |
+| [Practice Example One](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/upload/practice-example-one.pdf), [Practice Example Two](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/upload/practice-example-two.pdf), [Practice Example Three](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/upload/practice-example-three.pdf) | Upload all three in **Answer sheets**. They are filled in but have no marks. |
+| [Simulated teacher marks](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/teacher-marked-reference-do-not-upload.pdf) | **Open this file; do not upload it.** Page 1 tells you which levels to choose. |
+
+1. Open **Set up a test package**. Under **Your marked examples**, click **Mark examples** next to **ENG7-READ-01**.
+2. Choose the test paper in **Test paper** if that field is shown. Choose the three practice papers in **Answer sheets**. If asked **Whose papers are these?**, choose **Made-up practice papers**. Click **Upload the examples** and wait for all three papers to appear.
+3. Open **Mark this paper** if the form is not already open. Use page 1 of the reference file to pick four levels: two for Q1, one for Q2, and one for Q3. Click **Save my marks for this paper**. Repeat until all three say **Marked**.
+4. Click **Check my examples** and wait for **Where the system read your rubric differently**. For each difference, read **You**, **The system**, and **Its reason**. If both marks seem reasonable, the rule may need clearer wording. If the rule is clear, note what the system missed; you do not need to change the rule. If no differences appear, the rehearsal is complete.
+5. If **Questions about your rubric** appears, choose **Skip this step** for this rehearsal. That keeps the original marking guide for the rest of the walk.
+
+Use these three papers only in **Mark examples**. Do not put them in **Load papers** or use them in the later blind sample. This rehearsal checks whether the marking guide is understood, not how often the system gets marks right.
 
 ## Step 3: reading the papers (teacher or operator)
 
@@ -165,6 +174,22 @@ The same screen also has **Correct an answer key** (a multiple-choice key found 
 **Marks version** 1 is every student's marks as first given. Version 2 lists only the students whose final mark was changed (the change from step 5), with the changed mark.
 
 **Expect:** each download opens or saves a file; the version-1 CSV has one row per student with the totals the Results screen first showed.
+
+## The paid acceptance check (engineers, before a release)
+
+The exact same browser path can be run by one local command, with the key in `.env-dev`:
+
+```powershell
+$env:AEH_LIVE_ACCEPTANCE = "1"
+.venv\Scripts\python.exe -m pytest -q tests/browser/spa/test_live_teacher_walk.py -m live -s
+```
+
+It starts its own console from this checkout in a fresh folder, creates the class, drafts and
+approves the test from its documents, reads the four papers, grades them with OpenRouter, and
+checks Results and a downloaded marks file. It costs real credit. A missing key or browser is
+*not run*, never a pass. Run it before accepting a large change to authoring, reading papers,
+grading or the console. The fake-transport suites still cover the fast regressions, but they
+cannot prove this live path.
 
 ## What still needs a terminal or an engineer
 

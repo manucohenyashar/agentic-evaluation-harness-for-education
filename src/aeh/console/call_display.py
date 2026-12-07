@@ -223,7 +223,9 @@ def _span_blocks(span: Any, label: str | None) -> list[dict[str, Any]]:
     quoted = span.get("text") if isinstance(span, Mapping) else None
     if not isinstance(quoted, str):
         return [_json_block(span, label)]
-    blocks = [_body(quoted, label)]
+    import aeh.ingest
+
+    blocks = [_body(aeh.ingest.clean_ocr_body(quoted), label)]
     blocks.extend(_field(str(key), value if isinstance(value, str) else json.dumps(value))
                   for key, value in span.items() if key != "text")
     return blocks
@@ -285,7 +287,10 @@ def _submission_sections(value: str, kind: str, *, layout: bool = False) -> list
             # The renderer recorded that there was none: a shown fact, not a gap in the log.
             sections.append(_section("evidence", PART_REQUEST, [_body(_NO_EVIDENCE)]))
     blocks, recognized = ([_body(transcript)], True) if layout else _submission_blocks(transcript)
-    sections.append(_section("submission", PART_REQUEST, blocks, parsed=recognized))
+    historical_page = bool(re.search(r"(?m)^Assessment:", transcript)
+                           and re.search(r"(?m)^Student(?: ID)?:", transcript))
+    sections.append(_section("submission", PART_REQUEST, blocks, parsed=recognized,
+                             heading="Submission (recorded full page)" if historical_page else None))
     return sections
 
 
@@ -590,10 +595,14 @@ def _jev_response_sections(request: Any, response: Any, threshold: Any) -> list[
     return sections
 
 
-def _answer_sections(response: Any) -> list[dict[str, Any]]:
+def _answer_sections(response: Any, *, grading_text: bool = False) -> list[dict[str, Any]]:
     if response is None:
         return [_section("answer", PART_RESPONSE, state=NOT_RECORDED)]
     if isinstance(response, str):
+        if grading_text:
+            import aeh.ingest
+
+            response = aeh.ingest.clean_ocr_body(response)
         return [_section("answer", PART_RESPONSE, [_body(response)])]
     return [_section("answer", PART_RESPONSE, [_json_block(response)])]
 
@@ -691,7 +700,7 @@ def call_display(record: Mapping[str, Any], item: Mapping[str, Any]) -> dict[str
                 requested, grammar = _prompt_request_sections(pairs, kind)
             else:
                 requested, grammar = _as_recorded_request(request), GRAMMAR_AS_RECORDED
-            answered = _answer_sections(response)
+            answered = _answer_sections(response, grading_text=kind in _PROMPT_GRAMMAR_KINDS)
     sections.extend(requested)
     sections.extend(answered)
     sections.append(_outcome_section(record))

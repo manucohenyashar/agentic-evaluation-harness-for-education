@@ -114,15 +114,22 @@ def _document_of(submission_field: str) -> str:
 def _answer_span(document: str, prompt_text: str) -> dict | None:
     """One span over the last non-empty line of the answer region whose body carries
     `prompt_text`, with byte offsets into `document`."""
-    for match in re.finditer(r"<!--\s*region:[^>]*question_id=[^>]*-->\n(?P<body>.*?)\n<!--",
-                             document, re.DOTALL):
-        body = match.group("body")
-        if prompt_text[:30] not in body:
+    regions = [(match.start("body"), match.end("body")) for match in re.finditer(
+        r"<!--\s*region:[^>]*question_id=[^>]*-->\n(?P<body>.*?)\n<!--", document, re.DOTALL)]
+    if not regions:
+        # New grading requests send clean layout. The scripted reader still includes
+        # the actual question headings, so use those instead of the old OCR wrappers.
+        headings = list(re.finditer(r"(?m)^## Q\d+\s*$", document))
+        regions = [(heading.end(), headings[i + 1].start() if i + 1 < len(headings)
+                    else len(document)) for i, heading in enumerate(headings)] or [(0, len(document))]
+    for low, high in regions:
+        body = document[low:high]
+        if not prompt_text or prompt_text[:30] not in body:
             continue
         line = body.strip().splitlines()[-1].strip() if body.strip() else ""
         if not line:
             return None
-        at = document.index(line, match.start("body"))
+        at = low + body.rindex(line)
         start = len(document[:at].encode("utf-8"))
         end = start + len(line.encode("utf-8"))
         return {"start": start, "end": end, "text": line}

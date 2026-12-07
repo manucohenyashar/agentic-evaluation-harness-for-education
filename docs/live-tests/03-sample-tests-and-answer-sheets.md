@@ -113,22 +113,17 @@ What each method is there to prove in the live run:
 
 ## Rubric clarity examples: keep separate
 
-Copy the answers below onto three separate **unmarked** copies of the blank ENG7 answer sheet,
-write the example name on each, and scan one PDF per example. These three are enough for a
-short rehearsal; the console recommends 10–15 for regular use. Do not upload the author bands
-as part of the page. Enter them on **Mark examples** only if you are acting as the simulated
-teacher; a teacher making an independent judgment should enter their own bands first.
+The three made-up papers are already filled in. They contain answers but **no teacher marks**. You do not need to copy, print, or scan anything.
 
-| Example name | Q1 | Q2 | Q3 | Simulated author bands (C1a / C1b / C2 / C3) |
-|---|---|---|---|---|
-| Practice Example One | Tomas looks after the light. Each night he lights the lamp. | Smaller boats might need the light even if the big ships have stopped coming. | He starts out wondering whether it makes a difference. By the end he is proud that it does. | present / present / adequate / change |
-| Practice Example Two | The keeper lights the lamp when it gets dark. | A fishing boat could hit the rocks; in the storm a boat followed the light to the safe channel. | A boat appears in the storm and follows the light. | absent / present / full / retell |
-| Practice Example Three | Tomas climbs the lighthouse steps. | He keeps lighting it every evening. | At first he doubts that the lamp matters. Afterwards he knows it helped, and he walks up the steps a little taller. | present / absent / limited / evidenced |
+| Use this file | Where it goes |
+|---|---|
+| [The Lighthouse Keeper test paper](sample-materials/pdf/ENG7-READ-01/01-test-paper.pdf) | **Test paper**, the first time you use **Mark examples** for this test |
+| [Practice Example One](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/upload/practice-example-one.pdf), [Practice Example Two](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/upload/practice-example-two.pdf), [Practice Example Three](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/upload/practice-example-three.pdf) | **Answer sheets** in **Mark examples** |
+| [Simulated teacher marks — do not upload](sample-materials/pdf/ENG7-READ-01/rubric-clarity-examples/teacher-marked-reference-do-not-upload.pdf) | Open beside the console. Page 1 gives the four levels for each paper; the following pages explain the marks. |
 
-These are chosen to probe adjacent descriptors, such as a plausible reason alone versus a
-reason supported by the passage. The console shows the differences, not an agreement rate.
-Keep these papers out of both the live classes and the offline paired-score rehearsal. Follow
-[05's marked-examples steps](05-console-teacher-walk.md#rubric-clarity-rehearsal-optional).
+If you are playing the teacher in the rehearsal, use the marks in the reference file. If you want to try marking the examples yourself, choose your levels before opening the reference.
+
+Use these papers only in **Mark examples**, not in **Load papers** or the blind sample. They help you check the wording of the marking guide. The [teacher walkthrough](05-console-teacher-walk.md#rubric-clarity-rehearsal-optional) tells you what to click.
 
 ## Paired grades for the offline rehearsal
 

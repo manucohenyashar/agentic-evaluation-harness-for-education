@@ -163,6 +163,13 @@ def test_tc_live_req_07_readiness_supplies_true_zero_and_null(
     Orchestrator(store).enumerate_units(run_id)
     with cohort.transaction() as tx:
         tx.execute("UPDATE work_unit SET status = 'done' WHERE run_id = :r", r=run_id)
+        # This case owns finishing, not scoring. Its score units stand in for a judge pass
+        # that produced no verdict (the scores below are seeded through the disclosed
+        # stand-in), so they are QUARANTINED, not done: a done score unit with no verdict is
+        # the inconsistency the aggregate hook refuses rather than inventing a zero for.
+        tx.execute(
+            "UPDATE work_unit SET status = 'quarantined' "
+            "WHERE run_id = :r AND stage = 'score'", r=run_id)
 
     key = RunKey(ORCH_COHORT_ID, run_id)
     status = run_status(store, key)
@@ -192,7 +199,8 @@ def test_tc_live_req_07_readiness_supplies_true_zero_and_null(
     assert run_id in report.launched, report
     worker = supervisor.worker(key)
     try:
-        assert entered.wait(_WAIT_S), "the run never reached the finishing checkpoint"
+        assert entered.wait(_WAIT_S), (f"the run never reached the finishing checkpoint: "
+                                       f"{run_status(store, key)}")
         # The grade revision is pending: scoring has drained, but nothing is ready yet.
         frozen = run_status(store, key)
         assert frozen.state == "finishing", (frozen.state, frozen.reason_text)

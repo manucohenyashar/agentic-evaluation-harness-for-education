@@ -238,9 +238,10 @@ _SELECT_RUNS_ALL = (
 #: sort last by id — a read is not promised row order (`TierHandle.query`), so the ORDER BY
 #: here is the display order the SPA renders, not a dependency.
 _SELECT_RUN_WORK_UNITS = (
-    "SELECT work_id, submission_id, stage, criterion_id, judge_id, status, attempts, "
-    "last_error, done_ticks FROM work_unit WHERE run_id = :run_id "
-    "ORDER BY CASE WHEN done_ticks IS NULL THEN 1 ELSE 0 END, done_ticks, work_id"
+    "SELECT w.work_id, w.submission_id, w.stage, w.criterion_id, w.judge_id, w.status, w.attempts, "
+    "w.last_error, w.done_ticks, s.student_ref FROM work_unit w "
+    "LEFT JOIN submission s ON s.submission_id = w.submission_id WHERE w.run_id = :run_id "
+    "ORDER BY CASE WHEN w.done_ticks IS NULL THEN 1 ELSE 0 END, w.done_ticks, w.work_id"
 )
 
 

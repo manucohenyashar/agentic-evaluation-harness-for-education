@@ -283,6 +283,50 @@ ENGLISH_SHEETS = [
          reference_points=1),
 ]
 
+# These papers are only for Mark examples, never the English class or its blind sample.
+ENGLISH_REHEARSAL = [
+    dict(stem="practice-example-one", test=ENGLISH_ID, student="EX-01", name="Practice Example One",
+         mcq={}, written={
+             "Q1": "Tomas looks after the light. Each night he lights the lamp.",
+             "Q2": "Smaller boats might need the light even if the big ships have stopped coming.",
+             "Q3": "He starts out wondering whether it makes a difference. By the end he is proud "
+                   "that it does.",
+         }, marks=(
+             ("Present", "Names Tomas."),
+             ("Present", "Says he lights the lamp."),
+             ("Adequate", "Gives a reason, but does not point to what happened in the story."),
+             ("Change", "Describes a change, but gives no detail from the story to show it."),
+         )),
+    dict(stem="practice-example-two", test=ENGLISH_ID, student="EX-02", name="Practice Example Two",
+         mcq={}, written={
+             "Q1": "The keeper lights the lamp when it gets dark.",
+             "Q2": "A fishing boat could hit the rocks; in the storm a boat followed the light to "
+                   "the safe channel.",
+             "Q3": "A boat appears in the storm and follows the light.",
+         }, marks=(
+             ("Absent", "Says 'the keeper' but does not name Tomas."),
+             ("Present", "Says the keeper lights the lamp."),
+             ("Full", "Gives a reason and points to the boat finding the safe channel."),
+             ("Retell", "Retells an event without saying how Tomas changed."),
+         )),
+    dict(stem="practice-example-three", test=ENGLISH_ID, student="EX-03", name="Practice Example Three",
+         mcq={}, written={
+             "Q1": "Tomas climbs the lighthouse steps.",
+             "Q2": "He keeps lighting it every evening.",
+             "Q3": "At first he doubts that the lamp matters. Afterwards he knows it helped, and "
+                   "he walks up the steps a little taller.",
+         }, marks=(
+             ("Present", "Names Tomas."),
+             ("Absent", "Mentions the stairs, not lighting the lamp."),
+             ("Limited", "Tells what Tomas does, but not why he does it."),
+             ("Evidenced", "Shows his change and supports it with the detail about walking taller."),
+         )),
+]
+REHEARSAL_PARTS = (
+    "Q1 (rubric line 1): Names Tomas", "Q1 (rubric line 2): Lights the lamp",
+    "Q2: Gives a reason", "Q3: Explains how Tomas changes",
+)
+
 # --------------------------------------------------------------------------------------------
 # A very small PDF writer (standard library only)
 # --------------------------------------------------------------------------------------------
@@ -329,10 +373,18 @@ class Doc:
     def blank(self, n: int = 1) -> None:
         self.items.extend([("n", "")] * n)
 
+    def new_page(self) -> None:
+        self.items.append(("page", ""))
+
     def render(self) -> bytes:
         pages: list[list[tuple[str, str]]] = [[]]
         y = TOP
         for style, text in self.items:
+            if style == "page":
+                if pages[-1]:
+                    pages.append([])
+                    y = TOP
+                continue
             lead = self.FONTS[style][2]
             if y - lead < BOTTOM:
                 pages.append([])
@@ -598,6 +650,39 @@ def answer_sheet(sheet: dict, *, blank: bool = False) -> Doc:
     return d
 
 
+def rehearsal_teacher_reference() -> Doc:
+    """A quick entry card and the three marked examples, never an upload input."""
+    d = Doc()
+    d.line("REFERENCE ONLY - DO NOT UPLOAD", "h")
+    d.line("Simulated teacher marks - The Lighthouse Keeper", "h")
+    d.line(f"Test: {ENGLISH_ID}", "b")
+    d.para("These are made-up papers and marks for practice. Upload the clean answer sheets, "
+           "not this booklet. Read each row below and choose those levels on the screen.")
+    d.blank()
+    d.line("Example                  Q1 line 1  Q1 line 2  Q2         Q3", "m")
+    for sheet in ENGLISH_REHEARSAL:
+        levels = " ".join(f"{level:<10}" for level, _ in sheet["marks"])
+        d.line(f"{sheet['name']:<25}{levels.rstrip()}", "m")
+    d.blank()
+    d.para("Q1 has two choices: line 1 checks the name, and line 2 checks what Tomas does. "
+           "The next three pages explain why the simulated teacher chose each level.")
+    for sheet in ENGLISH_REHEARSAL:
+        d.new_page()
+        d.line("REFERENCE ONLY - DO NOT UPLOAD", "h")
+        d.line(sheet["name"], "h")
+        d.blank()
+        marks = iter(zip(REHEARSAL_PARTS, sheet["marks"], strict=True))
+        for question, prompt in ENGLISH_QUESTIONS:
+            d.para(f"{question}. {prompt}", "b")
+            d.para(sheet["written"][question], "m", indent=2)
+            for _ in range(2 if question == "Q1" else 1):
+                label, (level, reason) = next(marks)
+                d.para(f"{label} - {level}", "b")
+                d.para(reason)
+            d.blank()
+    return d
+
+
 def build_all() -> dict[str, bytes]:
     files: dict[str, bytes] = {
         f"{PHYSICS_ID}/01-test-paper.pdf": physics_test().render(),
@@ -615,6 +700,10 @@ def build_all() -> dict[str, bytes]:
         files[f"{PHYSICS_ID}/answer-sheets/{sheet['stem']}.pdf"] = answer_sheet(sheet).render()
     for sheet in ENGLISH_SHEETS:
         files[f"{ENGLISH_ID}/answer-sheets/{sheet['stem']}.pdf"] = answer_sheet(sheet).render()
+    rehearsal = f"{ENGLISH_ID}/rubric-clarity-examples"
+    for sheet in ENGLISH_REHEARSAL:
+        files[f"{rehearsal}/upload/{sheet['stem']}.pdf"] = answer_sheet(sheet).render()
+    files[f"{rehearsal}/teacher-marked-reference-do-not-upload.pdf"] = rehearsal_teacher_reference().render()
     return files
 
 

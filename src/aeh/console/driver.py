@@ -293,5 +293,5 @@ def _driver_cfg() -> dict[str, Any]:
             build_id="/models/whisper-large-v3.gguf@sha256:bbbb",
             quantization="q4",
         ),
-        "prompt_template_v": "judge-prompt/5",
+        "prompt_template_v": "judge-prompt/6",
     }

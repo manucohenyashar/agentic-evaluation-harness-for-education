@@ -289,7 +289,7 @@ export function Parked() {
       {(data) => (
         <>
           {data.parked.length === 0 ? (
-            <p>No papers are parked.</p>
+            <p>No papers are parked. This page is for problems loading papers. If marking stopped or a mark is missing, open Grading issues from Jobs or Monitor.</p>
           ) : (
             <>
               <p>

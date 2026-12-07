@@ -438,6 +438,7 @@ export interface ResultStudent extends HeldBack, BoundaryFields {
   full_name?: string | null;
   total: number | null;
   state: string;
+  result_status?: string;
   criteria: ResultCriterion[];
   /** FR-CONSOLE-76: the grade by question, with the total and its grade. */
   questions?: StudentQuestion[];
@@ -936,6 +937,7 @@ export interface IssuesDoc {
     what: string;
     affects: string;
     next_step: string;
+    next_route?: "monitor" | "results";
   }>;
   projected: Record<string, unknown>;
 }
@@ -1517,6 +1519,7 @@ export interface ExamplesDoc {
   format: string;
   limit: number;
   recommended: [number, number];
+  test_paper_read?: boolean;
   examples: MarkedExample[];
   checking: { state: string; started_at: string | null; ended_at: string | null } | null;
   consent: { stored: string | null; options: { value: string; meaning: string }[] };

@@ -214,7 +214,7 @@ JUDGE_STATEMENTS: dict[str, Statement] = {
         "completed_at FROM run WHERE run_id = :run_id"
     ),
     "select_judge_run_evidence": Statement(
-        "SELECT e.evidence_id, e.payload "
+        "SELECT e.evidence_id, e.payload, e.document_id "
         "FROM evidence e JOIN work_unit w ON w.work_id = e.work_id "
         "WHERE w.run_id = :run_id AND w.submission_id = :submission_id "
         "AND w.criterion_id = :criterion_id AND w.stage = :stage "

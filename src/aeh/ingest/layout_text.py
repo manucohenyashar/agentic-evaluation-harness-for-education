@@ -10,8 +10,15 @@ from .markup import PAGE_BREAK, REGION_CLOSE, REGION_OPEN, UNTRUSTED_CLOSE, UNTR
 
 # Frozen grading runs opt in to a new request contract. The reader’s v5 transport is unchanged.
 LAYOUT_PROMPT_VERSION = "judge-prompt/5"
+SCOPED_PROMPT_VERSION = "judge-prompt/6"
+_CLOSE = re.compile(r"<!--\s*/region\s*-->")
 _BLOCK = re.compile(re.escape(REGION_OPEN) + r"(?P<header>[^>]*?)-->(?P<body>.*?)"
-                    + re.escape(REGION_CLOSE), re.DOTALL)
+                    + r"<!--\s*/region\s*-->", re.DOTALL)
+_QUESTION_HEADING = re.compile(r"^\s*q(?:uestion)?\s*\d+\s*[.:)-]", re.IGNORECASE)
+#: Page furniture a reader may leave untagged after the last answer: it is not the answer.
+_PAGE_FURNITURE = re.compile(
+    r"^\s*(?:page\s+\d+(?:\s+of\s+\d+)?|end\s+of\s+(?:the\s+)?(?:test|paper|passage|assessment))"
+    r"[\s.]*$", re.IGNORECASE)
 _INLINE = re.compile(r"(?P<strike><s>)(?P<crossed>[^<>]*)</s>|"
                      r"(?P<uncertain><unresolved>)(?P<word>[^<>]*)</unresolved>")
 _CODE = re.compile(r"```[^\n]*\r?\n.*?```|`[^`\n]*`", re.DOTALL)
@@ -118,6 +125,18 @@ class LayoutText:
             result.extend(pieces)
         return LayoutText(tuple(result))
 
+    def canonical_ranges(self) -> tuple[tuple[int, int], ...]:
+        """Contiguous source ranges; a generated cue never expands citation scope."""
+        ranges: list[tuple[int, int]] = []
+        for piece in self._pieces:
+            if piece.start is None or piece.end is None or piece.start == piece.end:
+                continue
+            if ranges and ranges[-1][1] == piece.start:
+                ranges[-1] = (ranges[-1][0], piece.end)
+            else:
+                ranges.append((piece.start, piece.end))
+        return tuple(ranges)
+
     def replaced(self, before: str, after: str) -> LayoutText:
         edits = ((m.start(), m.end(), after) for m in re.finditer(re.escape(before), self.text))
         return self.edited(edits, mapped=True)
@@ -151,7 +170,8 @@ def clean_ocr_body(body: str, *, framed: bool = False) -> str:
     return LayoutText.original(body).edited(sorted(_inline_layout(body, 0))).text
 
 
-def project_ocr(text: str, *, page_separator: str = "", selections: bool = False) -> LayoutText:
+def project_ocr(text: str, *, page_separator: str = "", selections: bool = False,
+                question_id: str | None = None) -> LayoutText:
     """Read a known OCR envelope. Plain text passes unchanged; malformed wrappers fail.
 
     The grammar owns region wrappers and page delimiters only at OCR boundaries. Other
@@ -160,13 +180,29 @@ def project_ocr(text: str, *, page_separator: str = "", selections: bool = False
     """
     from .regions import _parse_region_attributes
 
-    edits = []
-    cursor = 0
+    edits: list[tuple[int, int, str]] = []
+    cursor = included = 0
+    current_question: str | None = None
+    matched = False
 
     def outside(end: int) -> None:
+        nonlocal current_question
         fragment = text[cursor:end]
-        if REGION_OPEN in fragment or REGION_CLOSE in fragment:
+        if REGION_OPEN in fragment:
             raise OcrLayoutError("The recorded OCR layout could not be read.")
+        if REGION_CLOSE in fragment or _CLOSE.search(fragment):
+            if question_id is None:
+                raise OcrLayoutError("The recorded OCR layout could not be read.")
+            for marker in _CLOSE.finditer(fragment):
+                edits.append((cursor + marker.start(), cursor + marker.end(), ""))
+        if question_id is not None:
+            # Page attribution restarts per page, as intake attributes it: an untagged
+            # continuation belongs to the question in force only on the same page.
+            if PAGE_BREAK in fragment:
+                current_question = None
+            if end > cursor:
+                edits.append((cursor, end, ""))
+            return
         for marker in re.finditer(re.escape(PAGE_BREAK), fragment):
             edits.append((cursor + marker.start(), cursor + marker.end(), page_separator))
 
@@ -174,10 +210,37 @@ def project_ocr(text: str, *, page_separator: str = "", selections: bool = False
         outside(block.start())
         header, body = block.group("header"), block.group("body")
         if REGION_OPEN in body:
-            raise OcrLayoutError("The recorded OCR layout could not be read.")
+            if question_id is None:
+                raise OcrLayoutError("The recorded OCR layout could not be read.")
+            edits.append((block.start(), block.end(), ""))
+            cursor = block.end()
+            continue
         attrs = _parse_region_attributes(header)
         if not attrs:
             raise OcrLayoutError("The recorded OCR layout could not be read.")
+        if question_id is not None:
+            declared = attrs.get("question_id")
+            if declared:
+                current_question = str(declared)
+            elif (current_question == question_id
+                  and _QUESTION_HEADING.match(body.strip())):
+                # The reader leaves a printed question untagged; intake attributes it to
+                # the question in force, but a model judging the answer must not see the
+                # next question's printed text.
+                current_question = None
+            if current_question != question_id:
+                edits.append((block.start(), block.end(), ""))
+                cursor = block.end()
+                continue
+            matched = True
+            if _PAGE_FURNITURE.match(body.strip()):
+                # A page footer the reader tagged with (or after) this answer is paper
+                # furniture, never answer text the judge should read.
+                edits.append((block.start(), block.end(), ""))
+                cursor = block.end()
+                continue
+        separator = "\n\n" if question_id is not None and included else ""
+        included += 1
         if (selections and not body.strip() and attrs.get("kind") == "selection_mark"
                 and attrs.get("state") != "blank" and attrs.get("selection_state") == "resolved"
                 and (choice := attrs.get("selection"))):
@@ -187,12 +250,26 @@ def project_ocr(text: str, *, page_separator: str = "", selections: bool = False
             rest = body[lead:]
             tail = 2 if rest.endswith("\r\n") else int(rest.endswith("\n"))
             low, high = block.start("body") + lead, block.end("body") - tail
-            edits.append((block.start(), low, ""))
+            edits.append((block.start(), low, separator))
             edits.extend(_inline_layout(text[low:high], low))
             edits.append((high, block.end(), ""))
         cursor = block.end()
     outside(len(text))
-    return LayoutText.original(text).edited(sorted(edits))
+    # A replacement cue (an unclear word, a crossed-out word) stands in for real source
+    # bytes: mapping it lets a quote that includes the cue address the canonical range.
+    merged: list[tuple[int, int, str]] = []
+    for span_start, span_end, replacement in sorted(set(edits)):
+        if merged and span_start < merged[-1][1]:
+            prior_start, prior_end, prior = merged[-1]
+            if prior == "" and replacement == "":
+                merged[-1] = (prior_start, max(prior_end, span_end), "")
+                continue
+            raise OcrLayoutError("The recorded OCR layout could not be read.")
+        merged.append((span_start, span_end, replacement))
+    view = LayoutText.original(text).edited(merged, mapped=True)
+    if question_id is not None and not matched:
+        raise OcrLayoutError("The answer could not be isolated for this question.")
+    return view
 
 
 def clean_ocr_text(text: str) -> str:
@@ -200,11 +277,12 @@ def clean_ocr_text(text: str) -> str:
     return project_ocr(text).text
 
 
-def extraction_layout(text: str, name: object, ref: str | None) -> LayoutText:
+def extraction_layout(text: str, name: object, ref: str | None, *,
+                      question_id: str | None = None) -> LayoutText:
     """Exactly the fenced interior on which the new extraction prompt counts bytes."""
     from .identity import identity_head_edits
 
-    view = project_ocr(text)
+    view = project_ocr(text, question_id=question_id)
     if isinstance(name, str) and name and ref:
         view = view.replaced(name, ref)
     view = view.edited(identity_head_edits(view.text, ref), mapped=True)

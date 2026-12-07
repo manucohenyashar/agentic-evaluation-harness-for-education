@@ -40,6 +40,8 @@ _NEXT_STEPS = {
     "start_refused": "Ask an operator to check the original grading settings and the run log before resuming.",
     "owner_clock_unverifiable": "Check the computer’s clock before resuming.",
     "results_not_committed": "Ask an operator to inspect the finishing steps in the run log and fix the problem before resuming.",
+    "extract_dependency_quarantined": "Choose Resume the run to continue from the saved work. The affected answer stays unmarked. Open Grading issues to see what to check in Results.",
+    "scoring_stalled": "Open Grading issues and the run log. If no answer or paper is listed, ask an operator to check the grading service before resuming.",
     "legacy_source_unpinned": "A fresh grading run is required. The previous run cannot resume safely.",
     "pinned_source_changed": "A fresh grading run is required. The previous run cannot resume on changed papers.",
 }
@@ -105,6 +107,17 @@ def run_truth(app: Any, cohort_id: str, run_id: str, ledger_status: Any,
                 hold = projected.resume_hold
                 permitted = tuple(slug for slug in catalogue
                                   if _SLUG_ACTION[slug] in projected.available_actions)
+                if (status == "blocked" and projected.phase == "scoring"
+                        and reason in ("results_not_committed", "scoring_stalled", "no_headway")):
+                    if reason == "results_not_committed":
+                        reason, reason_text = "scoring_stalled", "Grading stopped before it finished marking."
+                    try:
+                        terminal_dependency = orchestrator.blocked_score_dependencies(run_id)
+                    except Exception:  # the more specific diagnostic is optional
+                        terminal_dependency = 0
+                    if terminal_dependency and "resume-run" in permitted:
+                        reason = "extract_dependency_quarantined"
+                        reason_text = "A judging step was waiting for an answer that could not be verified."
     except Exception:  # noqa: BLE001 — uncertain authority is never permission to act
         status, revision, permitted = "status_unavailable", 0, ()
     payload: dict[str, Any] = {

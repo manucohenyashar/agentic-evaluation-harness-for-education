@@ -173,6 +173,32 @@ def test_tc_judge_48_new_run_renders_clean_text_for_both_scoring_seats(store, ma
         assert QUOTE_A in wire
 
 
+def test_tc_judge_48_scoped_run_sends_only_the_pinned_answer(store, make_fixture_provider):
+    from types import SimpleNamespace
+
+    from aeh.ingest.layout_text import SCOPED_PROMPT_VERSION
+    from aeh.judge import JudgmentError, ScoringWorker, prompt_fields
+    from aeh.judge.decision_engine import decision_fields
+    from aeh.orch.run_manifest import freeze_manifest
+    from tests.support.orch_run import ORCH_COHORT_ID
+
+    world, target = _round_trip_world(store, make_fixture_provider)
+    with store.cohort(ORCH_COHORT_ID).transaction() as tx:
+        freeze_manifest(tx.execute, world.run_id, "2026-12-06T00:00:00Z")
+    worker = ScoringWorker(store, world.provider, world.judge,
+                           run_config=SimpleNamespace(prompt_template_v=SCOPED_PROMPT_VERSION))
+    with pytest.raises(JudgmentError, match="pinned answer"):
+        worker.dispatch(world.request, world.judge)
+    scoped = worker.assemble(world.unit)
+    for wire in (dict(prompt_fields(scoped, layout=True).fields)["submission"],
+                 decision_fields(scoped, layout=True)):
+        assert QUOTE_A in wire
+        assert "Who is the main character" not in wire
+        assert "Student ID:" not in wire and "Assessment:" not in wire
+        assert "<!-- region" not in wire
+    assert worker._accept_citations(scoped, (target,))[0] == (target,)
+
+
 def test_tc_judge_48_sensitivity_the_reverted_declaration_is_refused(
         store, make_fixture_provider, monkeypatch):
     """TC-JUDGE-48's named mutation, run as a sensitivity arm: the rendered declaration reverted

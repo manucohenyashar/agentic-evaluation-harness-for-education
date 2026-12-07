@@ -61,7 +61,8 @@ def _current_document(store: Any, submission_id: str) -> Any:
     )
 
 
-def _canonical_document_bytes(store: Any, submission_id: str) -> "bytes | None":
+def _canonical_document_bytes(store: Any, submission_id: str, *,
+                              work_id: str | None = None) -> "bytes | None":
     """The bytes of the submission's canonical document: the head document row's Markdown, or its
     blob when the column is empty, checked against its hash (the same rule as
     `aeh.extract.document_bytes`).
@@ -77,7 +78,14 @@ def _canonical_document_bytes(store: Any, submission_id: str) -> "bytes | None":
     if store is None:
         return None
     try:
-        head = _current_document(store, submission_id)
+        if work_id is None:
+            head = _current_document(store, submission_id)
+        else:
+            from aeh.extract.assembly import pinned_document
+
+            cohort = _find_cohort(store, work_id)
+            run_id = cohort.query(JUDGE_STATEMENTS["select_work_unit"], work_id=work_id)[0]["run_id"]
+            head = pinned_document(cohort, run_id, submission_id)
         return document_bytes(store, head)
     except Exception:
         return None
@@ -252,7 +260,8 @@ def _unit_question_id(store: Any, work_id: str, criterion_id: str) -> "str | Non
         return UNRESOLVED_QUESTION
 
 
-def _evidence_spans(cohort: Any, run_id: str, submission_id: str, criterion_id: str) -> tuple:
+def _evidence_spans(cohort: Any, run_id: str, submission_id: str, criterion_id: str,
+                    *, document_id: str | None = None) -> tuple:
     """The spans extracted for one (run, submission, criterion). Extraction has no judge dimension
     (FR-EXTRACT-02), so every judge on the panel reads exactly the same evidence (CT-EXTRACT-03).
     Spans are returned unchanged; the request checks their shape."""
@@ -265,14 +274,15 @@ def _evidence_spans(cohort: Any, run_id: str, submission_id: str, criterion_id: 
     )
     spans: list[Any] = []
     for row in rows:
-        if row["payload"] is None:
+        if row["payload"] is None or (document_id is not None and row["document_id"] != document_id):
             continue
         payload = json.loads(bytes(row["payload"]).decode("utf-8"))
         spans.extend(payload.get("spans", ()))
     return tuple(spans)
 
 
-def assemble(unit: Any, *, store: Any = None, layout: bool = False) -> ScoringRequest:
+def assemble(unit: Any, *, store: Any = None, layout: bool = False,
+             question_only: bool = False) -> ScoringRequest:
     """Build the `ScoringRequest` for one work unit: exactly one criterion and one submission, in a
     context built from nothing else (FR-JUDGE-02, FR-JUDGE-05, design §3.10).
 
@@ -318,29 +328,47 @@ def assemble(unit: Any, *, store: Any = None, layout: bool = False) -> ScoringRe
     # identity bytes beyond the ids (TC-JUDGE-05's leaf scan runs over exactly this
     # shape). It fills below, on the store door only.
     view_ref = ""
+    document_id = None
+    scope: tuple[tuple[int, int], ...] | None = None
+    raw = b""
 
+    if question_only and store is None:
+        from aeh.ingest.layout_text import OcrLayoutError
+
+        raise OcrLayoutError("Question-scoped grading needs a pinned paper and question.")
     if store is not None:
         # The lease resolved the identity (the claim select carries `student_ref`,
         # orch.py's work-unit claim) — the store door is where the view's slot fills.
         view_ref = str(student_ref)
         cohort = _find_cohort(store, work_id)
-        if transcript is None:
+        if transcript is None and not question_only:
             head = _current_document(store, submission_id)
             transcript = document_bytes(store, head).decode("utf-8")
         if run_id is None:
             run_id = cohort.query(
                 JUDGE_STATEMENTS["select_work_unit"], work_id=work_id
             )[0]["run_id"]
+        if question_only:
+            from aeh.extract.assembly import pinned_document
+            from aeh.ingest.layout_text import project_ocr
+
+            head = pinned_document(cohort, str(run_id), str(submission_id))
+            document_id = str(head["document_id"])
+            raw = document_bytes(store, head)
+            question_id = _unit_question_id(store, work_id, str(criterion_id))
+            view = project_ocr(raw.decode("utf-8"), question_id=question_id or "")
+            transcript, scope = view.text, view.canonical_ranges()
         run_rows = cohort.query(JUDGE_STATEMENTS["select_judge_run"], run_id=run_id)
         if run_rows:
             criterion, question = _rubric_of(store, run_rows[0], str(criterion_id))
-            evidence = _evidence_spans(cohort, str(run_id), str(submission_id), str(criterion_id))
+            evidence = _evidence_spans(cohort, str(run_id), str(submission_id), str(criterion_id),
+                                       document_id=document_id)
             # One evidence query per dependency parent: the spans are read once and
             # carried, or the parent is dropped when extraction wrote none for it (a
             # parent with no evidence contributes nothing — no entry, never a guess).
             parent_spans = (
                 (str(parent), _evidence_spans(
-                    cohort, str(run_id), str(submission_id), str(parent)))
+                    cohort, str(run_id), str(submission_id), str(parent), document_id=document_id))
                 for parent in _dependency_parents(store, run_rows[0], str(criterion_id))
             )
             dependency_evidence = tuple(
@@ -353,7 +381,26 @@ def assemble(unit: Any, *, store: Any = None, layout: bool = False) -> ScoringRe
         # identity-only row honestly renders (the contract door's disclosed reading).
         transcript = ""
 
-    if layout:
+    if scope is not None:
+        from aeh.integ import verify_span
+
+        def allowed(span: Any) -> bool:
+            return (verify_span(raw, span) and any(lo <= span["start"] < span["end"] <= hi
+                                                  for lo, hi in scope))
+
+        evidence = tuple(span for span in evidence if allowed(span))
+        # A declared parent's evidence is approved on its own question; scoping it to the
+        # child's answer would silently drop legitimate cross-question dependency evidence
+        # and leave child scoring waiting on a parent it can never use. Keep only spans
+        # that still resolve against this paper's bytes.
+        dependency_evidence = tuple(
+            DependencyEvidence(criterion_id=entry.criterion_id,
+                               spans=tuple(span for span in entry.spans
+                                           if verify_span(raw, span)))
+            for entry in dependency_evidence
+            if (spans := tuple(span for span in entry.spans if verify_span(raw, span)))
+        )
+    if layout and not question_only:
         from aeh.ingest.layout_text import clean_ocr_text
 
         transcript = clean_ocr_text(transcript)

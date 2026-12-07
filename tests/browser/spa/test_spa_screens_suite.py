@@ -1801,18 +1801,11 @@ def test_tc_ui_15_the_issues_render_as_cards_with_working_steps_and_the_logs_lis
             grading_card = page.locator("li.issue-card",
                                         has=page.locator("span.issue-source",
                                                          has_text="grading step")).first
-            grading_card.get_by_role("button", name="Pick the given-up work back up").click()
-            dialog = _dialog(page)
-            if not _wait_for(problems, "issues", page,
-                             lambda: dialog.count() > 0 and dialog.first.is_visible(),
-                             "the recover dialog to open"):
-                pass
-            else:
-                dialog.first.get_by_role("button", name="Cancel").click()
-                if not _wait_for(problems, "issues", page,
-                                 lambda: dialog.count() == 0 or not dialog.first.is_visible(),
-                                 "the recover dialog to close on cancel"):
-                    problems.append("issues: the recover dialog did not close on cancel")
+            grading_card.get_by_role("button", name="Open Monitor").click()
+            _wait_for(problems, "issues", page,
+                      lambda: page.locator("main h1").inner_text() == "Monitor run",
+                      "the issue's next step to open the same run's Monitor")
+            _goto(page, served.origin, f"/issues?run={run_id}")
 
             parked_card = page.locator("li.issue-card",
                                        has=page.locator("span.issue-source",

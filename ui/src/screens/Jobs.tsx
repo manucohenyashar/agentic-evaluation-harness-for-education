@@ -65,7 +65,9 @@ function JobDetail({ jobId, reason }: { jobId: string; reason: string | null }) 
       {reason && <p className="job-detail-line">What went wrong: {reason}</p>}
       <p className="job-detail-line">Time taken: {durationLabel(detail.statistics.duration_seconds)}.</p>
       {detail.statistics.items_graded !== null && (
-        <p className="job-detail-line">Papers with a grade: {detail.statistics.items_graded}.</p>
+        <p className="job-detail-line">{detail.statistics.items_graded === 0 && detail.state !== "succeeded"
+          ? "Grades have not been prepared yet."
+          : `Papers with a grade: ${detail.statistics.items_graded}.`}</p>
       )}
     </div>
   );
@@ -118,6 +120,11 @@ function JobRow({ job, now, confirm }: { job: JobRecord; now: number; confirm: (
             <button type="button" className="button" onClick={() => navigate("/results", {
               class: job.cohort_id, run: job.job_id,
             })}>Review results</button>
+          )}
+          {attention && run && job.cohort_id && (
+            <button type="button" className="button" onClick={() => navigate("/issues", {
+              class: job.cohort_id, run: job.job_id,
+            })}>Grading issues</button>
           )}
           {attention && run && job.cohort_id && (
             <button type="button" className="button" onClick={() => navigate("/logs", {

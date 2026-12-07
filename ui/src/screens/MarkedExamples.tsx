@@ -339,7 +339,13 @@ function UploadExamples({
 }) {
   const upload = useReportedAction();
   const [files, setFiles] = useState<File[]>([]);
+  const [testPaper, setTestPaper] = useState<File | null>(null);
   const [consent, setConsent] = useState<string | null>(null);
+  const needsTestPaper = doc.test_paper_read !== true;
+  const testPaperError = needsTestPaper && testPaper !== null && !/\.pdf$/i.test(testPaper.name)
+    ? "Choose the test paper as a PDF file."
+    : null;
+  const testPaperIds = useFieldIds(testPaperError);
   const room = doc.limit - doc.examples.length;
   const notPdf = files.filter((file) => !/\.pdf$/i.test(file.name));
   const error =
@@ -352,28 +358,31 @@ function UploadExamples({
   const consentIds = useFieldIds();
   const needsConsent = doc.consent.stored === null;
   const reason =
-    files.length === 0
-      ? "Choose at least one PDF file."
-      : error !== null
-        ? "Fix the files chosen first."
-        : needsConsent && consent === null
-          ? "Say whose papers these are."
-          : busy
-            ? "Wait for the current step to finish."
-            : null;
+    needsTestPaper && !testPaper ? "Choose the test paper first."
+    : testPaperError ? testPaperError
+    : files.length === 0 ? "Choose at least one answer sheet."
+    : error !== null ? "Fix the files chosen first."
+    : needsConsent && consent === null ? "Say whose papers these are."
+    : busy ? "Wait for the current step to finish."
+    : null;
 
   const { report } = useOutcome();
   const send = async (): Promise<void> => {
     let documents: { name: string; content_base64: string }[];
+    let paper: { name: string; content_base64: string } | undefined;
     try {
       documents = await Promise.all(
         files.map(async (file) => ({ name: file.name, content_base64: await fileToBase64(file) })),
       );
+      if (needsTestPaper && testPaper) {
+        paper = { name: testPaper.name, content_base64: await fileToBase64(testPaper) };
+      }
     } catch {
       report(textOutcome("A chosen file could not be read. Choose the PDF files again.", true));
       return;
     }
     const body: Record<string, unknown> = { package_version: version, documents };
+    if (paper) body.test_paper = paper;
     if (needsConsent && consent !== null) body.consent = consent;
     void upload.run("examples upload", body, {
       onDone: (result) => {
@@ -387,6 +396,19 @@ function UploadExamples({
     <section className="panel" aria-label="Upload unmarked copies">
       <h2>Upload unmarked copies</h2>
       <div className="settings-form">
+        {needsTestPaper && (
+          <div className={testPaperError ? "settings-row settings-row-error" : "settings-row"}>
+            <label htmlFor={testPaperIds.id}>Test paper</label>
+            <input
+              {...testPaperIds.control}
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={(event) => setTestPaper(event.target.files?.item(0) ?? null)}
+            />
+            <FormatLine id={testPaperIds.formatId} spec="The test with the questions, not a filled-in answer sheet. Choose this once for this test." />
+            <FieldError id={testPaperIds.errorId} error={testPaperError} />
+          </div>
+        )}
         <div className={error !== null ? "settings-row settings-row-error" : "settings-row"}>
           <label htmlFor={fileIds.id}>Answer sheets</label>
           <input

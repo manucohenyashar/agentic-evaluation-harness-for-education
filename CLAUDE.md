@@ -50,6 +50,11 @@ PR. A test in the repo but not in the plan makes the plan lie about coverage.
   editing.
 - Never declare work done because it looks right. Run `TEST_CMD` and show the output. If you
   can't find the right command, ask rather than guess.
+- **A large change earns live acceptance.** Before calling a substantial change to authoring,
+  paper reading, grading, providers or the console accepted, run the one local paid check in
+  `docs/live-tests/05-console-teacher-walk.md` ("The paid acceptance check") with the key in
+  `.env-dev`, and report its actual result. The fixture and fast tiers prove deterministic
+  regressions; they cannot prove the real provider path or that the intended build was launched.
 - Before opening a PR, use the `reviewer` subagent against the issue's Goal and acceptance
   criteria. Fix correctness findings; treat style nitpicks as optional.
 - For a genuinely hard call — an ambiguous design decision, a bug that's resisted two fix

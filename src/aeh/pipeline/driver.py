@@ -252,6 +252,13 @@ def run_to_completion(
         try:
             report = orch.progress(run_id)
             pre = _integrity_pre_hook(orch, handle, gate)
+            # Integrity has had its chance to schedule a supported re-read. An
+            # exhausted prerequisite must not strand a judge as if it could still run.
+            settled = (orch.settle_blocked_scores(run_id)
+                       if report["quarantined"] and report["pending"] else 0)
+            if settled:
+                stages.append(StageTrace("score", quarantined=settled, detail=(
+                    "Judging skipped where the answer evidence could not be verified.",)))
             agg_started = monotonic()
             agg = _aggregate_hook(orch, handle, gate, catalog, view, store,
                                   seats=executor.seat_count())
@@ -296,7 +303,7 @@ def run_to_completion(
             break
 
         seen = (int(report["done"]), int(report["pending"]), int(report["in_flight"]))
-        moved = bool(pre.units or agg.units) or seen != last_seen
+        moved = bool(settled or pre.units or agg.units) or seen != last_seen
         last_seen = seen
         stalled = 0 if moved else stalled + 1
 

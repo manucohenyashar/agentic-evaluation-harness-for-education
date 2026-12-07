@@ -216,7 +216,10 @@ def test_tc_pipe_26_aeh_run_binds_the_provider_before_the_run_exists(
     monkeypatch.setattr(cli, "run_to_completion", _drive)
     code = cli.main(["run", "--data-dir", str(tmp_data_dir), "--cohort", ORCH_COHORT_ID,
                      "--package-version", version, "--config", str(config)])
-    assert code == 0
+    # The stub claims completion without driving the ledger, so the run stays `running`.
+    # The supervisor reports the durable outcome rather than the stub's word (FR-PIPE-26):
+    # a complete-looking result over an unfinished run must not read as success.
+    assert code == 3
     assert isinstance(driven["provider"]._inner, OpenRouterProvider)
 
 
@@ -260,7 +263,10 @@ def test_tc_pipe_26_a_decision_model_is_answered_by_its_own_provider(tmp_data_di
     monkeypatch.setattr(cli, "run_to_completion", _drive)
     code = cli.main(["run", "--data-dir", str(tmp_data_dir), "--cohort", ORCH_COHORT_ID,
                      "--package-version", version, "--config", str(config)])
-    assert code == 0
+    # The stub claims completion without driving the ledger, so the run stays `running`.
+    # The supervisor reports the durable outcome rather than the stub's word (FR-PIPE-26):
+    # a complete-looking result over an unfinished run must not read as success.
+    assert code == 3
     store = open_store(tmp_data_dir)
     try:
         recorded = json.loads(store.cohort(ORCH_COHORT_ID).query(

@@ -143,6 +143,23 @@ def _current_document(store: Any, submission_id: str) -> Any:
     )
 
 
+def pinned_document(cohort: Any, run_id: str, submission_id: str) -> Any:
+    """The admitted source and its stored digest for a question-scoped request."""
+    from aeh.ingest.answer_facts import source_digest
+    from aeh.ingest.layout_text import OcrLayoutError
+    from aeh.orch.run_manifest import load_manifest
+
+    manifest = load_manifest(cohort.query, run_id)
+    member = manifest.member(submission_id) if manifest is not None else None
+    if member is None or not member.admitted or not member.source_revision:
+        raise OcrLayoutError("The grading run has no pinned answer for this paper.")
+    rows = cohort.query(INGEST_STATEMENTS["select_document"], document_id=member.source_revision)
+    if (not rows or rows[0]["submission_id"] != submission_id
+            or source_digest(rows[0]) != member.source_digest):
+        raise OcrLayoutError("The answer is missing or does not match the grading run's pinned revision.")
+    return rows[0]
+
+
 def document_bytes(store: Any, head: Any) -> bytes:
     """The bytes of the submission's canonical document; span offsets are byte positions into these
     (FR-EXTRACT-01).

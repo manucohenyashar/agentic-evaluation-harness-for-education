@@ -179,8 +179,11 @@ def test_tc_ui_42_the_examples_step_sentence_format_seats_clock_and_skip_on_ever
             assert INTRO in text, f"FR-UI-44's sentence is missing:\n{text[:1500]}"
             always = page.locator("main p.examples-test").inner_text()
             assert FORMAT in always, f"the always-shown line lacks the format: {always!r}"
-            field = page.locator('main input[type="file"]')
-            assert field.count() == 1, "the upload sub-step has no file field"
+            field = page.get_by_label("Answer sheets", exact=True)
+            assert field.count() == 1, "the upload sub-step has no answer-sheets field"
+            assert not world.examples_read()["test_paper_read"]
+            test_paper_field = page.get_by_label("Test paper", exact=True)
+            assert test_paper_field.count() == 1, "first upload has no test-paper field"
             described = field.get_attribute("aria-describedby") or ""
             field_format = " ".join(page.locator(f'[id="{ident}"]').inner_text()
                                     for ident in described.split())
@@ -188,11 +191,31 @@ def test_tc_ui_42_the_examples_step_sentence_format_seats_clock_and_skip_on_ever
                 f"the file field's own format line does not give the format: {field_format!r}")
             assert _skip_buttons(page) == 1, "no 'Skip this step' before anything is uploaded"
 
+            # First upload through the browser, with the actual files from the teacher walk.
+            from tests.support.eng7_sample import SAMPLES
+
+            monkeypatch.syspath_prepend(str(SAMPLES))
+            import build_sample_materials as materials
+            import verify_sample_materials as transcripts
+
+            package_files = SAMPLES / "pdf" / materials.ENGLISH_ID
+            upload = package_files / "rubric-clarity-examples" / "upload"
+            files = [upload / f"{sheet['stem']}.pdf" for sheet in materials.ENGLISH_REHEARSAL]
+            blobs = world.store().blobs()
+            for sheet, file in zip(materials.ENGLISH_REHEARSAL, files, strict=True):
+                world.fake.pages[(blobs.put(file.read_bytes()), 1)] = transcripts.sheet_transcript(sheet)
+            field.set_input_files(files)
+            page.get_by_role("radio", name="Made-up practice papers").check()
+            button = page.get_by_role("button", name="Upload the examples")
+            assert button.is_disabled(), "first upload must include the test paper"
+            test_paper_field.set_input_files(package_files / "01-test-paper.pdf")
+            button.click()
+            _wait_until(lambda: len(world.examples_read()["examples"]) == 3,
+                        "all three clean practice papers to be read")
+            assert world.examples_read()["test_paper_read"]
+            _wait_until(lambda: test_paper_field.count() == 0, "the one-time test-paper field to disappear")
+
             # Sub-step 2: uploaded, not yet marked — the form is the seat component.
-            _, job = world.upload()
-            assert job["state"] == "succeeded", f"fixture: the upload ended {job}"
-            page.reload()
-            _open_examples(page, origin)
             form = page.locator("main form.examples-form")
             _wait_until(lambda: form.count() == 1, "the first paper's marking form")
             parts = len(world.examples_read()["examples"][0]["parts"])
@@ -204,11 +227,31 @@ def test_tc_ui_42_the_examples_step_sentence_format_seats_clock_and_skip_on_ever
                 "the seat component on the form offers no levels to choose")
             assert _skip_buttons(page) == 1, "no 'Skip this step' while the papers are unmarked"
 
-            # Sub-step 3: marked, then Check my examples — the clock while it runs.
-            world.mark({stem: dict(TEACHER_MARKS[stem]) for stem in SHEETS})
+            # Enter the simulated teacher's levels through the same form as the walkthrough.
+            # These literals are the rehearsal oracle, independent of the PDF generator.
+            marks = (
+                ("present", "present", "adequate", "change"),
+                ("absent", "present", "full", "retell"),
+                ("present", "absent", "limited", "evidenced"),
+            )
+            for file, levels in zip(files, marks, strict=True):
+                # Start each entry from the stored state, not a poll racing the last save.
+                page.reload()
+                _open_examples(page, origin)
+                name = file.name
+                paper_form = page.get_by_role("form", name=f"Your marks for {name}")
+                if paper_form.count() == 0:
+                    page.locator("main li").filter(has_text=name).get_by_role(
+                        "button", name="Mark this paper").click()
+                for criterion, level in zip(("C1a", "C1b", "C2", "C3"), levels, strict=True):
+                    paper_form.locator(f'input[name$="-{criterion}"][value="{level}"]').check()
+                paper_form.get_by_role("button", name="Save my marks for this paper").click()
+                _wait_until(lambda: any(e["marked"] and e["file_name"] == name
+                                        for e in world.examples_read()["examples"]),
+                            f"{name} to be marked")
+
+            # Sub-step 3: Check my examples — the clock while it runs.
             world.judge_rule = held
-            page.reload()
-            _open_examples(page, origin)
             check = page.locator("main section[aria-label='Check my examples']")
             check.get_by_role("button", name="Check my examples").click()
             clock = check.locator(".run-clock")

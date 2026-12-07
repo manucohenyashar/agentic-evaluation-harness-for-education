@@ -159,7 +159,7 @@ from .records import (
     TokenCluster,
 )
 from .regions import _evaluative_offences, _fence_untrusted_content, _mark_untrusted_content
-from .layout_text import clean_ocr_text, project_ocr
+from .layout_text import clean_ocr_body, clean_ocr_text, project_ocr
 from .documents import DocumentIngestionMixin
 from .source_checks import SourceChecksMixin
 from .revision import RevisionMixin
@@ -228,6 +228,7 @@ __all__ = [
     "V4_MATCH_OUTCOMES",
     "INGEST_STATUSES",
     "Ingestor",
+    "clean_ocr_body",
     "clean_ocr_text",
     "project_ocr",
     "TokenCluster",

@@ -122,28 +122,12 @@ the way you do. You mark a handful of papers, the system marks the same papers w
 as written, and the screen shows you every place where the two of you chose a different level —
 so an unclear line in your rubric is found *before* it marks a whole class.
 
-**Where.** Once the test is published, open **Set up a test package** (`/#/package`); under
-*Your marked examples* press **Mark examples** beside the test. That opens
-`/#/package/examples`, which walks four sub-steps and offers **Skip this step** on every one of
-them until the step is done.
+For practice, use the rehearsal files in `docs/live-tests/05-console-teacher-walk.md`.
 
-1. **Upload unmarked copies** — 1 to 25 PDF answer sheets, one per student (10 to 15 is
-   recommended). They must be *clean* copies: a page with your marks on it is refused, by name —
-   *"Page 2 of maya.pdf has marks on it. Please upload an unmarked copy, and enter your marks in
-   the form."* The first upload also asks whose papers these are; on an online model only
-   made-up practice papers are sent.
-2. **Mark each paper** — on a form like the blind sample's: each answer, and the levels with
-   their descriptions. Choose a level for every part, then **Save my marks for this paper**. The
-   system never sees your marks while it marks.
-3. **Check my examples** — the system marks the papers with your rubric as written. It runs in
-   the background with a clock; the screen says what it cost, and it counts toward the run cost
-   limit.
-4. **See where the system read your rubric differently** — each difference side by side (the
-   answer, *You:* your level, *The system:* its level and its reason), grouped by cause:
-   - *The rubric may be unclear* — a question below asks how you meant it.
-   - *The system misread a clear rule* — reported; your rubric is not changed.
-   - *Two similar answers were marked differently* — both are shown side by side; nothing is
-     changed.
+1. In **Set up a test package**, choose **Mark examples** beside your published test.
+2. In **Test paper**, choose the file with the questions if asked. In **Answer sheets**, choose filled-in papers with no teacher marks on them. For the rehearsal, choose **Made-up practice papers**. Click **Upload the examples**.
+3. Click **Mark this paper**, choose a level for each answer, then click **Save my marks for this paper**. Do this for each paper. The system does not see your marks while it marks.
+4. Click **Check my examples**. When it finishes, compare **You** with **The system** and read the reason. If both choices could fit, the rule may need clearer wording. If the rule is clear, note what the system missed. If there are no differences, you are done.
 
 Then come the **questions about your rubric** — at most six, each with examples from your papers:
 should the description of a level be broadened, narrowed or kept as it is, or put in your own

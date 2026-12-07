@@ -437,6 +437,12 @@ def examples_read(console: Any, app: Any, query: Mapping[str, Any]) -> dict[str,
         yours.setdefault(str(row["document_id"]), {})[str(row["criterion_id"])] = str(row["band"])
     parts = _form_parts(catalog, version) if held else []
     cohort_id = calib.calibration_cohort_id(version)
+    stored_consent = _stored_consent(store, cohort_id)
+    from aeh.pipeline import cohort_has_test_paper
+
+    # Only inspect the paper once the practice cohort exists. Consent can be saved
+    # even if reading the first test paper failed, so it is not the readiness signal.
+    test_paper_read = stored_consent is not None and cohort_has_test_paper(store, cohort_id)
     run = calib.grading_run(store, version)
     comparison = calib.compare(store, version) if run and run[1] == "complete" else None
     cost = calib.examples_cost(store, version)
@@ -457,6 +463,7 @@ def examples_read(console: Any, app: Any, query: Mapping[str, Any]) -> dict[str,
         "format": UPLOAD_FORMAT,
         "limit": _limit(),
         "recommended": [10, 15],
+        "test_paper_read": test_paper_read,
         "examples": [
             {"document_id": e.document_id, "file_name": e.file_name, "number": e.number,
              "marked": e.document_id in marked,
@@ -476,7 +483,7 @@ def examples_read(console: Any, app: Any, query: Mapping[str, Any]) -> dict[str,
         "checking": _checking(store, cohort_id, run),
         # Who wrote the papers: asked once, at the first upload; the meanings are the console's.
         "consent": {
-            "stored": _stored_consent(store, cohort_id),
+            "stored": stored_consent,
             "options": _consent_options(),
         },
         "cost": {

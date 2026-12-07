@@ -202,8 +202,14 @@ _LAYOUT_INSTRUCTIONS = (
 
 
 def _offered_span(span: Any, layout: bool) -> dict:
-    record = _span_document(span)
-    return {key: value for key, value in record.items() if key != "region_kind"} if layout else record
+    record = dict(_span_document(span))
+    if layout:
+        record.pop("region_kind", None)
+        if isinstance(record.get("text"), str):
+            from aeh.ingest.layout_text import clean_ocr_body
+
+            record["text"] = clean_ocr_body(record["text"], framed=True)
+    return record
 
 
 def _render_submission(request: ScoringRequest, *, layout: bool = False) -> str:

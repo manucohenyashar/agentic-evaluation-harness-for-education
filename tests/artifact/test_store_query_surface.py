@@ -279,21 +279,25 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.orch.enumeration:117",
     "aeh.orch.enumeration:126",
     "aeh.orch.leasing:259",
+    "aeh.orch.leasing:274",
     "aeh.orch.leasing:278",
     "aeh.orch.leasing:295",
     "aeh.orch.leasing:303",
-    "aeh.orch.leasing:337",
-    "aeh.orch.leasing:274",
     "aeh.orch.leasing:314",
     "aeh.orch.leasing:333",
-    "aeh.orch.leasing:568",
-    "aeh.orch.leasing:625",
-    "aeh.orch.leasing:561",
-    "aeh.orch.leasing:621",
-    "aeh.orch.leasing:689",
-    "aeh.orch.leasing:724",
-    "aeh.orch.leasing:694",
-    "aeh.orch.leasing:730",
+    "aeh.orch.leasing:337",
+    "aeh.orch.leasing:466",
+    "aeh.orch.leasing:471",
+    "aeh.orch.leasing:599",
+    "aeh.orch.leasing:606",
+    "aeh.orch.leasing:659",
+    "aeh.orch.leasing:663",
+    "aeh.orch.leasing:727",
+    "aeh.orch.leasing:732",
+    "aeh.orch.leasing:762",
+    "aeh.orch.leasing:768",
+    "aeh.orch.leasing:833",
+    "aeh.orch.leasing:835",
     "aeh.orch.escalation:75",
     "aeh.orch.escalation:92",
     "aeh.orch.escalation:242",
@@ -324,8 +328,6 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # so a run recovery REFUSED to resume - a profile switch, FR-CONF-15 - would keep a
     # stale reason that answers a different question. Declared statement,
     # keyword-parameterized, in the caller's transaction (FR-STORE-08).
-    "aeh.orch.leasing:795",
-    "aeh.orch.leasing:797",
     # #996: the judged batch's claim now shares the pass with the nonresponse claim (the
     # nonresponse units ride the same executor seam), and the per-run attempt map is merged
     # rather than replaced — the edit above this site moved its line (534 -> 553).
@@ -394,9 +396,9 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # artifact read `M-EXTRACT` shares with `M-JUDGE`, ~48 lines — landed above the
     # sites; the statements are the same three. Re-read from the walker, never
     # hand-unioned.)
-    "aeh.extract.worker:220",
-    "aeh.extract.worker:225",
-    "aeh.extract.worker:227",
+    "aeh.extract.worker:234",
+    "aeh.extract.worker:239",
+    "aeh.extract.worker:241",
     # The judge sites are #80's line numbers (moved from #79's 1453/1458/1460 by the
     # response-contract work above them: the v17 migration block, the prose-assessment
     # gate, the amendment payload, the extended dispatch loop — then re-pinned once
@@ -417,17 +419,17 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # statements are the same three. Re-read from the walker, never hand-unioned.)
     # #361's durable write: `_record_contract_violations`' `tx.execute` of the declared
     # `JUDGE_STATEMENTS["add_contract_violations"]` upsert (FR-JUDGE-21).
+    "aeh.judge.worker:308",
+    "aeh.judge.worker:510",
     "aeh.judge.worker:512",
+    "aeh.judge.worker:534",
+    "aeh.judge.worker:575",
+    "aeh.judge.worker:580",
+    "aeh.judge.worker:590",
     # #806 FR-JUDGE-39: the confirming judge recorded on the accepted pre-screen row
     # (`record_prescreen_confirmation`), and the changed-row count that tells it it won.
-    "aeh.judge.worker:488",
-    "aeh.judge.worker:490",
-    "aeh.judge.worker:553",
-    "aeh.judge.worker:568",
-    "aeh.judge.worker:558",
     # #448 (Jev design delta FR-JUDGE-34): the decision-seat pre-screen row, one declared
     # JUDGE_STATEMENTS["insert_prescreen"] with keyword parameters, INSERT OR IGNORE on the work id.
-    "aeh.judge.worker:293",
     # The ingest sites are #220's line numbers (the transcription strike loop
     # and the honest-quarantine catch shifted the module; every statement
     # verified unchanged against the prior baseline, the tripwire diff being
@@ -684,7 +686,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # again with #523's MC-only helpers landing in the resolution section above the
     # write, again with #668's roster-identity read landing beside `_evidence` — same
     # statement, re-pinned from the walker each time.)
-    "aeh.synth.worker:379",
+    "aeh.synth.worker:384",
     # The grade sites are #104's line numbers (the module's own write surface, every
     # one from GRADE_STATEMENTS or a raw fixture DDL string, keyword-parameterized):
     # `compute_all`'s five pass writes (demote/insert/settle/queue-row/queue-clear),
@@ -776,7 +778,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     "aeh.integ.gate:313",
     "aeh.integ.gate:315",
     "aeh.integ.gate:401",
-    "aeh.integ.gate:572",
+    "aeh.integ.gate:584",
     # The conform site is #133's: the fixture cohort's INSERT OR IGNORE on the
     # ephemeral store `ingest_one` opens, keyword-parameterized -- the same
     # bootstrap insert the security suite's fixture surface makes before its

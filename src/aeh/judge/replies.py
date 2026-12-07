@@ -307,6 +307,7 @@ def _refuse_unverified_citations(
     cited: tuple, request: ScoringRequest, store: Any, roster_name: Any = None, *,
     question_id: "str | None" = _NO_QUESTION_GIVEN,
     require_scope: bool = False,
+    question_only: bool = False,
 ) -> "tuple[tuple, bool]":
     """Accept every cited span against the canonical document, or refuse the reply (FR-JUDGE-17,
     FR-JUDGE-40). Returns the spans to store and whether any was relocated (`reanchored`).
@@ -340,7 +341,8 @@ def _refuse_unverified_citations(
     """
     if not cited:
         return (), False
-    raw = _canonical_document_bytes(store, request.submission.submission_id)
+    pinned = {"work_id": request.work_id} if question_only else {}
+    raw = _canonical_document_bytes(store, request.submission.submission_id, **pinned)
     if raw is None:
         raise MalformedResponseError(
             f"judge reply cites {len(cited)} span(s) but the canonical document for "
@@ -349,22 +351,49 @@ def _refuse_unverified_citations(
             f"(FR-INTEG-01 fail-closed, FR-JUDGE-17)"
         )
     ref = request.submission.student_ref
-    if question_id == UNRESOLVED_QUESTION:
-        region: Any = ()  # the scope is unknown: nothing relocates (narrow, never widen)
+    if question_only:
+        from aeh.ingest.layout_text import OcrLayoutError, project_ocr
+        from aeh.integ import Span
+
+        try:
+            layout = project_ocr(raw.decode("utf-8"), question_id=question_id or "")
+        except OcrLayoutError as error:
+            raise MalformedResponseError("The pinned answer cannot be isolated for citation.") from error
+        region: Any = tuple(Span(lo, hi, "") for lo, hi in layout.canonical_ranges())
+    elif question_id == UNRESOLVED_QUESTION:
+        region = ()  # the scope is unknown: nothing relocates (narrow, never widen)
     else:
         region = answer_regions(raw, question_id) if question_id else None
     accepted: list[Any] = []
     reanchored = False
     for index, span in enumerate(cited):
         span = _with_offered_text(span, request)
-        if not require_scope or region is None:
+        if question_only:
+            # The judge read the scoped, projected text. Map its quote back to the
+            # canonical bytes it was rendered from before scope and byte checks.
+            quote = _span_field(span, "text")
+            if isinstance(quote, str) and quote:
+                visible = layout.text.encode("utf-8")
+                needle = quote.encode("utf-8")
+                hits = []
+                at = visible.find(needle)
+                while at >= 0 and len(hits) < 2:
+                    hits.append(at)
+                    at = visible.find(needle, at + 1)
+                if len(hits) == 1:
+                    pair = layout.canonical_span(hits[0], hits[0] + len(needle))
+                    if pair is not None:
+                        span = _with_fields(
+                            span, start=pair[0], end=pair[1],
+                            text=raw[pair[0]:pair[1]].decode("utf-8", errors="replace"))
+        if not (require_scope or question_only) or region is None:
             in_scope = True
         else:
             start, end = _span_field(span, "start"), _span_field(span, "end")
             in_scope = (any(area.start <= start < end <= area.end for area in region)
-                        or any(all(_span_field(span, field) == _span_field(offered, field)
+                        or (not question_only and any(all(_span_field(span, field) == _span_field(offered, field)
                                    for field in ("start", "end", "text"))
-                               for offered in _offered_spans(request)))
+                               for offered in _offered_spans(request))))
         if (in_scope and (verify_span(raw, span) or _verifies_as_pseudonymized(raw, span, roster_name, ref))
                 and clear_of_region_markup(raw, span)):
             accepted.append(span)

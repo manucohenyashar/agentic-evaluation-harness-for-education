@@ -79,6 +79,11 @@ def test_tc_extract_c01_clean_layout_cites_the_original_bytes_and_question():
     assert "<!--" not in layout.text and "conf=0.91" not in layout.text
     assert "  Café by ref-1\n  `literal <s>`" in layout.text
     scope = unit_region(canonical, "Q1")
+    scoped_layout = extraction_layout(raw, "Example Student", "ref-1", question_id="Q1")
+    assert "Café by ref-1" in scoped_layout.text
+    assert "Second answer" not in scoped_layout.text and "Student:" not in scoped_layout.text
+    with pytest.raises(ValueError, match="isolated"):
+        extraction_layout(raw, "Example Student", "ref-1", question_id="Q9")
 
     def parse(quote: str):
         start = visible.index(quote.encode("utf-8"))

@@ -379,6 +379,15 @@ def drive_pinned_run(
             _end_ownership(orch, lease, "start_refused")
             return _not_driven(key, orch.status(key))
         _settle(orch, store, key, lease, result)
+        settled = orch.status(key)
+        if result.status == "complete" and settled.state != RESULTS_READY:
+            # Readiness was not committed: report the durable outcome, not the driver's
+            # pre-settlement "complete", so no caller reads success for a blocked run.
+            return RunResult(
+                run_id=result.run_id, status=settled.state,
+                pause_reason=settled.reason_text or settled.reason,
+                stages=result.stages, grades_computed=result.grades_computed,
+                grades_final=result.grades_final)
     return result
 
 
@@ -400,8 +409,6 @@ def _readiness_blocker(store: Any, orch: Any, key: RunKey) -> str | None:
     if manifest is None:
         return None
     admitted = set(manifest.admitted)
-    if not manifest.expected:
-        return "results_not_committed"
     grading = open_grade(store)
     if admitted and not admitted <= grading.current_grade_ids(key.run_id):
         return "results_not_committed"

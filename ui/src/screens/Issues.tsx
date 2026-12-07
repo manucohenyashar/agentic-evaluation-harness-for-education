@@ -1,6 +1,5 @@
 import { CircleHelp, Info, TriangleAlert } from "lucide-react";
 import type { IssuesDoc } from "../api";
-import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { Screen } from "../components/Screen";
 import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
@@ -29,13 +28,7 @@ function SeverityBadge({ source }: { source: string }) {
   );
 }
 
-function IssueCard({
-  issue,
-  onRecover,
-}: {
-  issue: Issue;
-  onRecover: () => void;
-}) {
+function IssueCard({ issue }: { issue: Issue }) {
   const navigate = useNavigate();
   return (
     <li className="issue-card">
@@ -49,8 +42,9 @@ function IssueCard({
         <span className="wizard-line-label">Next step:</span> {issue.next_step}
       </p>
       {issue.source === "grading step" && (
-        <button type="button" className="button" onClick={onRecover}>
-          Pick the given-up work back up
+        <button type="button" className="button"
+          onClick={() => navigate(issue.next_route === "results" ? "/results" : "/monitor")}>
+          {issue.next_route === "results" ? "Review the results" : "Open Monitor"}
         </button>
       )}
       {issue.source === "parked paper" && (
@@ -77,20 +71,6 @@ export function Issues({ runId }: { runId: string | null }) {
     runId === null ? null : "/api/v1/issues",
     runId === null ? undefined : { run_id: runId },
   );
-  const action = useActionState(read.retry);
-
-  const openRecover = (): void => {
-    action.open({
-      title: "Pick the given-up work back up",
-      description:
-        "The console will pick the grading work that gave up back up. This reaches every run " +
-        "the console holds, not only this one — anything else waiting to be picked up goes " +
-        "too. The outcome line will say what changed.",
-      confirm: "Recover",
-      action: "recover runs",
-      body: {},
-    });
-  };
 
   if (runId === null) {
     return (
@@ -109,12 +89,9 @@ export function Issues({ runId }: { runId: string | null }) {
           ) : (
             <ul className="issues-list">
               {data.issues.map((issue) => (
-                <IssueCard key={issue.issue_id} issue={issue} onRecover={openRecover} />
+                <IssueCard key={issue.issue_id} issue={issue} />
               ))}
             </ul>
-          )}
-          {action.pending !== null && (
-            <ConfirmDialog pending={action.pending} onClose={action.close} onDone={action.finish} />
           )}
         </>
       )}

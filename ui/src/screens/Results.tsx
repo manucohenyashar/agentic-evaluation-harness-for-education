@@ -280,6 +280,7 @@ export function Results() {
     <ReadScreen title="Results" read={read}>
       {(doc) => {
         const shared = sharedNames(doc.students);
+        const incomplete = doc.students.some((paper) => paper.result_status === "incomplete" || paper.state === "incomplete");
         const shown = doc.students
           .filter((student) => matchesFilters(student, search, levelFilter, flagFilter))
           .sort((a, b) => {
@@ -291,6 +292,14 @@ export function Results() {
           doc.scales.find((scale) => scale.criterion_id === criterionId)?.levels ?? [];
         return (
           <>
+            {incomplete && (
+              <section className="panel" aria-label="Check incomplete marks">
+                <p role="status">Some papers are missing marks. An unmarked answer is not zero.</p>
+                <button type="button" className="button" onClick={() => navigate("/issues", {
+                  class: doc.cohort_id, run: doc.run_id,
+                })}>Grading issues</button>
+              </section>
+            )}
             {doc.award_warning && (
               <section className="panel" aria-label="Double-check the grading results">
                 <p role="status">{doc.award_warning}</p>
@@ -303,7 +312,7 @@ export function Results() {
               !doc.award_warning && <p className="panel">The run holds no computed grades.</p>
             ) : (
               <>
-                {(!doc.award_warning || (doc.not_final_questions ?? 0) > 0) && (
+                {((!doc.award_warning && !incomplete) || (doc.not_final_questions ?? 0) > 0) && (
                   <FinalGradesBanner doc={doc} onApproveAll={() => openFinalize(doc)} />
                 )}
                 {doc.run_id !== null && <AgreementBlock runId={doc.run_id} />}

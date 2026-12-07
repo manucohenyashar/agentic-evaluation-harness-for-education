@@ -143,7 +143,7 @@ def _integrity_pre_hook(orch: Any, handle: Any, gate: Any) -> StageTrace:
     cells = orch.ready_cells(handle.run_id, "integrity_pre")
     detail: list[str] = []
     for cell in cells:
-        gate.verify(handle.run_id, cell.submission_id, cell.criterion_id)
+        gate.verify(handle.run_id, cell.submission_id, cell.criterion_id, pre_judgment=True)
         with handle.cohort.transaction() as tx:
             orch.mark_cell_phase(
                 tx, handle.run_id, cell.submission_id, cell.criterion_id,
@@ -250,6 +250,8 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
                 handle.cohort, handle.run_id, cell.submission_id, cell.criterion_id)
             terminal_units = units_by_key[cell].terminal
             if not verdicts:
+                if units_by_key[cell].quarantined != terminal_units:
+                    raise ValueError("Completed judging did not produce a recorded verdict.")
                 # Every score unit of this cell is terminal and none produced a verdict — they
                 # were all quarantined. `aggregate` refuses an empty panel outright
                 # (`EmptyVerdictsError`, `CT-AGG-12`: an empty verdict set is never a zero), and it

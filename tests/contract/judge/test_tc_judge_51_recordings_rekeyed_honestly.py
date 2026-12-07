@@ -26,6 +26,12 @@ request carries the judge directive's fields. F-AUTHOR also has `role = "judge"`
 those are authoring calls (`instruction`, `prompt_template_version`, `documents`), and they are
 named as such below.
 
+The same corpus was later **recaptured** for the clean answer scope and the directive's UTF-8
+em dashes (#907's follow-up to #863). The recapture's keys are recorded in
+`tests/regression/baselines/judge_prompt_6_recapture.json`; the reply bodies stayed the same
+(the replay provider's replies are deterministic over the same fields). A key is therefore
+accounted for when either manifest produced it.
+
 The property arm, over the F-DEV replay, is
 `tests/integration/judge/test_tc_judge_51_stored_spans_verify.py`.
 
@@ -50,6 +56,7 @@ pytestmark = pytest.mark.contract
 REPO = Path(__file__).resolve().parents[3]
 FIXTURES = REPO / "fixtures"
 MANIFEST = REPO / "tests" / "regression" / "baselines" / "judge_prompt_4_rekey.json"
+RECAPTURE = REPO / "tests" / "regression" / "baselines" / "judge_prompt_6_recapture.json"
 
 #: The judge request's fields, in the order the prompt assembles them (judge-prompt/4).
 JUDGE_FIELDS = ("directive", "criterion", "bands", "question", "exemplars", "evidence_rules",
@@ -63,6 +70,12 @@ JUDGE_RECORDINGS = 302
 
 def _manifest() -> dict:
     return json.loads(MANIFEST.read_text(encoding="utf-8"))
+
+
+def _recaptured_keys() -> dict[str, set[str]]:
+    """The keys the later recapture produced, per corpus."""
+    return {corpus: set(entry["keys"]) for corpus, entry
+            in json.loads(RECAPTURE.read_text(encoding="utf-8"))["recordings"].items()}
 
 
 def _completion_recordings() -> list[tuple[Path, dict]]:
@@ -156,15 +169,17 @@ def test_tc_judge_51_reply_bodies_are_byte_identical_to_before_the_rekey():
 
 def test_tc_judge_51_no_reply_exists_without_its_captured_request():
     """Every judge reply's stored request rebuilds to its own key, which is also its file name,
-    and the key is one the manifest maps an old judge-prompt/3 key onto."""
+    and the key is one the /4 re-key map or the later recapture produced."""
     manifest = _manifest()["recordings"]
+    recaptured = _recaptured_keys()
+    assert set(recaptured) == set(manifest), sorted(set(recaptured) ^ set(manifest))
     for corpus, recordings in _judge_recordings().items():
-        mapped = set(manifest[corpus]["keys"].values())
+        accounted = set(manifest[corpus]["keys"].values()) | recaptured[corpus]
         for path, document in recordings:
             key = _rebuilt_key(document["request"])
             assert key == document["key"], (
                 f"{corpus}/{path.name}: stored key {document['key']} is not the request's "
                 f"{key}: a reply with no matching captured request")
             assert path.name == key.replace(":", "-") + ".json", path.name
-            assert key in mapped, f"{corpus}/{path.name}: a key the re-key map never produced"
-        assert len(mapped) == len(recordings), corpus
+            assert key in accounted, f"{corpus}/{path.name}: a key no re-key map produced"
+        assert {document["key"] for _, document in recordings} == recaptured[corpus], corpus

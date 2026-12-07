@@ -234,7 +234,7 @@ INTEG_STATEMENTS: dict[str, Statement] = {
     "insert_review_unit": Statement(
         "INSERT OR IGNORE INTO work_unit (work_id, run_id, submission_id, criterion_id, "
         "stage, status, attempts, origin) VALUES (:work_id, :run_id, :submission_id, "
-        ":criterion_id, 'review', 'pending', 0, 'base')"
+        ":criterion_id, 'review', :status, 0, 'base')"
     ),
     # The repeat-insufficiency escalation: a widened panel the ledger expresses as
     # score units nobody has answered yet — a human queue and a verdict are mutually

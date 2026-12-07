@@ -436,6 +436,44 @@ class LeasingMixin:
             ),
         )
 
+    def _unscorable_scores(self, read: Any, run_row: Any, plan: SweepPlan) -> tuple[Any, ...]:
+        """Only scores with an exhausted extraction prerequisite and no live retry."""
+        run_id = run_row["run_id"]
+        exhausted, active = set(), set()
+        for row in read(ORCH_STATEMENTS["select_not_done_extracts"], run_id=run_id):
+            key = (row["criterion_id"], row["submission_id"])
+            (exhausted if row["status"] == "quarantined" else active).add(key)
+        if not exhausted:
+            return ()
+        return tuple(
+            row for row in read(ORCH_STATEMENTS["select_run_claimable"],
+                                run_id=run_id, stage=STAGE_SCORE)
+            if not self._score_dependencies_done(row, exhausted, plan)
+            and self._score_dependencies_done(row, active, plan)
+        )
+
+    def blocked_score_dependencies(self, run_id: str) -> int:
+        """Read-only count for the teacher's recovery message."""
+        cohort, row = self._find_run(run_id)
+        return len(self._unscorable_scores(cohort.query, row, self._sweep_plan(row)))
+
+    def settle_blocked_scores(self, run_id: str) -> int:
+        """Terminalize unreachable scores without a judge call, a strike, or a mark."""
+        cohort, row = self._find_run(run_id)
+        plan = self._sweep_plan(row)
+        with cohort.transaction() as tx:
+            run = check_authority(tx.execute, run_id, current_authority(run_id))
+            current = tx.execute(ORCH_STATEMENTS["select_run"], run_id=run_id)
+            if not current or current[0]["status"] != "running" or (run and run.state != RUNNING):
+                return 0
+            scores = self._unscorable_scores(tx.execute, row, plan)
+            for score in scores:
+                tx.execute(ORCH_STATEMENTS["quarantine_unscorable_unit"], run_id=run_id,
+                           work_id=score["work_id"], reason="extract_dependency_quarantined")
+        if scores:
+            self._invalidate_order_cache(run_id)
+        return len(scores)
+
     @staticmethod
     def _score_dependencies_done(
         row: Any, blocked: set[tuple[str, str]], plan: SweepPlan

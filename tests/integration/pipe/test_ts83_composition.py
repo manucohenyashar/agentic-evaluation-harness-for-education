@@ -204,7 +204,7 @@ class _CountingGate:
     def __init__(self):
         self.calls: list[tuple[str, str]] = []
 
-    def verify(self, run_id, submission_id, criterion_id):
+    def verify(self, run_id, submission_id, criterion_id, **_kwargs):
         self.calls.append((submission_id, criterion_id))
 
 
@@ -263,7 +263,7 @@ class _Trace:
 
             monkeypatch.setattr(owner, name, spy)
 
-        wrap(integ.IntegrityGate, "verify", lambda self, run, s, c: (s, c))
+        wrap(integ.IntegrityGate, "verify", lambda self, run, s, c, **k: (s, c))
         wrap(pipeline, "verdicts_for", lambda cohort, run, s, c: (s, c))
         wrap(pipeline, "aggregate", lambda *a, **k: None)
         wrap(pipeline, "write_score", lambda tx, run, s, score, signals: (s, str(score.criterion_id)))

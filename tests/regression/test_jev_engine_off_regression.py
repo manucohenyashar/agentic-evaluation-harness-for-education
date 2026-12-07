@@ -90,7 +90,41 @@ def test_tc_reg_08_engine_off_run_equals_the_fb12d1e_baseline(head_snapshot) -> 
         "validity: the blind sample has not been offered yet, so there is no agreement "
         "evidence for this run"], now["trace"][-1]
     now["trace"] = now["trace"][:-1]
-    for section in ("status", "work_ids", "run_row", "profile_summary", "fixture_keys", "trace",
+    # #1001 follow-up (FR-PIPE-02): the gate no longer writes a second "done" marker
+    # (`integ-unit-...`) for a cell whose extraction is already done — a marker unit with no
+    # payload is what FR-PIPE-02 forbids, and it made the ledger look like two extractions.
+    # The fb12d1e capture holds those six marker rows; asserted absent now, then projected
+    # from both sides like the additive columns above.
+    assert not [wid for wid in now["work_ids"] if wid.startswith("integ-unit-")], (
+        "an engine-off run still writes an integ-unit marker for a done extraction")
+    now["work_ids"] = [wid for wid in now["work_ids"] if not wid.startswith("integ-unit-")]
+    golden["work_ids"] = [
+        wid for wid in golden["work_ids"] if not wid.startswith("integ-unit-")]
+    # #1001 follow-up (FR-PIPE-02), the same fix's other half: because no second extract unit
+    # exists, the duplicate extraction pass and the six duplicate `evidence` rows it wrote are
+    # gone. Asserted here, then projected from the golden like the marker rows above.
+    extract_passes = [entry for entry in now["trace"] if entry[0] == "extract"]
+    assert len(extract_passes) == 1, (
+        f"an engine-off run extracted more than once: {extract_passes!r}")
+    golden_extract_at = [index for index, entry in enumerate(golden["trace"])
+                         if entry[0] == "extract"]
+    assert len(golden_extract_at) == 2, golden_extract_at
+    golden["trace"].pop(golden_extract_at[1])
+    assert not [row for row in now["tables"]["evidence"]
+                if str(row.get("evidence_id", "")).startswith("integ-unit-")]
+    golden["tables"]["evidence"] = [
+        row for row in golden["tables"]["evidence"]
+        if not str(row.get("evidence_id", "")).startswith("integ-unit-")]
+    # #1001 follow-up: the judge-prompt recapture (clean answer scope, UTF-8 em dashes) keys
+    # every judge request anew, so the fb12d1e capture's keys are not the ones this run hits.
+    # The invariant that still holds is the one that matters for replay: every request the run
+    # made exists as a committed recording, and the run's OUTPUT rows below equal the baseline
+    # byte for byte. The keys themselves live in `judge_prompt_6_recapture.json`.
+    repo = GOLDEN.parents[3]
+    for key in now["fixture_keys"]:
+        assert list(repo.glob("fixtures/F-*/**/" + key.replace(":", "-") + ".json")), (
+            f"the engine-off run hit a key with no committed recording: {key}")
+    for section in ("status", "work_ids", "run_row", "profile_summary", "trace",
                     "decision_prescreen_rows"):
         assert now[section] == golden[section], (
             f"TC-REG-08: engine-off {section} differs from the fb12d1e baseline (NFR-SYS-14)")

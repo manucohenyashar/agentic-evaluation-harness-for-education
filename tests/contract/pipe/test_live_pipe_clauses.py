@@ -229,6 +229,39 @@ def test_tc_live_pipe_c_17_console_resume_is_driven_by_the_shared_headless_super
     assert final.result_revision, "a ready run carries no readable results revision"
 
 
+@pytest.mark.integration
+def test_tc_live_pipe_c_17_resume_finishes_a_score_with_exhausted_evidence(tmp_path, monkeypatch):
+    """Resume the same run; the impossible judge call stays unmade and the paper is incomplete."""
+    world = _world(tmp_path, monkeypatch)
+    key = _key(world)
+    _start_queued(world)
+    extract = world.handle.query(
+        "SELECT submission_id, criterion_id FROM work_unit WHERE run_id=:r AND stage='extract' "
+        "ORDER BY work_id LIMIT 1", r=world.run_id)[0]
+    cell = {"r": world.run_id, "s": extract["submission_id"], "c": extract["criterion_id"]}
+    with world.handle.transaction() as tx:
+        tx.execute("UPDATE work_unit SET status='quarantined', attempts=3 "
+                   "WHERE run_id=:r AND submission_id=:s AND criterion_id=:c AND stage='extract'",
+                   **cell)
+    # Model the persisted blocked state without changing the run or its frozen configuration.
+    assert Orchestrator(world.store).block_queued(key, "results_not_committed").state == "blocked"
+    revision = run_status(world.store, key).revision
+    assert run_command(world.store, key, "resume", expected_revision=revision, wake=False).accepted
+    supervisor = _supervisor(tmp_path, world, launcher=inline_launcher)
+    assert world.run_id in supervisor.reconcile_once().launched
+    status = run_status(world.store, key)
+    assert status.state == "results_ready", (status.state, status.reason)
+    scores = world.handle.query(
+        "SELECT status, attempts, last_error FROM work_unit "
+        "WHERE run_id=:r AND submission_id=:s AND criterion_id=:c AND stage='score'", **cell)
+    assert scores and all(row['status'] == 'quarantined' and row['attempts'] == 0
+                          and row['last_error'] == 'extract_dependency_quarantined' for row in scores)
+    grade = world.handle.query(
+        "SELECT state, criteria_missing FROM submission_grade "
+        "WHERE run_id=:r AND submission_id=:s AND is_current=1", r=cell["r"], s=cell["s"])[0]
+    assert grade['state'] == 'incomplete' and grade['criteria_missing'] > 0
+
+
 # --- TC-LIVE-PIPE-C-18 --------------------------------------------------------------------------
 
 

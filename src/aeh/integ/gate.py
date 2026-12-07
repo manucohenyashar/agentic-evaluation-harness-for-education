@@ -412,7 +412,8 @@ class IntegrityGate:
             # write the phase is not a gate that should refuse to have routed.
             return
 
-    def verify(self, run_id: str, submission_id: str, criterion_id: str) -> IntegritySignals:
+    def verify(self, run_id: str, submission_id: str, criterion_id: str,
+               *, pre_judgment: bool = False) -> IntegritySignals:
         """Recompute the six signals for one cell, route the cell on them, and write the rates.
 
         Every read is fault-injected (a raising view method, a malformed
@@ -480,6 +481,11 @@ class IntegrityGate:
         # order within the route. Only the transaction boundary moved.
         writes: list[tuple[str, dict[str, Any]]] = []
 
+        # Before judging has run there is nothing to measure sufficiency on. Only a
+        # verifiable-evidence failure routes here; the aggregation pass owns the
+        # panel-sufficiency decision, so a pre-judgment pass never invents a retry.
+        pre_checked = pre_judgment and verified is not False and present is not False
+
         def _own_unit(status: str) -> tuple[str, dict[str, Any]]:
             return "insert_unit", {
                 "work_id": self._own_unit_id(run_id, submission_id, criterion_id),
@@ -508,7 +514,9 @@ class IntegrityGate:
                 "reason": reason,
             }
 
-        if repeat:
+        if pre_checked:
+            pass
+        elif repeat:
             pass
         elif verified is False:
             writes.append(_own_unit("pending"))
@@ -522,7 +530,7 @@ class IntegrityGate:
             writes.append(_own_unit("pending"))
             writes.append(_bump())
             writes.append(_review("empty-evidence"))
-        elif sufficiency_input := _computed_insufficient(panel_flags):
+        elif (panel_flags is not None or not pre_judgment) and _computed_insufficient(panel_flags):
             # Read BEFORE the insert, where it used to be read after it. The two agree:
             # the insert adds this gate's own unit at `attempts = 0`, a MAX cannot be
             # lowered by a 0, and the predicate below is `>= 1` — so the only case that
@@ -555,10 +563,14 @@ class IntegrityGate:
                 "run_id": run_id,
                 "submission_id": submission_id,
                 "criterion_id": criterion_id,
+                # The review row in `review_queue` is the teacher's work; no worker leases
+                # a `review` unit, so leaving it pending would block completion forever.
+                "status": "done",
             }))
             writes.append(_review("described-evidence"))
         else:
-            writes.append(_own_unit("done"))
+            # The base extraction is already done with its evidence row. A second marker
+            # unit here would be "done" with no payload, which FR-PIPE-02 forbids.
             writes.append(("mark_extract_done", {
                 "run_id": run_id,
                 "submission_id": submission_id,
@@ -581,7 +593,7 @@ class IntegrityGate:
         # The cell routed on this panel state; a repeat call with the same state will not
         # (`FR-INTEG-10`). Recorded AFTER the routing, so a route that raised is not recorded
         # as having happened, and only when this call was the one that routed.
-        if not repeat:
+        if not repeat and not pre_checked:
             self._record_routed(run_id, submission_id, criterion_id, panel_state)
         return IntegritySignals(
             spans_verified=verified,

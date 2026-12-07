@@ -62,6 +62,7 @@ class ExtractionWorker:
         second_family_model: Any | None = None,
         high_risk_criteria: Sequence[str] = (),
         clean_layout: bool = False,
+        question_only: bool = False,
     ) -> None:
         if getattr(model_ref, "role", None) != "extractor":
             raise ValueError(
@@ -93,6 +94,7 @@ class ExtractionWorker:
         self._second_family_model = second_ref
         self._high_risk = tuple(high_risk_criteria)
         self._clean_layout = clean_layout
+        self._question_only = question_only
         self._orchestrator = Orchestrator(store)
 
     def process(self, unit: Any) -> ExtractionResult:
@@ -116,8 +118,19 @@ class ExtractionWorker:
                 f"quarantined — its failure record stands until an operator "
                 f"re-queues it."
             )
-        head = _current_document(self._store, unit.submission_id)
-        md_bytes = document_bytes(self._store, head)
+        from aeh.ingest.layout_text import OcrLayoutError, extraction_layout
+        from .assembly import pinned_document
+
+        question_id = unit_question_id(self._store, unit.work_id, str(unit.criterion_id))
+        layout_refused = False
+        head = None
+        try:
+            head = (pinned_document(cohort, row["run_id"], unit.submission_id)
+                    if self._question_only else _current_document(self._store, unit.submission_id))
+            md_bytes = document_bytes(self._store, head)
+        except OcrLayoutError:
+            md_bytes = b""
+            layout_refused = True
         request = assemble_request(
             dataclasses.replace(unit, submission_text=md_bytes.decode("utf-8")),
             # The store resolves the criterion from the run's pinned package version
@@ -125,13 +138,11 @@ class ExtractionWorker:
             store=self._store,
         )
         layout = None
-        layout_refused = False
-        if self._clean_layout:
-            from aeh.ingest.layout_text import OcrLayoutError, extraction_layout
-
+        if self._clean_layout and not layout_refused:
             try:
                 layout = extraction_layout(md_bytes.decode("utf-8"), getattr(unit, "student_name", None),
-                                           getattr(unit, "student_ref", None))
+                                           getattr(unit, "student_ref", None),
+                                           question_id=(question_id or "") if self._question_only else None)
             except OcrLayoutError:
                 layout_refused = True
             else:
@@ -144,13 +155,16 @@ class ExtractionWorker:
         # offsets are its own count, so a span is re-anchored on its quoted words within this
         # region (ADR-63); the quote may carry the ref the model read in place of the name.
         anchoring = {
-            "region": unit_region(md_bytes, unit_question_id(
-                self._store, unit.work_id, str(unit.criterion_id))),
+            "region": unit_region(md_bytes, question_id),
             "roster_name": getattr(unit, "student_name", None),
             "student_ref": getattr(unit, "student_ref", None),
         }
         if layout is not None:
             anchoring["layout"] = layout
+            if self._question_only:
+                from aeh.integ import Span
+
+                anchoring["region"] = tuple(Span(lo, hi, "") for lo, hi in layout.canonical_ranges())
         budget = _env_int(MAX_ATTEMPTS_ENV, ORCH_MAX_ATTEMPTS)
         completion = None
         # `FR-EXTRACT-13`: the latency persisted is the SUCCESSFUL attempt's, so it is set
@@ -179,7 +193,7 @@ class ExtractionWorker:
             except (ProviderError, ValueError) as error:
                 error_text = f"extraction attempt {attempt}/{budget}: {error}"
                 self._orchestrator.fail(unit.work_id, error_text)
-        if completion is None:
+        if completion is None or success_latency is None:
             return ExtractionResult(
                 work_id=unit.work_id,
                 spans=(),

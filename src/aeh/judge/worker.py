@@ -35,6 +35,7 @@ from .prompt import prompt_fields, _span_document
 from .assembly import UNRESOLVED_QUESTION, assemble, _field_of, _find_cohort, _unit_question_id
 from .replies import _amended_payload, _refuse_unverified_citations, _verdict_of
 from .decision_engine import (
+    IsolationViolation,
     Accepted,
     BelowGate,
     CONFIRMED_BY,
@@ -65,6 +66,7 @@ class ScoringWorker:
     """
 
     _layout = False
+    _question_only = False
 
     def __init__(self, store: Any = None, provider: Any = None, judge: Any = None, *,
                  decision_provider: Any = None, run_config: Any = None) -> None:
@@ -75,9 +77,11 @@ class ScoringWorker:
         #: engine and panel). With either absent, `dispatch` is byte-identical to today's.
         self._decision_provider = decision_provider
         self._run_config = run_config
-        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION
+        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION
 
-        self._layout = getattr(run_config, "prompt_template_v", None) == LAYOUT_PROMPT_VERSION
+        version = getattr(run_config, "prompt_template_v", None)
+        self._layout = version in (LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION)
+        self._question_only = version == SCOPED_PROMPT_VERSION
 
     def assemble(self, unit: Any) -> ScoringRequest:
         """Build the whitelisted request for one unit. It takes exactly one parameter.
@@ -90,11 +94,14 @@ class ScoringWorker:
             from aeh.ingest.layout_text import OcrLayoutError
 
             try:
-                request = assemble(unit, store=self._store, layout=True)
+                scope = {"question_only": True} if self._question_only else {}
+                request = assemble(unit, store=self._store, layout=True, **scope)
             except OcrLayoutError as error:
                 raise JudgmentError("The recorded page layout could not be read for this answer.") from error
         else:
             request = assemble(unit, store=self._store)
+        if self._question_only:
+            self.__dict__.setdefault("_verified_requests", {})[request.work_id] = request
         name = _field_of(unit, "student_name")
         if isinstance(name, str) and name:
             self.__dict__.setdefault("_roster_names", {})[request.work_id] = name
@@ -124,7 +131,12 @@ class ScoringWorker:
         return _refuse_unverified_citations(cited, request, self._store,
                                             self._roster_name_of(request),
                                             question_id=self._question_id_of(request),
-                                            **({"require_scope": True} if self._layout else {}))
+                                            **self._citation_scope())
+
+    def _citation_scope(self) -> dict[str, bool]:
+        if self._question_only:
+            return {"question_only": True}
+        return {"require_scope": True} if self._layout else {}
 
     def dispatch(self, request: ScoringRequest, judge: Any) -> ScoringResult:
         """Produce one verdict for one unit (FR-JUDGE-22, FR-JUDGE-31). On the decision seat, with
@@ -132,6 +144,9 @@ class ScoringWorker:
         the gate passes. Otherwise, and for every other unit, the LLM path runs unchanged, with
         exactly the request it would send with the engine off (CT-JUDGE-22)."""
         engine = getattr(self._run_config, "decision_engine", None)
+        if (self._question_only and self.__dict__.get("_verified_requests", {}).get(
+                request.work_id) is not request):
+            raise JudgmentError("Question-scoped grading requires a verified, pinned answer.")
         prescreen_outcome: str | None = None
         if (engine is not None and self._decision_provider is not None
                 and self._is_seat(judge)):
@@ -381,7 +396,13 @@ class ScoringWorker:
             # Design §3.3 error handling: a request that cannot be built is a harness defect,
             # a strike, surfaced as JudgmentError (the executor's strike path), never a fallback.
             raise JudgmentError(f"the decision request for {request.work_id[:12]} cannot be built: {error}") from error
-        scan_decision_request(request, decision_req)
+        try:
+            scan_decision_request(request, decision_req)
+        except IsolationViolation:
+            # The engine's request contract cannot carry this rubric (for example a band
+            # named by a bare number). The LLM path is the designed fallback, not a pause.
+            self._write_prescreen(request, engine, "ineligible", reason="isolation")
+            return "ineligible"
         try:
             with call_context(kind="jev_decision"):
                 decision = self._decision_provider.decide(decision_req, engine.model)
@@ -409,7 +430,8 @@ class ScoringWorker:
             # address by frame (`tests/support/jev_final_pipe.forge_citation_on`).
             cited_spans, reanchored = _refuse_unverified_citations(
                 outcome.result.cited_spans, request, self._store, self._roster_name_of(request),
-                question_id=self._question_id_of(request))
+                question_id=self._question_id_of(request),
+                **({"question_only": True} if self._question_only else {}))
         except MalformedResponseError:
             self._write_prescreen(request, engine, "below_gate", reason="citation_unverified",
                                   decision=decision, gate=outcome.gate, argmax_band=bands[top].band)

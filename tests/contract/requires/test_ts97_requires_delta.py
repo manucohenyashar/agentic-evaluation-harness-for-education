@@ -83,7 +83,7 @@ COMPOSITION_SURFACE = {
     # #997 (FR-PIPE-26): readiness is gated on durable grading of the run's frozen expected
     # manifest, so the supervisor reads that manifest through M-ORCH's own door (FR-ORCH-52,
     # CT-ORCH-39) rather than the cohort table.
-    "run_manifest", "finish_parked_run",
+    "run_manifest", "finish_parked_run", "settle_blocked_scores",
 }
 
 
@@ -249,7 +249,7 @@ def test_tc_req_93_the_gate_reads_the_store_and_a_second_verify_strikes_nothing(
         views.append(view)
         return real_init(self, cohort, blobs, view, *args, **kwargs)
 
-    def verify(self, run_id, submission_id, criterion_id):
+    def verify(self, run_id, submission_id, criterion_id, **_kwargs):
         result = real_verify(self, run_id, submission_id, criterion_id)
         # The cell's attempts after this call (CT-INTEG-16 / RISK-45). Status may move: the
         # second call runs after the panel landed, so its inputs are not the first call's.

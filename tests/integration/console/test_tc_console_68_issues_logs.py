@@ -114,9 +114,10 @@ def test_tc_console_68a_the_issues_read_names_each_trouble_in_teacher_language(
 
     step = issues["work-unit:wu-f1"]
     assert step["source"] == "grading step"
-    assert step["what"] == "A grading step gave up after 2 tries.", step["what"]
-    assert step["affects"] == "The paper it was grading may be missing a score."
-    assert step["next_step"] == "Use the console's recover action to pick the work back up."
+    assert "could not" in step["what"]
+    assert "may need a check" in step["affects"]
+    assert step["next_route"] == "monitor"
+    assert "Open Monitor" in step["next_step"]
 
     parked = issues["parked:sub-c-iss-02"]
     assert parked["source"] == "parked paper"

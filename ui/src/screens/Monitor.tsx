@@ -153,7 +153,8 @@ function RunControls({ data, refresh }: { data: MonitorDoc; refresh: () => void 
   const action = useActionState(refresh);
   const enumerated = new Set(data.actions ?? RUN_CONTROLS.map((control) => control.slug));
   const permitted = new Set(data.available_actions ?? []);
-  const controls = RUN_CONTROLS.filter((control) => enumerated.has(control.slug));
+  const controls = RUN_CONTROLS.filter((control) => enumerated.has(control.slug)
+    && (control.slug !== "resume-run" || permitted.has(control.slug)));
   if (controls.length === 0) {
     return null;
   }
@@ -185,6 +186,7 @@ function RunControls({ data, refresh }: { data: MonitorDoc; refresh: () => void 
 }
 
 export function Monitor() {
+  const navigate = useNavigate();
   const read = useScreenRead<MonitorDoc>("/api/v1/monitor", useRunParams(), POLL_MS);
   return (
     <ReadScreen title="Monitor run" read={read}>
@@ -209,6 +211,11 @@ export function Monitor() {
           )}
           {(data.error?.detail ?? data.pause_reason) && <p>{data.error?.detail ?? data.pause_reason}</p>}
           {data.error?.next_action && <p><strong>Next:</strong> {data.error.next_action}</p>}
+          {data.run_id !== null && (data.error?.detail || Number(data.progress?.quarantined ?? 0) > 0) && (
+            <button type="button" className="button" onClick={() => navigate("/issues", {
+              class: data.cohort_id, run: data.run_id,
+            })}>Grading issues</button>
+          )}
           {data.run_id !== null && data.status !== "status_unavailable" &&
             <RunControls data={data} refresh={read.retry} />}
           {data.progress !== null && (

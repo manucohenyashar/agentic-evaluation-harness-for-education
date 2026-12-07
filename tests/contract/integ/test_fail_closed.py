@@ -356,7 +356,7 @@ class _CachingGate:
         self._gate = gate
         self._cache = None
 
-    def verify(self, run_id, submission_id, criterion_id):
+    def verify(self, run_id, submission_id, criterion_id, **_kwargs):
         try:
             signals = self._gate.verify(run_id, submission_id, criterion_id)
         except Exception:  # noqa: BLE001 - the mutant's whole point
@@ -402,7 +402,7 @@ def test_tc_integ_c03_the_cached_values_mutant_turns_the_real_gate_red(tmp_data_
     class _FaultingRegionsGate:
         """The real gate, with the regions read faulting on every call."""
 
-        def verify(self, run_id, submission_id, criterion_id):
+        def verify(self, run_id, submission_id, criterion_id, **_kwargs):
             faulted = _FaultView("regions", "raise-runtime", **_healthy_view_kwargs())
             gate, _ = make_gate(tmp_data_dir, faulted)
             return gate.verify(run_id, submission_id, criterion_id)
@@ -412,7 +412,7 @@ def test_tc_integ_c03_the_cached_values_mutant_turns_the_real_gate_red(tmp_data_
         metrics surface is unreachable, so verify() propagates after routing —
         the exception a caching wrapper would swallow."""
 
-        def verify(self, run_id, submission_id, criterion_id):
+        def verify(self, run_id, submission_id, criterion_id, **_kwargs):
             gate, _ = make_gate(tmp_data_dir, ExtractionView(**_healthy_view_kwargs()))
 
             def _refuse():
