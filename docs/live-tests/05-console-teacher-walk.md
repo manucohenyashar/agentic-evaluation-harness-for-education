@@ -33,6 +33,14 @@ prevents an older installed copy from silently grading with the wrong settings.
 
 It prints `provider for runs started here: OpenRouter …` and the console's address, and opens the browser. Leave this window open: closing it stops the console (the work already done is kept).
 
+> **Do not start the console with `python -m aeh console` from the project folder.** That runs
+> whatever copy of the package is installed in `.venv`; after a pull it is often older than this
+> checkout, and the console then grades with old code without saying so. The visible symptom is a
+> run that keeps pausing with *"A judging step was waiting for an answer that could not be
+> verified"* even though the fix is in the repository. Use the launcher above. If you must run
+> `python -m aeh`, make the install current first, once:
+> `.venv\Scripts\python.exe -m pip install -e .`
+
 > **No orchestration settings to export.** The shipped config file sets the second-opinion budget to 100% (a small class) and turns the random extra-grader sample off. The default judge is Jev (gate 0.80); every cell Jev does not accept above that gate goes to the three-judge panel, and a disagreement may widen it to five. The run-start banner and **Settings** show both with *"from the config file"*. An environment variable still overrides the file if you set one.
 
 **Check:** the browser shows the home page with nine stages, and the top bar says *Class: None yet*.
