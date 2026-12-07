@@ -1,8 +1,10 @@
 # Configuration for the first live teacher test: the "dev-ci" profile, grading through OpenRouter.
 #
-# This is a SMOKE profile: one judge. It cannot show agreement between graders, and the random
-# extra-grader sample stays off. It can still compare the system's bands with blind reference
-# marks. For the panel leg of the live check use live-test.panel.toml in this folder.
+# The default judge is the Jev decision engine: every rubric cell is pre-screened by Jev. A cell
+# Jev accepts above the confidence threshold is graded by Jev. Every other cell goes to a
+# three-judge panel (GPT-6.2 Sol, GPT-6 Luna, DeepSeek V4 Pro 0813), so a cell is graded by the
+# panel whenever Jev is unsure. The panel leg (live-test.panel.toml) differs only in the random
+# extra-grader sample being on.
 #
 # Why dev-ci and not cloud-hosted: the console refuses to start under cloud-hosted (it has no
 # login, so it may only run on one machine, for one person). "dev-ci" also sends student work
@@ -41,9 +43,16 @@ prompt_template_v = "judge-prompt/6"
 HARNESS_COST_CEILING = 5
 HARNESS_COST_CURRENCY = "USD"
 
+# The default judge is Jev (FR-CONF-29), with the gate stated so it is visible: a decision Jev
+# accepts at a confidence above 0.80 grades the cell; every other cell goes to the three-judge
+# panel below. 0.80 is FR-CONF-32's default; the environment's
+# HARNESS_JEV_CONFIDENCE_THRESHOLD overrides this key.
+HARNESS_DECISION_ENGINE = "jev"
+decision_confidence_threshold = 0.80
+
 # A small class: every disagreement may get more judges (the 0.30 default stops a few-paper run).
 orch_escalation_budget = 1.0
-# A one-judge panel: no random extra-grader sample (it needs two escalation judges, see below).
+# The random extra-grader sample stays off for the teacher walk; the panel leg turns it on.
 orch_random_arm_rate = 0
 
 # The Jev decision engine is ON by default on this profile (FR-CONF-29): every rubric cell is
@@ -66,46 +75,41 @@ role = "transcriber"
 provider = "openrouter"
 build_id = "openrouter/openai/gpt-6-luna@2026-06-01"
 
-# The judge panel. The size must be 1, 3 or 5 (never 2 or 4: an even panel cannot break a tie).
-# One judge is the smallest working test, but with one judge the system has nobody to disagree
-# with, so it cannot show agreement figures. For a real accuracy test use live-test.panel.toml,
-# which ships three confirmed judges from different model families and three escalation judges.
-# To grow this file instead, uncomment the two extra blocks and replace the names with models you
-# have confirmed on openrouter.ai/models (they are placeholders, not recommendations).
+# The judge panel the Jev fallback uses. The size must be 1, 3 or 5 (never 2 or 4: an even panel
+# cannot break a tie). Three judges from three model families, so a disagreement is not one
+# family's habit outvoting the others. Every model was listed for this key and confirmed on
+# openrouter.ai/models on 2026-12-07; the date after "@" records the day it was chosen.
 [[profiles.dev-ci.panel]]
 role = "judge"
 provider = "openrouter"
 build_id = "openrouter/openai/gpt-6-luna@2026-06-01"
 
-# [[profiles.dev-ci.panel]]
-# role = "judge"
-# provider = "openrouter"
-# build_id = "openrouter/<vendor>/<second-model>@<date>"
-#
-# [[profiles.dev-ci.panel]]
-# role = "judge"
-# provider = "openrouter"
-# build_id = "openrouter/<vendor>/<third-model>@<date>"
+[[profiles.dev-ci.panel]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/openai/gpt-6.2-sol@2026-12-07"
 
-# Escalation judges: the real models used when the system adds judges to an answer (two when
-# the judges are unsure or disagree, one more if a judge call is lost). Each must be a different
-# model from the panel and from each other, pinned with a date, and served under your account's
-# privacy settings (check it first; see the deployment tutorial 7.6). Without them, such answers keep their score
-# as provisional and go to teacher review, and orch_random_arm_rate (above) must stay 0.
-# For a one-judge panel: two let the random sample stay on; five cover every seat a run can
-# ever need (a sampled answer has three judges, can widen to five, plus one replacement).
-# Placeholders, not recommendations:
-# [[profiles.dev-ci.escalation_judge]]
-# role = "judge"
-# provider = "openrouter"
-# build_id = "openrouter/<vendor>/<model-a>@<date>"
-#
-# [[profiles.dev-ci.escalation_judge]]
-# role = "judge"
-# provider = "openrouter"
-# build_id = "openrouter/<vendor>/<model-b>@<date>"
-#
-# [[profiles.dev-ci.escalation_judge]]
-# role = "judge"
-# provider = "openrouter"
-# build_id = "openrouter/<vendor>/<model-c>@<date>"
+[[profiles.dev-ci.panel]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/deepseek/deepseek-v4-pro-0813@2026-08-13"
+
+# Escalation judges: the models the system adds to an answer when the three judges disagree or
+# are unsure (two more, and one more to replace a lost call). They are a different family from
+# every panel member. Without them, a holistic cell that needs a wider panel keeps its score as
+# provisional and goes to teacher review (`more_graders_unavailable`), which is not a complete
+# grade. Each is served under your account's privacy settings (deployment tutorial 7.6).
+[[profiles.dev-ci.escalation_judge]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/google/gemma-3-27b-it@2026-11-19"
+
+[[profiles.dev-ci.escalation_judge]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/deepseek/deepseek-chat-v3.1@2026-11-19"
+
+[[profiles.dev-ci.escalation_judge]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/qwen/qwen3-32b@2026-11-19"

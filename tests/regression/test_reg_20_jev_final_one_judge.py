@@ -1,10 +1,11 @@
 """TC-REG-20 (#819): T5b, a Jev-accepted ENG7 cell is final with the shipped one-judge config.
 
 Console-clarity test plan §3.12 (→ TC-AGG-27). The live teacher test's symptom: with the shipped
-`docs/live-tests/config/live-test.dev-ci.toml` (a one-judge panel, the Jev engine on), every cell
+`docs/live-tests/config/live-test.dev-ci.toml` (a three-judge fallback panel, the Jev engine on), every cell
 Jev settled confidently still read "not final". This case pins the fix from both ends:
 - the shipped file, resolved verbatim with no `HARNESS_JEV_FINAL_ON_ACCEPT` in the environment,
-  is a one-judge, engine-on run whose frozen rule is `jev_final_on_accept=True`;
+  is an engine-on run with the three-judge fallback panel, whose frozen rule is
+  `jev_final_on_accept=True`;
 - the ENG7 Jev-final seed's accepted decision cell, aggregated under that resolved rule, is
   stored `final` / `auto` with the gate as its confidence and no not-final reason.
 
@@ -26,7 +27,7 @@ from tests.support.eng7_sample import DEV_CI_CONFIG
 pytestmark = pytest.mark.integration
 
 
-def test_tc_reg_20_a_jev_accepted_eng7_cell_is_final_with_the_shipped_one_judge_config(
+def test_tc_reg_20_a_jev_accepted_eng7_cell_is_final_with_the_shipped_config(
         tmp_path, monkeypatch) -> None:
     from aeh.agg import stored_not_final_reason
     from aeh.pipeline import cli
@@ -35,7 +36,7 @@ def test_tc_reg_20_a_jev_accepted_eng7_cell_is_final_with_the_shipped_one_judge_
         monkeypatch.delenv(key, raising=False)
     resolved = resolve_run_config(effective_config(cli._load_config_file(str(DEV_CI_CONFIG))),
                                   CohortRef(cohort_id="eng7-reg-20", consent_class="synthetic"))
-    assert len(resolved.panel) == 1, "the shipped config is a one-judge panel"
+    assert len(resolved.panel) == 3, "the shipped config has the three-judge fallback panel"
     assert resolved.decision_engine is not None, "the shipped config runs the Jev engine"
     assert resolved.jev_final_on_accept is True
 

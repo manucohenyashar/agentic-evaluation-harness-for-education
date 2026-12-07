@@ -33,7 +33,7 @@ prevents an older installed copy from silently grading with the wrong settings.
 
 It prints `provider for runs started here: OpenRouter …` and the console's address, and opens the browser. Leave this window open: closing it stops the console (the work already done is kept).
 
-> **No orchestration settings to export.** The shipped config file sets the second-opinion budget to 100% (a small class) and turns the random extra-grader sample off (it has ONE judge). The run-start banner and **Settings** show both with *"from the config file"*. An environment variable still overrides the file if you set one.
+> **No orchestration settings to export.** The shipped config file sets the second-opinion budget to 100% (a small class) and turns the random extra-grader sample off. The default judge is Jev (gate 0.80); every cell Jev does not accept above that gate goes to the three-judge panel, and a disagreement may widen it to five. The run-start banner and **Settings** show both with *"from the config file"*. An environment variable still overrides the file if you set one.
 
 **Check:** the browser shows the home page with nine stages, and the top bar says *Class: None yet*.
 

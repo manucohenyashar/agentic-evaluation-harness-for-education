@@ -73,6 +73,8 @@ retention_setting = "zero-retention"
 HARNESS_DECISION_ENGINE = "jev"
 HARNESS_DECISION_PROVIDER = "openrouter-jev"
 HARNESS_JEV_BUILD = "openrouter/typesafe/jev-latest@2026-11-20"
+# Jev grades a cell above this confidence; every other cell goes to the three-judge panel.
+decision_confidence_threshold = 0.80
 
 [profiles.cloud-hosted.transcriber]
 role = "transcriber"
@@ -82,7 +84,17 @@ build_id = "openrouter/qwen/qwen3-vl-8b-instruct@2026-06-01"
 [[profiles.cloud-hosted.panel]]
 role = "judge"
 provider = "openrouter"
-build_id = "openrouter/qwen/qwen3-30b-a3b@2026-06-01"
+build_id = "openrouter/openai/gpt-6.2-sol@2026-12-07"
+
+[[profiles.cloud-hosted.panel]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/openai/gpt-6-luna@2026-06-01"
+
+[[profiles.cloud-hosted.panel]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/deepseek/deepseek-v4-pro-0813@2026-08-13"
 
 # --- CI -------------------------------------------------------------------------------------------
 [profiles.dev-ci]
@@ -90,12 +102,14 @@ HARNESS_COST_CEILING = 5
 HARNESS_COST_CURRENCY = "USD"
 # A small class: every disagreement may get more judges (the 0.30 default stops a few-paper run).
 orch_escalation_budget = 1.0
-# A one-judge panel: no random extra-grader sample (it needs two escalation judges).
+# The random extra-grader sample stays off without escalation judges.
 orch_random_arm_rate = 0
 HARNESS_DECISION_ENGINE = "jev"
 HARNESS_DECISION_PROVIDER = "openrouter-jev"
 # Same Jev alias as cloud-hosted above (typesafe/jev-latest; serves jev-1.14 on 2026-11-20).
 HARNESS_JEV_BUILD = "openrouter/typesafe/jev-latest@2026-11-20"
+# Jev grades a cell above this confidence; every other cell goes to the three-judge panel.
+decision_confidence_threshold = 0.80
 
 [profiles.dev-ci.transcriber]
 role = "transcriber"
@@ -105,4 +119,14 @@ build_id = "openrouter/qwen/qwen3-vl-8b-instruct@2026-06-01"
 [[profiles.dev-ci.panel]]
 role = "judge"
 provider = "openrouter"
-build_id = "openrouter/qwen/qwen3-30b-a3b@2026-06-01"
+build_id = "openrouter/openai/gpt-6.2-sol@2026-12-07"
+
+[[profiles.dev-ci.panel]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/openai/gpt-6-luna@2026-06-01"
+
+[[profiles.dev-ci.panel]]
+role = "judge"
+provider = "openrouter"
+build_id = "openrouter/deepseek/deepseek-v4-pro-0813@2026-08-13"
