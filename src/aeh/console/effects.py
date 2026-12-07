@@ -417,9 +417,19 @@ class DomainEffectsMixin:
                 "provisional and in your review queue.",
                 True,
             )
+        # The paper's grade row is recomputed from the settled cell, so the total the
+        # Results screen shows moves with the teacher's decision (M-GRADE's own door,
+        # the same one the key correction uses).
+        grade_note = ""
+        try:
+            from aeh.grade import GradingService
+
+            GradingService(self._store).compute_one(run_id, submission_id)
+        except Exception as exc:  # noqa: BLE001 — the label stands; the recompute is named
+            grade_note = f"; the grade total was not recomputed ({type(exc).__name__}: {exc})"
         return (
             f"review {decision} of {submission_id}/{criterion_id} recorded through "
-            f"M-REVIEW as label {label_id}",
+            f"M-REVIEW as label {label_id}{grade_note}",
             True,
         )
 

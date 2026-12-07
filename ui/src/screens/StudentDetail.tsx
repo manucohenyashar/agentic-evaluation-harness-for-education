@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { FileText, TriangleAlert } from "lucide-react";
 import type { CriterionDetail, LogsDoc, StudentDetail as DetailDoc } from "../api";
+import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { GradeFooter } from "../components/GradeFooter";
 import { HeldBack } from "../components/HeldBack";
-import { rangeText, uncheckedCount } from "../gradeRange";
+import { percentText, rangeText, uncheckedCount } from "../gradeRange";
 import { ReadScreen } from "../components/ReadScreen";
 import { OverrideForm, type OverrideChange } from "../components/Override";
 import { useToast } from "../state/StateDisplay";
@@ -31,12 +32,13 @@ import { useRunParams } from "../selection";
 /** One grading point's card: its justification in plain language, the quotes, then its band
  * inside the level control with its override, and the engineering trail behind an expander that starts the logs read only when the
  * teacher opens it (`ADR-47`'s no-eager-read rule for the trail). */
-function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride }: {
+function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, approve }: {
   criterion: CriterionDetail;
   doc: DetailDoc;
   setShowDetails: (open: boolean) => void;
   logs: { error: string | null; data: LogsDoc | null; retry: () => void };
   afterOverride: (_text: string, changes: OverrideChange[], final: boolean) => void;
+  approve: (criterion: CriterionDetail) => void;
 }) {
   if (criterion.hidden_until_blind === true) {
     // FR-UI-42: a drawn line while the blind sample is open — nothing the system decided
@@ -61,7 +63,19 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride }: 
           </span>
         )}
       </div>
-      <p className="criterion-state">{scoreStateLabel(criterion.state)}</p>
+      <p className="criterion-state">
+        {scoreStateLabel(criterion.state)}
+        {criterion.confidence != null && (
+          <span className="step-note">
+            {" "}· confidence {Math.round(criterion.confidence * 100)}%
+          </span>
+        )}
+        {criterion.state !== "final" && (
+          <button type="button" className="button" onClick={() => approve(criterion)}>
+            Approve as graded
+          </button>
+        )}
+      </p>
       {criterion.state_reason !== "" && (
         <p className="criterion-why">{criterion.state_reason}</p>
       )}
@@ -192,6 +206,26 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
   // The log panel rides the Details expander: it reads nothing until the teacher opens
   // the trail, and only with the run the drill-down's own read named.
   const data = read.data;
+  const approve = useActionState(read.retry);
+  const openApprove = (criterion: CriterionDetail): void => {
+    if (data === null) return;
+    approve.open({
+      title: `Approve ${criterion.label} as graded?`,
+      description:
+        `The answer keeps the grade the AI gave it (${criterion.criterion_band}) and the ` +
+        "decision is recorded on the answer. The paper's total is updated. To change the " +
+        'grade instead, use "Change the grade" below.',
+      confirm: "Approve as graded",
+      action: "review action",
+      body: {
+        run_id: data.run_id,
+        submission_id: data.submission_id,
+        criterion_id: criterion.criterion_id,
+        decision: "accept",
+      },
+      said: "Approved as graded — the paper's grade was updated.",
+    });
+  };
   const logs = useScreenRead<LogsDoc>(
     showDetails && data !== null && data.run_id !== "" ? "/api/v1/logs" : null,
     data === null ? undefined : { run_id: data.run_id },
@@ -230,7 +264,7 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
             <p className="hub-state">
               {studentName(doc)}
               {/* FR-UI-50: a grade that could still move shows its range below, not a point. */}
-              {rangeText(doc, uncheckedCount(doc.criteria)) === null
+              {rangeText(doc, uncheckedCount(doc.criteria), doc.total_max) === null
                 ? ` — total ${doc.total ?? "—"}` : ""}
               {doc.state !== null && doc.state !== ""
                 ? `, ${scoreStateLabel(doc.state).toLowerCase()}`
@@ -239,14 +273,15 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
             </p>
           )}
           {doc.hidden_until_blind !== true &&
-            rangeText(doc, uncheckedCount(doc.criteria)) !== null ? (
+            rangeText(doc, uncheckedCount(doc.criteria), doc.total_max) !== null ? (
             // FR-UI-50: a grade unreviewed lines could move reads as its range.
             <p className="hub-state grade-range" data-grade-range="">
-              Total grade {rangeText(doc, uncheckedCount(doc.criteria))}.
+              Total grade {rangeText(doc, uncheckedCount(doc.criteria), doc.total_max)}.
             </p>
           ) : doc.hidden_until_blind !== true && doc.total_points != null && doc.total_max != null && (
             <p className="hub-state">
               Total grade {doc.total_points} / {doc.total_max}
+              {` (${percentText(doc.total_points, doc.total_max)})`}
               {doc.grade ? ` — ${doc.grade}` : ""}.
             </p>
           )}
@@ -288,6 +323,11 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
                         <>
                           {question.label} — {question.points_awarded ?? "—"} /{" "}
                           {question.points_max}
+                          {question.confidence != null && (
+                            <span className="step-note">
+                              {" "}· confidence {Math.round(question.confidence * 100)}%
+                            </span>
+                          )}
                         </>
                       )}
                       {question.state === "not_final" && question.not_final_reason !== null && (
@@ -338,6 +378,7 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
                             setShowDetails={setShowDetails}
                             logs={logs}
                             afterOverride={afterOverride}
+                            approve={openApprove}
                           />
                         ))}
                     </ul>
@@ -356,6 +397,7 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
                         setShowDetails={setShowDetails}
                         logs={logs}
                         afterOverride={afterOverride}
+                        approve={openApprove}
                       />
                     ))}
                 </ul>
@@ -379,6 +421,13 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
           )}
           {/* FR-UI-51: one line below the content naming what produced this grade. */}
           <GradeFooter runId={doc.run_id} />
+          {approve.pending !== null && (
+            <ConfirmDialog
+              pending={approve.pending}
+              onClose={approve.close}
+              onDone={approve.finish}
+            />
+          )}
         </>
         );
       }}

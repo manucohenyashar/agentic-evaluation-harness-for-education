@@ -613,7 +613,8 @@ _CELL_ROWS_SQL = (
     "SELECT cs.criterion_id, cs.submission_id, cs.band, cs.routing, cs.state, cs.state_reason, "
     # FR-CONSOLE-76: the stored figure (aliased — the band-to-points mapping stays M-PKG's,
     # CT-PKG-05) and the two columns FR-AGG-20's not-final code is re-derived from.
-    "cs.points AS awarded_points, cs.judge_count, cs.caps_fired, cs.score_kind "
+    "cs.points AS awarded_points, cs.judge_count, cs.caps_fired, cs.score_kind, "
+    "cs.confidence "
     "FROM criterion_score cs "
     "JOIN submission s ON cs.submission_id = s.submission_id "
     "WHERE cs.run_id = :run_id AND s.cohort_id = :cohort_id "
@@ -984,6 +985,8 @@ def _roll_cells(
             "band": criterion_band,
             "stored_band": NO_ANSWER_TEXT if blank else str(row["band"]),
             "score_kind": str(row["score_kind"] or "band"),
+            # The aggregate's confidence in this line, when one was recorded.
+            "confidence": None if row["confidence"] is None else float(row["confidence"]),
             "state": str(row["state"] or ""),
             "routing": routing,
             "not_final_reason": cell_not_final_reason(
@@ -1094,6 +1097,7 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "state_reason": _state_reason_text(
                 str(row["state_reason"] or ""), routing=str(row["routing"] or ""),
                 state=str(row["state"] or "")),
+            "confidence": cell.get("confidence"),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
                                (str(row["submission_id"]), criterion_id) in escalated),
         })
@@ -1234,7 +1238,7 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         escalation_pairs = set()
     try:
         cells = handle.query(
-            "SELECT criterion_id, band, routing, state, state_reason, score_kind "
+            "SELECT criterion_id, band, routing, state, state_reason, score_kind, confidence "
             "FROM criterion_score "
             "WHERE run_id = :run_id AND submission_id = :submission_id "
             "ORDER BY criterion_id",
@@ -1291,6 +1295,7 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "state_reason": _state_reason_text(
                 str(row["state_reason"] or ""), routing=str(row["routing"] or ""),
                 state=str(row["state"] or "")),
+            "confidence": None if row["confidence"] is None else float(row["confidence"]),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
                                (submission_id, criterion_id) in escalation_pairs),
             "score_kind": str(row["score_kind"] or "band"),

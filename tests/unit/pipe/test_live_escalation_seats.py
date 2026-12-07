@@ -29,7 +29,10 @@ from tests.support.live_test_config import configured_builds, configured_models
 
 REPO = Path(__file__).resolve().parents[3]
 SAMPLE_SPEC = REPO / "docs" / "live-tests" / "config" / "ps9-forces-01.package.toml"
-DEV_CI_CONFIG = REPO / "docs" / "live-tests" / "config" / "live-test.dev-ci.toml"
+# The recorded fixture copy of the dev-ci config (one judge, no escalation seats): these
+# cases need a seatless baseline to add seats to. The shipped live file may carry its own
+# escalation judges, which would silently satisfy the random arm and remove the seatless cell.
+DEV_CI_CONFIG = REPO / "tests" / "support" / "live-test.dev-ci.fixture.toml"
 SAMPLES = REPO / "docs" / "live-tests" / "sample-materials"
 
 #: The models the config names — read from it, not hard-coded: the operator may put any

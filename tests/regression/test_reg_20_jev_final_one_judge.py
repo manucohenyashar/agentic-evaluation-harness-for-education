@@ -22,7 +22,7 @@ import pytest
 from aeh.conf import CohortRef, effective_config, resolve_run_config
 from aeh.store import open_store
 from tests.support.clarity_world import JEV_GATE, STUDENTS, score_rows, seed_jev_final
-from tests.support.eng7_sample import DEV_CI_CONFIG
+from tests.support.eng7_sample import LIVE_DEV_CI_CONFIG as DEV_CI_CONFIG
 
 pytestmark = pytest.mark.integration
 

@@ -423,19 +423,29 @@ queue.
 
 While some of a student's answers are still unchecked, their grade is not settled. If checking
 those answers could move the student across a grade boundary, Results and the student's page show
-a range instead of a single figure — for example *"Total grade: 62–71 (B–C) until 3 answers are
-checked"*, or *"62–71 points until 3 answers are checked"* when the test has no grade boundaries.
-A student whose unchecked answers could not change their grade simply shows the grade. To find
+a range instead of a single figure — for example *"Total grade: 62–71 of 100 (62–71%) (B–C) until
+3 answers are checked"*, or *"62–71 points until 3 answers are checked"* when the test has no
+grade boundaries. When both ends of the range carry the same letter it is printed once — *"(B)"*,
+not *"(B–B)"*. A settled grade reads as *"Total grade: 71 / 100 (71%) — B"*: points, the percentage
+out of 100, then the letter. A student whose unchecked answers could not change their grade simply
+shows the settled figure. To find
 the students whose grade could move, choose **Could move a grade** in the *Flag* filter on
 Results; checking their answers in the review queue is the quickest way to settle them.
 
-**Approving.** **Approve all grades** on Results asks first, and the question counts what you are
-about to accept: *"Approve all grades for 10a — physics-midterm? 49 answers you have not checked
-will be accepted as the AI graded them; 7 of them could move a student's grade. You can still
-change a grade afterward; the change is recorded."* Approving accepts every unchecked answer as
-the AI marked it, so each student's grade is settled at the figure the system's own marks add up
-to — the range only showed how far that figure could have moved if you had checked. (If the test
-has a review window, the grades stay provisional until the window ends.)
+**Approving one answer.** Every question and every line on Results shows the grade's **confidence**
+(the system's own number for that line). A line still marked **Check** carries **Approve as
+graded**: it accepts exactly the figure the AI gave that line, records your decision on the answer,
+and updates the paper's total immediately — you do not have to change the grade to clear the check.
+To reject or change it, use **Change the grade** below the paper; that path still records your
+reason and keeps the original figure in the history.
+
+**Approving everything.** **Approve all grades** on Results asks first, and the question counts
+what you are about to accept: *"Approve all grades for 10a — physics-midterm? 49 answers you have
+not checked will be accepted as the AI graded them; 7 of them could move a student's grade. You
+can still change a grade afterward; the change is recorded."* Approving accepts every unchecked
+answer as the AI marked it, so each student's grade is settled at the figure the system's own
+marks add up to — the range only showed how far that figure could have moved if you had checked.
+(If the test has a review window, the grades stay provisional until the window ends.)
 
 ### The whole-grade sample
 

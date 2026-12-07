@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
-import type { ResultsScreen as ResultsDoc, ResultStudent } from "../api";
+import type { ResultCriterion, ResultsScreen as ResultsDoc, ResultStudent } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { ElapsedClock } from "../components/Elapsed";
 import { GradeFooter } from "../components/GradeFooter";
-import { rangeText, uncheckedCount } from "../gradeRange";
+import { percentText, rangeText, uncheckedCount } from "../gradeRange";
 import {
   describedBy,
   errorIdFor,
@@ -203,6 +203,7 @@ export function Results() {
   const read = useScreenRead<ResultsDoc>("/api/v1/results/screen", useRunParams());
   const navigate = useNavigate();
   const finalize = useActionState(read.retry);
+  const approve = useActionState(read.retry);
   const raiseToast = useToast();
   const [remount, setRemount] = useState(0);
   const [search, setSearch] = useState("");
@@ -273,6 +274,26 @@ export function Results() {
       action: "finalize batch",
       body: { run_id: doc.run_id, actor: "operator" },
       said: doc.award_warning ? "Review decision recorded." : "All grades are final.",
+    });
+  };
+
+  const openApprove = (student: ResultStudent, criterion: ResultCriterion): void => {
+    if (data?.run_id == null) return;
+    approve.open({
+      title: `Approve ${criterion.label} as graded?`,
+      description:
+        `The answer keeps the grade the AI gave it (${criterion.criterion_band}) and the ` +
+        "decision is recorded on the answer. The paper's total is updated. To change the " +
+        'grade instead, use "Change the grade" below.',
+      confirm: "Approve as graded",
+      action: "review action",
+      body: {
+        run_id: data.run_id,
+        submission_id: student.submission_id,
+        criterion_id: criterion.criterion_id,
+        decision: "accept",
+      },
+      said: "Approved as graded — the paper's grade was updated.",
     });
   };
 
@@ -430,13 +451,14 @@ export function Results() {
                           <span className="total-grade">
                             Total grade: <HeldBack link={false} />
                           </span>
-                        ) : rangeText(student, uncheckedCount(student.criteria)) !== null ? (
+                        ) : rangeText(student, uncheckedCount(student.criteria), student.total_max) !== null ? (
                           <span className="total-grade grade-range" data-grade-range="">
-                            Total grade: {rangeText(student, uncheckedCount(student.criteria))}
+                            Total grade: {rangeText(student, uncheckedCount(student.criteria), student.total_max)}
                           </span>
                         ) : student.total_points != null && student.total_max != null ? (
                           <span className="total-grade">
                             Total grade: {student.total_points} / {student.total_max}
+                            {student.total_max ? ` (${percentText(student.total_points, student.total_max)})` : ""}
                             {student.grade ? ` — ${student.grade}` : ""}
                           </span>
                         ) : (
@@ -455,6 +477,11 @@ export function Results() {
                               <span>
                                 {question.label} · {question.points_awarded ?? "—"} /{" "}
                                 {question.points_max}
+                                {question.confidence != null && (
+                                  <span className="step-note">
+                                    {" "}· confidence {Math.round(question.confidence * 100)}%
+                                  </span>
+                                )}
                               </span>
                             )}
                             {question.state === "not_final" && question.not_final_reason !== null && (
@@ -485,6 +512,21 @@ export function Results() {
                                           criterionId={criterion.criterion_id}
                                           amendedFrom={criterion.stored_band}
                                         />
+                                      )}
+                                      {criterion.confidence != null && (
+                                        <span className="step-note">
+                                          {" "}· confidence {Math.round(criterion.confidence * 100)}%
+                                        </span>
+                                      )}
+                                      {criterion.state !== "final" &&
+                                        criterion.hidden_until_blind !== true && (
+                                        <button
+                                          type="button"
+                                          className="button"
+                                          onClick={() => openApprove(student, criterion)}
+                                        >
+                                          Approve as graded
+                                        </button>
                                       )}
                                       {question.state === "not_final" &&
                                         question.not_final_reason !== null && (
@@ -564,6 +606,13 @@ export function Results() {
                 pending={finalize.pending}
                 onClose={finalize.close}
                 onDone={finalize.finish}
+              />
+            )}
+            {approve.pending !== null && (
+              <ConfirmDialog
+                pending={approve.pending}
+                onClose={approve.close}
+                onDone={approve.finish}
               />
             )}
             {doc.run_id !== null && doc.students.length > 0 && <Downloads key={doc.run_id} doc={doc} />}

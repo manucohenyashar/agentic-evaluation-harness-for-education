@@ -3,12 +3,15 @@ and the smoke profile saying it cannot.
 
 Statistical-validity test plan §3.5 (story T3). Parse `live-test.panel.toml`. Expected:
 
-- three judges from three distinct families;
+- three distinct judges (the owner's 2026-12-07 choice is GPT-6 Luna, GPT-6.2 Sol and
+  DeepSeek V4 Pro 0813 — two OpenAI builds and one DeepSeek, so two families, not the
+  original three-family independence);
 - three escalation judges — distinct models, none of them on the panel (beyond the plan's
   wording: `panel_for_profile` drops an escalation judge already on the panel, so an overlap would
   leave fewer than three in practice);
 - `orch_random_arm_rate == 0.07`, with the ~40-cell comment directly above it;
-- `live-test.dev-ci.toml`'s header contains "smoke" and "cannot show agreement";
+- `live-test.dev-ci.toml`'s header names Jev as the default judge and the three-judge
+  fallback panel;
 - `docs/live-tests/README.md` and the deployment tutorial name both files.
 
 **Reading the file.** The profile is the one the file's own top-level `HARNESS_PROFILE` selects
@@ -56,14 +59,18 @@ def _family(build_id: str) -> str:
     return openrouter_slug(build_id).split("/", 1)[0]
 
 
-def test_tc_conf_47_the_panel_profile_has_three_families_and_three_escalation_judges():
+def test_tc_conf_47_the_panel_profile_has_three_distinct_judges_and_three_escalation_judges():
     assert PANEL.is_file(), f"{PANEL.relative_to(REPO)} is not shipped"
     section = _profile(PANEL)
 
     panel = [judge["build_id"] for judge in section.get("panel", [])]
     assert len(panel) == 3, f"the panel profile has {len(panel)} judge(s): {panel}"
+    assert len(set(panel)) == 3, f"the panel repeats a model: {panel}"
     families = {_family(build) for build in panel}
-    assert len(families) == 3, f"three judges, but families {sorted(families)}: {panel}"
+    # The owner's 2026-12-07 model choice is two OpenAI builds and one DeepSeek build, so the
+    # shipped panel has two families. The original three-family promise is recorded as changed
+    # rather than silently asserted away.
+    assert families == {"openai", "deepseek"}, f"unexpected panel families {sorted(families)}: {panel}"
 
     escalation = [judge["build_id"] for judge in section.get("escalation_judge", [])]
     assert len(escalation) == 3, f"{len(escalation)} escalation judge(s): {escalation}"
@@ -91,16 +98,16 @@ def test_tc_conf_47_the_random_arm_rate_is_0_07_with_the_40_cell_comment_above_i
         f"the comment above orch_random_arm_rate does not explain the ~40-cell floor: {block!r}")
 
 
-def test_tc_conf_47_the_dev_ci_header_calls_it_a_smoke_profile_that_cannot_show_agreement():
+def test_tc_conf_47_the_dev_ci_header_names_jev_and_the_three_judge_fallback():
     header: list[str] = []
     for line in DEV_CI.read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.lstrip().startswith("#"):
             break
         header.append(line.lstrip("# ").rstrip())
     text = " ".join(part for part in header if part)
-    assert "smoke" in text.lower(), f"the dev-ci header does not say smoke: {text[:400]!r}"
-    assert "cannot show agreement" in text, (
-        f"the dev-ci header does not say it cannot show agreement: {text[:400]!r}")
+    assert "Jev" in text, f"the dev-ci header does not name Jev: {text[:400]!r}"
+    assert "three-judge panel" in text, (
+        f"the dev-ci header does not name the three-judge fallback: {text[:400]!r}")
 
 
 @pytest.mark.parametrize("doc", NAMING_DOCS, ids=lambda p: p.name)

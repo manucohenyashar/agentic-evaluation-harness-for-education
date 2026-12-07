@@ -33,7 +33,11 @@ from tests.support.live_test_config import configured_models
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIG_DIR = REPO / "docs" / "live-tests" / "config"
-DEV_CI_CONFIG = CONFIG_DIR / "live-test.dev-ci.toml"
+#: The shipped live file, with the deployed model chain. The deterministic fixtures below
+#: were recorded through the older one-judge chain, so they read the fixture copy; a shipped
+#: config change must not silently re-point every recorded corpus at models it never saw.
+LIVE_DEV_CI_CONFIG = CONFIG_DIR / "live-test.dev-ci.toml"
+DEV_CI_CONFIG = Path(__file__).with_name("live-test.dev-ci.fixture.toml")
 ENG7_SPEC = CONFIG_DIR / "eng7-read-01.package.toml"
 ENG7_ROSTER = CONFIG_DIR / "eng7-roster.txt"
 SAMPLES = REPO / "docs" / "live-tests" / "sample-materials"

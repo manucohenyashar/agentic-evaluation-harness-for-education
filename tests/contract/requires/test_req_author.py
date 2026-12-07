@@ -590,7 +590,7 @@ def test_tc_req_136_the_fixture_drafts_face_the_real_build_gate(tmp_path, capsys
     from aeh.conf.sources import parse_config_document
     from aeh.pipeline import cli as pipe_cli
 
-    config_path = REPO_ROOT / "docs" / "live-tests" / "config" / "live-test.dev-ci.toml"
+    config_path = REPO_ROOT / "tests" / "support" / "live-test.dev-ci.fixture.toml"
     cfg = parse_config_document(config_path.read_text(encoding="utf-8"), "toml")
     section = cfg["profiles"]["dev-ci"]
     chain = tuple(section["panel"]) + tuple(

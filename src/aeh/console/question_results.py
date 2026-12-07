@@ -94,28 +94,30 @@ def student_questions(
         question_id = str(question["question_id"])
         lines = [line for line, owner in line_question.items() if owner == question_id]
         figures = [cells.get(line, {}).get("points") for line in lines]
+        confidences = [cells.get(line, {}).get("confidence") for line in lines]
         if not lines or any(figure is None for figure in figures):
             # A line with no figure leaves the question ungraded: a partial sum would read as
             # a low mark rather than a missing one.
-            out.append(_question(question, None, QUESTION_NOT_GRADED, None))
+            out.append(_question(question, None, QUESTION_NOT_GRADED, None, confidences))
             continue
         awarded = float(sum(float(figure) for figure in figures))
         unsettled = [] if grade_final else [
             line for line in sorted(lines)
             if not is_settled(cells[line].get("state"), cells[line].get("routing"))]
         if not unsettled:
-            out.append(_question(question, awarded, QUESTION_FINAL, None))
+            out.append(_question(question, awarded, QUESTION_FINAL, None, confidences))
             continue
         # The first unsettled line's code, in criterion order. A line with no code to name
         # (an unsettled deterministic row) still leaves the question not final.
         reason = next((cells[line].get("not_final_reason") for line in unsettled
                        if cells[line].get("not_final_reason")), None)
-        out.append(_question(question, awarded, QUESTION_NOT_FINAL, reason))
+        out.append(_question(question, awarded, QUESTION_NOT_FINAL, reason, confidences))
     return out
 
 
 def _question(question: Mapping[str, Any], awarded: float | None, state: str,
-              reason: str | None) -> dict[str, Any]:
+              reason: str | None, confidences: Sequence[Any] = ()) -> dict[str, Any]:
+    known = [float(value) for value in confidences if value is not None]
     return {
         "question_id": str(question["question_id"]),
         "label": str(question["label"]),
@@ -123,6 +125,8 @@ def _question(question: Mapping[str, Any], awarded: float | None, state: str,
         "points_max": float(question["points_max"]),
         "state": state,
         "not_final_reason": reason,
+        # The weakest line's confidence, the number the teacher reads for the question.
+        "confidence": min(known) if known else None,
     }
 
 

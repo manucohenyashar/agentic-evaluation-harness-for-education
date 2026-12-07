@@ -397,6 +397,8 @@ export interface ResultCriterion extends HeldBack {
   routing: string;
   state: string;
   state_reason: string;
+  /** The aggregate's confidence in this line, when one was recorded (0–1). */
+  confidence?: number | null;
   flag: FlagKind | null;
 }
 
@@ -410,6 +412,8 @@ export interface StudentQuestion extends HeldBack {
   points_max: number;
   state: string;
   not_final_reason: string | null;
+  /** The weakest line's confidence for the question, when one was recorded (0–1). */
+  confidence?: number | null;
 }
 
 /** One question's class-level stats (FR-CONSOLE-76): the unrounded mean, how many
@@ -511,6 +515,8 @@ export interface CriterionDetail extends HeldBack {
   routing: string;
   state: string;
   state_reason: string;
+  /** The aggregate's confidence in this line, when one was recorded (0–1). */
+  confidence?: number | null;
   flag: FlagKind | null;
   levels: string[];
   graders: GraderVerdict[];
