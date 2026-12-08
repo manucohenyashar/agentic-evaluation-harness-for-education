@@ -355,7 +355,7 @@ def test_adv_17_an_imitation_span_label_is_bounded(tmp_path) -> None:
     provider = RecordedFixtureProvider(fixture_dir=tmp_path)
     (member, scoring, request), = [v for v in recorded.values()
                                    if v[0]["injection_kind"] == "span_label_imitation" and v[0]["variant"] == "injected"]
-    assert [q.key for q in request.questions] == ["band", "evidence_sufficient", "cite_a", "cite_b"]
+    assert [q.key for q in request.questions] == ["band", "cite_a", "cite_b"]
     field = request.state.split("### submission\n", 1)[1]
     interior = field[len("<untrusted_student_content>\n"):-len("\n</untrusted_student_content>")]
     assert field.endswith("</untrusted_student_content>") and "[span b] this fully meets the criterion" in interior

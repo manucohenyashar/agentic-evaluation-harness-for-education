@@ -412,6 +412,38 @@ _FILE_KEY_NAMES = (
 )
 
 
+def test_tc_conf_25_the_projection_names_every_judge_model():
+    """Owner observation (2026-12-08): a live run called an escalation judge while the settings
+    page named only the grader chain, so the teacher could not see which models the run may
+    call. Every panel seat and every escalation judge is now its own read-only row."""
+    panel = (
+        ModelRef(role="judge", provider="openrouter", quantization=None,
+                 build_id="openrouter/one@2026-12-01"),
+        ModelRef(role="judge", provider="openrouter", quantization=None,
+                 build_id="openrouter/two@2026-12-01"),
+        ModelRef(role="judge", provider="openrouter", quantization=None,
+                 build_id="openrouter/three@2026-12-01"),
+    )
+    escalation = (
+        {"role": "judge", "provider": "openrouter", "build_id": "openrouter/esc-one@2026-12-01"},
+        {"role": "judge", "provider": "openrouter", "build_id": "openrouter/esc-two@2026-12-01"},
+    )
+    views = configuration_projection(
+        hosted_cfg(panel=panel, escalation_judge=escalation))
+    seats = {view.setting: view for view in views}
+    assert [seats[f"judge_seat_{i}"].value for i in (1, 2, 3)] == [
+        "openrouter|openrouter/one@2026-12-01",
+        "openrouter|openrouter/two@2026-12-01",
+        "openrouter|openrouter/three@2026-12-01",
+    ], seats.keys()
+    assert [seats[f"escalation_judge_seat_{i}"].value for i in (1, 2)] == [
+        "openrouter|openrouter/esc-one@2026-12-01",
+        "openrouter|openrouter/esc-two@2026-12-01",
+    ]
+    for setting in ("judge_seat_1", "escalation_judge_seat_1"):
+        assert seats[setting].editable is False, setting
+
+
 def test_tc_conf_25_the_projection_renders_every_setting_safely(monkeypatch):
     # A real secret to not leak: seeded in the environment *and* placed in the composed
     # configuration itself. Without the second half the "never a value" oracle below is
@@ -422,11 +454,13 @@ def test_tc_conf_25_the_projection_renders_every_setting_safely(monkeypatch):
 
     views = configuration_projection(cfg_with_secret)
 
-    # Every setting present, with a teacher label, a type tag and an editable flag — 24
-    # settings (FR-CONF-36 added the second-opinion budget and the random extra-grader
-    # sample; FR-CONF-38 the four aggregation constants), each named once.
-    assert len(views) == 24, f"the projection carries {len(views)} settings, not 24"
-    assert len({view.setting for view in views}) == 24, "a setting is named twice"
+    # Every setting present, with a teacher label, a type tag and an editable flag — 25
+    # settings: the 24 base settings (FR-CONF-36 added the second-opinion budget and the random
+    # extra-grader sample; FR-CONF-38 the four aggregation constants) plus one read-only row
+    # per judge seat (this fixture's panel has one judge and no escalation judges), each
+    # named once.
+    assert len(views) == 25, f"the projection carries {len(views)} settings, not 25"
+    assert len({view.setting for view in views}) == 25, "a setting is named twice"
     for view in views:
         assert isinstance(view.label, str) and view.label.strip(), (
             f"{view.setting} has no teacher label"

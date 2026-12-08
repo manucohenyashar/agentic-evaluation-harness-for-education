@@ -37,6 +37,15 @@ AGG_UNCITED_MULTIPLIER: float = 0.80
 AGG_JEV_FINAL_ON_ACCEPT: bool = True
 
 
+#: Owner decision (2026-12-07): a strict majority of an odd panel that reports its own
+#: confidence above the cell's threshold settles the cell. The low-confidence minority is
+#: ignored for the vote — the band is already the majority's — and the cell is final at the
+#: majority's weakest reported confidence. This is the panel-side twin of FR-AGG-20: a
+#: confident panel is trusted, and adverse integrity signals are recorded (`caps_fired`) rather
+#: than allowed to veto a confident majority.
+AGG_CONFIDENT_MAJORITY_FINAL: bool = True
+
+
 #: §3.12's multiplier applied to the base for a holistic criterion. FR-AGG-22 (D4, ADR-56): 0.95,
 #: was 0.85 — holistic is held to a harder bar, not an unreachable one. With the 0.90 threshold,
 #: only a unanimous, fully cited, uncapped holistic panel auto-accepts (α × 0.95 ≥ 0.90 needs

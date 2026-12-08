@@ -13,6 +13,8 @@ from aeh.agg import (
     MORE_GRADERS_UNAVAILABLE,
     QUOTE_NOT_VERIFIED,
     aggregate,
+    escalation_cannot_settle,
+    is_confident_majority_final,
     is_jev_final,
     aggregate_even_panel_after_quarantine,
     should_escalate,
@@ -342,7 +344,15 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
                 score=score, criterion=criterion, history=history, baseline=baseline)
             # FR-ORCH-45: a Jev-final cell is not an escalation candidate — nothing is enqueued
             # and no budget is consumed. Every other cell escalates exactly as before.
-            escalates = bool(getattr(decision, "escalate", False)) and not is_jev_final(score)
+            # FR-AGG-23: the same holds for a cell a confident majority settled — the owner's
+            # rule is to trust that panel, so more judges would be spent to re-decide a cell
+            # already decided. And a cell held down by an evidence-fidelity signal is never
+            # escalated: the cap comes from the reading, not the panel, so more judges cannot
+            # clear it (owner observation, 2026-12-08).
+            escalates = (bool(getattr(decision, "escalate", False))
+                         and not is_jev_final(score)
+                         and not is_confident_majority_final(score)
+                         and not escalation_cannot_settle(score, criterion))
             # FR-PIPE-28 (#998): the Jev-final route settles a cell on the engine's acceptance
             # and a confirming judge's agreement alone. On a citation-required criterion that
             # agreement cannot settle a cell whose evidence is not verified — the gate's own

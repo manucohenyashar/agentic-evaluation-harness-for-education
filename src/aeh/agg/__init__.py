@@ -32,6 +32,7 @@ from .settings import (
     AGG_AUTO_THRESHOLD_ATOMIC,
     AGG_AUTO_THRESHOLD_HOLISTIC,
     AGG_CAP_TABLE,
+    AGG_CONFIDENT_MAJORITY_FINAL,
     AGG_ESCALATION_ANOMALY_SIGMA,
     AGG_ESCALATION_NO_DATA_WEIGHT,
     AGG_ESCALATION_OVERRIDE_RATE,
@@ -60,8 +61,11 @@ from .agreement import describe_agreement, ordinal_alpha
 from .aggregate import (
     aggregate,
     aggregate_even_panel_after_quarantine,
+    CONFIDENT_MAJORITY_NOTE,
     EVEN_PANEL_AFTER_QUARANTINE,
     JEV_FINAL_NOTE,
+    escalation_cannot_settle,
+    is_confident_majority_final,
     is_jev_final,
 )
 from .recompute import recompute_confidence
@@ -119,6 +123,11 @@ __all__ = [
     "should_escalate",
     # FR-AGG-20
     "AGG_JEV_FINAL_ON_ACCEPT",
+    # FR-AGG-23
+    "AGG_CONFIDENT_MAJORITY_FINAL",
+    "CONFIDENT_MAJORITY_NOTE",
+    "is_confident_majority_final",
+    "escalation_cannot_settle",
     "EVIDENCE_NOT_FOUND",
     "GRADERS_DISAGREE",
     "GRADERS_REFUSED",

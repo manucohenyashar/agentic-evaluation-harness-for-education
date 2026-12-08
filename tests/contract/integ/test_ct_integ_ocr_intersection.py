@@ -206,7 +206,9 @@ def test_tc_integ_c09_a_flagged_criterion_is_not_auto_accepted_against_unanimity
         ocr_overlap_risk=True, described_evidence=False,
         extractor_disagreement=None,
     )
-    outcome = aggregate(unanimous_panel("B2"), Criterion("C1"), flagged)
+    # FR-AGG-23 disabled: the clause under test is the OCR-risk cap's routing effect.
+    outcome = aggregate(unanimous_panel("B2"), Criterion("C1"), flagged,
+                        confident_majority_final=False)
     routing = getattr(outcome, "routing", None)
     assert routing != "auto", (
         f"M-AGG auto-accepted a flagged criterion against a unanimous panel "

@@ -57,14 +57,16 @@ _CRITERION = "C1"
 _INSERT = (
     "INSERT INTO criterion_score (run_id, submission_id, criterion_id, band, points, "
     "judge_count, agreement, state, routing, confidence, confidence_base, "
-    "spans_verified, evidence_present, sufficiency_flag, ocr_overlap_risk) "
+    "spans_verified, evidence_present, sufficiency_flag, ocr_overlap_risk, caps_fired) "
     "VALUES (COALESCE((SELECT run_id FROM run ORDER BY COALESCE(started_at, '') DESC, run_id DESC LIMIT 1), 'run-fixture'), :sid, :cid, :band, :points, :judge_count, :agreement, :state, "
     ":routing, :confidence, :confidence_base, :spans_verified, "
-    ":evidence_present, :sufficiency_flag, :ocr_overlap_risk)"
+    ":evidence_present, :sufficiency_flag, :ocr_overlap_risk, :caps_fired)"
 )
 
 
 def _stored_row(cohort, cid, score):
+    import json
+
     with cohort.transaction() as tx:
         tx.execute(
             _INSERT,
@@ -76,6 +78,7 @@ def _stored_row(cohort, cid, score):
             evidence_present=score.evidence_present,
             sufficiency_flag=score.sufficiency_flag,
             ocr_overlap_risk=score.ocr_overlap_risk,
+            caps_fired=json.dumps(list(score.caps_fired)),
         )
     return cohort.query(
         "SELECT * FROM criterion_score WHERE submission_id = :s AND criterion_id = :c",

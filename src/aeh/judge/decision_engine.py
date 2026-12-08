@@ -62,18 +62,22 @@ _JEV_BAND_INSTRUCTIONS = (
 )
 
 
-_JEV_SUFFICIENT_INSTRUCTIONS = (
-    "The extracted evidence is sufficient to place the work in a band for this criterion."
-)
-
-
-_JEV_SUFFICIENT_TRUE = "The extracted evidence is enough to place the work in a band."
-
-
-_JEV_SUFFICIENT_FALSE = "The extracted evidence is not enough to place the work in any band."
-
-
 _SPAN_LABELS = "abcdefghijklmnopqrstuvwxyz"
+
+
+def _max_span_relevance(decision: Decision) -> float:
+    """The evidence confidence the owner asked for: the strongest own-evidence span's own
+    P(relevant), or 0.0 when the request offered no spans.
+
+    There is no separate "is the evidence sufficient" question (owner decision, 2026-12-07).
+    It asked the engine to summarise the extraction — a second opinion about the inventory
+    that disagreed with its own span answers (0.61 overall beside a 0.98 span) and made a
+    decisive band answer look unsure. Sufficiency is now derived from the span answers the
+    engine already gives: one confidently relevant span means the evidence is sufficient.
+    """
+    values = [float(answer.p_true) for key, answer in decision.answers.items()
+              if key.startswith("cite_")]
+    return max(values, default=0.0)
 
 
 def _span_label(index: int) -> str:
@@ -154,10 +158,10 @@ def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = Fal
     """The decision-engine request for one unit, built only from the whitelisted scoring request
     (FR-JUDGE-24).
 
-    A Score `band` over the declared bands in ordinal-ascending order, a Noul
-    `evidence_sufficient`, and one Noul `cite_<label>` per own-evidence span. Callers check
-    `decision_eligibility` first; a request with no band set or more spans than labels is a
-    caller defect here."""
+    A Score `band` over the declared bands in ordinal-ascending order, and one Noul
+    `cite_<label>` per own-evidence span; sufficiency is derived from the citation answers
+    (`_max_span_relevance`), never asked separately. Callers check `decision_eligibility`
+    first; a request with no band set or more spans than labels is a caller defect here."""
     if not isinstance(request, ScoringRequest):
         raise TypeError(f"decision_request derives from a ScoringRequest, got {type(request).__name__}")
     assert_isolated(request)  # FR-JUDGE-25: before derivation, whoever the caller is
@@ -168,8 +172,6 @@ def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = Fal
         raise ValueError("decision_request has more spans than labels (check decision_eligibility first)")
     questions: list[Any] = [
         ScoreQuestion("band", _JEV_BAND_INSTRUCTIONS, tuple(_band_level(view) for view in bands)),
-        NoulQuestion("evidence_sufficient", _JEV_SUFFICIENT_INSTRUCTIONS,
-                     _JEV_SUFFICIENT_TRUE, _JEV_SUFFICIENT_FALSE),
     ]
     for index in range(len(request.evidence)):
         label = _span_label(index)
@@ -281,13 +283,12 @@ def decision_eligibility(request: ScoringRequest, engine: Any,
     state = decision_fields(request, layout=layout)
     question_bytes = sum(
         len(text.encode("utf-8"))
-        for text in (_JEV_BAND_INSTRUCTIONS, _JEV_SUFFICIENT_INSTRUCTIONS, _JEV_SUFFICIENT_TRUE,
-                     _JEV_SUFFICIENT_FALSE, *(_band_level(view) for view in bands),
+        for text in (_JEV_BAND_INSTRUCTIONS, *(_band_level(view) for view in bands),
                      *(_cite_instructions(_span_label(i)) for i in range(spans))))
     estimated = math.ceil((len(state.encode("utf-8")) + question_bytes) / engine.token_bytes_ratio)
     if estimated > 0.9 * capabilities.max_context_tokens:
         return Ineligible("context")
-    if 2 + spans > capabilities.max_questions:
+    if 1 + spans > capabilities.max_questions:
         return Ineligible("question_count")
     return Eligible()
 
@@ -313,13 +314,15 @@ class BelowGate:
 def _inventory(decision: Decision, bands: tuple[BandView, ...], cited_labels: list[str]) -> str:
     """The verdict's evidence assessment for a decision-engine answer: deterministic, not prose,
     four decimal places, and naming the cited spans so it passes the span-reference check on
-    substance (FR-JUDGE-29, FR-JUDGE-10)."""
+    substance (FR-JUDGE-29, FR-JUDGE-10).
+
+    `evidence` is the strongest span answer — the evidence confidence (owner decision,
+    2026-12-07); the retired sufficiency Noul's reading is not invented back."""
     band_answer = decision.answers["band"]
     probabilities = ", ".join(f"{view.band}={p:.4f}" for view, p in zip(bands, band_answer.probabilities))
     cited = ", ".join(f"span {label}" for label in cited_labels) if cited_labels else "none"
-    sufficiency = decision.answers["evidence_sufficient"].p_true
     return (f"engine: {decision.resolved_build}; cited: {cited}; "
-            f"band probabilities: {probabilities}; sufficiency: {sufficiency:.4f}")
+            f"band probabilities: {probabilities}; evidence: {_max_span_relevance(decision):.4f}")
 
 
 # --- FR-JUDGE-39: the confirming judge, recorded on the accepted pre-screen row ----------------
@@ -354,16 +357,23 @@ def prescreen_confirmation(reason: Any) -> "tuple[str, str, str] | None":
 def gate_decision(decision: Decision, request: ScoringRequest, engine: Any, *,
                   judge_id: str = "", attempts: int = 1) -> Accepted | BelowGate:
     """Apply the confidence gate to a decision-engine answer (FR-JUDGE-27, FR-JUDGE-28). Pure. The
-    gate is `min(c_band, c_sufficient)`; the answer is accepted only if the gate is strictly above
-    the engine's threshold and one band clearly has the highest probability. The band is that
-    argmax, never a rounded `score` (ADR-22). Checking citations against the document happens at
-    dispatch, because it needs the store (FR-JUDGE-30)."""
+    gate is `c_band`, the engine's own confidence in the band it chose; the answer is accepted
+    only if that is strictly above the engine's threshold and one band clearly has the highest
+    probability. The band is that argmax, never a rounded `score` (ADR-22).
+
+    The sufficiency Noul no longer exists (owner decision, 2026-12-07). The pre-screen's
+    `sufficiency_p` and the verdict's `evidence_sufficient` are derived from the span answers:
+    the strongest own-evidence span's P(relevant), with `evidence_sufficient = that ≥ 0.5`.
+    The band answer alone gates. This is the reading the owner asked for: the evidence
+    confidence is the max evidence confidence, never a separately guessed 0.61 beside a 0.98
+    span, and it never overrides the engine's confidence in its own decision. Checking
+    citations against the document still happens at dispatch, because it needs the store
+    (FR-JUDGE-30)."""
     bands = _ordered_bands(request)
     band_answer = decision.answers["band"]
-    sufficiency = decision.answers["evidence_sufficient"]
     c_band = float(band_answer.confidence)
-    c_sufficient = float(sufficiency.confidence)
-    gate = min(c_band, c_sufficient)
+    gate = c_band
+    sufficiency_p = _max_span_relevance(decision)
     probabilities = list(band_answer.probabilities)
     peak = max(probabilities)
     top = [index for index, p in enumerate(probabilities) if p == peak]
@@ -390,7 +400,7 @@ def gate_decision(decision: Decision, request: ScoringRequest, engine: Any, *,
         cited_spans=tuple(cited_spans),
         uncited=not cited_spans,
         evidence_assessment=_inventory(decision, bands, cited_labels),
-        evidence_sufficient=float(sufficiency.p_true) >= 0.5,
+        evidence_sufficient=sufficiency_p >= 0.5,
         resolved_build=decision.resolved_build,
         attempts=attempts,
         integrity_flags=(DECISION_ENGINE_INVENTORY,),

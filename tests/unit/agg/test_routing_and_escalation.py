@@ -140,7 +140,10 @@ def test_tc_agg_08_the_decision_table_assigns_the_declared_set():
         "the normal high-confidence cell is 'auto' (FR-AGG-07)"
     )
 
-    disagreement = aggregate(_SPLIT, _FOUR_BAND, signals(), config=agg_config())
+    # FR-AGG-23's confident-majority finalisation is disabled here: this case pins the ordinary
+    # routing table (panel disagreement → queued), and the majority rule has its own cases.
+    disagreement = aggregate(_SPLIT, _FOUR_BAND, signals(), config=agg_config(),
+                             confident_majority_final=False)
     assert disagreement.routing == "queued", (
         f"a split panel (α = 0.52, below the auto threshold) routed "
         f"{disagreement.routing!r} — panel disagreement is the TEACHER's queue, "
@@ -294,6 +297,26 @@ def test_tc_agg_17_auto_accept_fires_exactly_at_the_injected_threshold(scoring_m
     )
 
 
+def test_tc_agg_09_a_fidelity_capped_cell_is_not_an_escalation_candidate():
+    """Owner observation (2026-12-08): a blank answer's `none` band was widened to three and
+    five judges although the reading held it down — more judges cannot verify evidence that
+    does not exist. An evidence-fidelity cap on a non-auto cell blocks escalation; an
+    extraction-quality signal (which a panel can change) does not."""
+    from aeh.agg import escalation_cannot_settle
+    aggregate = require(AGG_MODULE, "aggregate", issue="#93")
+
+    capped = aggregate(_SPLIT, _FOUR_BAND, signals(spans_verified=False),
+                       config=agg_config(), confident_majority_final=False)
+    assert capped.routing != "auto" and escalation_cannot_settle(capped, _FOUR_BAND) is True
+
+    sufficiency_only = aggregate(_SPLIT, _FOUR_BAND, signals(sufficiency_flag=True),
+                                 config=agg_config(), confident_majority_final=False)
+    assert escalation_cannot_settle(sufficiency_only, _FOUR_BAND) is False
+
+    settled = aggregate(_UNANIMOUS_TOP, _FOUR_BAND, signals(), config=agg_config())
+    assert escalation_cannot_settle(settled, _FOUR_BAND) is False
+
+
 def test_tc_agg_17_the_boundary_holds_for_a_score_at_the_threshold_from_below():
     """`TC-AGG-17` (`FR-AGG-08`, unit / rung 0, boundary, P0) — the same boundary
     through a NON-unanimous panel, so the boundary is not an artefact of the α = 1
@@ -301,12 +324,16 @@ def test_tc_agg_17_the_boundary_holds_for_a_score_at_the_threshold_from_below():
     result auto-accepts there but not one ULP above."""
     aggregate = require(AGG_MODULE, "aggregate", issue="#93")
 
-    reference = aggregate(_SPLIT, _FOUR_BAND, signals(), config=agg_config())
+    # FR-AGG-23 disabled: the boundary under test is the ordinary α figure's, and the majority
+    # rule would replace the split panel's confidence with its judges' own.
+    reference = aggregate(_SPLIT, _FOUR_BAND, signals(), config=agg_config(),
+                          confident_majority_final=False)
     config = agg_config(
         auto_threshold_atomic=reference.confidence,
         auto_threshold_holistic=nextafter(reference.confidence, 2.0),
     )
-    at = aggregate(_SPLIT, _FOUR_BAND, signals(), config=config)
+    at = aggregate(_SPLIT, _FOUR_BAND, signals(), config=config,
+                   confident_majority_final=False)
     assert at.routing == "auto", (
         f"the split panel at its own confidence {at.confidence!r} with the threshold "
         f"injected at that value routed {at.routing!r} — at the threshold is not "

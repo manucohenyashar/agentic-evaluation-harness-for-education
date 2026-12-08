@@ -243,7 +243,9 @@ def test_tc_integ_c07_m_agg_never_auto_scores_empty_evidence():
         ocr_overlap_risk=False, described_evidence=False,
         extractor_disagreement=None,
     )
-    outcome = aggregate(unanimous_panel("B2"), Criterion(_CRITERION), empty)
+    # FR-AGG-23 disabled: the clause under test is the empty-evidence cap's routing effect.
+    outcome = aggregate(unanimous_panel("B2"), Criterion(_CRITERION), empty,
+                        confident_majority_final=False)
     routing = getattr(outcome, "routing", None)
     assert routing != "auto", (
         f"M-AGG auto-scored empty evidence (routing={routing!r}) over a unanimous "

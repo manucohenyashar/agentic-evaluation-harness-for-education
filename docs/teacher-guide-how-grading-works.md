@@ -439,6 +439,17 @@ and updates the paper's total immediately — you do not have to change the grad
 To reject or change it, use **Change the grade** below the paper; that path still records your
 reason and keeps the original figure in the history.
 
+**What a high confidence means.** The confidence is the graders' own certainty. When Jev decides a
+line, it is Jev's confidence in the band it chose — a line Jev placed with confidence above the
+test's threshold is trusted. The AI log beside it also shows the **evidence confidence**: the
+strongest support Jev found for that band among the quotations it read, recorded for you but never
+used to overrule the band. When a panel decides, a clear majority of the judges reporting certainty
+above the threshold settles the line, and one unsure or outvoted judge does not hold it back. What a
+confident panel **cannot** override is a problem with the evidence itself: a quotation that does not
+match the paper, no evidence found, a risky OCR overlap, or evidence described rather than
+extracted. Those lines stay **Check** whatever the judges said, because they are the cases where the
+system's own reading cannot be trusted.
+
 **Approving everything.** **Approve all grades** on Results asks first, and the question counts
 what you are about to accept: *"Approve all grades for 10a — physics-midterm? 49 answers you have
 not checked will be accepted as the AI graded them; 7 of them could move a student's grade. You

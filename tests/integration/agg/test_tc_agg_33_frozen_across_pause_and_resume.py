@@ -56,8 +56,11 @@ from tests.support.conf_builders import edge_cfg
 pytestmark = pytest.mark.integration
 
 HOLISTIC_ENV = "HARNESS_AGG_HOLISTIC_MULTIPLIER"
-#: Completions served before the outage: extraction (24) and part of the scoring stage.
-AFTER_N_CALLS = 38
+#: Completions served before the outage: extraction (24) and the first scoring calls. The pause
+#: moved from 38 when FR-AGG-23's confident-majority finalisation removed the escalation rounds
+#: from the scored corpus, shortening the scoring stage; 26 keeps the pause mid-aggregation,
+#: which the case asserts rather than assumes.
+AFTER_N_CALLS = 26
 #: The four frozen values the run row must record (holistic multiplier from the environment).
 FROZEN_RECORD = {"agg_auto_threshold_atomic": 0.80, "agg_auto_threshold_holistic": 0.90,
                  "agg_uncited_multiplier": 0.80, "agg_holistic_multiplier": 0.85}

@@ -177,7 +177,9 @@ def test_tc_agg_21_variant_a_binding_cap_is_named_in_caps_fired(tmp_data_dir):
     store, run_id = _world(tmp_data_dir)
     try:
         signals = _signals(extractor_disagreement=True)
-        s = aggregate(PANEL, CRITERION, signals)
+        # FR-AGG-23 disabled: this case pins write_score's caps_fired mapping, and the
+        # confident-majority rule deliberately outvotes the extraction-quality cap it names.
+        s = aggregate(PANEL, CRITERION, signals, confident_majority_final=False)
         assert s.confidence == AGG_CAP_TABLE["extractor_disagreement"], "precondition: cap binds"
         _write(store, write_score, run_id, s, signals)
         (row,) = _rows(store, run_id)

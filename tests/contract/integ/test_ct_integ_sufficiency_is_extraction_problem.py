@@ -255,7 +255,9 @@ def test_tc_integ_c08_m_agg_never_scores_an_insufficiency_flag():
         ocr_overlap_risk=False, described_evidence=False,
         extractor_disagreement=None,
     )
-    outcome = aggregate(unanimous_panel("B2"), Criterion(_CRITERION), insufficient)
+    # FR-AGG-23 disabled: the clause under test is the sufficiency flag's routing effect.
+    outcome = aggregate(unanimous_panel("B2"), Criterion(_CRITERION), insufficient,
+                        confident_majority_final=False)
     routing = getattr(outcome, "routing", None)
     assert routing != "auto", (
         f"M-AGG auto-scored an insufficiency-flagged outcome (routing={routing!r}) — "

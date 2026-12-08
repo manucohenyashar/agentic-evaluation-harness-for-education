@@ -39,6 +39,7 @@ from .hardware import DEFAULT_HOSTED_PREFIX_TOKEN_CEILING, HARDWARE_PROFILES
 from .model_ref import ModelRef
 from .agg_knobs import resolve_agg_knob_sources
 from .orch_knobs import BUDGET_LABEL, SAMPLE_LABEL, resolve_orch_knobs
+from .panel_profile import ESCALATION_JUDGES_KEY, _judge_refs
 from .qa_model import resolve_qa_model
 from .resolution import (
     _resolve_confidence_threshold,
@@ -176,6 +177,26 @@ def _decimal_text(raw: Any, default: str) -> str:
     return _canonical_decimal(value)
 
 
+def _judge_seat_views(panel: tuple[ModelRef, ...],
+                      escalation: tuple[ModelRef, ...]) -> tuple[SettingView, ...]:
+    """One read-only row per judge seat, so the settings page names every model the run can
+    call — the panel seats first, then the escalation judges (owner observation, 2026-12-08:
+    an escalation judge answered a live run while the page showed only the grader chain).
+
+    `grading_model` stays the one editable chain (the write path rewrites every member and
+    preserves the panel size), and these rows are the same refs, spelled once each."""
+    seats = [
+        SettingView(f"judge_seat_{index}", f"Judge {index}", _ref_text(ref), "text", False)
+        for index, ref in enumerate(panel, start=1)
+    ]
+    extras = [
+        SettingView(f"escalation_judge_seat_{index}", f"Escalation judge {index}",
+                    _ref_text(ref), "text", False)
+        for index, ref in enumerate(escalation, start=1)
+    ]
+    return tuple(seats + extras)
+
+
 def configuration_projection(
     cfg: Mapping[str, Any], *, secrets_configured: Mapping[str, bool] | None = None
 ) -> tuple[SettingView, ...]:
@@ -197,6 +218,7 @@ def configuration_projection(
             f"{_echo('HARNESS_PROFILE', backend_profile)}."
         )
     panel = _panel_refs(cfg)
+    escalation = _judge_refs(cfg, ESCALATION_JUDGES_KEY)
     transcriber = _ref_of(cfg.get("transcriber"), "transcriber")
     hardware = cfg.get("HARNESS_HARDWARE_PROFILE")
     cost_ceiling, cost_currency = _resolve_cost(cfg, backend_profile)
@@ -222,6 +244,7 @@ def configuration_projection(
                     str(hardware) if hardware is not None else "", "text", False),
         SettingView("grading_model", "Grader model", _panel_text(panel), "text",
                     "grading_model" in _EDITABLE),
+        *_judge_seat_views(panel, escalation),
         SettingView("page_reader_model", "Page reader model", _ref_text(transcriber), "text",
                     "page_reader_model" in _EDITABLE),
         SettingView("qa_assistant_model", "Q&A assistant model",

@@ -548,18 +548,26 @@ def _jev_answer_blocks(key: str, answer: Any, levels: list[str] | None) -> list[
 
 
 def _confidence_check(response: Mapping[str, Any], threshold: Any) -> dict[str, Any] | None:
-    """The gate's own statistic — the lesser of the band and sufficiency confidences — against
-    the threshold the run recorded; the check is stated only when both are known."""
-    values: list[float] = []
-    for key in ("band", "evidence_sufficient"):
-        answer = response.get(key)
-        if isinstance(answer, Mapping) and isinstance(answer.get("confidence"), (int, float)) \
-                and not isinstance(answer.get("confidence"), bool):
-            values.append(float(answer["confidence"]))
-    if len(values) != 2:
+    """The gate's own statistic — the band answer's reported confidence — against the threshold
+    the run recorded; the check is stated only when it is known.
+
+    The evidence confidence is the strongest span answer (`cite_*`), which is how the gate
+    derives sufficiency (owner decision, 2026-12-07); it is shown as a recorded observation,
+    never as part of the gate."""
+    band = response.get("band")
+    if not (isinstance(band, Mapping)
+            and isinstance(band.get("confidence"), (int, float))
+            and not isinstance(band.get("confidence"), bool)):
         return None
-    gate = min(values)
-    blocks = [_field("Lowest confidence", _number(gate))]
+    gate = float(band["confidence"])
+    blocks = [_field("Band confidence", _number(gate))]
+    relevance = [float(answer["p_true"]) for key, answer in response.items()
+                 if key.startswith("cite_") and isinstance(answer, Mapping)
+                 and isinstance(answer.get("p_true"), (int, float))
+                 and not isinstance(answer.get("p_true"), bool)]
+    if relevance:
+        blocks.append(_field("Max evidence confidence (recorded, not gating)",
+                             _number(max(relevance))))
     try:
         needed = Decimal(str(threshold)) if threshold is not None else None
     except InvalidOperation:

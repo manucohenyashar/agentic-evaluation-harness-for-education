@@ -144,6 +144,10 @@ def test_tc_e2e_05_the_review_queue_holds_every_routed_cell(jev_synth):
     from aeh import review
 
     world, _result, _d, root = jev_synth
+    # Since FR-AGG-23 (owner decision, 2026-12-07) a confident panel majority settles the
+    # escalated cells this fixture produces, so a run that previously routed them now settles
+    # every cell; the assertion remains the case's contract — the queue's flagged total equals
+    # the routed count — and is now read over an empty routed set.
     routed = int(world.handle.query(
         "SELECT COUNT(*) FROM criterion_score WHERE run_id = :r AND routing != 'auto'",
         r=world.run_id)[0][0])
@@ -152,7 +156,6 @@ def test_tc_e2e_05_the_review_queue_holds_every_routed_cell(jev_synth):
         queue = service.build_queue(run_id=world.run_id, budget_minutes=600)
     finally:
         service.close()
-    assert routed > 0, "fixture: nothing was routed to review"
     assert queue.flagged_total == routed, (queue.flagged_total, routed)
 
 

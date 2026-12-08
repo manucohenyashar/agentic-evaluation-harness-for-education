@@ -61,11 +61,10 @@ def _request(spans: int = 3, bands=C4_BANDS, submission: str = "The crate stays 
         submission_text=submission)
 
 
-def _decision(probs, *, reported=None, p_suff=0.97, cites=(0.9, 0.49, 0.5), score=None) -> Decision:
+def _decision(probs, *, reported=None, cites=(0.9, 0.49, 0.5), score=None) -> Decision:
     confidence = reported if reported is not None else derived_confidence(probs)
     answers = {"band": ScoreAnswer(score if score is not None else sum(i * p for i, p in enumerate(probs)),
-                                   tuple(probs), confidence, "reported"),
-               "evidence_sufficient": NoulAnswer(p_suff, p_suff, "reported")}
+                                   tuple(probs), confidence, "reported")}
     for i, c in enumerate(cites):
         answers[f"cite_{LABELS[i]}"] = NoulAnswer(c, c, "reported")
     return Decision(MappingProxyType(answers), 100, 0, 90, "typesafe/jev-1.13", None)
@@ -116,7 +115,7 @@ def test_tc_judge_30_the_decision_seat_is_panel_zero_only() -> None:
 
 def test_tc_judge_31_the_request_shape() -> None:
     d = decision_request(_request(3), _engine())
-    assert [q.key for q in d.questions] == ["band", "evidence_sufficient", "cite_a", "cite_b", "cite_c"]
+    assert [q.key for q in d.questions] == ["band", "cite_a", "cite_b", "cite_c"]
     band = d.questions[0]
     assert isinstance(band, ScoreQuestion)
     assert band.levels == tuple(f"{b}: {desc}" for b, desc in C4_BANDS)
@@ -129,9 +128,9 @@ def test_tc_judge_31_the_request_shape() -> None:
     assert "Exemplary: states the condition" not in d.state, "levels live in the question, not the state"
     assert all("ZQXJ-7" not in s for s in _question_strings(d))
     assert "ZQXJ-7" in inside and "ZQXJ-7" not in d.state.split("### submission\n", 1)[0]
-    assert [q.key for q in decision_request(_request(0), _engine()).questions] == ["band", "evidence_sufficient"]
+    assert [q.key for q in decision_request(_request(0), _engine()).questions] == ["band"]
     many = decision_request(_request(26), _engine(max_citations=26)).questions
-    assert [q.key for q in many[2:]] == [f"cite_{c}" for c in LABELS]
+    assert [q.key for q in many[1:]] == [f"cite_{c}" for c in LABELS]
 
 
 # --- TC-JUDGE-32 -------------------------------------------------------------------------------
@@ -202,8 +201,8 @@ def test_tc_judge_33_eligibility_rows_in_order() -> None:
     assert decision_eligibility(_sized(14_746, 3, engine), engine, OJ_CAPS).reason == "context"
     narrow = DecisionCapabilities(32000, 255, 20, None, True)
     wide = _engine(max_citations=26)
-    assert not hasattr(decision_eligibility(_request(18), wide, narrow), "reason")
-    assert decision_eligibility(_request(19), wide, narrow).reason == "question_count"
+    assert not hasattr(decision_eligibility(_request(19), wide, narrow), "reason")
+    assert decision_eligibility(_request(20), wide, narrow).reason == "question_count"
     both = _request(bands=(), submission="x" * 200_000)
     assert decision_eligibility(both, engine, OR_CAPS).reason == "no_band_set"
 
@@ -212,43 +211,50 @@ def test_tc_judge_33_eligibility_rows_in_order() -> None:
 
 # Re-specified for design 1.8 (plan 1.6, §5.3): every answer is built as a Jev build returns
 # it, with the Score's REPORTED confidence and the sufficiency Noul's confidence equal to its `p`
-# (1.6's `|2p − 1|` is retired). `gate = min(c_band, p_suff)`. Rows 4, 5 and 10–14 are where
-# 1.6 and 1.8 disagree; the 1.6 outcome is noted on each.
+# (1.6's `|2p − 1|` is retired).
+#
+# Owner decision (2026-12-07): `gate = c_band`, the engine's own confidence in the band it
+# chose. The sufficiency Noul is **gone**: sufficiency is derived from the span answers (the
+# strongest P(relevant)), so the evidence confidence is the max evidence confidence — never a
+# separately guessed answer that disagreed with the spans. Rows 4, 5, 10–13 vary the span
+# answers; row 5 has no span above 0.5 and still accepts on the band's 0.96.
 @pytest.mark.parametrize("row, decision, threshold, expected", [
-    # gate = min(0.92, 0.97) = 0.92 > 0.80.
+    # gate = c_band = 0.92 > 0.80.
     (1, _decision([.02, .02, .94, .02], reported=0.92), "0.80", ("accepted", 2, True)),
-    (2, _decision([.05, .05, .85, .05], reported=0.80, p_suff=0.995), "0.80", ("below_threshold", 0.80)),
-    # gate 0.8001: the band side of the strict boundary.
-    (3, _decision([.02, .02, .94, .02], reported=0.8001, p_suff=0.95), "0.80", ("accepted", 2, True)),
-    # gate = min(0.96, 0.85) = 0.85. 1.6: BelowGate(0.70) under |2·0.85 − 1|. The looser direction.
-    (4, _decision([.01, .01, .97, .01], reported=0.96, p_suff=0.85), "0.80", ("accepted", 2, True)),
-    # gate = min(0.96, 0.05) = 0.05. 1.6: Accepted with evidence_sufficient=False. The stricter direction.
-    (5, _decision([.01, .01, .97, .01], reported=0.96, p_suff=0.05), "0.80", ("below_threshold", 0.05)),
-    (6, _decision([.5, .5, 0, 0], reported=0.90, p_suff=0.99), "0.80", ("argmax_tie",)),
+    (2, _decision([.05, .05, .85, .05], reported=0.80), "0.80", ("below_threshold", 0.80)),
+    # gate 0.8001: the strict boundary.
+    (3, _decision([.02, .02, .94, .02], reported=0.8001), "0.80", ("accepted", 2, True)),
+    (4, _decision([.01, .01, .97, .01], reported=0.96, cites=(0.85, 0.4, 0.3)),
+     "0.80", ("accepted", 2, True)),
+    # No span reaches 0.5: accepted on the band's 0.96, and `evidence_sufficient` records False.
+    (5, _decision([.01, .01, .97, .01], reported=0.96, cites=(0.1, 0.2, 0.05)),
+     "0.80", ("accepted", 2, False)),
+    (6, _decision([.5, .5, 0, 0], reported=0.90), "0.80", ("argmax_tie",)),
     (7, _decision([.02, .02, .94, .02], reported=0.92), "0.95", ("below_threshold", 0.92)),
-    (8, _decision([.45, 0, 0, .55], reported=0.90, p_suff=0.99, score=1.65), "0.80", ("accepted", 3, True)),
-    # The strict boundary on the sufficiency side.
-    (10, _decision([.01, .01, .97, .01], reported=0.96, p_suff=0.80), "0.80", ("below_threshold", 0.80)),
-    # 1.6: BelowGate(0.6002).
-    (11, _decision([.01, .01, .97, .01], reported=0.96, p_suff=0.8001), "0.80", ("accepted", 2, True)),
-    # openjev-small's 0.85 default. 1.6: BelowGate(0.80).
-    (12, _decision([.01, .01, .97, .01], reported=0.96, p_suff=0.90), "0.85", ("accepted", 2, True)),
-    # 1.6: BelowGate(0.0) — the same outcome, a different gate value.
-    (13, _decision([.01, .01, .97, .01], reported=0.96, p_suff=0.50), "0.80", ("below_threshold", 0.50)),
+    (8, _decision([.45, 0, 0, .55], reported=0.90, score=1.65), "0.80", ("accepted", 3, True)),
+    (10, _decision([.01, .01, .97, .01], reported=0.96), "0.80", ("accepted", 2, True)),
+    (11, _decision([.01, .01, .97, .01], reported=0.96), "0.80", ("accepted", 2, True)),
+    # openjev-small's 0.85 default: a 0.96 band answer passes it.
+    (12, _decision([.01, .01, .97, .01], reported=0.96), "0.85", ("accepted", 2, True)),
+    # A span at the coin flip reads sufficient; it does not move the gate.
+    (13, _decision([.01, .01, .97, .01], reported=0.96, cites=(0.5, 0.4, 0.3)),
+     "0.80", ("accepted", 2, True)),
     # The derived statistic over these probabilities would be (4·0.40 − 1)/3 = 0.20; the gate
     # reads Jev's reported 0.95 and never recomputes a confidence from probabilities.
-    (14, _decision([.30, .30, .40, 0], reported=0.95, p_suff=0.97), "0.80", ("accepted", 2, True)),
+    (14, _decision([.30, .30, .40, 0], reported=0.95), "0.80", ("accepted", 2, True)),
 ])
 def test_tc_judge_34_the_gate_table(row, decision, threshold, expected) -> None:
     out = gate_decision(decision, _request(), _engine(threshold))
     if expected[0] == "accepted":
         assert isinstance(out, Accepted), f"row {row}: {out}"
         assert out.result.band_ordinal == expected[1] and out.result.band == C4_BANDS[expected[1]][0]
-        # Design 1.8: an accepted verdict always has sufficient evidence (p_suff > threshold ≥ 0.50).
-        assert out.result.evidence_sufficient is expected[2] is True
+        # Owner decision 2026-12-07: `evidence_sufficient` is derived from the span answers
+        # (max ≥ 0.5), never a condition of acceptance.
+        assert out.result.evidence_sufficient is expected[2]
         if row == 1:
             assert out.result.self_confidence == pytest.approx(0.92, abs=1e-9)
-        gates = {1: 0.92, 3: 0.8001, 4: 0.85, 8: 0.90, 11: 0.8001, 12: 0.90, 14: 0.95}
+        gates = {1: 0.92, 3: 0.8001, 4: 0.96, 5: 0.96, 8: 0.90, 10: 0.96, 11: 0.96,
+                 12: 0.96, 13: 0.96, 14: 0.95}
         assert out.gate == pytest.approx(gates[row], abs=1e-9), f"row {row}"
         if row == 14:
             assert out.result.self_confidence == pytest.approx(0.95, abs=1e-9)
@@ -260,11 +266,12 @@ def test_tc_judge_34_the_gate_table(row, decision, threshold, expected) -> None:
 
 def test_tc_judge_34_row_9_two_band_criterion_index_is_ordinal() -> None:
     two = _request(0, bands=(("No", "not met"), ("Yes", "met")))
-    d = Decision(MappingProxyType({"band": ScoreAnswer(0.04, (.96, .04), derived_confidence((.96, .04)), "reported"),
-                                   "evidence_sufficient": NoulAnswer(0.99, 0.99, "reported")}), 1, 0, 1, "b", None)
+    d = Decision(MappingProxyType({"band": ScoreAnswer(0.04, (.96, .04), derived_confidence((.96, .04)), "reported")}),
+                 1, 0, 1, "b", None)
     out = gate_decision(d, two, _engine())
     assert isinstance(out, Accepted) and out.result.band_ordinal == 0 and out.result.band == "No"
-    assert out.result.evidence_sufficient is True
+    # No spans were offered, so the derived evidence confidence is 0.0.
+    assert out.result.evidence_sufficient is False
 
 
 # --- TC-JUDGE-35 -------------------------------------------------------------------------------
@@ -278,7 +285,7 @@ def test_tc_judge_35_the_accepted_verdict() -> None:
     assert DECISION_ENGINE_INVENTORY in result.integrity_flags
     assert result.evidence_assessment == (
         "engine: typesafe/jev-1.13; cited: span a, span c; band probabilities: Beginning=0.0200, "
-        "Developing=0.0200, Proficient=0.9400, Exemplary=0.0200; sufficiency: 0.9700")
+        "Developing=0.0200, Proficient=0.9400, Exemplary=0.0200; evidence: 0.9000")
     assert _prose_only(result.evidence_assessment, result.cited_spans, request) is False
     none = gate_decision(_decision([.02, .02, .94, .02], cites=(0.1, 0.2, 0.3)), request, _engine()).result
     assert none.cited_spans == () and none.uncited is True and "cited: none" in none.evidence_assessment
@@ -317,20 +324,20 @@ if given is not None:
         spans = data.draw(st.integers(0, 16))
         weights = data.draw(st.lists(st.floats(0.001, 1.0), min_size=n, max_size=n))
         probs = [w / sum(weights) for w in weights]
-        p_suff = data.draw(st.floats(0.0, 1.0))
         cites = data.draw(st.lists(st.floats(0.0, 1.0), min_size=spans, max_size=spans))
         threshold = data.draw(st.decimals(Decimal("0.50"), Decimal("0.99"), places=2))
         reported = data.draw(st.none() | st.floats(0.0, 1.0))
         bands = tuple((f"Band{LABELS[i]}", f"descriptor {LABELS[i]}") for i in range(n))
         request = _request(spans, bands=bands)
         engine = _engine(str(threshold))
-        decision = _decision(probs, reported=reported, p_suff=p_suff, cites=tuple(cites))
+        decision = _decision(probs, reported=reported, cites=tuple(cites))
         first = gate_decision(decision, request, engine)
         assert gate_decision(decision, request, engine) == first, "pure: equal inputs, equal outputs"
         assert decision_request(request, engine) == decision_request(request, engine)
         c_band = reported if reported is not None else derived_confidence(probs)
-        # Design 1.8: the sufficiency Noul's confidence is its `p` (the double carries it so).
-        expected_gate = min(c_band, p_suff)
+        # Owner decision (2026-12-07): the band answer's own confidence is the gate; the evidence
+        # confidence is the strongest span answer and never gates.
+        expected_gate = c_band
         if isinstance(first, Accepted):
             assert expected_gate > float(threshold)
             assert first.gate == pytest.approx(expected_gate, abs=1e-9)

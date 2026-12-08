@@ -167,13 +167,17 @@ def test_tc_agg_c15_the_caps_count_per_cap_and_the_keys_stay_separate(tmp_data_d
         # identical panels otherwise, so the per-cap counts diverge only through
         # which signal was adverse.
         cells = {
+            # FR-AGG-23's confident-majority finalisation is disabled here: this case pins
+            # the per-cap emission, which reads only when the caps actually bound.
             "A": aggregate(_UNANIMOUS_TOP, _FOUR_BAND,
-                           signals(spans_verified=False), config=agg_config()),
+                           signals(spans_verified=False), config=agg_config(),
+                           confident_majority_final=False),
             "B": aggregate(_UNANIMOUS_TOP, _FOUR_BAND,
-                           signals(ocr_overlap_risk=True), config=agg_config()),
+                           signals(ocr_overlap_risk=True), config=agg_config(),
+                           confident_majority_final=False),
             "C": aggregate(_UNANIMOUS_TOP, _FOUR_BAND,
                            signals(spans_verified=False, ocr_overlap_risk=True),
-                           config=agg_config()),
+                           config=agg_config(), confident_majority_final=False),
         }
         with cohort.transaction() as tx:
             for key, score in cells.items():
@@ -271,9 +275,11 @@ def test_tc_agg_c15_the_rates_derive_per_criterion_from_the_ledger(
         # C2 favourable (unanimous, auto): the two criteria's rates must
         # differ, and the difference must read per criterion.
         score1 = aggregate(stored_verdicts(store, run_id, _SUBMISSION, "C1"),
-                           crit1, signals(spans_verified=False), config=config)
+                           crit1, signals(spans_verified=False), config=config,
+                           confident_majority_final=False)
         score2 = aggregate(stored_verdicts(store, run_id, _SUBMISSION, "C2"),
-                           crit2, signals(), config=config)
+                           crit2, signals(), config=config,
+                           confident_majority_final=False)
         assert score1.routing == "queued" and score2.routing == "auto", (
             f"fixture bug: the two cells routed {score1.routing!r}/{score2.routing!r} "
             "— the differential below would assert nothing"

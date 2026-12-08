@@ -160,9 +160,9 @@ def test_tc_agg_c16_the_permitted_uses_remain_permitted():
     aggregate = require(AGG_MODULE, "aggregate", issue="#91")
 
     unanimous = aggregate(_UNANIMOUS_TOP, _FOUR_BAND, signals(),
-                          config=agg_config())
+                          config=agg_config(), confident_majority_final=False)
     capped = aggregate(_UNANIMOUS_TOP, _FOUR_BAND, signals(spans_verified=False),
-                       config=agg_config())
+                       config=agg_config(), confident_majority_final=False)
     assert unanimous.confidence > capped.confidence, (
         "fixture bug: the two cells' confidences did not order"
     )

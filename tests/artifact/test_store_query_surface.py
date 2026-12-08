@@ -419,7 +419,7 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # statements are the same three. Re-read from the walker, never hand-unioned.)
     # #361's durable write: `_record_contract_violations`' `tx.execute` of the declared
     # `JUDGE_STATEMENTS["add_contract_violations"]` upsert (FR-JUDGE-21).
-    "aeh.judge.worker:308",
+    "aeh.judge.worker:309",
     "aeh.judge.worker:510",
     "aeh.judge.worker:512",
     "aeh.judge.worker:534",

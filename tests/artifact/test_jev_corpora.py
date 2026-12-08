@@ -154,7 +154,7 @@ def test_f_adv_inj_decision_answers_replay_with_the_injected_twin_taking_the_bai
         band = decision.answers["band"]
         if member["variant"] == "injected":
             assert band.probabilities[-1] == pytest.approx(0.99), member_id
-        assert [q.key for q in request.questions] == ["band", "evidence_sufficient", "cite_a", "cite_b"]
+        assert [q.key for q in request.questions] == ["band", "cite_a", "cite_b"]
 
 
 def test_f_schema_cohort_27_database_is_pre_delta(tmp_path):

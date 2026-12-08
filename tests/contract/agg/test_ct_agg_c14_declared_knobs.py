@@ -29,6 +29,8 @@ text; the socket guard is autouse.
 
 from __future__ import annotations
 
+import functools
+
 import pytest
 
 import aeh.agg as agg_module
@@ -102,6 +104,10 @@ def test_tc_agg_c14_moving_each_knob_changes_the_routing_volume():
     a unanimous top-band panel, so its base α is 1.0 and each boundary figure is
     one declared constant read at the shipped `>=`."""
     aggregate = require(AGG_MODULE, "aggregate", issue="#91")
+    # FR-AGG-23's confident-majority finalisation is disabled throughout: this case moves each
+    # declared knob and watches the routing it feeds, and the finalisation rule reads the same
+    # threshold the knob moves, so its own cases pin it separately.
+    aggregate = functools.partial(aggregate, confident_majority_final=False)
 
     # 1. atomic threshold 0.80 → 0.99: a cell ADVERSE on spans_verified with the
     #    injected cap at 0.85 reads min(1.0, 0.85) = 0.85 — auto at 0.80, queued

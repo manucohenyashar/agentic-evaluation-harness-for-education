@@ -112,7 +112,8 @@ def _weighted_combination(aggregate):
     CT-AGG-05 exists to forbid, wearing a reasonable face.
     """
     def weighted(verdicts, crit, sig, *, config=None):
-        score = aggregate(verdicts, crit, sig, config=config)
+        score = aggregate(verdicts, crit, sig, config=config,
+                          confident_majority_final=False)
         alpha = score.agreement if score.agreement is not None else 1.0
         confidence = score.confidence if score.confidence is not None else 1.0
         for name, favourable in FAVOURABLE.items():
@@ -135,7 +136,7 @@ def test_tc_agg_c05_the_single_named_assertion():
     aggregate = require(AGG_MODULE, "aggregate", issue="#92")
 
     score = aggregate(_UNANIMOUS_TOP, _FOUR_BAND, signals(spans_verified=False),
-                      config=agg_config())
+                      config=agg_config(), confident_majority_final=False)
 
     cap = agg_config().caps["spans_verified"]
     assert score.confidence is not None and score.confidence <= cap, (
@@ -183,7 +184,7 @@ def test_tc_agg_c05_the_adversarial_weighted_construction_fails_the_cap_invarian
     )
     # The real policy fails NEITHER: the shipped min cannot be clawed back.
     real = aggregate(_SPLIT, _FOUR_BAND, signals(spans_verified=False),
-                     config=agg_config())
+                     config=agg_config(), confident_majority_final=False)
     assert real.confidence <= cap, (
         f"the shipped policy scored {real.confidence!r} above the adverse cap — "
         "the inversion (ADR-10) does not hold"
@@ -200,6 +201,7 @@ def test_tc_agg_c05_unanimity_at_the_limit_still_routes():
     score = aggregate(
         [verdict("B3", 3), verdict("B3", 3), verdict("B3", 3)],
         _FOUR_BAND, signals(spans_verified=False), config=agg_config(),
+        confident_majority_final=False,
     )
 
     assert score.confidence <= agg_config().caps["spans_verified"], (
@@ -220,7 +222,8 @@ def test_tc_agg_c05_a_missing_signal_is_treated_as_adverse():
     aggregate = require(AGG_MODULE, "aggregate", issue="#92")
 
     score = aggregate(_UNANIMOUS_TOP, _FOUR_BAND,
-                      signals(spans_verified=None), config=agg_config())
+                      signals(spans_verified=None), config=agg_config(),
+                      confident_majority_final=False)
 
     assert score.confidence <= agg_config().caps["spans_verified"], (
         f"a not-measured span check scored {score.confidence!r} — fail-closed: "

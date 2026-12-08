@@ -71,6 +71,10 @@ class StoredVerdict:
     cited_spans: tuple[Any, ...]
     evidence_sufficient: bool
     uncited: bool
+    #: The judge's own reported confidence in the band it named. M-AGG reads it for the
+    #: confident-majority rule (a strict majority of an odd panel above the run's threshold
+    #: settles the cell); `None` on a pre-delta row that recorded no figure.
+    self_confidence: float | None = None
     #: FR-JUDGE-35 / CT-JUDGE-24: `llm` or `decision`; a pre-delta row's NULL reads `llm`.
     scoring_engine: str = "llm"
     #: FR-AGG-20: the accepted decision's gate value, `min(c_band, c_sufficient)`, from its
@@ -106,6 +110,8 @@ def verdicts_for(
             cited_spans=tuple(json.loads(row["cited_spans"])) if row["cited_spans"] else (),
             evidence_sufficient=bool(row["evidence_sufficient"]),
             uncited=bool(row["uncited"]),
+            self_confidence=(None if row["self_confidence"] is None
+                             else float(row["self_confidence"])),
             scoring_engine=row["scoring_engine"] or "llm",
             gate_confidence=(None if row["gate_confidence"] is None
                              else float(row["gate_confidence"])),

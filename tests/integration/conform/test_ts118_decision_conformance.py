@@ -52,7 +52,10 @@ def test_tc_conform_14_the_e1_arm_reports_per_backend(e1_report) -> None:
     assert set(e1_report.per_backend) == set(BACKENDS)
     for name, figures in e1_report.per_backend.items():
         assert figures["cells"] == 40
-        assert figures["decision_accepted_rate"] == pytest.approx(24 / 40)
+        # Owner decision 2026-12-07: the gate is the band answer's own confidence, so the 14
+        # cells whose sufficiency Noul read low are accepted too; only JEV-35/36 (band
+        # confidence 0.2667) remain below the 0.80 threshold, 38 of 40.
+        assert figures["decision_accepted_rate"] == pytest.approx(38 / 40)
         assert figures["decision_band_exact_agreement"] == 1.0 and figures["decision_band_adjacent_agreement"] == 1.0
         assert sum(figures["decision_gate_histogram"].values()) == 40
         assert isinstance(figures["decision_ineligible_reasons"], dict)

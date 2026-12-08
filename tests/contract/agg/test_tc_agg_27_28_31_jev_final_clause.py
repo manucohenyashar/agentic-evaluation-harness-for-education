@@ -173,16 +173,21 @@ if given is not None:
 
 # --- TC-AGG-31: every not-final code reachable -------------------------------------------------
 
-def _unanimous(sig):
-    return _aggregate([_v("P", 2, "llm", gate=None) for _ in range(3)], sig=sig, knob=True)
+def _unanimous(sig, *, confident_majority_final: bool = True):
+    return _aggregate([_v("P", 2, "llm", gate=None) for _ in range(3)], sig=sig, knob=True,
+                      confident_majority_final=confident_majority_final)
 
 
 @pytest.mark.parametrize("code, build", [
     ("one_grader_unsure", lambda: _aggregate([_v("P", 2, "llm", gate=None)], knob=True)),
     ("graders_disagree", lambda: _aggregate(
         [_v("B", 0, "llm", gate=None), _v("D", 1, "llm", gate=None), _v("E", 3, "llm", gate=None)], knob=True)),
-    ("evidence_not_found", lambda: _unanimous(signals(evidence_present=False))),
-    ("quote_not_verified", lambda: _unanimous(signals(spans_verified=False))),
+    # FR-AGG-23 is disabled for these two: they pin the integrity caps' own not-final codes,
+    # and a confident majority's finalisation has its own cases.
+    ("evidence_not_found", lambda: _unanimous(signals(evidence_present=False),
+                                              confident_majority_final=False)),
+    ("quote_not_verified", lambda: _unanimous(signals(spans_verified=False),
+                                              confident_majority_final=False)),
     ("graders_refused", lambda: _aggregate([_v("P", 2, "llm", gate=None)], knob=True, breaker_tripped=True)),
 ], ids=lambda x: x if isinstance(x, str) else "")
 def test_tc_agg_31_each_not_final_code_is_reachable(code, build) -> None:

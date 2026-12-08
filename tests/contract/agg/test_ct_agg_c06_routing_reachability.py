@@ -196,7 +196,10 @@ def test_tc_agg_c06_the_closed_set_holds_at_the_real_store_boundary(tmp_data_dir
     the closed set is the store's law, not just the function's convention."""
     aggregate = require(AGG_MODULE, "aggregate", issue="#93")
 
-    split_score = aggregate(_SPLIT, _FOUR_BAND, signals(), config=agg_config())
+    # FR-AGG-23 disabled: this case needs a queued panel row to round-trip, and the
+    # confident-majority rule would settle it final/auto.
+    split_score = aggregate(_SPLIT, _FOUR_BAND, signals(), config=agg_config(),
+                            confident_majority_final=False)
     final_score = aggregate([], _FOUR_BAND, signals(),
                             deterministic_score=dict(_DET_FINAL), config=agg_config())
     unresolved_score = aggregate([], _FOUR_BAND, signals(),

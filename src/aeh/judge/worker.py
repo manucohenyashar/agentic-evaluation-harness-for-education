@@ -45,6 +45,7 @@ from .decision_engine import (
     decision_eligibility,
     decision_request,
     gate_decision,
+    _max_span_relevance,
     Ineligible,
     _ordered_bands,
     scan_decision_request,
@@ -299,7 +300,7 @@ class ScoringWorker:
         keys = self._unit_keys(request.work_id)
         answers = getattr(decision, "answers", None) or {}
         band = answers.get("band")
-        sufficiency = answers.get("evidence_sufficient")
+        sufficiency_p = (None if decision is None else _max_span_relevance(decision))
         cites = {key[len("cite_"):]: float(answer.p_true)
                  for key, answer in answers.items() if key.startswith("cite_")}
         cohort = _find_cohort(self._store, request.work_id)
@@ -314,7 +315,7 @@ class ScoringWorker:
                 outcome=outcome, reason=reason,
                 gate_confidence=gate,
                 band_confidence=None if band is None else float(band.confidence),
-                sufficiency_p=None if sufficiency is None else float(sufficiency.p_true),
+                sufficiency_p=sufficiency_p,
                 argmax_band=argmax_band,
                 band_probabilities=None if band is None else json.dumps(list(band.probabilities)),
                 band_score=None if band is None else float(band.score),
@@ -340,14 +341,13 @@ class ScoringWorker:
         from aeh.prov import Decision as _Decision, NoulAnswer, ScoreAnswer
 
         probabilities = tuple(float(p) for p in json.loads(row["band_probabilities"]))
-        p_suff = float(row["sufficiency_p"])
         answers: dict[str, Any] = {
             "band": ScoreAnswer(float(row["band_score"]), probabilities,
                                 float(row["band_confidence"]), "reported"),
-            # Design 1.8 (FR-PROV-19): a Noul's confidence is its `p`, never `|2p − 1|`, so the
-            # rebuilt gate equals the one the first dispatch passed.
-            "evidence_sufficient": NoulAnswer(p_suff, p_suff, "reported"),
         }
+        # Sufficiency is derived from the stored citation answers (owner decision,
+        # 2026-12-07), so the rebuilt Decision carries the same `evidence_sufficient` the
+        # first dispatch computed and the gate reaches the same verdict.
         for label, p in json.loads(row["cite_probabilities"] or "{}").items():
             answers[f"cite_{label}"] = NoulAnswer(float(p), float(p), "reported")
         return _Decision(MappingProxyType(answers), int(row["tokens_in"] or 0), 0,

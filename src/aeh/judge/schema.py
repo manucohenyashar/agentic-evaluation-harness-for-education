@@ -257,7 +257,8 @@ JUDGE_STATEMENTS: dict[str, Statement] = {
     ),
     # FR-JUDGE-18 / CT-JUDGE-20: one run's verdicts for one cell, in work_id order.
     "select_cell_verdicts": Statement(
-        "SELECT v.work_id, v.judge_id, v.band, v.band_ordinal, v.cited_spans, "
+        "SELECT v.work_id, v.judge_id, v.band, v.band_ordinal, v.self_confidence, "
+        "v.cited_spans, "
         "v.evidence_sufficient, v.uncited, v.scoring_engine, v.reanchored, p.gate_confidence "
         "FROM verdict v "
         "JOIN work_unit w ON w.work_id = v.work_id "

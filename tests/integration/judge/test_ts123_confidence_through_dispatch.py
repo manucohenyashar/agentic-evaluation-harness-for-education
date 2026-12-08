@@ -19,7 +19,7 @@ import json
 import pytest
 
 from aeh.judge import ScoringWorker, decision_engine_metrics, decision_request
-from aeh.prov import NoulQuestion, RecordedFixtureProvider, ScoreQuestion, decision_request_key
+from aeh.prov import RecordedFixtureProvider, ScoreQuestion, decision_request_key
 from tests.support.conf_builders import edge_panel
 from tests.support.orch_run import ORCH_COHORT_ID
 
@@ -46,8 +46,9 @@ class _CountingDecider:
         return self.inner.decide(request, model_ref)
 
 
-def _document(request, *, probs, confidence, p_suff):
-    """A raw §1.2 response for `request`. `confidence=...` omits the Score's key."""
+def _document(request, *, probs, confidence, cite=0.9):
+    """A raw §1.2 response for `request`. `confidence=...` omits the Score's key; every span
+    answer carries `cite` (the evidence confidence is derived from them now)."""
     answers = {}
     for q in request.questions:
         if isinstance(q, ScoreQuestion):
@@ -56,10 +57,8 @@ def _document(request, *, probs, confidence, p_suff):
                               "legend": {str(i): lvl for i, lvl in enumerate(q.levels)}}
             if confidence is not ...:
                 answers[q.key]["confidence"] = confidence
-        elif isinstance(q, NoulQuestion) and q.key == "evidence_sufficient":
-            answers[q.key] = {"type": "noul", "noul": p_suff}
         else:
-            answers[q.key] = {"type": "noul", "noul": 0.9}
+            answers[q.key] = {"type": "noul", "noul": cite}
     return {"model": "jev-fixture", "answers": answers, "usage": {"input_tokens": 50, "output_tokens": 0}}
 
 
@@ -70,7 +69,7 @@ def _decider_for(tmp_path, scoring_request, run_config, document) -> _CountingDe
     request = decision_request(scoring_request, engine)
     fixture = RecordedFixtureProvider(fixture_dir=tmp_path)
     fixture.record_decision(request, engine.model, _document(request, probs=[.01, .01, .97, .01],
-                                                             confidence=0.96, p_suff=0.97))
+                                                             confidence=0.96, cite=0.97))
     path = fixture._path_for(decision_request_key(request, engine.model))
     stored = json.loads(path.read_text(encoding="utf-8"))
     stored["response"] = document(request)
@@ -88,14 +87,15 @@ def _prescreen(store, work_id):
 
 # --- TC-JUDGE-C22 (rung-2 arm) -----------------------------------------------------------------
 
-@pytest.mark.parametrize("p_suff, engine, gate", [(0.85, "decision", 0.85), (0.05, "llm", 0.05)],
-                         ids=["looser-0.85-accepted", "stricter-0.05-falls-back"])
-def test_tc_judge_c22_the_sufficiency_gate_is_p_through_dispatch(p_suff, engine, gate, tmp_data_dir,
-                                                                 make_fixture_provider, tmp_path) -> None:
-    """Design 1.8: `c_s` is P(sufficient) itself. Arm (i) accepts where 1.6's `|2·0.85 − 1| =
-    0.70` fell back; arm (ii) falls back where `|2·0.05 − 1| = 0.90` accepted a verdict with
-    `evidence_sufficient = False`. A gate or prescreen writer that recomputes `|2p − 1|` turns
-    either arm red."""
+@pytest.mark.parametrize("cite, sufficient", [(0.85, True), (0.05, False)],
+                         ids=["span-0.85-recorded", "span-0.05-recorded"])
+def test_tc_judge_c22_the_band_confidence_gate_ignores_evidence(
+        cite, sufficient, tmp_data_dir, make_fixture_provider, tmp_path) -> None:
+    """Owner decision (2026-12-07): the gate is the band answer's own confidence (0.96 here).
+    The evidence confidence is the strongest span answer — recorded as `sufficiency_p` on the
+    pre-screen and mirrored as `evidence_sufficient` on the verdict — and never turns a
+    decisive band answer into an LLM fallback. A prescreen writer that recomputes `min()` or
+    asks a separate sufficiency question turns these arms red."""
     m = _ts110()
     store, provider, world, units = m._world(tmp_data_dir, make_fixture_provider)
     try:
@@ -104,29 +104,24 @@ def test_tc_judge_c22_the_sufficiency_gate_is_p_through_dispatch(p_suff, engine,
         request = m._record_llm(provider, store, unit, refs[0], world)
         config = m._engine_config(tmp_data_dir)
         decider = _decider_for(tmp_path, request, config, lambda r: _document(
-            r, probs=[.01, .01, .97, .01], confidence=0.96, p_suff=p_suff))
-        off, on = m._LLMSpy(provider), m._LLMSpy(provider)
+            r, probs=[.01, .01, .97, .01], confidence=0.96, cite=cite))
+        on = m._LLMSpy(provider)
         result = ScoringWorker(store, on, refs[0], decision_provider=decider,
                                run_config=config).dispatch(request, refs[0])
         assert decider.calls == 1
-        assert result.scoring_engine == engine
+        assert result.scoring_engine == "decision"
         row = _prescreen(store, unit.work_id)
-        assert row["gate_confidence"] == pytest.approx(gate, abs=1e-9)
-        assert row["sufficiency_p"] == pytest.approx(p_suff, abs=1e-9)
-        if engine == "decision":
-            assert row["outcome"] == "accepted" and result.evidence_sufficient is True
-            assert on.calls == []
-            # Redelivery (CT-ORCH-04) rebuilds the Decision from the stored prescreen row and
-            # must reach the same verdict: a rebuild that recomputes `|2p − 1|` (0.70 here)
-            # would turn the redelivered unit into an LLM verdict.
-            again = ScoringWorker(store, on, refs[0], decision_provider=decider,
-                                  run_config=config).dispatch(request, refs[0])
-            assert decider.calls == 1, "the stored sample is reused, never re-asked"
-            assert again.scoring_engine == "decision" and on.calls == []
-        else:
-            assert row["outcome"] == "below_gate"
-            ScoringWorker(store, off, refs[0], run_config=m._off_config()).dispatch(request, refs[0])
-            assert on.calls[0][0] == off.calls[0][0], "the fallback request is engine-off's, byte for byte"
+        assert row["gate_confidence"] == pytest.approx(0.96, abs=1e-9)
+        assert row["sufficiency_p"] == pytest.approx(cite, abs=1e-9)
+        assert row["outcome"] == "accepted" and result.evidence_sufficient is sufficient
+        assert on.calls == []
+        # Redelivery (CT-ORCH-04) rebuilds the Decision from the stored prescreen row and
+        # must reach the same verdict: a rebuild that asked a sufficiency question again, or
+        # recomputed `min()`, would turn the 0.05 arm into an LLM verdict.
+        again = ScoringWorker(store, on, refs[0], decision_provider=decider,
+                              run_config=config).dispatch(request, refs[0])
+        assert decider.calls == 1, "the stored sample is reused, never re-asked"
+        assert again.scoring_engine == "decision" and on.calls == []
     finally:
         store.close()
 
@@ -146,7 +141,7 @@ def test_tc_req_117_a_score_without_jev_confidence_falls_back_after_one_decide(
         request = m._record_llm(provider, store, unit, refs[0], world)
         config = m._engine_config(tmp_data_dir)
         decider = _decider_for(tmp_path, request, config, lambda r: _document(
-            r, probs=[.01, .01, .97, .01], confidence=..., p_suff=0.97))
+            r, probs=[.01, .01, .97, .01], confidence=...))
         on, off = m._LLMSpy(provider), m._LLMSpy(provider)
         result = ScoringWorker(store, on, refs[0], decision_provider=decider,
                                run_config=config).dispatch(request, refs[0])
@@ -185,7 +180,7 @@ def test_tc_req_118_calibration_bins_read_jevs_reported_band_confidence(
         for seat, reported in zip(seats, (0.83, 0.87)):
             request = m._record_llm(provider, store, seat, refs[0], world)
             decider = _decider_for(tmp_path / seat.work_id, request, config, lambda r, c=reported: _document(
-                r, probs=[.30, .30, .40, 0.0], confidence=c, p_suff=0.97))
+                r, probs=[.30, .30, .40, 0.0], confidence=c))
             result = ScoringWorker(store, provider, refs[0], decision_provider=decider,
                                    run_config=config).dispatch(request, refs[0])
             assert result.scoring_engine == "decision"

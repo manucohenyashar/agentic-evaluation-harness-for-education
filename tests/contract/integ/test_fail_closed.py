@@ -326,7 +326,10 @@ def test_tc_integ_c03_m_agg_reads_a_dropped_signal_as_adverse(tmp_data_dir, drop
     )
     del full[dropped]
     incomplete = SimpleNamespace(**full)  # the signal is absent, not False
-    outcome = aggregate(unanimous_panel("B2"), Criterion("C1"), incomplete)
+    # FR-AGG-23 disabled: this case pins M-AGG's reading of a dropped signal (the cap it
+    # binds), and the confident-majority finalisation has its own cases.
+    outcome = aggregate(unanimous_panel("B2"), Criterion("C1"), incomplete,
+                        confident_majority_final=False)
     _assert_dropped_signal_is_adverse(outcome, auto_threshold)
 
 

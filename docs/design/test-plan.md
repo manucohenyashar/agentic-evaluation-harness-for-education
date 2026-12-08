@@ -2153,7 +2153,48 @@ carries its integrity inputs.
 explicitly — must produce a low-confidence, routed result. Also: a *missing* integrity signal must be
 treated as adverse (fail-closed), not as favourable or absent.
 
+*Amended 2026-12-07 (FR-AGG-23): the cap invariant above governs every cell **except** one a
+confident majority settles. The cases disable `confident_majority_final` so they pin the cap
+mechanism itself; TC-AGG-36 pins the exception.*
+
 **Automatable**: yes — `tests/unit/agg/test_confidence_inversion.py`
+
+#### TC-AGG-36 — A confident majority settles the cell
+
+| Field | Value |
+|---|---|
+| Requirements | FR-AGG-23 (owner decision, 2026-12-07) |
+| Risk | RISK-01 (Critical) — the one declared exception to ADR-10's cap |
+| Level / type | Unit |
+| Technique | Decision table over panel size, per-judge `self_confidence`, and band agreement |
+| Isolation | Rung 0 — pure function |
+| Priority | P0 |
+
+**Preconditions / fixtures**: an odd panel of three or five verdicts, each carrying the judge's
+reported `self_confidence`; the cell's threshold is the scoring model's (`0.80` atomic, `0.90`
+holistic).
+
+**Steps**:
+1. Three verdicts on one band, all reporting `self_confidence` above the threshold, with an
+   adverse extraction-quality signal (`extractor_disagreement`) that would otherwise cap the
+   figure below the threshold.
+2. Five verdicts: four on one band (all above the threshold) and one below it on another band.
+3. Three verdicts where only one is above the threshold (no majority).
+4. Three verdicts where two are above the threshold but name different bands (no band majority).
+5. A panel whose verdicts carry no `self_confidence` (a pre-delta row).
+6. Repeat step 1 with each evidence-fidelity signal adverse in turn (`spans_verified = false`,
+   `evidence_present = false`, `ocr_overlap_risk = true`, `described_evidence = true`).
+
+**Oracle**: rows 1–2 are `state=final`, `routing=auto`, `settled_by=confident_majority`, the
+confidence is the majority's weakest reported confidence (never lower than the ordinary figure),
+`caps_fired` is empty because no cap bound the stored figure, and `recompute_confidence` reproduces
+it from the row alone. An extraction-quality cap (`extractor_disagreement`, `sufficiency_flag`) is
+outvoted and stays recorded on the row. A row where an evidence-fidelity cap binds
+(`spans_verified`, `evidence_present`, `ocr_overlap_risk`, `described_evidence` — RISK-01's forged
+span) is never settled by this rule. Rows 3–5 fall through to the ordinary path — the cap and
+agreement rules govern exactly as before.
+
+**Automatable**: yes — `tests/unit/agg/test_fr_agg_23_confident_majority.py`
 
 #### TC-AGG-01 — Points are derived once from the aggregated band, and never averaged
 
@@ -2202,7 +2243,7 @@ before reaching the median); a single verdict.
 | TC-AGG-05 | FR-AGG-04 | Unit / 0 | Verdict sets with adjacent-band disagreement and with distant disagreement, of equal raw agreement | Ordinal Krippendorff's α gives a **higher** value for adjacent disagreement than for distant; a raw "2 of 3 agreed" count is not used as the agreement figure anywhere, asserted at the API surface | Hand-computed reference plus API assertion | P0 |
 | TC-AGG-07 | FR-AGG-06 | Unit / 0 | An `atomic` and a `holistic` criterion with identical verdicts and signals | The holistic criterion has a **lower** auto-acceptance ceiling and ranks higher in the review queue at equal expected value | Exact comparison | P0 |
 | TC-AGG-08 | FR-AGG-07 | Unit / 0, decision table | Score states arising from panel disagreement; from an unresolved selection; from an ingestion failure; from a normal high-confidence result | Routing assigned from the declared set; unresolved-selection and ingestion-caused states route to `triage` (operator), never to `queued` (teacher) | Exact value per cell | P0 |
-| TC-AGG-09 | FR-AGG-08 | Unit / 0 | Each observable signal varied alone, with all others held constant, including model self-confidence at both extremes | The escalation decision responds to interior band position, adverse integrity signals, uncited verdicts, transcription overlap, override history and distributional anomaly; self-confidence is **one weighted input and never the sole trigger**, asserted by showing that self-confidence alone cannot flip the decision | Invariant | P0 |
+| TC-AGG-09 | FR-AGG-08 | Unit / 0 | Each observable signal varied alone, with all others held constant, including model self-confidence at both extremes; and a cell held down by an evidence-fidelity signal (`spans_verified`, `evidence_present`, `ocr_overlap_risk`, `described_evidence`) | The escalation decision responds to interior band position, adverse integrity signals, uncited verdicts, transcription overlap, override history and distributional anomaly; self-confidence is **one weighted input and never the sole trigger**, asserted by showing that self-confidence alone cannot flip the decision. A fidelity-capped cell is not an escalation candidate (`escalation_cannot_settle`): more judges cannot verify evidence that does not exist (owner observation, 2026-12-08) | Invariant | P0 |
 | TC-AGG-10 | FR-AGG-05 | Property / 0 | Generated verdict sets and signal combinations | Confidence is monotone non-increasing as signals worsen, and never exceeds the minimum applicable cap for any generated input | Invariant | P0 |
 | TC-AGG-11 | FR-AGG-09 | Unit / 0, negative | An escalation decision on a single-judge criterion | Escalates one to three; there is no code path producing two | Exact value plus API assertion | P0 |
 | TC-AGG-12 | FR-AGG-12 | Unit / 0 | A panel left with exactly two verdicts by an unrecoverable failure | The second verdict is discarded and the base single-judge band is recorded as provisional; no adjudication between two occurs | Exact value | P0 |

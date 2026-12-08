@@ -193,6 +193,10 @@ def test_tc_integ_c02_m_agg_treats_not_measured_differently_from_measured_agreem
 
     panel = unanimous_panel("B2")
     criterion = Criterion("C1")
-    none_outcome = aggregate(panel, criterion, signals(None))
-    false_outcome = aggregate(panel, criterion, signals(False))
+    # FR-AGG-23 disabled: the differential is the cap's `None`-vs-`False` reading, and the
+    # confident-majority finalisation would settle both outcomes identically.
+    none_outcome = aggregate(panel, criterion, signals(None),
+                             confident_majority_final=False)
+    false_outcome = aggregate(panel, criterion, signals(False),
+                              confident_majority_final=False)
     _assert_none_is_never_collapsed_into_false(none_outcome, false_outcome)

@@ -60,13 +60,13 @@ _UNANIMOUS_TOP = panel(("B3", 3), ("B3", 3), ("B3", 3))
 _SPLIT = panel(("B0", 0), ("B1", 1), ("B1", 1), ("B1", 1), ("B2", 2))
 
 
-def _aggregate(sig):
+def _aggregate(sig, **kwargs):
     """The one seam every case enters through; the blocker is named once, here."""
     # `require` returns a tuple for a multi-name probe — unpack it, then call.
     aggregate, _auto_threshold = require(
         AGG_MODULE, "aggregate", "AGG_AUTO_THRESHOLD_ATOMIC", issue="#92"
     )
-    return aggregate(_UNANIMOUS_TOP, _TOP_BAND, sig, config=agg_config())
+    return aggregate(_UNANIMOUS_TOP, _TOP_BAND, sig, config=agg_config(), **kwargs)
 
 
 def test_tc_agg_06_fully_favourable_unanimous_panel_is_high_confidence_and_auto_acceptable():
@@ -96,8 +96,12 @@ def test_tc_agg_06_one_adverse_signal_caps_the_unanimous_panel_and_routes(field)
     capped to that signal's injected cap and the result does not route to `auto`. The
     adverse value is read from the vocabulary's shared polarity map (`FAVOURABLE`),
     so the cell can never drift into testing the favourable reading by accident
-    (the step-2 input is `spans_verified = false`, not `true`)."""
-    score = _aggregate(signals(**{field: not FAVOURABLE[field]}))
+    (the step-2 input is `spans_verified = false`, not `true`).
+
+    FR-AGG-23's confident-majority finalisation is disabled for this case: it pins the cap
+    mechanism itself, and its exception has its own cases below."""
+    score = _aggregate(signals(**{field: not FAVOURABLE[field]}),
+                       confident_majority_final=False)
 
     cap = DESIGN_CAPS[field]
     assert score.confidence <= cap, (
@@ -122,12 +126,14 @@ def test_tc_agg_06_all_sixty_four_signal_combinations_stay_at_or_below_their_min
     aggregate, _auto_threshold = require(
         AGG_MODULE, "aggregate", "AGG_AUTO_THRESHOLD_ATOMIC", issue="#92"
     )
-    baseline = aggregate(_UNANIMOUS_TOP, _TOP_BAND, signals(), config=agg_config())
+    baseline = aggregate(_UNANIMOUS_TOP, _TOP_BAND, signals(), config=agg_config(),
+                         confident_majority_final=False)
 
     for values in itertools.product([True, False], repeat=len(DESIGN_CAPS)):
         combo = dict(zip(DESIGN_CAPS, values))
         score = aggregate(
-            _UNANIMOUS_TOP, _TOP_BAND, signals(**combo), config=agg_config()
+            _UNANIMOUS_TOP, _TOP_BAND, signals(**combo), config=agg_config(),
+            confident_majority_final=False,
         )
         applicable = [
             DESIGN_CAPS[name]
@@ -157,8 +163,9 @@ def test_tc_agg_06_the_named_variant_three_unanimous_verdicts_on_unverified_evid
     """`TC-AGG-06` Variants (`FR-AGG-05`, unit / rung 0, P0) — the case the design
     names explicitly: three unanimous verdicts with `spans_verified = False` must
     produce a low-confidence, routed result. RISK-01's single assertion — the one that
-    makes R19 testable."""
-    score = _aggregate(signals(spans_verified=False))
+    makes R19 testable. FR-AGG-23's confident-majority finalisation is disabled: RISK-01
+    is the cap mechanism's own guard, and FR-AGG-23's exception is a separate rule."""
+    score = _aggregate(signals(spans_verified=False), confident_majority_final=False)
 
     assert score.confidence <= DESIGN_CAPS["spans_verified"], (
         f"three unanimous top-band verdicts on unverified evidence scored "
@@ -177,7 +184,7 @@ def test_tc_agg_06_a_missing_signal_is_treated_as_adverse_fail_closed():
     (fail-closed), never as favourable and never as absent: the same cap binds as if
     the signal had been measured adverse."""
     for field, cap in DESIGN_CAPS.items():
-        score = _aggregate(signals(**{field: None}))
+        score = _aggregate(signals(**{field: None}), confident_majority_final=False)
         assert score.confidence <= cap, (
             f"{field} missing (None) scored {score.confidence!r} against the cap "
             f"{cap!r} a measured-adverse value would get — a missing signal is adverse, "

@@ -114,12 +114,16 @@ ATOMIC_ROWS = (
                          ids=[row[0] for row in ATOMIC_ROWS])
 def test_tc_agg_32f_atomic_rows_are_unchanged(config, cell, verdicts, overrides, confidence,
                                                routing):
-    score = aggregate(verdicts, ATOMIC, signals(**overrides), config=config)
+    # FR-AGG-23's confident-majority finalisation is disabled here: this table pins the atomic
+    # caps/multipliers themselves, and the finalisation rule has its own cases.
+    score = aggregate(verdicts, ATOMIC, signals(**overrides), config=config,
+                      confident_majority_final=False)
     assert (score.confidence, score.routing) == (pytest.approx(confidence), routing), (cell, score)
     # The holistic multiplier never reaches an atomic cell: moving it moves nothing here.
     moved = AggKnobs(auto_threshold_atomic=0.80, auto_threshold_holistic=0.90,
                      uncited_multiplier=0.80, holistic_multiplier=0.5)
-    again = aggregate(verdicts, ATOMIC, signals(**overrides), config=moved)
+    again = aggregate(verdicts, ATOMIC, signals(**overrides), config=moved,
+                      confident_majority_final=False)
     assert (again.confidence, again.routing) == (score.confidence, score.routing), cell
 
 

@@ -268,25 +268,24 @@ class _Lookups:
 
 def _confidence_block(record: dict[str, Any], lookups: _Lookups) -> dict[str, Any] | None:
     """A Jev decision's confidence line, as the read serves it (FR-UI-34): the gate's own
-    value — the lesser of the band answer's confidence and the sufficiency answer's, the
-    rule `gate_decision` applies — beside the threshold the run recorded at start. `None`
-    when the response holds no such answers: no number is invented."""
+    value — the band answer's reported confidence, the rule `gate_decision` applies (owner
+    decision, 2026-12-07: the sufficiency answer is recorded beside it and never gates) — beside
+    the threshold the run recorded at start. `None` when the response holds no band answer: no
+    number is invented."""
     if str(record.get("kind") or "") != "jev_decision":
         return None
     response = record.get("response")
     if not isinstance(response, Mapping):
         return None
-    values: list[float] = []
-    for key in ("band", "evidence_sufficient"):
-        answer = response.get(key)
-        if isinstance(answer, Mapping) and isinstance(answer.get("confidence"), (int, float)):
-            values.append(float(answer["confidence"]))
-    if not values:
+    band = response.get("band")
+    if not (isinstance(band, Mapping)
+            and isinstance(band.get("confidence"), (int, float))
+            and not isinstance(band.get("confidence"), bool)):
         return None
     cohort_id = str(record.get("cohort_id") or "")
     run_id = str(record.get("run_id") or "")
     return {
-        "value": min(values),
+        "value": float(band["confidence"]),
         "threshold": lookups.confidence_gate(cohort_id, run_id),
     }
 

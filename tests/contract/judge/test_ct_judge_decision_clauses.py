@@ -77,7 +77,7 @@ def test_tc_judge_c05_the_decision_result_keeps_the_reply_shape() -> None:
 def test_tc_judge_c23_argmax_band_and_the_requests_own_spans() -> None:
     m = _ts109()
     request = m._request(3)
-    exemplary = gate_decision(m._decision([.45, 0, 0, .55], reported=0.9, p_suff=0.99, score=1.65), request, m._engine())
+    exemplary = gate_decision(m._decision([.45, 0, 0, .55], reported=0.9, score=1.65), request, m._engine())
     assert isinstance(exemplary, Accepted) and exemplary.result.band_ordinal == 3, "argmax, not round(score)"
     result = gate_decision(m._decision([.02, .02, .94, .02]), request, m._engine()).result
     assert all(any(span is own for own in request.evidence) for span in result.cited_spans), \
@@ -219,7 +219,7 @@ def test_tc_judge_c21_at_most_one_decision_verdict_per_cell_on_the_first_arm(cor
 
 def test_tc_judge_c22_the_gate_is_strict() -> None:
     m = _ts109()
-    at = gate_decision(m._decision([.05, .05, .85, .05], reported=0.80, p_suff=0.995), m._request(), m._engine())
+    at = gate_decision(m._decision([.05, .05, .85, .05], reported=0.80), m._request(), m._engine())
     assert isinstance(at, BelowGate) and at.reason == "below_threshold"
 
 
@@ -357,7 +357,7 @@ def test_tc_judge_c27_every_decision_request_is_isolated_and_scanned(engine_on_r
     for request in capture.requests:
         cites = [q.key for q in request.questions if q.key.startswith("cite_")]
         keys = [q.key for q in request.questions]
-        assert keys == ["band", "evidence_sufficient", *cites]
+        assert keys == ["band", *cites]
         by_spans.setdefault(len(cites), set()).add(tuple(keys))
         # The student's bytes: every line of the fenced submission (spans and prose alike).
         fenced = request.state.split("### submission\n", 1)[1]

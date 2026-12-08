@@ -12,11 +12,12 @@ from .settings import (
     AGG_AUTO_THRESHOLD_ATOMIC,
     AGG_AUTO_THRESHOLD_HOLISTIC,
     AGG_CAP_TABLE,
+    AGG_CONFIDENT_MAJORITY_FINAL,
     AGG_HOLISTIC_MULTIPLIER,
     AGG_JEV_FINAL_ON_ACCEPT,
     AGG_UNCITED_MULTIPLIER,
 )
-from .rows import _AGG_FAVOURABLE, _row_field, _row_value, _signal_adverse
+from .rows import _AGG_ABSENT, _AGG_FAVOURABLE, _row_field, _row_value, _signal_adverse
 from .records import CriterionScore, MORE_GRADERS_UNAVAILABLE, not_final_reason_for
 from .agreement import ordinal_alpha, _verdict_ordinal
 
@@ -104,6 +105,78 @@ def _confidence_base(verdicts: Sequence[Any], criterion: Any) -> float:
     return _band_position_prior(_verdict_ordinal(verdicts[0]), criterion.band_count)
 
 
+#: FR-AGG-23 (owner decision, 2026-12-07): the note a confident-majority cell carries.
+CONFIDENT_MAJORITY_NOTE = (
+    "a confident majority of the panel settles the cell; the low-confidence minority is "
+    "ignored for the vote, and no evidence-fidelity cap binds (the extraction-quality "
+    "signals it outvotes stay recorded)"
+)
+
+#: The caps a confident majority may never outvote: they are about whether the evidence is
+#: real (verified against the document, present, read without OCR overlap, extracted rather
+#: than described), not about how the panel read it. This is what keeps RISK-01 — a
+#: unanimous, confident panel on hallucinated evidence — from auto-accepting
+#: (`test_adv_01_unanimous_panel_on_unverified_evidence_is_capped_and_never_auto_accepts`).
+#: `sufficiency_flag` and `extractor_disagreement` are extraction-quality observations the
+#: majority may outvote; the two are recorded either way.
+_EVIDENCE_FIDELITY_SIGNALS: tuple[str, ...] = (
+    "spans_verified", "evidence_present", "ocr_overlap_risk", "described_evidence",
+)
+
+
+def _fidelity_cap_binds(signals: Any, criterion: Any) -> bool:
+    """Whether an adverse evidence-fidelity signal binds this cell (FR-AGG-23). A missing
+    signal counts as adverse, fail-closed, exactly as the cap table reads it."""
+    for name in _EVIDENCE_FIDELITY_SIGNALS:
+        if name == "evidence_present" and not getattr(criterion, "evidence_required", True):
+            continue
+        if _signal_adverse(getattr(signals, name, None), _AGG_FAVOURABLE[name]):
+            return True
+    return False
+
+
+def _confident_majority(verdicts: Sequence[Any], threshold: float) -> "tuple[str, float] | None":
+    """`(band, confidence)` when a strict majority of an odd panel reported its own confidence
+    above `threshold` **and** those confident judges, by majority vote, name one band; otherwise
+    None.
+
+    The owner's rule (2026-12-07): "if the majority of judges are confident above 80% we should
+    trust them; if one judge is not confident and the rest are, use the majority vote and ignore
+    the low-confidence judge." So the confident judges are the electorate: they must be a strict
+    majority of the panel, and one band must hold a strict majority among them. A judge outside
+    that band — low-confidence or outvoted — is ignored. The returned confidence is the weakest
+    reported confidence among the band's confident voters, which is above the threshold by
+    construction.
+
+    The band the majority names is also the panel's median band whenever it holds a strict
+    majority of the panel; the caller checks that before trusting the rule. A verdict without a
+    recorded `self_confidence` (a pre-delta row) is never confident: the rule cannot lift a cell
+    whose judges never said how sure they were.
+    """
+    if len(verdicts) < 3:
+        return None
+    voting = []
+    for verdict in verdicts:
+        confidence = _row_field(verdict, "self_confidence")
+        if confidence is _AGG_ABSENT or confidence is None:
+            continue
+        if float(confidence) > float(threshold):
+            voting.append((verdict, float(confidence)))
+    if len(voting) * 2 <= len(verdicts):
+        return None
+    counts: dict[str, int] = {}
+    for verdict, _ in voting:
+        band = str(_row_field(verdict, "band"))
+        counts[band] = counts.get(band, 0) + 1
+    top = max(counts.values())
+    winners = [band for band, count in counts.items() if count == top]
+    if len(winners) != 1 or top * 2 <= len(voting):
+        return None
+    band = winners[0]
+    return band, min(confidence for verdict, confidence in voting
+                     if str(_row_field(verdict, "band")) == band)
+
+
 def aggregate(
     verdicts: Sequence[Any],
     criterion: Any,
@@ -114,6 +187,7 @@ def aggregate(
     breaker_tripped: bool = False,
     deterministic_score: Any = None,
     jev_final_on_accept: bool = AGG_JEV_FINAL_ON_ACCEPT,
+    confident_majority_final: bool = AGG_CONFIDENT_MAJORITY_FINAL,
     _jev_final_allowed: bool = True,
 ) -> CriterionScore:
     """Combine a panel's verdicts into one criterion score (FR-AGG-01..04), with its confidence
@@ -167,6 +241,7 @@ def aggregate(
                 config=config,
                 breaker_tripped=breaker_tripped,
                 jev_final_on_accept=jev_final_on_accept,
+                confident_majority_final=confident_majority_final,
                 _jev_final_allowed=False,
             )
             return replace(
@@ -280,6 +355,7 @@ def aggregate(
     # criterion the panel could not grade (CT-ORCH-16: consumers surface it,
     # never treat it as an ordinary provisional).
     notes: tuple[str, ...] = ()
+    settled_by: str | None = None
     if breaker_tripped:
         routing = "provisional"
         state = "ungradeable_by_panel"
@@ -294,6 +370,7 @@ def aggregate(
         # it final, so a consumer comparing confidence with the threshold agrees with the route.
         routing = "auto"
         state = "final"
+        settled_by = "jev"
         # The gate replaces the single-judge prior as the base too, so `recompute_confidence`
         # re-derives the stored figure from the row alone (NFR-AGG-04).
         gate = _decision_gate(verdicts[0])
@@ -310,8 +387,32 @@ def aggregate(
         state = "provisional_unreviewed"
         notes += ("single-judge band: provisional by construction (FR-AGG-07, FR-AGG-11)",)
     else:
-        routing = "auto" if confidence >= threshold else "queued"
-        state = "final"
+        majority = (_confident_majority(verdicts, threshold)
+                    if confident_majority_final else None)
+        if (majority is not None and majority[0] == band
+                and not _fidelity_cap_binds(signals, criterion)):
+            # FR-AGG-23 (owner decision, 2026-12-07): a strict majority of the panel reported
+            # confidence above the cell's threshold in the same band, and no evidence-fidelity
+            # cap binds. The vote is the majority's — the median band is already that band —
+            # and the low-confidence minority is ignored, so the cell is final. The figure
+            # never drops: it is the larger of the ordinary figure and the majority's weakest
+            # reported confidence. An extraction-quality signal (sufficiency, extractor
+            # disagreement) is outvoted but stays recorded; a fidelity failure (unverified,
+            # absent or transcription-risked evidence) still caps, which is RISK-01's guard.
+            routing = "auto"
+            state = "final"
+            settled_by = "confident_majority"
+            if majority[1] > confidence:
+                confidence = confidence_base = majority[1]
+                # `caps_fired` records the caps that bound the STORED figure (FR-AGG-15).
+                # None did: the majority's confidence replaced the capped one (only
+                # extraction-quality caps can have lowered it here), so the row records the
+                # empty list and `recompute_confidence` reproduces it exactly (NFR-AGG-04).
+                caps_fired = []
+            notes += (CONFIDENT_MAJORITY_NOTE,)
+        else:
+            routing = "auto" if confidence >= threshold else "queued"
+            state = "final"
 
     return CriterionScore(
         criterion_id=criterion.criterion_id,
@@ -338,6 +439,7 @@ def aggregate(
         caps_fired=tuple(caps_fired),
         not_final_reason=not_final_reason_for(
             state, routing, judge_count=len(verdicts), caps_fired=caps_fired),
+        settled_by=settled_by,
     )
 
 
@@ -354,10 +456,40 @@ def is_jev_final(score: Any) -> bool:
             and getattr(score, "routing", None) == "auto")
 
 
+def is_confident_majority_final(score: Any) -> bool:
+    """Whether FR-AGG-23's rule settled the cell (owner decision, 2026-12-07): a strict majority
+    of the panel reported confidence above the cell's threshold, their majority vote named the
+    panel's band, and no evidence-fidelity cap bound. M-PIPE reads it to keep the cell out of
+    escalation — a settled panel needs no more judges."""
+    return (getattr(score, "settled_by", None) == "confident_majority"
+            and getattr(score, "state", None) == "final"
+            and getattr(score, "routing", None) == "auto")
+
+
+def escalation_cannot_settle(score: Any, criterion: Any) -> bool:
+    """Whether more judges provably cannot change the cell's route (owner observation,
+    2026-12-08): an evidence-fidelity signal is adverse and the cell is not auto. The cap and
+    the review routing then come from the reading and the extractor, not from the panel, and a
+    wider panel cannot clear them — escalating a blank answer's "none" band spent extra judges
+    per cell (three- and five-judge panels on evidence that does not exist) for no outcome.
+
+    Extraction-quality signals are deliberately not included: a new panel can flip
+    `sufficiency_flag`, and a confident majority can outvote `extractor_disagreement`."""
+    if getattr(score, "routing", None) == "auto":
+        return False
+    for name in _EVIDENCE_FIDELITY_SIGNALS:
+        if name == "evidence_present" and not getattr(criterion, "evidence_required", True):
+            continue
+        if _signal_adverse(getattr(score, name, None), _AGG_FAVOURABLE[name]):
+            return True
+    return False
+
+
 def _decision_gate(verdict: Any) -> float | None:
-    """The accepted decision's gate value, `min(c_band, c_sufficient)` (FR-JUDGE-27), as the
-    verdict carries it (`gate_confidence`, read from the decision pre-screen row by
-    `verdicts_for`). `None` when the verdict does not carry one."""
+    """The accepted decision's gate value — the band answer's own reported confidence
+    (FR-JUDGE-27, owner decision 2026-12-07) — as the verdict carries it (`gate_confidence`,
+    read from the decision pre-screen row by `verdicts_for`). `None` when the verdict does not
+    carry one."""
     raw = _row_value(verdict, "gate_confidence")
     return None if raw is None else float(raw)
 

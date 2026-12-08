@@ -793,7 +793,11 @@ with its teacher label, current value, a type tag for form rendering, and an `ed
 that is false for everything outside FR-CONF-34's subset.* Secrets project as a boolean
 "configured" state, never a value (CT-CONF-19's no-secret-emission rule extended to the
 projection). The projection is what `/settings` renders and what the test plan's vocabulary
-scan asserts against — no key name from the file ever appears in the projection.
+scan asserts against — no key name from the file ever appears in the projection. *(Amended
+2026-12-08, owner observation: the page must name **every** judge model a run may call — one
+read-only row per panel seat (`judge_seat_<n>`) and per escalation judge
+(`escalation_judge_seat_<n>`) — because a live run called an escalation judge the page never
+showed. `grading_model` stays the one editable chain, whose edit preserves the panel size.)*
 
 **CT-CONF-24** (`config` / `state`) — *An accepted update leaves a file the loader parses
 identically to intent (the next load reflects exactly the edited keys and nothing else); a

@@ -103,6 +103,12 @@ class CriterionScore:
     #: re-derived from its own columns by `stored_not_final_reason` (no migration), except
     #: `more_graders_unavailable`, which `write_score` records in `state_reason`.
     not_final_reason: str | None = None
+    #: FR-AGG-23 (owner decision, 2026-12-07): which one-trust-rule settled the cell —
+    #: `jev` for FR-AGG-20's accepted decision-engine verdict, `confident_majority` for a
+    #: panel whose strict majority reported confidence above the threshold. `None` on the
+    #: ordinary path. In-process only (not a column): M-PIPE reads it in the same pass to
+    #: keep a settled cell out of escalation.
+    settled_by: str | None = None
 
 
 # --- FR-AGG-20: the not-final reason codes ---------------------------------------------------------

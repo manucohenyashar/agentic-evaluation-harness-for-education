@@ -264,7 +264,10 @@ def _evidence_spans(cohort: Any, run_id: str, submission_id: str, criterion_id: 
                     *, document_id: str | None = None) -> tuple:
     """The spans extracted for one (run, submission, criterion). Extraction has no judge dimension
     (FR-EXTRACT-02), so every judge on the panel reads exactly the same evidence (CT-EXTRACT-03).
-    Spans are returned unchanged; the request checks their shape."""
+    Identical spans are collapsed to one (same offsets and text): the two extraction families
+    routinely return the same excerpt, and the decision request would otherwise offer it as
+    `[span a]` and `[span b]` — a split that only muddied the engine's evidence answers (owner
+    observation, 2026-12-07). Order is preserved; the first occurrence wins."""
     rows = cohort.query(
         JUDGE_STATEMENTS["select_judge_run_evidence"],
         run_id=run_id,
@@ -278,7 +281,18 @@ def _evidence_spans(cohort: Any, run_id: str, submission_id: str, criterion_id: 
             continue
         payload = json.loads(bytes(row["payload"]).decode("utf-8"))
         spans.extend(payload.get("spans", ()))
-    return tuple(spans)
+    unique: list[Any] = []
+    seen: set[tuple] = set()
+    for span in spans:
+        if not isinstance(span, dict):
+            unique.append(span)
+            continue
+        key = (span.get("start"), span.get("end"), span.get("text"))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(span)
+    return tuple(unique)
 
 
 def assemble(unit: Any, *, store: Any = None, layout: bool = False,
