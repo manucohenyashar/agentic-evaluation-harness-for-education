@@ -132,7 +132,7 @@ The nine stages, in the words the console uses:
 | 8 | Review the results | The review and results screens (section 5.3) |
 | 9 | Export the results | The Results screen's downloads (section 5.3) |
 
-Beneath the stage strip, a fixed sidebar links every screen by name — **Set up a class, Set up a test package, Load papers, Start a run, Monitor run, Review, Results** — and the secondary screens: **Parked, Jobs, Issues, Logs, Settings, System status, Manuals & help**. **Parked** is stage 5's neighbourhood: papers the system could not place wait there.
+Beneath the stage strip, a fixed sidebar links every screen by name — **Set up a class, Set up a test package, Test & rubrics, Load papers, Start a run, Monitor run, Review, Results** — and the secondary screens: **Parked, Jobs, Issues, Logs, Settings, System status, Manuals & help**. **Parked** is stage 5's neighbourhood: papers the system could not place wait there.
 
 ### 4.1 The screen map
 
@@ -143,6 +143,7 @@ The SPA's addresses carry a `#`. Replace `{...}` with your own IDs. The current 
 | Wizard home | `/#/` | Teacher | The nine stages, each with its state, and the next action for each |
 | Set up a class | `/#/class` | Teacher | Every class and its students by name, with who has no paper yet; make a class (typed list or a class list file), add late students, correct a name, take a student off the list, delete a class |
 | Set up a test package | `/#/package` | Teacher | The setup draft's steps, which ones block publishing, and the **Publish** control; for each published test, **Mark examples** and its record, *How well this test has been marked so far* |
+| Test & rubrics | `/#/package/view` | Teacher | The published test, read-only: each question with its wording and answer choices, every grading point with its levels, points and descriptions, and how the marks become a grade — for a test built here or loaded from a backup |
 | Author a package | `/#/package/author` | Teacher | Upload your documents, preview what was understood, start the draft job |
 | Review the draft | `/#/package/review` | Teacher | The draft's open questions to answer, how each line will be marked (with **Change**), and each level's description; approve it when none remain |
 | Your marked examples | `/#/package/examples` | Teacher | Optional: upload unmarked copies, mark them, **Check my examples**, see where the system read the rubric differently and answer its questions |

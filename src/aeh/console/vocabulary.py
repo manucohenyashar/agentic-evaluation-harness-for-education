@@ -184,6 +184,9 @@ VALIDITY_READ = "results validity"
 #: the system graded wholly on its own, served as the students will receive them.
 WHOLE_GRADE_READ = "whole-grade sample"
 PACKAGE_RECORD_READ = "package record"
+#: FR-CONSOLE-104: the loaded test's questions and rubrics, read-only — for a version the
+#: console authored and for one imported from a backup alike.
+TEST_RUBRICS_READ = "test rubrics"
 
 
 #: The redesign SPA's read surface (FR-CONSOLE-47…52, FR-CONSOLE-60, #755): the secondary

@@ -25,6 +25,7 @@ import { RunStart } from "./screens/RunStart";
 import { Settings } from "./screens/Settings";
 import { StudentDetail } from "./screens/StudentDetail";
 import { SystemStatus } from "./screens/SystemStatus";
+import { TestRubrics } from "./screens/TestRubrics";
 import { WholeGradeSample } from "./screens/WholeGradeSample";
 import { NotFound } from "./screens/screens";
 import { useContextPoll } from "./useContextPoll";
@@ -236,6 +237,11 @@ export function App() {
     screen = <Jobs />;
   } else if (address.path === "/settings") {
     screen = <Settings />;
+  } else if (address.path === "/package/view") {
+    // FR-CONSOLE-104 / FR-UI-61: the loaded test and its rubrics, read-only. The address
+    // may carry the exact version Results links; otherwise the screen asks by the selected
+    // package and the server resolves its published version.
+    screen = <TestRubrics params={address.params} />;
   } else if (address.path === "/package/author") {
     screen = <PackageAuthor packageId={selection.packageId} />;
   } else if (address.path === "/package/examples") {

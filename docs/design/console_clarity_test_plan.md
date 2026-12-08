@@ -525,6 +525,22 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
 
   With an open review window, the outcome is the deferral and the questions remain not
   final. Rung 3.
+- **TC-CONSOLE-125** (FR-CONSOLE-104) — *the loaded test and its rubrics.* The read behind
+  the **Test & rubrics** screen, over a real console:
+  - a console with no test answers 200 with a null version, no questions, and a note
+    saying no test is loaded (the route census drives every read bare);
+  - the shipped English backup, imported through the console's `export/import package`
+    control, reads back as version 1 with its approver, total 8, questions Q1–Q3 with their
+    prompts, and all five rubrics — `C_Q1` (the composite, with no levels of its own),
+    `C_Q1_aspect1`/`C_Q1_aspect2` (`absent`/`present`, 0/1), `C_Q2` (`None`/`Limited`/
+    `Adequate`/`Full`, top level 3) and `C_Q3` (descriptors non-empty) — plus the grade rows
+    0/6 and the plain-language policy;
+  - a version whose criteria have no confirmed question rows still groups and shows them,
+    with the points they declare;
+  - an explicitly named version the console does not hold is a 400 refusal whose sentence
+    names no `@hash`, never a 500.
+
+  Rung 3. **Regression entry** (the Route B import had no readable view).
 
 ### 3.8 AI-call read and CLI (M-CONSOLE) — E1
 
@@ -623,6 +639,23 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
   - each panel's Copy button puts the panel text on the clipboard.
 
   Repeat on the `real` cohort (RC-18).
+- **TC-UI-54** (FR-CONSOLE-104, FR-UI-61) — *Test & rubrics: an imported test is readable.*
+  Start from an empty data folder and import the shipped English backup through the Package
+  screen's file input and its confirmation (the real Route B path), then follow the test's
+  **See the questions and rubrics** link. Expected:
+  - the screen's heading is "The test and its rubrics", and the header names the test, its
+    version, its approver and the total;
+  - the three questions' prompts are on screen, each under "Question N";
+  - every rubric is named by its id beside its question — "Question 1 · C_Q1_aspect1",
+    "Question 1 · C_Q1_aspect2", "Question 1 · C_Q1", "Question 2 · C_Q2", "Question 3 ·
+    C_Q3" — so two rubrics of one question are told apart;
+  - each level's name, points and description are shown, and the composite says it is
+    marked through its parts;
+  - the grade policy's sentence and the grade table are shown;
+  - no page error, no unhandled rejection, no request leaving the origin.
+
+  The same view is reachable from the sidebar at every stage and from Results beside the
+  PDF export, which carries the run's exact version.
 
 ### 3.10 Help and tutorial (M-HELP) — E1
 
@@ -810,6 +843,8 @@ covered by the existing console access suite.
 | FR-UI-34 | TC-UI-34 |
 | FR-UI-35 | TC-UI-34, TC-CONSOLE-102 |
 | FR-UI-36 | TC-UI-27, TC-UI-28 |
+| FR-UI-61 | TC-UI-54 |
+| FR-CONSOLE-104 | TC-CONSOLE-125, TC-UI-54 |
 | FR-CONSOLE-71 | TC-CONSOLE-87, TC-CONSOLE-88 |
 | FR-CONSOLE-72 | TC-CONSOLE-90 |
 | FR-CONSOLE-73 | TC-CONSOLE-91, TC-REG-18 |

@@ -697,6 +697,7 @@ const MARKS_VERSION: FieldSpec = { kind: "whole_number", min: 1, max: 99 };
 
 function Downloads({ doc }: { doc: ResultsDoc }) {
   const runId = doc.run_id ?? "";
+  const navigate = useNavigate();
   const [revision, setRevision] = useState("1");
   const shared = sharedNames(doc.students);
   const named = doc.students
@@ -787,6 +788,19 @@ function Downloads({ doc }: { doc: ResultsDoc }) {
         </li>
         {version !== "" && (
           <>
+            <li>
+              {/* FR-UI-61: the same test, readable on screen, before or after a download. */}
+              <a
+                className="button"
+                href={`#/package/view?package_version=${encodeURIComponent(version)}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  navigate(`/package/view?package_version=${encodeURIComponent(version)}`);
+                }}
+              >
+                The test and its rubrics
+              </a>
+            </li>
             <li>
               <a
                 className="button"

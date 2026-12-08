@@ -200,16 +200,18 @@ def _eng7_draft_text() -> str:
     """The shipped ENG7 spec as a draft whose grade table names `pass` with no boundary —
     the comment above the sentinel exactly as `aeh.author`'s renderer writes it today."""
     text = ENG7_SPEC.read_text(encoding="utf-8")
-    text = text.replace('approved_by = "Sample-materials teacher"',
-                        'approved_by = "Dana Teacher"')
+    # The shipped spec is `aeh package export`'s own output, so its approver is the name
+    # recorded on the package it was exported from; the fixture swaps in a neutral one.
+    text = text.replace('approved_by = "Manu"', 'approved_by = "Dana Teacher"')
     gap = (
         "# PLACEHOLDER(the document names the grade but states no boundary for it, and a "
         "boundary is never invented (FR-AUTHOR-08)): the minimum mark or percentage for "
         "grade pass\n"
         'pass = "<<PLACEHOLDER: grades pass>>"\n'
     )
-    assert "\npass = 6\n" in text, "the shipped ENG7 spec no longer carries `pass = 6`"
-    return text.replace("\npass = 6\n", "\n" + gap)
+    assert '\n"pass" = 6.0\n' in text, (
+        "the shipped ENG7 spec no longer carries the pass boundary")
+    return text.replace('\n"pass" = 6.0\n', "\n" + gap)
 
 
 def _drive_matrix(port: int, store: Any, data_dir: Path) -> Matrix:

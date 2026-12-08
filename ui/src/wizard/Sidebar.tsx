@@ -14,6 +14,9 @@ import { StageBadge } from "./StateBadge";
 const SCREEN_LINKS: { label: string; path: string }[] = [
   { label: "Set up a class", path: "/class" },
   { label: "Set up a test package", path: "/package" },
+  // FR-CONSOLE-104: the loaded test and its rubrics, always one click away — an imported
+  // test has no draft screen, so this is where its questions are read.
+  { label: "Test & rubrics", path: "/package/view" },
   { label: "Load papers", path: "/papers" },
   { label: "Start a run", path: "/run" },
   { label: "Monitor run", path: "/monitor" },

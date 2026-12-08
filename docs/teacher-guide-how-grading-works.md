@@ -115,6 +115,15 @@ words like *good*, *excellent*, *correct* or *clearly*, the screen adds a **Note
 say what the answer *does* instead (for example *"names the law and applies it to the case"*).
 The note never blocks approval.
 
+**See the test and its rubrics at any time.** The **Test & rubrics** screen (in the sidebar,
+`/#/package/view`) shows the test the system will mark, read-only: each question with the
+wording and answer choices on the paper, and under it every marking line with its score
+levels, their points and their descriptions, then how the marks become a grade. It works for
+a test you built here and for one loaded from a backup file, which has no draft to review —
+use it to check the questions and levels are the ones you meant to mark before you load any
+papers. **Results** links to the same screen beside the test's PDF download, and that link
+shows the exact version the run marked.
+
 ### Step 5 — Mark a few examples yourself (optional, recommended)
 
 **What the marked examples are for.** They check one thing: whether the system reads your rubric

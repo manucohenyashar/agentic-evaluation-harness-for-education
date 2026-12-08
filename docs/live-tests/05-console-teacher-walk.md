@@ -84,6 +84,9 @@ When the session must reproduce [03](03-sample-tests-and-answer-sheets.md)'s exp
    `docs\live-tests\config\eng7-read-01.aehpkg` and press **Import the test**.
 3. Confirm **Import**. The console adds it as a **published** test named `ENG7-READ-01`,
    with the rubric and answer keys the expected-marks tables were written for.
+4. Open **Test & rubrics** (the sidebar, or **See the questions and rubrics** beside the
+   published test) and check the questions and levels are the ones you meant to grade.
+   An imported test has no draft to review, so this screen is the only way to read it.
 
 The `.package.toml` beside the backup is the package **spec**, not a backup: it is text, and
 the console's import accepts only `.aehpkg` archives. A developer who wants to build from the

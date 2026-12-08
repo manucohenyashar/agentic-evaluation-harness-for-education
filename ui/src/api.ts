@@ -1486,6 +1486,57 @@ export interface PackageRecordDoc {
   administrations: RecordAdministration[];
 }
 
+/** One level of a grading point, as the test's own package declares it (FR-CONSOLE-104):
+ * its name, its points, and the package's description of it. */
+export interface TestRubricLevel {
+  name: string;
+  points: number;
+  descriptor: string;
+}
+
+/** One grading point of a question — its construct, how it is marked, and the levels an
+ * answer can reach. A composite (`component_of`) is marked through its parts, which are
+ * their own lines beside it. */
+export interface TestRubric {
+  criterion_id: string;
+  component_of: string | null;
+  construct_tag: string;
+  points: number | null;
+  /** `bands`, `evidence_sum` or `general` — an open set the screen renders neutral. */
+  score_method: string;
+  why: string;
+  score_levels: TestRubricLevel[];
+}
+
+/** One question of the loaded test: its paper prompt, its type and points, its answer
+ * options, and the rubrics it is marked against (FR-CONSOLE-104). */
+export interface TestRubricQuestion {
+  question_id: string;
+  number: number;
+  /** The paper's wording; empty when the test stored none (an unconfirmed inventory). */
+  text: string;
+  question_type: string;
+  points: number | null;
+  options: { option_id: string; label: string }[];
+  rubrics: TestRubric[];
+}
+
+/** The loaded test and its rubrics (`GET /api/v1/packages/test`, FR-CONSOLE-104 / FR-UI-61):
+ * what the **Test & rubrics** screen shows. `package_version_id` is null when the console
+ * holds no test; `note` then says so in teacher words. */
+export interface TestRubricsDoc {
+  package_id: string | null;
+  package_version_id: string | null;
+  /** The teacher label, "version 1" — never the internal `@hash` id. */
+  package_version: string | null;
+  approved_by: string | null;
+  approved_on: string | null;
+  total_points: number | null;
+  questions: TestRubricQuestion[];
+  grades: { plain_language: string; rows: { grade: string; lowest_total: number }[] };
+  note: string | null;
+}
+
 /** One part of a marked example's form (FR-UI-44): a criterion marked by hand, its question,
  * the answer as read from the paper, the levels with their descriptions, and the teacher's
  * saved mark. */

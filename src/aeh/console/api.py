@@ -56,6 +56,7 @@ from .vocabulary import (
     STUDENT_DETAIL_READ,
     SYSTEM_STATUS_READ,
     PACKAGE_RECORD_READ,
+    TEST_RUBRICS_READ,
     VALIDITY_READ,
     WHOLE_GRADE_READ,
     WORKBOOK_EXPORT_READ,
@@ -197,6 +198,10 @@ def _build_routes() -> tuple[ApiRoute, ...]:
         # window-closed draw first, as every results read does).
         ApiRoute("GET", f"{API_PREFIX}/results/validity", None, VALIDITY_READ),
         ApiRoute("GET", f"{API_PREFIX}/packages/record", None, PACKAGE_RECORD_READ),
+        # FR-CONSOLE-104: the loaded test as the teacher reads it — its questions, the
+        # answer options, and each question's rubrics with their score levels and points.
+        # A read that works for a version authored here and for one imported from a backup.
+        ApiRoute("GET", f"{API_PREFIX}/packages/test", None, TEST_RUBRICS_READ),
         # #869 (FR-CONSOLE-93): the whole-grade sample. A read: M-REVIEW draws over a seeded
         # service and nothing is recorded until the teacher answers (the two actions below).
         ApiRoute("GET", f"{API_PREFIX}/results/whole-grade-sample", None, WHOLE_GRADE_READ),

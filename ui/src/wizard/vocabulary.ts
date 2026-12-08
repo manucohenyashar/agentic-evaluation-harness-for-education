@@ -377,6 +377,23 @@ export function criterionLabel(id: string): string {
   return numbered ? `Grading point ${numbered[1]}` : id.trim();
 }
 
+/** How a grading point is marked, as the test's own package declares it (FR-UI-61). The
+ * package stores a method (`bands`, `evidence_sum`, `general`), never teacher words, so the
+ * one place a method becomes a sentence is here; an unknown method says nothing rather than
+ * echoing its token. */
+export function scoreMethodLabel(method: string): string {
+  switch (method) {
+    case "bands":
+      return "Marked against the levels below";
+    case "evidence_sum":
+      return "Marked through its parts";
+    case "general":
+      return "One overall judgement";
+    default:
+      return "";
+  }
+}
+
 /** A question's type, as the editor's form names it. */
 export function questionTypeLabel(type: string): string {
   switch (type) {

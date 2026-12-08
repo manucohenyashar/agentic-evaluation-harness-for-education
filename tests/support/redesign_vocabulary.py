@@ -156,6 +156,9 @@ SPA_WALK_ROUTES: tuple[str, ...] = (
     "/",
     "/class",
     "/package",
+    # FR-CONSOLE-104 / FR-UI-61: the loaded test and its rubrics, readable for an imported
+    # package as well as an authored one.
+    "/package/view",
     "/package/author",
     "/package/review",
     "/package/edit",

@@ -77,6 +77,7 @@ from .screen_reads import (
 from .ai_calls import ai_calls_read, with_verbatim_calls
 from .history_reads import past_tests_read
 from .validity_reads import package_record_read, validity_read
+from .test_rubrics_read import test_rubrics_read
 from .spa_reads import (
     context_read,
     impact_read,
@@ -122,6 +123,7 @@ from .vocabulary import (
     RUN_START_STATE_READ,
     STUDENT_DETAIL_READ,
     SYSTEM_STATUS_READ,
+    TEST_RUBRICS_READ,
     WORKBOOK_EXPORT_READ,
     VALIDITY_READ,
     WHOLE_GRADE_READ,
@@ -243,6 +245,9 @@ _READS = {
     WHOLE_GRADE_READ: lambda console, app, _params, query: _whole_grade_read(console, app, query),
     PACKAGE_RECORD_READ: lambda console, app, _params, query: package_record_read(
         console, app, query),
+    # FR-CONSOLE-104: the loaded test's questions and rubrics — a pure Tier P read, no run,
+    # no student, and no package file opened that the import path did not already write.
+    TEST_RUBRICS_READ: lambda _console, app, _params, query: test_rubrics_read(app, query),
     # #755 (FR-CONSOLE-47…52, FR-CONSOLE-60): the redesign SPA's read surface. Each takes
     # the console, the app and the query like the reads above, and answers a document the
     # SPA renders as is. The authoring preview is the one POST read: its `query` argument

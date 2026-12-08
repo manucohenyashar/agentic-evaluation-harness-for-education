@@ -67,6 +67,18 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
                     <span className="step-note">
                       {versionName(p.published_version_id, context?.packages)}
                     </span>
+                    {/* FR-UI-61: a published test — authored here or imported from a
+                        backup — is always readable: its questions and rubrics. */}
+                    <a
+                      className="button"
+                      href="#/package/view"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        navigate("/package/view", { package: p.package_id });
+                      }}
+                    >
+                      See the questions and rubrics
+                    </a>
                   </li>
                 ))}
               </ul>
