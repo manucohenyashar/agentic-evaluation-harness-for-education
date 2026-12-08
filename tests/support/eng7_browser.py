@@ -2,9 +2,9 @@
 graded by the console's own `start run` (`tests/support/eng7_console.py`, rung 3), opened in
 the SPA.
 
-One cell, (first student, `C3`), is routed `auto` before anything opens the draw — T8's
+One cell, (first student, `C_Q3`), is routed `auto` before anything opens the draw — T8's
 `_keep_one_cell` — so M-REVIEW draws exactly the other fifteen and every case has the same
-undrawn positive control on every run. `Q3` holds only `C3`, so that student's Q3 is the
+undrawn positive control on every run. `Q3` holds only `C_Q3`, so that student's Q3 is the
 undrawn single-line question.
 
 What the world knows, read from the store (never from the SPA): the drawn cells, each
@@ -27,13 +27,13 @@ VIEWPORT = {"width": 1280, "height": 720}
 HELD_BACK = "Hidden until you mark your sample or skip it"
 REPO = Path(__file__).resolve().parents[2]
 SPEC = REPO / "docs" / "live-tests" / "config" / "eng7-read-01.package.toml"
-KEPT_CRITERION = "C3"
+KEPT_CRITERION = "C_Q3"
 
 
 def scales() -> dict[str, list[tuple[str, str]]]:
     """criterion -> [(band, descriptor)] worst first, from the shipped ENG7 spec."""
     spec = tomllib.loads(SPEC.read_text(encoding="utf-8"))
-    return {c["id"]: [(b["name"], b["descriptor"]) for b in c["bands"]]
+    return {c["id"]: [(b["name"], b.get("descriptor", "")) for b in c["bands"]]
             for c in spec["criterion"] if c.get("bands")}
 
 

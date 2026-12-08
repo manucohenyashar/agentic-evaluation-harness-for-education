@@ -76,6 +76,18 @@ export function scoreStateLabel(state: string): string {
   }
 }
 
+/**
+ * One scored line's name: its question, then the rubric id when the question has more
+ * than one rubric. Two aspects of Q1 are both labelled "Q1" by the package, so without
+ * the id the teacher cannot tell which line a mark or a Check badge belongs to. Mirrors
+ * the Review screen's "Q1 · line <id>" wording.
+ */
+export function lineLabel(criterion: { label: string; criterion_id: string }): string {
+  return criterion.criterion_id !== "" && criterion.criterion_id !== criterion.label
+    ? `${criterion.label} · ${criterion.criterion_id}`
+    : criterion.label;
+}
+
 /** A flag's teacher label (FR-UI-15's flagged items); an unknown flag reads as neutral. */
 export function flagLabel(flag: string): string {
   switch (flag) {

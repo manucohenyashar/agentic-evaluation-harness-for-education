@@ -69,13 +69,13 @@ _Q1_ANSWERS: dict[str, str] = {
     "E7-004-mostly-blank": "? Tomas.",
 }
 
-#: The judged criteria of ENG7 (C1 is an `evidence_sum` composite, never judged itself), with
+#: The judged criteria of ENG7 (C_Q1 is an `evidence_sum` composite, never judged itself), with
 #: their bands worst first, from `eng7-read-01.package.toml`.
 CRITERIA: dict[str, tuple[str, ...]] = {
-    "C1a": ("absent", "present"),
-    "C1b": ("absent", "present"),
-    "C2": ("none", "limited", "adequate", "full"),
-    "C3": ("none", "retell", "change", "evidenced"),
+    "C_Q1_aspect1": ("absent", "present"),
+    "C_Q1_aspect2": ("absent", "present"),
+    "C_Q2": ("None", "Limited", "Adequate", "Full"),
+    "C_Q3": ("None", "Retell", "Change", "Evidenced"),
 }
 
 #: How long a console worker (a run, an examples job, the R1 check) may take on a slow box, in
@@ -311,18 +311,18 @@ class Eng7Examples(ServedRun):
 
 
 #: The three-disagreement setup (TC-CALIB-23's "4 examples with 3 disagreements"): the system
-#: marks every line at its lowest band except C2 on E7-004, which it marks `full`; the teacher
-#: marks C2 `full` on all four and every other line at its lowest. So the two disagree on C2
+#: marks every line at its lowest band except C_Q2 on E7-004, which it marks `full`; the teacher
+#: marks C_Q2 `full` on all four and every other line at its lowest. So the two disagree on C_Q2
 #: for E7-001…003 only — three differences, all on one criterion, each with no agreeing
 #: example in the same system band, so all three triage as rubric ambiguity (one question).
-THREE_DISAGREEMENTS_TEACHER: dict[str, str] = {"C1a": "absent", "C1b": "absent", "C2": "full",
-                                                "C3": "none"}
+THREE_DISAGREEMENTS_TEACHER: dict[str, str] = {"C_Q1_aspect1": "absent", "C_Q1_aspect2": "absent", "C_Q2": "Full",
+                                                "C_Q3": "None"}
 
 
 def three_disagreements_rule(paper: str, criterion: str, bands: tuple[str, ...],
                              bands_text: str) -> str | None:
-    if criterion == "C2" and paper == "E7-004-mostly-blank":
-        return "full"
+    if criterion == "C_Q2" and paper == "E7-004-mostly-blank":
+        return "Full"
     return None
 
 
@@ -334,10 +334,10 @@ BROADENED_CLAUSE = "broadened to also cover"
 def shifting_under_r1(paper: str, criterion: str, bands: tuple[str, ...],
                       bands_text: str) -> str | None:
     """The three-disagreement system, except that under R1 (a band block carrying the
-    broadened clause) every C2 line is marked `full`: R1 moves three of the four papers a full
+    broadened clause) every C_Q2 line is marked `full`: R1 moves three of the four papers a full
     band, so non-inferiority fails at any threshold below 0.75."""
-    if criterion == "C2" and BROADENED_CLAUSE in bands_text:
-        return "full"
+    if criterion == "C_Q2" and BROADENED_CLAUSE in bands_text:
+        return "Full"
     return three_disagreements_rule(paper, criterion, bands, bands_text)
 
 

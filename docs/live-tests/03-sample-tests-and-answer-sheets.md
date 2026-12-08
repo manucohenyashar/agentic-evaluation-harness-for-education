@@ -86,30 +86,30 @@ This test is the one that exercises **every way the system can compute a rubric 
 
 | Line | Question | Scoring method | How the line's mark is computed | What a judge sees |
 |---|---|---|---|---|
-| **C1** | Q1: who and what each evening | **Evidence checklist** (`evidence_sum`) | The **sum** of its two items, out of 2. C1 itself is never judged | Nothing: C1 is a grouping record |
-| ↳ **C1a** | Q1 | an item of C1 (two bands: *absent* 0 / *present* 1) | 1 if it names **Tomas** | the two bands of C1a |
-| ↳ **C1b** | Q1 | an item of C1 (two bands: *absent* 0 / *present* 1) | 1 if it says he **lights the lamp** | the two bands of C1b |
-| **C2** | Q2: why keep the lamp burning | **Bands** (`bands`, the default) | The points of the band awarded: *none* 0 · *limited* 1 · *adequate* 2 · *full* 3 | the four bands |
-| **C3** | Q3: how Tomas changes | **In the teacher's own words** (`general`) | The teacher wrote, in prose, how to arrive at a mark; the system derived four bands from it and the teacher confirmed them: *none* 0 · *retell* 1 · *change* 2 · *evidenced* 3. From then on it grades exactly like a bands line | the four derived bands (never the teacher's prose) |
+| **C_Q1** | Q1: who and what each evening | **Evidence checklist** (`evidence_sum`) | The **sum** of its two items, out of 2. C_Q1 itself is never judged | Nothing: C_Q1 is a grouping record |
+| ↳ **C_Q1_aspect1** | Q1 | an item of C_Q1 (two bands: *absent* 0 / *present* 1) | 1 if it names **Tomas** | the two bands of C_Q1_aspect1 |
+| ↳ **C_Q1_aspect2** | Q1 | an item of C_Q1 (two bands: *absent* 0 / *present* 1) | 1 if it says he **lights the lamp** | the two bands of C_Q1_aspect2 |
+| **C_Q2** | Q2: why keep the lamp burning | **Bands** (`bands`, the default) | The points of the band awarded: *None* 0 · *Limited* 1 · *Adequate* 2 · *Full* 3 | the four bands |
+| **C_Q3** | Q3: how Tomas changes | **In the teacher's own words** (`general`) | The teacher wrote, in prose, how to arrive at a mark; the system derived four bands from it and the teacher confirmed them: *None* 0 · *Retell* 1 · *Change* 2 · *Evidenced* 3. From then on it grades exactly like a bands line | the four derived bands (never the teacher's prose) |
 
-The rubric PDF (`03-rubric.pdf`) shows each line the way the teacher would write it: the checklist items for C1, the band statements for C2, and for C3 the teacher's own paragraph followed by the bands derived from it. The package spec, [`config/eng7-read-01.package.toml`](config/eng7-read-01.package.toml), carries the same lines in the system's vocabulary (`score_method`, `component_of`, `derivation_description`) and is what `aeh package build` publishes.
+The rubric PDF (`03-rubric.pdf`) shows each line the way the teacher would write it: the checklist items for Q1, the band statements for Q2, and for Q3 the teacher's own paragraph followed by the bands derived from it. The package spec, [`config/eng7-read-01.package.toml`](config/eng7-read-01.package.toml), carries the same lines in the system's vocabulary (`score_method`, `component_of`, `derivation_description`) and is what `aeh package build` publishes.
 
 Grade policy: *total out of 8; 6 or more is a "pass", below 6 is "not yet a pass".*
 
-| Sheet | Student | Story | C1a | C1b | **C1** (sum) | C2 | C3 | Expected total | Intake (checked) |
+| Sheet | Student | Story | C_Q1_aspect1 | C_Q1_aspect2 | **C_Q1** (sum) | C_Q2 | C_Q3 | Expected total | Intake (checked) |
 |---|---|---|---|---|---|---|---|---|---|
-| `E7-001-strong` | Ines Moreau | Names him, gives a reason with evidence (the small boat), clear change | present | present | **2** | full | evidenced | **8, pass** | admitted |
-| `E7-002-middle` | Jonas Berg | Right idea, no evidence | present | present | **2** | adequate | change | **6, pass** | admitted |
-| `E7-003-weak` | Keiko Tanaka | Retells, no reason, no change | absent | absent | **0** | limited | retell | **2, not yet** | admitted |
-| `E7-004-mostly-blank` | Luis Ortega | Names "Tomas." and leaves Q2 and Q3 empty | present | absent | **1** | none | none | **1, not yet** | admitted |
+| `E7-001-strong` | Ines Moreau | Names him, gives a reason with evidence (the small boat), clear change | present | present | **2** | Full | Evidenced | **8, pass** | admitted |
+| `E7-002-middle` | Jonas Berg | Right idea, no evidence | present | present | **2** | Adequate | Change | **6, pass** | admitted |
+| `E7-003-weak` | Keiko Tanaka | Retells, no reason, no change | absent | absent | **0** | Limited | Retell | **2, not yet a pass** | admitted |
+| `E7-004-mostly-blank` | Luis Ortega | Names "Tomas." and leaves Q2 and Q3 empty | present | absent | **1** | None | None | **1, not yet a pass** | admitted |
 
-Luis Ortega's sheet (`E7-004`) matters twice. A blank answer is **a real non-answer, scored as one**: never a scanning problem, never a reason to park the paper. And its C1 is a **partial checklist** (one item of two), the case that shows the evidence sum adding up item by item rather than picking one band for the whole question.
+Luis Ortega's sheet (`E7-004`) matters twice. A blank answer is **a real non-answer, scored as one**: never a scanning problem, never a reason to park the paper. And its C_Q1 is a **partial checklist** (one item of two), the case that shows the evidence sum adding up item by item rather than picking one band for the whole question.
 
 What each method is there to prove in the live run:
 
-* **C1 (evidence checklist).** The run grades C1a and C1b, never C1 itself (the run's work list says *"1 composite criterion withheld from enumeration: ['C1']"*), and C1's mark is exactly C1a + C1b. If either item is still unscored, C1 has no mark yet; it is never filled in as a partial sum.
-* **C2 (bands).** The classic case, the same as the physics written lines.
-* **C3 (in the teacher's own words).** Grades exactly as a bands line would. The teacher's paragraph is stored with the package as a record of where the bands came from, and no model ever reads it.
+* **C_Q1 (evidence checklist).** The run grades C_Q1_aspect1 and C_Q1_aspect2, never C_Q1 itself (the run's work list says *"1 composite criterion withheld from enumeration: ['C_Q1']"*), and C_Q1's mark is exactly its two aspects' sum. If either item is still unscored, C1 has no mark yet; it is never filled in as a partial sum.
+* **C_Q2 (bands).** The classic case, the same as the physics written lines.
+* **C_Q3 (in the teacher's own words).** Grades exactly as a bands line would. The teacher's paragraph is stored with the package as a record of where the bands came from, and no model ever reads it.
 
 ## Rubric clarity examples: keep separate
 
@@ -216,8 +216,8 @@ Real output, trimmed:
   composites:      none declared
 == ENG7-READ-01: 4 answer sheets
   E7-001-strong … E7-004-mostly-blank   status=ok  (all four)
-  rubric methods:  C1=evidence_sum, C1a=aspect of C1, C1b=aspect of C1, C2=bands, C3=general
-  dev-ci run work: C1a(extract+score), C1b(extract+score), C2(extract+score), C3(extract+score)
+  rubric methods:  C_Q1=evidence_sum, C_Q1_aspect1=aspect of C_Q1, C_Q1_aspect2=aspect of C_Q1, C_Q2=bands, C_Q3=general
+  dev-ci run work: C_Q1_aspect1(extract+score), C_Q1_aspect2(extract+score), C_Q2(extract+score), C_Q3(extract+score)
   composites:      1 composite criterion(a) withheld from enumeration (FR-JUDGE-38): ['C1']
 
 OK: every sample sheet behaved at intake as the live-test guide says it will.
@@ -243,11 +243,11 @@ If the live run works, the **deterministic** parts are exact and you can check t
 * **Multiple-choice lines (C1, C2, C3, C5)** are marked by key lookup: no model decides them. Aisha Bello (S9-001) and Farah Nasser (S9-006) get 4 of 4; Daniel Kim (S9-002) gets 3 (missed Q3); Mateo Rossi (S9-003) gets 1 (only Q3 right); Dalia Haddad (S9-004) gets 3 so far (Q1 awaits the operator).
 * **The three parked sheets** are parked, for the reasons in the table, with no grade invented.
 
-The **judged** parts (the written lines C4, C6 on the physics test; the checklist items C1a, C1b and the lines C2, C3 on the English test) are what the system is being tested on. Compare them to the reference marks. The teacher guide's own warning applies: the middle bands are the hard ones, so treat a miss of one band as normal and a miss of two or more as a finding. The full scoring plan is in [04](04-test-day-plan.md).
+The **judged** parts (the written lines C4, C6 on the physics test; the checklist items C_Q1_aspect1, C_Q1_aspect2 and the lines C_Q2, C_Q3 on the English test) are what the system is being tested on. Compare them to the reference marks. The teacher guide's own warning applies: the middle bands are the hard ones, so treat a miss of one band as normal and a miss of two or more as a finding. The full scoring plan is in [04](04-test-day-plan.md).
 
 That one-band check is a reference-mark comparison for the readiness decision, not a chance-corrected statistic. The statistical evaluation — Cohen's kappa, quadratic weighted kappa, ordinal Krippendorff's alpha, the 30-answer minimum and what to record — is in [04's statistical evaluation section](04-test-day-plan.md#statistical-evaluation-what-the-figures-mean).
 
-One part of the English test is **deterministic once its items are judged**, and can be checked to the mark: **C1 must equal C1a + C1b** for every student, whatever the judges decided about each item. `aeh results show` prints only each student's total and grade, so the line-by-line view comes from a read-only helper, which also does this check and exits 1 if a sum is wrong:
+One part of the English test is **deterministic once its items are judged**, and can be checked to the mark: **C_Q1 must equal C_Q1_aspect1 + C_Q1_aspect2** for every student, whatever the judges decided about each item. `aeh results show` prints only each student's total and grade, so the line-by-line view comes from a read-only helper, which also does this check and exits 1 if a sum is wrong:
 
 ```bash
 python docs/live-tests/sample-materials/show_criterion_marks.py --data-dir <folder> --cohort eng7-class --run <run id>
@@ -255,9 +255,9 @@ python docs/live-tests/sample-materials/show_criterion_marks.py --data-dir <fold
 
 ```
 Luis Ortega  (sub-…)   total 1   grade not yet   state provisional
-    C1                1 / 2    evidence sum of C1a + C1b
-      C1a             1        present (final)
-      C1b             0        absent (final)
+    C_Q1              1 / 2    evidence sum of C_Q1_aspect1 + C_Q1_aspect2
+      C_Q1_aspect1    1        present (final)
+      C_Q1_aspect2    0        absent (final)
     C2                0 / 3    none (final)
     C3                0 / 3    none (final)
 ```

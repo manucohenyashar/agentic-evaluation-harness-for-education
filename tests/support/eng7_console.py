@@ -6,7 +6,7 @@ the operator commands, then graded by the console's own `start run` action over 
 the shipped dev-ci config with the stand-in OpenRouter transport. The run completes on the
 console's worker thread. Every cell is routed `provisional` (the stand-in judge answers at
 confidence 0.1), so M-REVIEW draws 15 of the 16 judged cells; which 15 is random per run, so
-callers read the draw (`drawn_cells`) rather than assume it. The stand-in judge marks `C2`
+callers read the draw (`drawn_cells`) rather than assume it. The stand-in judge marks `C_Q2`
 at its top band (`TOP_BAND_CRITERION`) and every other line at its lowest, so totals are not
 0.0 and teacher/system differences can run both ways.
 
@@ -32,7 +32,7 @@ RUN_JOIN_TIMEOUT_ENV = "AEH_TEST_ENG7_RUN_TIMEOUT_S"
 #: lowest, `eng7_sample`'s default). Without it every band is the lowest and every point and
 #: total is 0.0, so an export or a total that dropped a drawn line's points would still read
 #: right, and every difference with the teacher could only run one way.
-TOP_BAND_CRITERION = "C2"
+TOP_BAND_CRITERION = "C_Q2"
 
 
 def _judge_top_band_on(fake: Any, criterion_id: str) -> None:

@@ -38,7 +38,7 @@ from tests.support.clarity_world import (CELL_KINDS, ENG7_QUESTIONS, ENG7_TOTAL_
 CASE = "TC-CONSOLE-97 (seed half)"
 
 #: An evidence checklist is counted once, through its composite (FR-CONSOLE-76).
-LINES_OF = {"C1": ("C1a", "C1b"), "C2": ("C2",), "C3": ("C3",)}
+LINES_OF = {"C_Q1": ("C_Q1_aspect1", "C_Q1_aspect2"), "C_Q2": ("C_Q2",), "C_Q3": ("C_Q3",)}
 
 
 @pytest.fixture
@@ -99,25 +99,25 @@ def test_tc_console_97_seed_cells_are_the_four_kinds(seeded, cohort) -> None:
             expected_judges = 3 if kind == "panel_agreeing" else 1
             assert row["judge_count"] == expected_judges, (
                 f"{CASE}: {student} {criterion_id} ({kind}) has {row['judge_count']} judges")
-        assert rows[(student, "C3")]["state"] == "ungradeable_by_panel", (
-            f"{CASE}: C3 is the breaker-tripped criterion")
-        assert rows[(student, "C2")]["state"] == "final" and rows[(student, "C2")][
-            "band_spread"] == 0, f"{CASE}: C2 is the three-judge agreeing panel"
+        assert rows[(student, "C_Q3")]["state"] == "ungradeable_by_panel", (
+            f"{CASE}: C_Q3 is the breaker-tripped criterion")
+        assert rows[(student, "C_Q2")]["state"] == "final" and rows[(student, "C_Q2")][
+            "band_spread"] == 0, f"{CASE}: C_Q2 is the three-judge agreeing panel"
 
     cohort_handle = store.cohort(seed.cohort_id)
     prescreens = cohort_handle.query("SELECT * FROM decision_prescreen")
-    accepted = [p for p in prescreens if p["criterion_id"] == "C1a"]
+    accepted = [p for p in prescreens if p["criterion_id"] == "C_Q1_aspect1"]
     assert len(accepted) == len(STUDENTS) and all(
         p["outcome"] == "accepted" and p["gate_confidence"] == JEV_GATE
         and p["gate_confidence"] > p["threshold"] == JEV_THRESHOLD for p in accepted), (
-        f"{CASE}: C1a's accepted decisions are not recorded at gate {JEV_GATE}")
+        f"{CASE}: C_Q1_aspect1's accepted decisions are not recorded at gate {JEV_GATE}")
     breakers = cohort_handle.query("SELECT criterion_id, run_id FROM circuit_breaker")
-    assert [(b["criterion_id"], b["run_id"]) for b in breakers] == [("C3", seed.run_id)]
+    assert [(b["criterion_id"], b["run_id"]) for b in breakers] == [("C_Q3", seed.run_id)]
 
 
 @pytest.mark.parametrize("cohort", ["synthetic", "real"])
 def test_tc_console_97_seed_points_sum_to_the_expected_rollup(seeded, cohort) -> None:
-    """The stored points, summed per question over top-level lines (C1 = C1a + C1b once),
+    """The stored points, summed per question over top-level lines (C_Q1 = C_Q1_aspect1 + C_Q1_aspect2 once),
     are TC-CONSOLE-97's roll-up: A 2/2, 2/3, 2/3 = 6 (pass); B 1/2, 1/3, 1/3 = 3."""
     store, world = seeded
     rows = score_rows(store, getattr(world, cohort))
@@ -131,7 +131,7 @@ def test_tc_console_97_seed_points_sum_to_the_expected_rollup(seeded, cohort) ->
         assert tuple(questions) == expected_questions, f"{CASE}: {student} {questions}"
         assert sum(q[1] for q in questions) == total
         assert sum(q[2] for q in questions) == ENG7_TOTAL_MAX
-        assert grade == ("pass" if total >= 6 else "not yet")
+        assert grade == ("pass" if total >= 6 else "not yet a pass")
 
 
 @pytest.mark.parametrize("cohort", ["synthetic", "real"])
@@ -141,7 +141,7 @@ def test_tc_console_97_seed_cells_route_as_fr_agg_20_says(seeded, cohort) -> Non
     store, world = seeded
     rows = score_rows(store, getattr(world, cohort))
     for student in STUDENTS:
-        jev = rows[(student, "C1a")]
+        jev = rows[(student, "C_Q1_aspect1")]
         assert (jev["state"], jev["routing"]) == ("final", "auto"), (
             f"{CASE}: {student}'s accepted decision is {jev['state']}/{jev['routing']}")
         assert jev["confidence"] == pytest.approx(JEV_GATE), (

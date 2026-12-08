@@ -3,9 +3,9 @@ judged rubric line's scoring model in teacher words. Browser tier (E6), 1280x720
 
 **World.** The shipped ENG7 spec (`docs/live-tests/config/eng7-read-01.package.toml`) written
 as an authoring draft (`<data>/authoring/<package>.package.draft.toml`, the file the draft
-job writes and the draft read answers from), with one change: C3 *declares*
-`scoring = "holistic"`. So C1a (a two-band checklist aspect) takes FR-PKG-29's default
-`atomic`, C2 (four bands) the default `holistic`, and C3 is declared. The C1 composite
+job writes and the draft read answers from), with one change: C_Q3 *declares*
+`scoring = "holistic"`. So C_Q1_aspect1 (a two-band checklist aspect) takes FR-PKG-29's default
+`atomic`, C_Q2 (four bands) the default `holistic`, and C_Q3 is declared. The C_Q1 composite
 (`evidence_sum`) is marked through its aspects and carries no label.
 
 Each line is asserted inside its own outline entry, so one line rendering the text cannot
@@ -50,9 +50,9 @@ def _entry(page: Any, heading: str) -> Any:
 
 
 def test_tc_ui_35_the_scoring_model_in_teacher_words(tmp_path, monkeypatch):
-    """TC-UI-35: C1a "Marked as a simple check (chosen automatically)", C2 "Marked as an
-    overall judgement (chosen automatically)", the declared C3 without "(chosen
-    automatically)", the composite C1 without a label."""
+    """TC-UI-35: C_Q1_aspect1 "Marked as a simple check (chosen automatically)", C_Q2 "Marked as an
+    overall judgement (chosen automatically)", the declared C_Q3 without "(chosen
+    automatically)", the composite C_Q1 without a label."""
     from aeh.console import serve_console
     from aeh.store import open_store
 
@@ -70,26 +70,26 @@ def test_tc_ui_35_the_scoring_model_in_teacher_words(tmp_path, monkeypatch):
                 page.goto(f"{origin}/#/package/review?package={PACKAGE}")
                 assert spa.wait_for_screen(page) == "Review the draft"
                 page.locator(".scoring-model").first.wait_for()
-                # C1 is "Grading point 1", C2 "Grading point 2", C3 "Grading point 3"; the
-                # aspects keep their ids as headings.
+                # The shipped package's ids are their own headings (only a bare
+                # "C<number>" id would read "Grading point <number>").
                 expected = {
-                    "C1a": "Marked as a simple check (chosen automatically)",
-                    "C1b": "Marked as a simple check (chosen automatically)",
-                    "Grading point 2": "Marked as an overall judgement (chosen automatically)",
-                    "Grading point 3": "Marked as an overall judgement",
+                    "C_Q1_aspect1": "Marked as a simple check (chosen automatically)",
+                    "C_Q1_aspect2": "Marked as a simple check (chosen automatically)",
+                    "C_Q2": "Marked as an overall judgement (chosen automatically)",
+                    "C_Q3": "Marked as an overall judgement",
                 }
                 for heading, label in expected.items():
                     entry = _entry(page, heading)
                     assert entry.count() == 1, f"no single outline entry headed {heading!r}"
                     texts = entry.locator(".scoring-model").all_inner_texts()
                     assert texts == [label], f"{heading}: {texts!r} != [{label!r}]"
-                composite = _entry(page, "Grading point 1")
+                composite = _entry(page, "C_Q1")
                 assert composite.count() == 1
                 assert composite.locator(".scoring-model").count() == 0, (
                     "the evidence_sum composite carries a scoring label")
                 assert page.locator(".scoring-model").count() == len(expected)
                 assert "(chosen automatically)" not in \
-                    _entry(page, "Grading point 3").inner_text()
+                    _entry(page, "C_Q3").inner_text()
                 assert_clean(page, log)
         finally:
             server.terminate()

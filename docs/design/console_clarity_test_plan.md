@@ -51,7 +51,7 @@ shows up in a neighbour, not in the module that broke it.
 | RC-05 | M-PROV / CT-PROV-31 | The journal writes the `Authorization` header or the API key into a `.jsonl` line under the data folder. | Credential | **No** (key leaked to disk) | Silent | **Critical** | security sweep + unit per provider |
 | RC-06 | M-STORE / CT-STORE-10 | `purge_cohort` deletes the store but leaves `logs/ai-calls/<cohort>/`, so students' answers survive the purge. | Privacy | **No** | Silent | **Critical** | integration + regression |
 | RC-07 | M-PROV / CT-PROV-32 | The Jev typesafe-SDK route (`jev_openrouter.py`) bypasses `_dispatch` and journals nothing. "How was this graded?" shows nothing for every Jev-final answer, the most common case. | The feature's purpose | Yes | Silent (an empty list looks normal) | High | per-provider double-conformance + E6 |
-| RC-08 | M-CONSOLE / CT-CONSOLE-54 | The per-question roll-up sums C1 **and** C1a + C1b, so the student shows 4/2 on Q1 and a total of 10/8. | Every results screen; the teacher's trust | Yes | Loud-ish (a reader may not notice 7 vs 6) | **Critical** | unit + property + E6 |
+| RC-08 | M-CONSOLE / CT-CONSOLE-54 | The per-question roll-up sums C_Q1 **and** C_Q1_aspect1 + C_Q1_aspect2, so the student shows 4/2 on Q1 and a total of 10/8. | Every results screen; the teacher's trust | Yes | Loud-ish (a reader may not notice 7 vs 6) | **Critical** | unit + property + E6 |
 | RC-09 | M-CONSOLE | The grade label disagrees with the boundary table: 6/8 shows "not yet". | Pass/fail per student | Yes | Silent | High | unit boundaries 5/6/8 |
 | RC-10 | M-UI / FR-UI-33 | After **Approve all grades**, the banner says "All grades are final" while question rows still read "Check" (`finalize_batch` settles `submission_grade` only). | Teacher decisions | Yes | Loud only if looked at | High | integration + E6 |
 | RC-11 | M-AUTHOR / CT-AUTHOR-27 | The hint says "1 to 8" but the check accepts 0 or 9, or the lowest grade "not yet" is asked with min 1 and cannot be answered. | Published package | **No** (published versions never change) | Silent | **Critical** | boundary matrix, client + server |
@@ -112,7 +112,7 @@ Jev-final rule and the call journal. The shape follows from that:
 | Element bounding box inside the 1280×720 viewport | TC-UI-25 (FR-UI-24) |
 | Store row inspection (`criterion_score.state`, `routing`, `confidence`; `run_metrics`) | Jev-final, timings |
 | Journal file content (parsed `.jsonl`), plus a byte scan for the key | journal cases |
-| Arithmetic invariant: Σ question points = total; C1 = C1a + C1b, counted once | roll-up property |
+| Arithmetic invariant: Σ question points = total; C_Q1 = C_Q1_aspect1 + C_Q1_aspect2, counted once | roll-up property |
 | Filesystem existence after purge | TC-STORE-30 |
 | Browser network log (no egress) | every E6 case |
 
@@ -121,7 +121,7 @@ tutorial (FR-HELP-07), not an assertion.
 
 ### 2.4 Test data
 
-- **ENG7 world:** the shipped `eng7-read-01.package.toml` (Q1 2, Q2 3, Q3 3; C1 = C1a + C1b;
+- **ENG7 world:** the shipped `eng7-read-01.package.toml` (Q1 2, Q2 3, Q3 3; C_Q1 = C_Q1_aspect1 + C_Q1_aspect2;
   grades pass = 6, not yet = 0), the 4 sample answer sheets, and `eng7-roster.txt`.
 - **ENG7 authoring documents:** the four ENG7 PDFs, plus a variant **AF-22** whose rubric
   omits the grade table (it drives the "What is the passing score?" path) and **AF-23**, whose
@@ -493,14 +493,14 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
 ### 3.7 Results by question (M-CONSOLE) — E1
 
 - **TC-CONSOLE-97** (FR-CONSOLE-76, CT-CONSOLE-54; RC-08) — *the roll-up.* ENG7 seed
-  student A has C1a present (1), C1b present (1), C2 2 of 3 and C3 2 of 3. Expected:
+  student A has C_Q1_aspect1 present (1), C_Q1_aspect2 present (1), C_Q2 2 of 3 and C_Q3 2 of 3. Expected:
   - `questions` = [Q1 2/2, Q2 2/3, Q3 2/3];
   - `total_points` 6, `total_max` 8, `grade` "pass".
 
-  Student B has C1a 1 and C1b 0, so Q1 is 1/2. Rung 3. **Regression entry.**
+  Student B has C_Q1_aspect1 1 and C_Q1_aspect2 0, so Q1 is 1/2. Rung 3. **Regression entry.**
 - **TC-CONSOLE-98** (CT-CONSOLE-54) — *roll-up property.* Generate random band assignments
   over the ENG7 rubric. For every student, Σ `questions.points_awarded == total_points`,
-  0 ≤ awarded ≤ max per question, and Q1 == C1a + C1b. Rung 0, Hypothesis 200 examples.
+  0 ≤ awarded ≤ max per question, and Q1 == C_Q1_aspect1 + C_Q1_aspect2. Rung 0, Hypothesis 200 examples.
 - **TC-CONSOLE-99** (FR-CONSOLE-76; RC-09) — *grade boundaries.* Totals 0, 5, 6 and 8 map to
   not yet, not yet, pass and pass. Rung 0.
 - **TC-CONSOLE-100** (FR-CONSOLE-76) — *question stats.* With 4 students on Q2 at 3, 2, 2 and
@@ -596,6 +596,9 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
     "Total grade" with "6 / 8 — pass";
   - the overview has one bar per question, and a grade-count chart. With TC-CONSOLE-100's Q2
     marks (3, 2, 2, 0), the label is exactly "Q2 — average 1.8 / 3 (58%)";
+  - a question with more than one rubric names each rubric id in "How each line was scored"
+    and on the student page's cards: "Q1 · C_Q1_aspect1" and "Q1 · C_Q1_aspect2" (owner amendment, 2026-12-08),
+    so two lines of Q1 are told apart;
   - no pooled rubric-level histogram is present.
 - **TC-UI-32** (FR-UI-32, FR-UI-33) — *not-final explained and approvable.* On a seed with 2
   not-final questions:
@@ -612,6 +615,8 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
 - **TC-UI-34** (FR-UI-34, FR-UI-35) — *How was this graded?* From a student's detail page,
   click **How was this graded?** on Q2:
   - Logs opens on **AI calls**, filtered to that student, question and run;
+  - each call row's heading names the rubric id beside the question when it differs
+    ("Luis Ortega — Q1 · C_Q1_aspect1"), so two rubrics of one question are told apart;
   - expanding the Jev row shows "Question sent to Jev" and "Jev's answer" verbatim, plus
     "confidence 0.91, needed above 0.80 — accepted";
   - for a below-gate cell, "Question sent to the judge" and "The judge's answer" are shown;

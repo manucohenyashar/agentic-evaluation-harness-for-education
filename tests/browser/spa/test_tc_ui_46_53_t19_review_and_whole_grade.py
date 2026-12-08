@@ -12,13 +12,13 @@ Browser tier (E6), 1280x720.
 | TC-UI-50 | Every route showing a band or a total (Results, student page, whole-grade sample, Review, Past tests' run view) carries one footer line below the content with the test name, version label, profile and grader names from the context read. |
 | TC-UI-51 | The Monitor reads "Marking · question Q1 line 2 of 4 · grader 1 of 3" and carries no per-student element (`data-student` absent). |
 | TC-UI-52 | Parked shows the crop image ("The mark as scanned") before the note field for S9-004, and no image element for S9-006. |
-| TC-UI-53 | Beside C1a's "(chosen automatically)", **Change** offers the two choices with their sentences; choosing the other and approving records `teacher` for C1a and `default` for C2 (package read). With seven defaulted lines, six are asked and the seventh is listed. |
+| TC-UI-53 | Beside C_Q1_aspect1's "(chosen automatically)", **Change** offers the two choices with their sentences; choosing the other and approving records `teacher` for C_Q1_aspect1 and `default` for C_Q2 (package read). With seven defaulted lines, six are asked and the seventh is listed. |
 
 **Worlds.** ENG7 graded by the console's own start run (`tests/support/eng7_browser.py`), the
 queue shaped by `console_r2_world.shape_queue` (TC-UI-46/47/50); the same world with its
 `[grades]` table rewritten to A >= 80, B >= 70, C >= 60 and its stored `submission_grade`
 rows re-minted for TC-UI-49's ranges; the PS9 sheets through the real intake for the crop
-(TC-UI-52); an ENG7 draft (the shipped spec, C3 declared `holistic`) and a seven-line
+(TC-UI-52); an ENG7 draft (the shipped spec, C_Q3 declared `holistic`) and a seven-line
 assembled draft for the scoring-model Change (TC-UI-53).
 
 **Disclosed.**
@@ -499,7 +499,7 @@ def test_tc_ui_49_ranges_and_the_finalize_sentence(tmp_path, monkeypatch):
         # cannot move the grade, so it must read its grade and not a range.
         not_at_risk = submissions[0]
         # Two lines settled, two waiting: the range says "until 2 answers are checked".
-        for criterion in ("C1a", "C1b"):
+        for criterion in ("C_Q1_aspect1", "C_Q1_aspect2"):
             world.served.execute("UPDATE criterion_score SET state = 'final' WHERE run_id = ? "
                                  "AND submission_id = ? AND criterion_id = ?",
                                  world.run_id, at_risk, criterion)
@@ -675,9 +675,9 @@ def test_tc_ui_51_the_monitor_position_and_no_per_student_element(tmp_path, monk
         world.served.execute("UPDATE run SET status = 'running' WHERE run_id = ?",
                              world.run_id)
         world.served.execute("UPDATE work_unit SET status = 'done' WHERE run_id = ? AND "
-                             "criterion_id = 'C1a' AND stage = 'score'", world.run_id)
+                             "criterion_id = 'C_Q1_aspect1' AND stage = 'score'", world.run_id)
         world.served.execute("UPDATE work_unit SET status = 'pending' WHERE run_id = ? AND "
-                             "criterion_id IN ('C1b', 'C2', 'C3') AND stage = 'score'",
+                             "criterion_id IN ('C_Q1_aspect2', 'C_Q2', 'C_Q3') AND stage = 'score'",
                              world.run_id)
         (run,) = world.served.rows("SELECT panel_config FROM run WHERE run_id = ?",
                                    world.run_id)
@@ -824,7 +824,7 @@ def _serve_draft(tmp_path: Path, monkeypatch: Any, package_id: str, text: str):
 
 
 def _eng7_draft_text(package_id: str) -> str:
-    """The shipped ENG7 spec as a draft, C3 declaring `holistic` so only C1a/C1b/C2 are
+    """The shipped ENG7 spec as a draft, C_Q3 declaring `holistic` so only C_Q1_aspect1/C_Q1_aspect2/C_Q2 are
     chosen automatically."""
     text = ENG7_SPEC.read_text(encoding="utf-8")
     assert 'package = "ENG7-READ-01"' in text
@@ -840,9 +840,9 @@ def _entry(page: Any, heading: str) -> Any:
 
 
 def test_tc_ui_53_a_the_scoring_model_change_is_recorded(tmp_path, monkeypatch):
-    """TC-UI-53 (a): beside C1a's "(chosen automatically)" Change offers the two choices with
-    their sentences; choosing the other and approving records `teacher` for C1a and `default`
-    for C2."""
+    """TC-UI-53 (a): beside C_Q1_aspect1's "(chosen automatically)" Change offers the two choices with
+    their sentences; choosing the other and approving records `teacher` for C_Q1_aspect1 and `default`
+    for C_Q2."""
     from tests.support import rubric_methods as rm
 
     package = "eng7-draft"
@@ -854,12 +854,12 @@ def test_tc_ui_53_a_the_scoring_model_change_is_recorded(tmp_path, monkeypatch):
             page.goto(f"{origin}/#/package/review?package={package}")
             assert spa.wait_for_screen(page) == "Review the draft"
             page.locator(".scoring-model").first.wait_for()
-            entry = _entry(page, "C1a")
-            assert entry.count() == 1, "no single outline entry headed C1a"
+            entry = _entry(page, "C_Q1_aspect1")
+            assert entry.count() == 1, "no single outline entry headed C_Q1_aspect1"
             assert entry.locator(".scoring-model").inner_text() == (
                 "Marked as a simple check (chosen automatically)")
             change = entry.locator(".scoring-change").get_by_role("button", name="Change")
-            assert change.count() == 1, "no Change control beside C1a"
+            assert change.count() == 1, "no Change control beside C_Q1_aspect1"
             change.click()
             choices = entry.locator(".scoring-change label").all_inner_texts()
             assert choices == [
@@ -886,10 +886,10 @@ def test_tc_ui_53_a_the_scoring_model_change_is_recorded(tmp_path, monkeypatch):
         assert len(versions) == 1, versions
         sources = {criterion_id: row["scoring_model_source"]
                    for criterion_id, row in rm.criteria_rows(path, versions[0]).items()}
-        assert sources["C1a"] == "teacher", sources
-        assert sources["C2"] == "default", sources
-        assert sources["C1b"] == "default", sources
-        assert sources["C3"] == "declared", sources
+        assert sources["C_Q1_aspect1"] == "teacher", sources
+        assert sources["C_Q2"] == "default", sources
+        assert sources["C_Q1_aspect2"] == "default", sources
+        assert sources["C_Q3"] == "declared", sources
     finally:
         server.terminate()
         store.close()

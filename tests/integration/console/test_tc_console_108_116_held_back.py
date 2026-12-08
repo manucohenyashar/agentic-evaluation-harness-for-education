@@ -6,9 +6,9 @@
 | TC-CONSOLE-116 (FR-CONSOLE-89 r2) | while open, results and student detail carry `hidden_until_blind = true` on each drawn line and on each drawn student's total, and the exports carry every mark; after Finish, and separately after Skip, every line and total is shown |
 
 **World.** The ENG7 class graded by the console's own `start run` (`tests/support/eng7_console.py`),
-rung 3 over HTTP. One cell, (first student, `C3`), is routed `auto` before the draw opens, so
+rung 3 over HTTP. One cell, (first student, `C_Q3`), is routed `auto` before the draw opens, so
 M-REVIEW draws exactly the other fifteen (it draws only queued and provisional cells) and the
-positive control is the same cell on every run. `Q3` holds only `C3`, so its points are the
+positive control is the same cell on every run. `Q3` holds only `C_Q3`, so its points are the
 single-line-question control.
 
 **Written ahead: no** (S11/S12/S13 merged; see the PR).
@@ -69,7 +69,7 @@ SCALE_KEYS = {"levels", "bands", "score_levels", "scales", "options", "request"}
 TOTAL_KEYS = {"total", "grade", "grade_letter", "total_points", "range", "total_range",
               "grade_range", "plausible_range"}
 
-KEPT_CELL_CRITERION = "C3"
+KEPT_CELL_CRITERION = "C_Q3"
 KEPT_CELL_QUESTION = "Q3"
 
 
@@ -187,7 +187,7 @@ def _legacy_leaks(answers: dict[str, Any], drawn: set[tuple[str, str]],
 
 
 def _keep_one_cell(served: Eng7Console) -> tuple[str, str]:
-    """Route (first student, C3) `auto` before the draw opens, so it is never drawn."""
+    """Route (first student, C_Q3) `auto` before the draw opens, so it is never drawn."""
     first = sorted(served.names())[0]
     served.execute("UPDATE criterion_score SET routing = 'auto' WHERE run_id = ? AND "
                    "submission_id = ? AND criterion_id = ?", served.run_id, first,
@@ -397,7 +397,7 @@ def test_tc_console_116_held_back_while_open_and_shown_after_the_close(
         assert not problems, f"after {close}:\n  " + "\n  ".join(problems)
 
         # R60: the mark the export carried while the draw was open is the whole total, drawn
-        # lines' points included (the stand-in marks C2 at its top band, so it is not 0).
+        # lines' points included (the stand-in marks C_Q2 at its top band, so it is not 0).
         stored = {}
         for (sub, _crit), row in cells.items():
             stored[sub] = stored.get(sub, 0.0) + float(row["points"] or 0)

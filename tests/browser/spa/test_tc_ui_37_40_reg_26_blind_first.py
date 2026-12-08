@@ -3,7 +3,7 @@ lines in the SPA — TC-UI-37 (FR-UI-39, amends FR-UI-33), TC-UI-38 (FR-UI-40), 
 (FR-UI-41), TC-UI-40 (FR-UI-42) and TC-REG-26 (SV-19). Browser tier (E6), 1280x720.
 
 **World.** `tests/support/eng7_browser.py`: the ENG7 class graded by the console's own start
-run; (first student, C3) kept out of the draw, so 15 seats. The stand-in judge marks C2 at
+run; (first student, C_Q3) kept out of the draw, so 15 seats. The stand-in judge marks C_Q2 at
 its top band ("full") and every other line at its lowest, so a teacher's choice can differ
 from the system's either way.
 
@@ -144,8 +144,8 @@ def test_tc_ui_38_the_blind_screen(tmp_path, monkeypatch):
             assert seat["answer_text"] and card.locator("blockquote").inner_text() == \
                 seat["answer_text"].strip(), (heading, card.locator("blockquote").inner_text())
             shown = [label.strip() for label in card.locator("label").all_inner_texts()]
-            assert shown == [f"{band} — {descriptor}" for band, descriptor in
-                             levels[criterion]], (heading, shown)
+            assert shown == [(f"{band} — {descriptor}" if descriptor else band)
+                             for band, descriptor in levels[criterion]], (heading, shown)
 
         # View the page: the scan of this seat's page; nothing else through the route.
         first = cards.first
@@ -207,10 +207,10 @@ def test_tc_ui_38_the_blind_screen(tmp_path, monkeypatch):
 
 
 def test_tc_ui_39_the_comparison(tmp_path, monkeypatch):
-    """TC-UI-39: every seat marked (C1 aspects 'present' over the system's 'absent', C2
-    'none' under its 'full', C3 'none' as the system), Finish in the browser, then the
+    """TC-UI-39: every seat marked (C_Q1 aspects 'present' over the system's 'absent', C_Q2
+    'none' under its 'full', C_Q3 'none' as the system), Finish in the browser, then the
     comparison."""
-    teacher_choice = {"C1a": "present", "C1b": "present", "C2": "none", "C3": "none"}
+    teacher_choice = {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "None", "C_Q3": "None"}
     with eng7_browser(tmp_path, monkeypatch) as world, \
             spa.spa_page(world.origin, viewport=VIEWPORT) as (page, log):
         read = open_draw(world)

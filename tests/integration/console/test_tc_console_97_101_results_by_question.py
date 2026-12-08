@@ -6,12 +6,12 @@ Console clarity test plan §3.7, story T10.
 
 | Case | Expected |
 |---|---|
-| 97 | ENG7 student A (C1a 1, C1b 1, C2 2 of 3, C3 2 of 3): `questions` = Q1 2/2, Q2 2/3, Q3 2/3; `total_points` 6, `total_max` 8, `grade` "pass". Student B (C1a 1, C1b 0): Q1 1/2. The C1 evidence checklist is counted once, through its aspects. **Regression entry** (the teacher's report: results by rubric line, no question totals) |
+| 97 | ENG7 student A (C_Q1_aspect1 1, C_Q1_aspect2 1, C_Q2 2 of 3, C_Q3 2 of 3): `questions` = Q1 2/2, Q2 2/3, Q3 2/3; `total_points` 6, `total_max` 8, `grade` "pass". Student B (C_Q1_aspect1 1, C_Q1_aspect2 0): Q1 1/2. The C_Q1 evidence checklist is counted once, through its aspects. **Regression entry** (the teacher's report: results by rubric line, no question totals) |
 | 101 | a student with two `provisional_unreviewed` questions; the batch is finalized: every question `final`, no `not_final_reason`, `not_final_questions` 0. With an open review window the finalize is the deferral and the questions stay not final |
 
 **The seed.** `tests/support/clarity_world.py:seed_jev_final` always seeds two students (A and
-B). For 101 the variant kinds make C1a and C1b accepted decision verdicts (Jev-final, so Q1 is
-final) and C2 and C3 single LLM verdicts, so each student has exactly two
+B). For 101 the variant kinds make C_Q1_aspect1 and C_Q1_aspect2 accepted decision verdicts (Jev-final, so Q1 is
+final) and C_Q2 and C_Q3 single LLM verdicts, so each student has exactly two
 `provisional_unreviewed` questions (Q2, Q3) — the case's "one student", held for both. Grades
 are computed by M-GRADE's own `compute_all` (no `submission_grade` row, no student in the read).
 
@@ -36,8 +36,8 @@ from tests.support.clarity_world import (ENG7_SPEC, ENG7_TOTAL_MAX, EXPECTED_ROL
 pytestmark = pytest.mark.integration
 
 #: Two questions per student left `provisional_unreviewed` (Q2, Q3); Q1 Jev-final.
-TWO_PROVISIONAL = {"C1a": "decision_accepted", "C1b": "decision_accepted",
-                   "C2": "llm_single", "C3": "llm_single"}
+TWO_PROVISIONAL = {"C_Q1_aspect1": "decision_accepted", "C_Q1_aspect2": "decision_accepted",
+                   "C_Q2": "llm_single", "C_Q3": "llm_single"}
 
 
 @pytest.fixture
@@ -98,10 +98,10 @@ def test_tc_console_97_criteria_roll_up_into_questions_with_total_and_grade(seed
     assert (q1_b["points_awarded"], q1_b["points_max"]) == (1.0, 2.0)
     # The composite is counted once: Q1 is its two aspects' stored points, nothing more.
     rows = score_rows(store, seed)
-    assert all((name, "C1") not in rows for name in STUDENTS), (
-        "precondition: the C1 evidence checklist has no score row of its own (FR-PKG-25)")
+    assert all((name, "C_Q1") not in rows for name in STUDENTS), (
+        "precondition: the C_Q1 evidence checklist has no score row of its own (FR-PKG-25)")
     for name in STUDENTS:
-        aspects = float(rows[(name, "C1a")]["points"]) + float(rows[(name, "C1b")]["points"])
+        aspects = float(rows[(name, "C_Q1_aspect1")]["points"]) + float(rows[(name, "C_Q1_aspect2")]["points"])
         assert students[name]["questions"][0]["points_awarded"] == aspects, name
 
 

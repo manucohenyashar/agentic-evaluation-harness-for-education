@@ -179,6 +179,61 @@ def cells(world: JevFinalPipeWorld) -> dict[Cell, dict[str, Any]]:
     return out
 
 
+#: A cell whose paper places it at its lowest (no-credit) band: S1's C1 is `absent`.
+NO_CREDIT_CELL: Cell = ("S1", "C1")
+#: The credit-awarding band the evidence arms place that cell at (`secure`).
+CREDIT_ORDINAL = 4
+
+
+class AbsentBandWorld(JevFinalPipeWorld):
+    """The Jev-final world with the cell's extraction returning no spans: Jev's accepted
+    answer is `absent` (the corpus's own lowest band) and there is nothing to cite."""
+
+    cell: Cell = NO_CREDIT_CELL
+
+    def _stage_spans(self) -> None:
+        super()._stage_spans()
+        self.spans_by_cell[(self.sid_of(1), self.cell[1])] = []
+
+
+class CreditBandWorld(JevFinalPipeWorld):
+    """The same cell placed at a credit-awarding band (`secure`), so its accepted answer
+    claims the answer is there and FR-PIPE-28's hold-back has its premise."""
+
+    cell: Cell = NO_CREDIT_CELL
+
+    def _stage_spans(self) -> None:
+        # The paper is written with its own band line; only the decision reads the higher
+        # band, so staging must not see the overridden ordinal.
+        self._staging = True
+        try:
+            super()._stage_spans()
+        finally:
+            self._staging = False
+        self._after_stage()
+
+    def _after_stage(self) -> None:
+        """A subclass hook to change the staged evidence after it is cut."""
+
+    def _ordinal_for(self, submission: Any, criterion_id: str) -> int:
+        if criterion_id == self.cell[1] and not getattr(self, "_staging", False):
+            return CREDIT_ORDINAL
+        return super()._ordinal_for(submission, criterion_id)
+
+    def _judge_band(self, sid: str, cid: str, judge: str | None = None) -> str:
+        if cid == self.cell[1]:
+            from harness.corpora import dev_pipe
+            return dev_pipe.band_at(cid, CREDIT_ORDINAL)
+        return super()._judge_band(sid, cid, judge)
+
+
+class EmptyEvidenceWorld(CreditBandWorld):
+    """The credit-awarding cell with no staged spans: the accepted answer cites nothing."""
+
+    def _after_stage(self) -> None:
+        self.spans_by_cell[(self.sid_of(1), self.cell[1])] = []
+
+
 def forge_citation_on(world: JevFinalPipeWorld, cell: Cell) -> Callable[[], None]:
     """Make the decision seat's citation check refuse `cell` (an above-gate answer whose cited
     bytes are not the document's). Only the pre-screen's call is refused: the LLM verdicts'
@@ -206,5 +261,6 @@ def forge_citation_on(world: JevFinalPipeWorld, cell: Cell) -> Callable[[], None
     return undo
 
 
-__all__ = ["ACCEPTED", "BELOW_GATE", "Cell", "JevFinalPipeWorld", "Observed", "cells", "drive",
-           "every_cell", "forge_citation_on", "new_world"]
+__all__ = ["ACCEPTED", "BELOW_GATE", "AbsentBandWorld", "CREDIT_ORDINAL", "Cell",
+           "CreditBandWorld", "EmptyEvidenceWorld", "JevFinalPipeWorld", "NO_CREDIT_CELL",
+           "Observed", "cells", "drive", "every_cell", "forge_citation_on", "new_world"]

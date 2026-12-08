@@ -113,6 +113,26 @@ def _evidence_unverified(signals: Any) -> bool:
     return not (spans is True and present is True)
 
 
+def _claims_answer_evidence(score: Any) -> bool:
+    """Whether a settled cell's band awards credit — and so claims the answer is there.
+
+    FR-PIPE-28 holds back a citation-required cell whose evidence the gate could not
+    verify. That premise only holds for a band that awards credit: the lowest band of an
+    evidence-required criterion is its no-credit band ("absent", "None"), and a confident
+    decision on it says the answer is *not* in the paper. There is nothing to cite, so
+    asking for a verified quotation asks for the impossible. Before this reading the rule
+    applied to every band, and every confident no-answer decision (for example a live Q1
+    aspect Jev placed at `absent` with 0.90, confirmed by its judge) was held provisional
+    against both graders' agreement (owner observation, 2026-12-08).
+
+    Fail-closed: a score whose credit figure cannot be read keeps the hold-back, so an
+    unreadable cell never quietly settles."""
+    try:
+        return float(getattr(score, "points", None)) > 0.0
+    except (TypeError, ValueError):
+        return True
+
+
 def _cites_a_span(verdict: Any) -> bool:
     """Whether a stored verdict cites at least one span with byte extent (`#998`, FR-PIPE-28).
 
@@ -360,13 +380,17 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
             # a zero-length span that certifies no bytes. The cell keeps the gate's existing
             # route (the review `gate.verify` enqueued, FR-INTEG-03) and its outcome is named
             # by its not-final reason; a correctly cited cell keeps the ordinary
-            # decision/confirmation path. The confirmed-blank exclusion holds structurally:
-            # a nonresponse leaf dispatches no scoring (FR-PIPE-25), so no verdict reaches
-            # this hook with an unverified blank behind it. The escalation decision above was
-            # taken on the unmodified score — a held-back cell is still not an escalation
-            # candidate (FR-ORCH-45).
+            # decision/confirmation path. The hold-back needs a band that CLAIMS the answer
+            # is there: a no-credit band ("absent"/"None") says the opposite, and holding it
+            # for a quotation it cannot have made every confident no-answer verdict
+            # provisional (see `_claims_answer_evidence`). The confirmed-blank exclusion
+            # holds structurally: a nonresponse leaf dispatches no scoring (FR-PIPE-25), so
+            # no verdict reaches this hook with an unverified blank behind it. The escalation
+            # decision above was taken on the unmodified score — a held-back cell is still
+            # not an escalation candidate (FR-ORCH-45).
             holdback = ""
-            if criterion.evidence_required and is_jev_final(score):
+            if (criterion.evidence_required and is_jev_final(score)
+                    and _claims_answer_evidence(score)):
                 if _evidence_unverified(signals):
                     holdback = (EVIDENCE_NOT_FOUND
                                 if getattr(signals, "evidence_present", None) is not True

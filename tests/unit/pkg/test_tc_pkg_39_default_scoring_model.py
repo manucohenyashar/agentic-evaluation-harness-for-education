@@ -9,10 +9,10 @@ read off the `scoring_model` setup-step row FR-SETUP-14 asks for).
 
 | Criterion | Expected model | Default flag |
 |---|---|---|
-| aspect of an `evidence_sum` composite (ENG7's C1a, C1b) | `atomic` | true |
+| aspect of an `evidence_sum` composite (ENG7's C_Q1_aspect1, C_Q1_aspect2) | `atomic` | true |
 | exactly two bands (C4) | `atomic` | true |
-| four bands (ENG7's C2) | `holistic` | true |
-| `general` (ENG7's C3) | `holistic` | true |
+| four bands (ENG7's C_Q2) | `holistic` | true |
+| `general` (ENG7's C_Q3) | `holistic` | true |
 | six bands (C5) — stands in for the plan's "three bands" | `holistic` | true |
 | two bands, declared `holistic` (C6) | `holistic` | false |
 | four bands, declared `atomic` (C7) | `atomic` | false |
@@ -77,8 +77,8 @@ def _question(qid: str, points: int) -> dict:
 
 
 def _spec(extra: list[tuple[str, dict]]) -> dict:
-    """The shipped ENG7 spec (C1 an evidence_sum with aspects C1a/C1b, C2 four bands, C3
-    general — none declares `scoring`) plus one question per extra judged line."""
+    """The shipped ENG7 spec (C_Q1 an evidence_sum with aspects C_Q1_aspect1/C_Q1_aspect2,
+    C_Q2 four bands, C_Q3 general — none declares `scoring`) plus one question per extra line."""
     spec = tomllib.loads(ENG7_SPEC.read_text(encoding="utf-8"))
     spec = copy.deepcopy(spec)
     for qid, line in extra:
@@ -89,11 +89,11 @@ def _spec(extra: list[tuple[str, dict]]) -> dict:
 
 #: `(criterion, expected model, expected default flag)` — the plan's decision table.
 DECISION_TABLE = (
-    ("C1a", "atomic", True),     # aspect of an evidence_sum composite
-    ("C1b", "atomic", True),     # aspect of an evidence_sum composite
-    ("C4", "atomic", True),      # exactly two bands
-    ("C2", "holistic", True),    # four bands
-    ("C3", "holistic", True),    # general
+    ("C_Q1_aspect1", "atomic", True),     # aspect of an evidence_sum composite
+    ("C_Q1_aspect2", "atomic", True),     # aspect of an evidence_sum composite
+    ("C4", "atomic", True),               # exactly two bands
+    ("C_Q2", "holistic", True),           # four bands
+    ("C_Q3", "holistic", True),           # general
     ("C5", "holistic", True),    # six bands (the "three bands" row's legal stand-in)
     ("C6", "holistic", False),   # two bands, declared holistic: the declaration wins
     ("C7", "atomic", False),     # four bands, declared atomic: the declaration wins
@@ -146,8 +146,8 @@ def test_tc_pkg_39_a_spec_declaring_every_judged_line_records_declared(tmp_data_
     written (`declared`) and names no defaulted line, so "no default taken" is a recorded fact
     rather than an absent row (FR-SETUP-14)."""
     spec = _spec([("Q6", _line("C6", "Q6", 2, scoring="holistic"))])
-    declared = {"C1": "holistic", "C1a": "holistic", "C1b": "atomic", "C2": "atomic",
-                "C3": "holistic"}
+    declared = {"C_Q1": "holistic", "C_Q1_aspect1": "holistic",
+                "C_Q1_aspect2": "atomic", "C_Q2": "atomic", "C_Q3": "holistic"}
     for line in spec["criterion"]:
         if line["id"] in declared:
             line["scoring"] = declared[line["id"]]

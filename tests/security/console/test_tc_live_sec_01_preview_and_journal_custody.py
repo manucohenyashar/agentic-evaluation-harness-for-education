@@ -201,7 +201,7 @@ def test_tc_live_sec_01_held_back_foreign_and_secret_content_stays_out_of_consol
                      submission=drawn_submission, criterion=drawn_criterion,
                      answer=DRAWN_SENTINEL))
         sink(_record(call_id="call-foreign", cohort="foreign-class", run="foreign-run",
-                     submission="foreign-submission", criterion="C1",
+                     submission="foreign-submission", criterion="C_Q1",
                      answer=FOREIGN_SENTINEL))
 
         before = store_digest(root)

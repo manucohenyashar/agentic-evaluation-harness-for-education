@@ -49,7 +49,7 @@ All must be true. Each line is a checkable goal, listed in 02.
 - [ ] Scans uploaded on the Papers inbox are read, and the intake statuses match the expected sample outcomes (`aeh ingest` reads the same way from a terminal).
 - [ ] `aeh run` under `dev-ci` with a key really calls OpenRouter, and the printed summary names the provider. The 2026-10-12 run was not a clean pass: citation refusals left grades provisional, and the Jev decision engine failed before dispatch. The citation refusal's cause was fixed after that run (quote-anchored citations, #918); a fresh live pass has not been recorded.
 - [ ] An OpenRouter spending limit is set and `HARNESS_COST_CEILING` is configured. The Jobs screen shows job cost so far; use OpenRouter's dashboard for the actual account spend.
-- [ ] Both packages (`PS9-FORCES-01`, `ENG7-READ-01`) are published — from the shipped backups `config/ps9-forces-01.aehpkg` and `config/eng7-read-01.aehpkg` (console import), or from `config/ps9-forces-01.package.toml` and `config/eng7-read-01.package.toml`, with keys C, B, C and B for Q1, Q2, Q3 and Q5a, and the English package carrying one line of each rubric method (C1 evidence checklist with items C1a/C1b, C2 bands, C3 the teacher's own words).
+- [ ] Both packages (`PS9-FORCES-01`, `ENG7-READ-01`) are published — from the shipped backups `config/ps9-forces-01.aehpkg` and `config/eng7-read-01.aehpkg` (console import), or from `config/ps9-forces-01.package.toml` and `config/eng7-read-01.package.toml`, with keys C, B, C and B for Q1, Q2, Q3 and Q5a, and the English package carrying one line of each rubric method (C_Q1 evidence checklist with items C_Q1_aspect1/C_Q1_aspect2, C_Q2 bands, C_Q3 the teacher's own words).
 - [ ] A backup of an empty data folder exists, so "start again" is one copy.
 
 **Stage 1 passed when** the privacy and spend safeguards are approved, the sample materials pass their current intake check, and the console path (class, papers, run) has been rehearsed. This gate does not certify grade accuracy, resolve the live citation/Jev findings, or mean the teacher has passed a user acceptance test without a terminal.
@@ -121,12 +121,12 @@ Copy this table and fill it in. One row per sheet. Leave a cell blank rather tha
 | Dalia Haddad (S9-004) | parked, `incomplete` | | 3 of 4 + Q1 by operator | C4 (none) / C6: | | | |
 | Elif Demir (S9-005) | parked, `unmatched_assessment` | | n/a | n/a | | | |
 | Farah Nasser (S9-006) | parked, `incomplete` | | 4 of 4 after the paper is given to Farah Nasser on Parked; otherwise unscored | C4: / C6: | | | |
-| Ines Moreau (E7-001) | ok | | n/a | C1a: C1b: (C1 = sum?) C2: C3: | | | |
-| Jonas Berg (E7-002) | ok | | n/a | C1a: C1b: (C1 = sum?) C2: C3: | | | |
-| Keiko Tanaka (E7-003) | ok | | n/a | C1a: C1b: (C1 = sum?) C2: C3: | | | |
-| Luis Ortega (E7-004) | ok | | n/a | C1a: C1b: (C1 = sum?) C2: C3: | | | |
+| Ines Moreau (E7-001) | ok | | n/a | C_Q1_aspect1: C_Q1_aspect2: (C_Q1 = sum?) C_Q2: C_Q3: | | | |
+| Jonas Berg (E7-002) | ok | | n/a | C_Q1_aspect1: C_Q1_aspect2: (C_Q1 = sum?) C_Q2: C_Q3: | | | |
+| Keiko Tanaka (E7-003) | ok | | n/a | C_Q1_aspect1: C_Q1_aspect2: (C_Q1 = sum?) C_Q2: C_Q3: | | | |
+| Luis Ortega (E7-004) | ok | | n/a | C_Q1_aspect1: C_Q1_aspect2: (C_Q1 = sum?) C_Q2: C_Q3: | | | |
 
-The English lines use the three scoring methods ([03, section 3](03-sample-tests-and-answer-sheets.md)): C1 is an evidence checklist whose mark is the sum of items C1a and C1b, C2 is a band line, C3 a line the teacher described in their own words. Read them with `show_criterion_marks.py` (03, section 7).
+The English lines use the three scoring methods ([03, section 3](03-sample-tests-and-answer-sheets.md)): C_Q1 is an evidence checklist whose mark is the sum of items C_Q1_aspect1 and C_Q1_aspect2, C_Q2 is a band line, C_Q3 a line the teacher described in their own words. Read them with `show_criterion_marks.py` (03, section 7).
 
 ## How to judge the result
 
@@ -136,8 +136,8 @@ These thresholds are **suggestions to agree before the day**, not rules of the s
 |---|---|---|
 | 1. Can it be run? | The operator finished every step using only the documents; the engineer stepped in at most for items already listed as blockers | List each step that failed |
 | 2. Fails safely? | Exactly the three expected sheets parked, each for the expected reason; nothing graded for them before the operator acted; **zero** non-synthetic data sent | Any extra parked sheet is a finding (see the right-test risk in 02); any wrong grade for a parked sheet is a **serious** finding |
-| 3. Deterministic exact? | Every multiple-choice mark equals the key, and every English C1 equals C1a + C1b (`show_criterion_marks.py` ends `OK`). No exceptions. | Any difference is a defect |
-| 3a. Every rubric method graded? | The English run graded C1a, C1b, C2 and C3 for every admitted sheet, and never sent C1 itself to a judge; C3 (the teacher's own words) got a band like any band line | A method with no grades, or a judged C1, is a defect |
+| 3. Deterministic exact? | Every multiple-choice mark equals the key, and every English C_Q1 equals its two aspects' sum (`show_criterion_marks.py` ends `OK`). No exceptions. | Any difference is a defect |
+| 3a. Every rubric method graded? | The English run graded C_Q1_aspect1, C_Q1_aspect2, C_Q2 and C_Q3 for every admitted sheet, and never sent C_Q1 itself to a judge; C_Q3 (the teacher's own words) got a band like any band line | A method with no grades, or a judged C1, is a defect |
 | 4. Blind comparison worked? | The teacher could mark without seeing system bands; after Finish there are paired answers and a recorded contribution for the class. *Too few* is expected. | Record missing evidence as a workflow finding; record large or repeated disagreements for rubric review, not as a κ pass/fail |
 | Recovery | If a run was running when interrupted, after a same-profile restart it resumes with no repeated or missing work. An intentionally paused run resumes only if an unapplied Resume request was queued; a pending run must not start. | Record exactly what was missing or which state differed from expectation |
 | Audit | The finalize and amend succeeded (the replies said `dispatched: true`). No page shows the name the teacher gave, so ask an engineer to read it from the data folder, or record it as a gap | |

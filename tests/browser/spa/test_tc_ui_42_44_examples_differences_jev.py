@@ -23,8 +23,8 @@ excludes it). Isolation: rung 4 in the browser over real loopback consoles.
 * TC-UI-42's running clock is held deterministically: the judge stand-in waits on an event
   while the check runs, so "Working — N s" is read without racing a four-second job.
 * TC-UI-43's three causes come from the shipped triage rule over controlled marks: the system
-  marks every line at its lowest level; the teacher marks C1a, C1b and C2 higher on all four
-  papers (three rubric-ambiguity questions, each with four examples, two shown); C3 is marked
+  marks every line at its lowest level; the teacher marks C_Q1_aspect1, C_Q1_aspect2 and C_Q2 higher on all four
+  papers (three rubric-ambiguity questions, each with four examples, two shown); C_Q3 is marked
   `retell` on E7-001 against `none` on E7-004, both at the system's `none` (a teacher
   inconsistency, paired with E7-003 by the shipped rule); and on E7-003 the extractor offers no evidence for Q3
   (`evidence_rule`), which the teacher marked `evidenced` (a model failure).
@@ -104,12 +104,12 @@ EVIDENCE_12_OF_60 = "Evidence so far: 12 of 60 blind answers needed."
 
 #: TC-UI-43's marks (see the module docstring): the system marks every line at its lowest.
 TEACHER_MARKS: dict[str, dict[str, str]] = {
-    "E7-001-strong": {"C1a": "present", "C1b": "present", "C2": "full", "C3": "retell"},
-    "E7-002-middle": {"C1a": "present", "C1b": "present", "C2": "full", "C3": "none"},
-    "E7-003-weak": {"C1a": "present", "C1b": "present", "C2": "full", "C3": "evidenced"},
-    "E7-004-mostly-blank": {"C1a": "present", "C1b": "present", "C2": "full", "C3": "none"},
+    "E7-001-strong": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "Retell"},
+    "E7-002-middle": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "None"},
+    "E7-003-weak": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "Evidenced"},
+    "E7-004-mostly-blank": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "None"},
 }
-#: Q3's prompt, which tells the extractor's request for C3 apart.
+#: Q3's prompt, which tells the extractor's request for C_Q3 apart.
 Q3_PROMPT = "how Tomas changes"
 
 #: How long a screen may take to show what its read served, in seconds. Env-gated (seam 3).
@@ -230,9 +230,9 @@ def test_tc_ui_42_the_examples_step_sentence_format_seats_clock_and_skip_on_ever
             # Enter the simulated teacher's levels through the same form as the walkthrough.
             # These literals are the rehearsal oracle, independent of the PDF generator.
             marks = (
-                ("present", "present", "adequate", "change"),
-                ("absent", "present", "full", "retell"),
-                ("present", "absent", "limited", "evidenced"),
+                ("present", "present", "Adequate", "Change"),
+                ("absent", "present", "Full", "Retell"),
+                ("present", "absent", "Limited", "Evidenced"),
             )
             for file, levels in zip(files, marks, strict=True):
                 # Start each entry from the stored state, not a poll racing the last save.
@@ -243,7 +243,7 @@ def test_tc_ui_42_the_examples_step_sentence_format_seats_clock_and_skip_on_ever
                 if paper_form.count() == 0:
                     page.locator("main li").filter(has_text=name).get_by_role(
                         "button", name="Mark this paper").click()
-                for criterion, level in zip(("C1a", "C1b", "C2", "C3"), levels, strict=True):
+                for criterion, level in zip(("C_Q1_aspect1", "C_Q1_aspect2", "C_Q2", "C_Q3"), levels, strict=True):
                     paper_form.locator(f'input[name$="-{criterion}"][value="{level}"]').check()
                 paper_form.get_by_role("button", name="Save my marks for this paper").click()
                 _wait_until(lambda: any(e["marked"] and e["file_name"] == name

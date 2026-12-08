@@ -10,14 +10,14 @@ Statistical-validity test plan §3.12.
 
 **Moved counts, by hand.** The judge stand-in (`tests/support/eng7_examples.py`) answers the
 lowest band unless the case's rule names one. R0's grading is the three-disagreement system:
-C2 `full` on E7-004. Each re-grade then answers:
+C_Q2 `full` on E7-004. Each re-grade then answers:
 
 | Re-grade (trigger) | The rule's overrides | Moved against the previous grading |
 |---|---|---|
-| 1 `panel_member` | R0's, and C3 `evidenced` on E7-001 | C3 1 |
-| 2 `model_build` | 1's, and C3 `evidenced` on E7-002, C2 `adequate` on E7-003 | C2 1, C3 1 |
+| 1 `panel_member` | R0's, and C_Q3 `evidenced` on E7-001 | C_Q3 1 |
+| 2 `model_build` | 1's, and C_Q3 `evidenced` on E7-002, C_Q2 `adequate` on E7-003 | C_Q2 1, C_Q3 1 |
 | 3 `quantization` | 2's, unchanged | nothing |
-| 4 `prompt_template_version` | none (every line at its lowest) | C2 2, C3 2 |
+| 4 `prompt_template_version` | none (every line at its lowest) | C_Q2 2, C_Q3 2 |
 
 Every other criterion the examples are scored on moves 0 times, each out of the 4 examples.
 
@@ -58,16 +58,16 @@ from tests.support.eng7_examples import (
 pytestmark = pytest.mark.integration
 
 #: R0's overrides (the three-disagreement system) and each re-grade's, (paper, criterion) -> band.
-R0 = {("E7-004-mostly-blank", "C2"): "full"}
+R0 = {("E7-004-mostly-blank", "C_Q2"): "full"}
 REGRADES: list[tuple[str, dict[tuple[str, str], str], dict[str, int]]] = [
-    ("panel_member", {**R0, ("E7-001-strong", "C3"): "evidenced"}, {"C3": 1}),
-    ("model_build", {**R0, ("E7-001-strong", "C3"): "evidenced",
-                     ("E7-002-middle", "C3"): "evidenced",
-                     ("E7-003-weak", "C2"): "adequate"}, {"C2": 1, "C3": 1}),
-    ("quantization", {**R0, ("E7-001-strong", "C3"): "evidenced",
-                      ("E7-002-middle", "C3"): "evidenced",
-                      ("E7-003-weak", "C2"): "adequate"}, {}),
-    ("prompt_template_version", {}, {"C2": 2, "C3": 2}),
+    ("panel_member", {**R0, ("E7-001-strong", "C_Q3"): "evidenced"}, {"C_Q3": 1}),
+    ("model_build", {**R0, ("E7-001-strong", "C_Q3"): "evidenced",
+                     ("E7-002-middle", "C_Q3"): "evidenced",
+                     ("E7-003-weak", "C_Q2"): "adequate"}, {"C_Q2": 1, "C_Q3": 1}),
+    ("quantization", {**R0, ("E7-001-strong", "C_Q3"): "evidenced",
+                      ("E7-002-middle", "C_Q3"): "evidenced",
+                      ("E7-003-weak", "C_Q2"): "adequate"}, {}),
+    ("prompt_template_version", {}, {"C_Q2": 2, "C_Q3": 2}),
 ]
 
 
@@ -166,7 +166,7 @@ def test_tc_calib_25_each_trigger_regrades_the_examples_and_no_trigger_does_not(
             assert latest["detail"]["run_id"] == calib[-1]["run_id"]
             assert latest["detail"]["previous_run_id"] == calib[-2]["run_id"]
             criteria = latest["detail"]["criteria"]
-            assert {"C1a", "C1b", "C2", "C3"} <= set(criteria), criteria
+            assert {"C_Q1_aspect1", "C_Q1_aspect2", "C_Q2", "C_Q3"} <= set(criteria), criteria
             assert {name: counts["moved"] for name, counts in criteria.items()} == {
                 name: moved.get(name, 0) for name in criteria}, (dimension, criteria)
             assert all(counts["examples"] == 4 for counts in criteria.values()), criteria

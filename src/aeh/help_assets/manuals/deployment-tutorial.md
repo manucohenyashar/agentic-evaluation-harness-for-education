@@ -700,7 +700,7 @@ What to expect, and what to record:
 * **Extra judges.** When judges are unsure or disagree, the system adds two more judges to that answer, and one more if a judge call is lost. With one judge in the file and no extra models, it cannot: the answer keeps its score, marked provisional, and goes to teacher review (the run's output says `no real judge for seats 2-3`, and the score's state is `provisional_unreviewed`). To let it add judges, add `[[profiles.dev-ci.escalation_judge]]` tables to the configuration file, each a **different** model from the panel and from each other, checked first to be served under your account's privacy settings (7.6). For a one-judge panel, **two** are enough to leave the random sample on (set `orch_random_arm_rate` back to `0.07` in the file, or remove it); if the sample is on and there are fewer, `aeh run` refuses before starting and says how many to add. Each one more lets one more step happen instead of leaving the answer provisional; **five** cover every seat a one-judge run can ever need (a sampled answer starts with three judges, can widen to five, and can get one replacement).
 * **Step 6.** Open the console and walk the SPA (the operating tutorial): the Results screen shows each mark and its state, the Review screen lists the answers that need a teacher, and the Parked screen lists the parked papers — a parked paper can be released, closed, or given to a student on the class list (the no-name paper included; section 5).
 
-**The second test: every rubric method.** The physics test has multiple-choice keys and band lines only. The sample English test uses one line of each scoring method (8.2): an evidence checklist (C1, the sum of items C1a and C1b), a band line (C2) and a line in the teacher's own words (C3). Run it in the same data folder and terminal, after the physics run:
+**The second test: every rubric method.** The physics test has multiple-choice keys and band lines only. The sample English test uses one line of each scoring method (8.2): an evidence checklist (C_Q1, the sum of items C_Q1_aspect1 and C_Q1_aspect2), a band line (C_Q2) and a line in the teacher's own words (C_Q3). Run it in the same data folder and terminal, after the physics run:
 
 ```powershell
 $E = "docs\live-tests\sample-materials\pdf\ENG7-READ-01"
@@ -712,7 +712,7 @@ python -m aeh ingest --data-dir $D --cohort eng7-class --package-version $VE `
   --assessment "$E\01-test-paper.pdf" "$E\answer-sheets"
 python -m aeh run --data-dir $D --cohort eng7-class --package-version $VE `
   --config docs\live-tests\config\live-test.dev-ci.toml
-# Each student's mark per line, and the check that every C1 equals C1a + C1b (run id from the run's output):
+# Each student's mark per line, and the check that every C_Q1 equals its two aspects' sum (run id from the run's output):
 python docs\live-tests\sample-materials\show_criterion_marks.py --data-dir $D --cohort eng7-class --run <run id>
 ```
 

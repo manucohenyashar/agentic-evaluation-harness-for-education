@@ -39,7 +39,8 @@ from tests.support.live_blank_world import (
     page_png,
     sheet_transcript,
 )
-from tests.support.jev_final_pipe import JevFinalPipeWorld, cells, drive
+from tests.support.jev_final_pipe import (
+    CreditBandWorld, EmptyEvidenceWorld, NO_CREDIT_CELL, cells, drive)
 
 pytestmark = pytest.mark.integration
 
@@ -231,16 +232,6 @@ def test_tc_live_adv_01_a_replaced_revision_never_substitutes_the_old_blank(
 # --- the certainty oracle (rung 3, written ahead of #998) -------------------------------------
 
 
-class _EmptyEvidenceWorld(JevFinalPipeWorld):
-    """The Jev-final world with the chosen cell's extraction returning no spans, so the
-    integrity gate reads `evidence_present` as not-True and the accepted decision has
-    nothing to cite."""
-
-    def _stage_spans(self) -> None:
-        super()._stage_spans()
-        self.spans_by_cell[(self.sid_of(1), CELL[1])] = []
-
-
 def _jev_world(root: Path, world_class: type) -> Any:
     for sub in ("packages", "cohorts", "blobs"):
         (root / "data" / sub).mkdir(parents=True, exist_ok=True)
@@ -270,21 +261,21 @@ def test_tc_live_adv_01_agreement_on_unverifiable_evidence_never_auto_finalizes(
     monkeypatch.delenv("HARNESS_PROFILE", raising=False)
 
     # Control: verified, correctly cited evidence keeps the ordinary final/auto path.
-    control = _jev_world(tmp_path / "control", JevFinalPipeWorld)
+    control = _jev_world(tmp_path / "control", CreditBandWorld)
     try:
         _drive_jev(control)
         band, points, state, routing, judge_count, _confidence, reason = (
-            cells(control)[CELL]["score"])
+            cells(control)[NO_CREDIT_CELL]["score"])
         assert (state, routing) == ("final", "auto"), (state, routing, reason)
     finally:
         control.store.close()
 
     # Empty required evidence: the decision is accepted and the judge confirms, but the
     # citation-required cell must stay unresolved with a named outcome.
-    empty = _jev_world(tmp_path / "empty", _EmptyEvidenceWorld)
+    empty = _jev_world(tmp_path / "empty", EmptyEvidenceWorld)
     try:
         _drive_jev(empty)
-        seen = cells(empty)[CELL]
+        seen = cells(empty)[NO_CREDIT_CELL]
         assert seen["prescreen"] is not None and seen["prescreen"][0] == "accepted", (
             "the precondition failed: the decision was not accepted")
         band, points, state, routing, judge_count, _confidence, reason = seen["score"]

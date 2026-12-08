@@ -2,9 +2,9 @@
 found. Written ahead (red until fixed).
 
 With the draw open, Results' "Average by question" bars are worked out from every student's
-points, drawn lines included: on the ENG7 world every student's C2 (Q2's only line) is drawn,
+points, drawn lines included: on the ENG7 world every student's C_Q2 (Q2's only line) is drawn,
 yet the bar reads "Q2 — average 3.0 / 3 (100%)" and "full marks: 4 of 4 students" — each
-drawn C2 cell's points, and so its band ("full"), to the point. The same holds for Q1 (both
+drawn C_Q2 cell's points, and so its band ("full"), to the point. The same holds for Q1 (both
 aspects drawn for every student). CT-CONSOLE-56 r2: while a draw is open no teacher-facing
 read returns a drawn line's points.
 

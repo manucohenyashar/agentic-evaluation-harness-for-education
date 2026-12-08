@@ -5,7 +5,7 @@ Traces: CT-AGG-24, FR-AGG-20 (pairs M-REVIEW→M-AGG, M-GRADE→M-AGG, M-STATS�
 
 | Case | Asserted |
 |---|---|
-| TC-AGG-29 | Over the Jev-final seed (`tests/support/clarity_world.py`), the review queue built by `aeh.review.open_review` holds exactly C1b, C2 and C3 for each student. The Jev-final C1a is absent. C1b's stored reason is `one_grader_unsure`. Differential control: the same seed aggregated with the knob off puts C1a back in the queue |
+| TC-AGG-29 | Over the Jev-final seed (`tests/support/clarity_world.py`), the review queue built by `aeh.review.open_review` holds exactly C_Q1_aspect2, C_Q2 and C_Q3 for each student. The Jev-final C_Q1_aspect1 is absent. C_Q1_aspect2's stored reason is `one_grader_unsure`. Differential control: the same seed aggregated with the knob off puts C_Q1_aspect1 back in the queue |
 | TC-AGG-30 | A seed variant where every line is an accepted decision: `compute_all` grades each student with all four criteria `auto`, none provisional, and no boundary risk. Its knob-off twin has all four provisional and the boundary at risk |
 
 **Plan findings (not asserted; reported in the PR).**
@@ -34,7 +34,7 @@ from tests.support.clarity_world import (STUDENTS, score_rows, seed_jev_final)
 
 pytestmark = pytest.mark.integration
 
-ALL_DECISION = {line: "decision_accepted" for line in ("C1a", "C1b", "C2", "C3")}
+ALL_DECISION = {line: "decision_accepted" for line in ("C_Q1_aspect1", "C_Q1_aspect2", "C_Q2", "C_Q3")}
 
 
 def _queue_cells(data_dir, seed) -> dict[str, set[str]]:
@@ -67,17 +67,17 @@ def test_tc_agg_29_review_does_not_requeue_a_jev_final_cell(tmp_path) -> None:
 
     data_dir = tmp_path / "on"
     seed, rows = _seeded(data_dir)
-    assert {(rows[(s, "C1a")]["state"], rows[(s, "C1a")]["routing"]) for s in STUDENTS} == {
-        ("final", "auto")}, "precondition: C1a is Jev-final"
+    assert {(rows[(s, "C_Q1_aspect1")]["state"], rows[(s, "C_Q1_aspect1")]["routing"]) for s in STUDENTS} == {
+        ("final", "auto")}, "precondition: C_Q1_aspect1 is Jev-final"
     shown = _queue_cells(data_dir, seed)
-    assert shown == {name: {"C1b", "C2", "C3"} for name in STUDENTS}, shown
+    assert shown == {name: {"C_Q1_aspect2", "C_Q2", "C_Q3"} for name in STUDENTS}, shown
     for name in STUDENTS:
-        assert stored_not_final_reason(rows[(name, "C1b")]) == "one_grader_unsure"
+        assert stored_not_final_reason(rows[(name, "C_Q1_aspect2")]) == "one_grader_unsure"
 
     # The control: with FR-AGG-20 off, the same cell is a provisional single verdict and is queued.
     off_dir = tmp_path / "off"
     off_seed, _ = _seeded(off_dir, jev_final_on_accept=False)
-    assert _queue_cells(off_dir, off_seed) == {name: {"C1a", "C1b", "C2", "C3"} for name in STUDENTS}
+    assert _queue_cells(off_dir, off_seed) == {name: {"C_Q1_aspect1", "C_Q1_aspect2", "C_Q2", "C_Q3"} for name in STUDENTS}
 
 
 def _grades(data_dir, **kwargs) -> dict[str, dict]:

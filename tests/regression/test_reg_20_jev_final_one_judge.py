@@ -58,7 +58,7 @@ def test_tc_reg_20_a_jev_accepted_eng7_cell_is_final_with_the_shipped_config(
     finally:
         store.close()
     for name in STUDENTS:
-        row = rows[(name, "C1a")]
+        row = rows[(name, "C_Q1_aspect1")]
         assert (row["state"], row["routing"], row["judge_count"]) == ("final", "auto", 1), row
         assert row["confidence"] == pytest.approx(JEV_GATE)
         assert stored_not_final_reason(row) is None

@@ -311,10 +311,10 @@ def test_tc_calib_22_examples_reach_no_sink(tmp_path, monkeypatch, network_guard
 
 def test_tc_calib_23_three_disagreements_run_discover_triage_elicit(tmp_path, monkeypatch,
                                                                    network_guard):
-    """4 examples, 3 disagreements (C2 on E7-001…003): reading the differences runs `discover`,
+    """4 examples, 3 disagreements (C_Q2 on E7-001…003): reading the differences runs `discover`,
     then `triage` on each difference, then `elicit` — in that order. All three are rubric
     ambiguity (no agreeing example shares the system's band), so one question is asked, about
-    C2's `full` level, within `CALIB_MAX_QUESTIONS`."""
+    C_Q2's `full` level, within `CALIB_MAX_QUESTIONS`."""
     import aeh.calib.examples as examples
     from aeh.calib import CALIB_MAX_QUESTIONS
 
@@ -374,7 +374,7 @@ def test_tc_calib_23_max_plus_two_ambiguities_ask_exactly_max_questions(
 def test_tc_calib_23_an_answer_mints_r1_pending_through_the_lock(tmp_path, monkeypatch,
                                                                   network_guard):
     """`examples answer` (broaden) → `apply_answers` makes R1 on the published R0 through M-PKG:
-    R0 stays published, locked and unchanged; R1 is a new unpublished version whose C2 `full`
+    R0 stays published, locked and unchanged; R1 is a new unpublished version whose C_Q2 `full`
     descriptor carries the clarification, recorded pending its gates; delivered stays R0."""
     from tests.support.eng7_examples import BROADENED_CLAUSE
 
@@ -382,12 +382,12 @@ def test_tc_calib_23_an_answer_mints_r1_pending_through_the_lock(tmp_path, monke
         examples_checked(world)
         catalog = world.catalog()
         r0 = world.package_version
-        before = [dict(b) for b in catalog.bands("C2")]
+        before = [dict(b) for b in catalog.bands("C_Q2")]
         outcome = world.dispatched("examples answer", package_version=r0,
                                    answers={"q1": "broaden"})
         (revision,) = catalog.calibration_revisions(r0)
         r1 = revision["revision_version_id"]
-        r0_full = [b for b in catalog.bands("C2") if b["band"] == "full"]
+        r0_full = [b for b in catalog.bands("C_Q2") if b["band"] == "full"]
         locked = (catalog.is_locked(r0), catalog.is_locked(r1))
         delivered = catalog.delivered_version()
         r1_text = __import__("aeh.calib.first_class", fromlist=["rubric_text"]).rubric_text(
@@ -432,7 +432,7 @@ def test_tc_calib_23_tc_console_112_skip_at_any_step_leaves_r0_with_the_ambiguou
         assert "The 1 part(s) a question was about are recorded as possibly unclear" in \
             outcome["detail"], outcome
         assert [row["answer_given"] for row in history] == ["skipped"], history
-        assert "C2" in history[0]["question"], f"the skipped question is not C2's: {history}"
+        assert "C_Q2" in history[0]["question"], f"the skipped question is not C_Q2's: {history}"
         assert questions["status"] == "skipped", questions
 
 

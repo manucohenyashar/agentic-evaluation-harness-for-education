@@ -54,6 +54,9 @@ def test_tc_agg_31_more_graders_unavailable_is_stored_for_a_seatless_cell(
 
     monkeypatch.setattr(hooks, "write_score", recording)
     monkeypatch.setenv("HARNESS_ORCH_RANDOM_ARM_RATE", "0")
+    # The seatless mechanism is the subject; the fidelity guard that keeps capped cells
+    # out of escalation has its own case (TC-AGG-09, owner observation 2026-12-08).
+    monkeypatch.setattr(hooks, "escalation_cannot_settle", lambda score, criterion: False)
     fake, run = physics
     code, result, err = run(_config(tmp_path), capsys)
     assert code == 0 and result["status"] == "complete", (result, err)

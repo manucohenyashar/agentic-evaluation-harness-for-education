@@ -5,7 +5,7 @@ Console clarity test plan §3.7, story T10.
 
 | Case | Expected |
 |---|---|
-| 99 | ENG7 totals 0, 5, 6 and 8 grade "not yet", "not yet", "pass", "pass" |
+| 99 | ENG7 totals 0, 5, 6 and 8 grade "not yet a pass", "not yet a pass", "pass", "pass" |
 | 100 | 4 students on Q2 at 3, 2, 2 and 0: `mean_points` 1.75, `full_marks` 1, `zero_marks` 1, `graded` 4, `points_max` 3; a question with no graded answer: `graded` 0 and a null mean (not 0) |
 
 **99's oracle.** FR-CONSOLE-76's `grade` is the stored submission grade M-GRADE resolved (the
@@ -34,18 +34,18 @@ from aeh.console.question_results import question_stats, student_questions, tota
 from aeh.grade.policy import resolve_grade
 from tests.support.clarity_world import ENG7_SPEC
 
-#: ENG7's shape as the read passes it: Q1 is the C1 checklist's two aspects (FR-PKG-25).
+#: ENG7's shape as the read passes it: Q1 is the C_Q1 checklist's two aspects (FR-PKG-25).
 QUESTIONS = [{"question_id": "Q1", "label": "Q1", "points_max": 2},
              {"question_id": "Q2", "label": "Q2", "points_max": 3},
              {"question_id": "Q3", "label": "Q3", "points_max": 3}]
-LINE_QUESTION = {"C1a": "Q1", "C1b": "Q1", "C2": "Q2", "C3": "Q3"}
+LINE_QUESTION = {"C_Q1_aspect1": "Q1", "C_Q1_aspect2": "Q1", "C_Q2": "Q2", "C_Q3": "Q3"}
 
 #: A student's line points for each total the case names.
 LINES_FOR_TOTAL = {
-    0: {"C1a": 0, "C1b": 0, "C2": 0, "C3": 0},
-    5: {"C1a": 1, "C1b": 0, "C2": 2, "C3": 2},
-    6: {"C1a": 1, "C1b": 1, "C2": 2, "C3": 2},
-    8: {"C1a": 1, "C1b": 1, "C2": 3, "C3": 3},
+    0: {"C_Q1_aspect1": 0, "C_Q1_aspect2": 0, "C_Q2": 0, "C_Q3": 0},
+    5: {"C_Q1_aspect1": 1, "C_Q1_aspect2": 0, "C_Q2": 2, "C_Q3": 2},
+    6: {"C_Q1_aspect1": 1, "C_Q1_aspect2": 1, "C_Q2": 2, "C_Q3": 2},
+    8: {"C_Q1_aspect1": 1, "C_Q1_aspect2": 1, "C_Q2": 3, "C_Q3": 3},
 }
 
 
@@ -61,7 +61,7 @@ def _cells(points: dict[str, int]) -> dict[str, dict]:
 
 
 @pytest.mark.parametrize(("total", "expected"), [
-    (0, "not yet"), (5, "not yet"), (6, "pass"), (8, "pass")])
+    (0, "not yet a pass"), (5, "not yet a pass"), (6, "pass"), (8, "pass")])
 def test_tc_console_99_eng7_grade_boundaries(total: int, expected: str) -> None:
     questions = student_questions(QUESTIONS, LINE_QUESTION, _cells(LINES_FOR_TOTAL[total]),
                                   grade_final=True)

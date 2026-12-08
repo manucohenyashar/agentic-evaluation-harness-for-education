@@ -2,7 +2,7 @@
 helpers and the **Jev-final seed** the clarity cases read.
 
 **The ENG7 world.** The shipped `docs/live-tests/config/eng7-read-01.package.toml` (Q1 2, Q2 3,
-Q3 3, out of 8; C1 = C1a + C1b, an evidence checklist; grades pass = 6, not yet = 0), built
+Q3 3, out of 8; C_Q1 = C_Q1_aspect1 + C_Q1_aspect2, an evidence checklist; grades pass = 6, not yet = 0), built
 through the real `aeh package build` path (`build_package`), and the sample-materials roster
 refs (`E7-001`..`E7-004`; the full names are Ines Moreau, Jonas Berg, Keiko Tanaka and Luis
 Ortega; no real student data anywhere). The authoring variants of the same
@@ -13,22 +13,22 @@ judged ENG7 lines:
 
 | line | kind | student A (E7-001) | student B (E7-002) |
 |---|---|---|---|
-| C1a | an accepted decision verdict, gate 0.91 | present (1) | present (1) |
-| C1b | an LLM-only single verdict | present (1) | absent (0) |
-| C2 | a three-judge agreeing panel (decision + 2 LLM) | adequate (2) | limited (1) |
-| C3 | a breaker-tripped criterion (one LLM verdict) | change (2) | retell (1) |
+| C_Q1_aspect1 | an accepted decision verdict, gate 0.91 | present (1) | present (1) |
+| C_Q1_aspect2 | an LLM-only single verdict | present (1) | absent (0) |
+| C_Q2 | a three-judge agreeing panel (decision + 2 LLM) | adequate (2) | limited (1) |
+| C_Q3 | a breaker-tripped criterion (one LLM verdict) | change (2) | retell (1) |
 
 So student A is Q1 2/2, Q2 2/3, Q3 2/3 — 6 of 8, *pass* (TC-CONSOLE-97's roll-up) — and
-student B is Q1 1/2 (C1a 1 + C1b 0), Q2 1/3, Q3 1/3 — 3 of 8, *not yet*. One cohort is
+student B is Q1 1/2 (C_Q1_aspect1 1 + C_Q1_aspect2 0), Q2 1/3, Q3 1/3 — 3 of 8, *not yet*. One cohort is
 seeded `synthetic` and one `real` (RC-18); both administer the same package version.
 
 **The disclosed stand-ins.** The judge stage is not run: the verdicts are the shipped
 `StoredVerdict` record (`aeh.judge.results`, the type `verdicts_for` returns), built here, and
 each cell is aggregated by the shipped `aeh.agg.aggregate` and stored by the shipped
 `aeh.agg.write_score` — the same two calls the pipeline's aggregate hook makes
-(`aeh.pipeline.hooks`), with `breaker_tripped=True` on C3 as the hook passes it for a latched
+(`aeh.pipeline.hooks`), with `breaker_tripped=True` on C_Q3 as the hook passes it for a latched
 criterion. What the store keeps of each cell's inputs: the accepted decision's
-`decision_prescreen` row (outcome `accepted`, `gate_confidence` 0.91, `threshold` 0.80) and C3's
+`decision_prescreen` row (outcome `accepted`, `gate_confidence` 0.91, `threshold` 0.80) and C_Q3's
 `circuit_breaker` latch. No `verdict` / `work_unit` rows are written (a verdict row joins the
 ledger, which this seed does not enumerate).
 
@@ -72,7 +72,7 @@ STAMP = "2026-10-20T09:00:00+00:00"
 
 #: The ENG7 test in paper order: question -> (its top-level lines, its points).
 ENG7_QUESTIONS: dict[str, tuple[tuple[str, ...], int]] = {
-    "Q1": (("C1",), 2), "Q2": (("C2",), 3), "Q3": (("C3",), 3)}
+    "Q1": (("C_Q1",), 2), "Q2": (("C_Q2",), 3), "Q3": (("C_Q3",), 3)}
 ENG7_TOTAL_MAX = 8
 ENG7_PASS = 6
 
@@ -88,30 +88,30 @@ STUDENTS = (STUDENT_A, STUDENT_B)
 
 #: §2.4's four kinds, one per judged ENG7 line (the module docstring's table).
 CELL_KINDS: dict[str, str] = {
-    "C1a": "decision_accepted",
-    "C1b": "llm_single",
-    "C2": "panel_agreeing",
-    "C3": "breaker_tripped",
+    "C_Q1_aspect1": "decision_accepted",
+    "C_Q1_aspect2": "llm_single",
+    "C_Q2": "panel_agreeing",
+    "C_Q3": "breaker_tripped",
 }
 
 #: The band each student's cell lands on (every judge of a panel agrees on it).
 SEED_BANDS: dict[str, dict[str, str]] = {
-    STUDENT_A: {"C1a": "present", "C1b": "present", "C2": "adequate", "C3": "change"},
-    STUDENT_B: {"C1a": "present", "C1b": "absent", "C2": "limited", "C3": "retell"},
+    STUDENT_A: {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Adequate", "C_Q3": "Change"},
+    STUDENT_B: {"C_Q1_aspect1": "present", "C_Q1_aspect2": "absent", "C_Q2": "Limited", "C_Q3": "Retell"},
 }
 
 #: What the roll-up of the seed must read (FR-CONSOLE-76; TC-CONSOLE-97's expected values):
 #: student -> ([(question, points_awarded, points_max)], total_points, grade).
 EXPECTED_ROLLUP: dict[str, tuple[tuple[tuple[str, int, int], ...], int, str]] = {
     STUDENT_A: ((("Q1", 2, 2), ("Q2", 2, 3), ("Q3", 2, 3)), 6, "pass"),
-    STUDENT_B: ((("Q1", 1, 2), ("Q2", 1, 3), ("Q3", 1, 3)), 3, "not yet"),
+    STUDENT_B: ((("Q1", 1, 2), ("Q2", 1, 3), ("Q3", 1, 3)), 3, "not yet a pass"),
 }
 
 #: The not-final reason each kind must carry once FR-AGG-20 lands (None: final, no code).
 EXPECTED_REASONS: dict[str, str | None] = {
     "decision_accepted": None,
     "llm_single": "one_grader_unsure",
-    # #806: C2 is holistic, so even a unanimous panel scores 1.0 x 0.85 = 0.85, below the 0.90
+    # #806: C_Q2 is holistic, so even a unanimous panel scores 1.0 x 0.85 = 0.85, below the 0.90
     # holistic bar, and is routed `queued` (unchanged by FR-AGG-20). FR-AGG-20 gives a queued
     # cell a code, and the closed set's code for a panel is `graders_disagree`. #865 (FR-AGG-22)
     # moved the default holistic multiplier to 0.95, so the seed's run freezes the pre-delta
@@ -121,7 +121,7 @@ EXPECTED_REASONS: dict[str, str | None] = {
 }
 
 #: The aggregation constants the seed's runs froze (FR-AGG-21): the pre-FR-AGG-22 holistic
-#: multiplier, so C2's unanimous holistic panel stays below the 0.90 bar the cell kinds assume.
+#: multiplier, so C_Q2's unanimous holistic panel stays below the 0.90 bar the cell kinds assume.
 SEED_AGG_CONFIG = SimpleNamespace(auto_threshold_atomic=0.80, auto_threshold_holistic=0.90,
                                   uncited_multiplier=0.80, holistic_multiplier=0.85)
 
@@ -270,8 +270,8 @@ def seed_jev_final(store: Any, *, consent_class: str = "synthetic",
     with cohort.transaction() as tx:
         tx.execute(
             "INSERT INTO circuit_breaker (breaker_id, run_id, criterion_id, kind, tripped_at, "
-            "detail) VALUES (:b, :r, 'C3', 'criterion_escalation', :t, :d)",
-            b=f"brk-{run_id}-C3", r=run_id, t=STAMP,
+            "detail) VALUES (:b, :r, 'C_Q3', 'criterion_escalation', :t, :d)",
+            b=f"brk-{run_id}-C_Q3", r=run_id, t=STAMP,
             d=json.dumps({"seeded": "the clarity seed's breaker-tripped criterion"}))
         for name, submission_id in submissions.items():
             for criterion_id, kind in cell_kinds.items():
@@ -375,10 +375,10 @@ def eng7_rubric_values() -> dict[str, dict[str, Any]]:
     criteria = {c["id"]: c for c in _eng7_spec()["criterion"]}
     return {
         "Q1": {"aspects": [{"description": criteria[cid]["bands"][1]["descriptor"],
-                            "points": 1} for cid in ("C1a", "C1b")]},
-        "Q2": {"bands": [dict(band) for band in criteria["C2"]["bands"]]},
-        "Q3": {"bands": [dict(band) for band in criteria["C3"]["bands"]],
-               "derivation_description": criteria["C3"]["derivation_description"]},
+                            "points": 1} for cid in ("C_Q1_aspect1", "C_Q1_aspect2")]},
+        "Q2": {"bands": [dict(band) for band in criteria["C_Q2"]["bands"]]},
+        "Q3": {"bands": [dict(band) for band in criteria["C_Q3"]["bands"]],
+               "derivation_description": criteria["C_Q3"]["derivation_description"]},
     }
 
 
@@ -428,7 +428,7 @@ def jev_final_on_accept_landed() -> bool:
         store = open_store(Path(scratch))
         try:
             seed = seed_jev_final(store)
-            return score_rows(store, seed)[(STUDENT_A, "C1a")]["state"] == "final"
+            return score_rows(store, seed)[(STUDENT_A, "C_Q1_aspect1")]["state"] == "final"
         finally:
             store.close()
 

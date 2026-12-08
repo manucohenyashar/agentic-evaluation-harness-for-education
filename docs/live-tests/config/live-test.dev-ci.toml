@@ -102,14 +102,14 @@ build_id = "openrouter/deepseek/deepseek-v4-pro-0813@2026-08-13"
 [[profiles.dev-ci.escalation_judge]]
 role = "judge"
 provider = "openrouter"
-build_id = "openrouter/google/gemma-3-27b-it@2026-11-19"
+build_id = "openrouter/anthropic/claude-sonnet-5.5@2026-11-19"
 
 [[profiles.dev-ci.escalation_judge]]
 role = "judge"
 provider = "openrouter"
-build_id = "openrouter/deepseek/deepseek-chat-v3.1@2026-11-19"
+build_id = "openrouter/moonshotai/kimi-k3.1-pro@2026-11-19"
 
 [[profiles.dev-ci.escalation_judge]]
 role = "judge"
 provider = "openrouter"
-build_id = "openrouter/qwen/qwen3-32b@2026-11-19"
+build_id = "openrouter/qwen/qwen4-max@2026-11-19"

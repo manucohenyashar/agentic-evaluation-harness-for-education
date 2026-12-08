@@ -59,7 +59,7 @@ VIEWPORT = {"width": 1280, "height": 720}
 #: transcript carries the multiline text this case checks for literal layout.
 JEV_STATE = (
     "### jev_directive\nChoose the band the answer earns.\n\n"
-    "### criterion\ncriterion_id: C2\ncriterion_text: Evidence and explanation\n\n"
+    "### criterion\ncriterion_id: C_Q2\ncriterion_text: Evidence and explanation\n\n"
     "### question\nprompt_text: Why does Tomas keep the lamp burning?\n"
     "reference_solution: Because the light must stay on.\n\n"
     "### exemplars\nexemplars: (none supplied)\n\n"
@@ -118,10 +118,10 @@ def _write_journal(data_dir: Path, seed: Any) -> None:
     submission_id = seed.submissions[tuple(seed.submissions)[0]]
     sink = JsonlCallJournal(data_dir)
     sink.append(_call_record(
-        "jev_decision", seed, submission_id, "C2", request=JEV_REQUEST,
+        "jev_decision", seed, submission_id, "C_Q2", request=JEV_REQUEST,
         response=JEV_RESPONSE, at="2026-10-22T10:00:00+00:00"))
     sink.append(_call_record(
-        "ai_judge", seed, submission_id, "C2",
+        "ai_judge", seed, submission_id, "C_Q2",
         request=[["instructions", "Mark this answer's band."],
                  ["question", "Why does Tomas keep the lamp burning?"]],
         response=None, at="2026-10-22T10:00:02+00:00"))

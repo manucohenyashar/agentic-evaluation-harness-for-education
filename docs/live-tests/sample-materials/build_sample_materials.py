@@ -127,7 +127,8 @@ ENGLISH_QUESTIONS = [
 # The English test uses one rubric line of each scoring method the system supports (FR-PKG-24):
 # C1 is an evidence checklist (`evidence_sum`), C2 a band line (`bands`), C3 a line the teacher
 # described in their own words (`general`). A dict detail names its method; the package spec
-# `config/eng7-read-01.package.toml` carries the same lines in the system's vocabulary.
+# The shipped `config/eng7-read-01.package.toml` carries the same lines in the system's vocabulary
+# under the drafted package's own ids (C_Q1, C_Q1_aspect1, C_Q1_aspect2, C_Q2, C_Q3).
 ENGLISH_RUBRIC = [
     ("C1", "Q1", "Who and what each evening (evidence checklist)", dict(
         method="evidence_sum",

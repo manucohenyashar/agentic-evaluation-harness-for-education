@@ -90,8 +90,8 @@ MATERIALS = {
 EXPECTED_METHODS = {
     sm.PHYSICS_ID: {"C1": "key", "C2": "key", "C3": "key", "C4": "bands", "C5": "key",
                     "C6": "bands"},
-    sm.ENGLISH_ID: {"C1": "evidence_sum", "C1a": "aspect of C1", "C1b": "aspect of C1",
-                    "C2": "bands", "C3": "general"},
+    sm.ENGLISH_ID: {"C_Q1": "evidence_sum", "C_Q1_aspect1": "aspect of C_Q1",
+                    "C_Q1_aspect2": "aspect of C_Q1", "C_Q2": "bands", "C_Q3": "general"},
 }
 
 TRANSCRIBER = ModelRef(role="transcriber", provider="local", build_id="scripted-reader@sha256:0",

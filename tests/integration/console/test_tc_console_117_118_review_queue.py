@@ -7,7 +7,7 @@ action and skip (TC-CONSOLE-118). Rung 3, over HTTP.
 | TC-CONSOLE-118 (FR-CONSOLE-92; CT-REVIEW-13/15) | `review group action` at the proposed band writes one `accept` label per member and says *n answers marked*; at another band with one member escalated between read and action (`judge_count` 1 → 3, the stored version), that member is refused by full name and every other member gets one `edit` label; `review action` with `decision = 'skip'` writes no label, the cell stays `provisional_unreviewed` and is in the next build and the next read |
 
 **World.** ENG7 graded by the console's own `start run` (`tests/support/eng7_console.py`), shaped
-by `tests/support/console_r2_world.shape_queue`: one group (the four C1a cells) and twelve single
+by `tests/support/console_r2_world.shape_queue`: one group (the four C_Q1_aspect1 cells) and twelve single
 items with distinct rank scores. Every number compared is read from M-REVIEW or the store.
 
 **Departures from the plan's seed** (disclosed in the PR): ENG7 has four papers, so the group
@@ -235,12 +235,12 @@ def test_tc_console_117_the_built_queue_is_served_as_the_service_builds_it(
         assert _shown_at_count(served) == shown_before, "a GET of the queue wrote shown_at"
 
         # Random-arm cells are held out.
-        single_c2 = sorted(e["submission_id"] for e in items if e["criterion_id"] == "C2")[:2]
+        single_c2 = sorted(e["submission_id"] for e in items if e["criterion_id"] == "C_Q2")[:2]
         for sub in single_c2:
             served.execute("UPDATE work_unit SET origin = 'random_arm' WHERE run_id = ? AND "
-                           "submission_id = ? AND criterion_id = 'C2' AND stage = 'score'",
+                           "submission_id = ? AND criterion_id = 'C_Q2' AND stage = 'score'",
                            served.run_id, sub)
-        random_arm = {(sub, "C2") for sub in single_c2}
+        random_arm = {(sub, "C_Q2") for sub in single_c2}
         document = _queue(served)
         built = service.build_queue(served.run_id, 30, record=False)
         assert document["flagged_total"] == built.flagged_total == len(cells) - 2, (

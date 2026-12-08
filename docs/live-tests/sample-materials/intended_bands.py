@@ -25,10 +25,10 @@ HERE = Path(__file__).resolve().parent
 CONFIG_DIR = HERE.parent / "config"
 
 INTENDED_BANDS: dict[str, dict[str, str]] = {
-    "Ines Moreau": {"C1a": "present", "C1b": "present", "C2": "full", "C3": "evidenced"},
-    "Jonas Berg": {"C1a": "present", "C1b": "present", "C2": "adequate", "C3": "change"},
-    "Keiko Tanaka": {"C1a": "absent", "C1b": "absent", "C2": "limited", "C3": "retell"},
-    "Luis Ortega": {"C1a": "present", "C1b": "absent", "C2": "none", "C3": "none"},
+    "Ines Moreau": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "Evidenced"},
+    "Jonas Berg": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Adequate", "C_Q3": "Change"},
+    "Keiko Tanaka": {"C_Q1_aspect1": "absent", "C_Q1_aspect2": "absent", "C_Q2": "Limited", "C_Q3": "Retell"},
+    "Luis Ortega": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "absent", "C_Q2": "None", "C_Q3": "None"},
     "Aisha Bello": {"C4": "full", "C6": "full"},
     "Daniel Kim": {"C4": "adequate", "C6": "adequate"},
     "Mateo Rossi": {"C4": "limited", "C6": "limited"},

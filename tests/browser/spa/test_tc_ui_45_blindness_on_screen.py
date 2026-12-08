@@ -4,8 +4,8 @@ reached through "How was this graded?" on a drawn question: no drawn line's band
 or quote appears in the page's text. Browser tier (E6), 1280x720.
 
 **World.** `tests/support/eng7_browser.py` (ENG7 graded by the console's start run; first
-student's C3 kept out of the draw, 15 seats drawn). The stand-in judge marks C1a/C1b at
-"absent", C2 at "full" and C3 at "none".
+student's C_Q3 kept out of the draw, 15 seats drawn). The stand-in judge marks C_Q1_aspect1/C_Q1_aspect2 at
+"absent", C_Q2 at "full" and C_Q3 at "none".
 
 **The route table** is read from `ui/src/App.tsx` (each `address.path === "…"` literal, the
 `ROUTES` keys and the student route), so a screen added later is visited without editing
@@ -16,14 +16,14 @@ this file.
 the grade") and as the scale itself (the Score-level filter's options, the blind seat's
 choices — package data, not a decision). So:
 - page-wide, in every route's text with `<select>` elements and the blind seat's level
-  choices taken out: no "absent" (every C1 cell is drawn and marked absent) and no "full"
+  choices taken out: no "absent" (every C_Q1 cell is drawn and marked absent) and no "full"
   other than the fixed "full marks"; no drawn cell's cited quote (read from the store);
 - per drawn student (every line drawn): the student page shows no level, no state, no reason
   and no "What the paper shows" evidence; the kept student's undrawn card shows its band and
   reason (the positive control);
 - AI calls opened from a drawn question list no call for it; from the kept question they do.
 The help screen is outside the band-word census (manual prose).
-"none" (the drawn C3 cells' level) is not in the page-wide band census — it is an ordinary
+"none" (the drawn C_Q3 cells' level) is not in the page-wide band census — it is an ordinary
 word in fixed screen text; the drawn lines' exact held-back text on Results and the student
 page (TC-UI-40) is what rules a "none" out there. A drawn line's *reason* is checked through
 the student page's reason element only: the stand-in's reason is the same generic sentence

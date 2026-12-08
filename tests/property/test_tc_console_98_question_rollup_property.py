@@ -4,7 +4,7 @@ random band assignments on the ENG7 rubric.
 Console clarity test plan §3.7 and §4.3, story T10.
 
 **Property.** For every generated student: Σ `questions.points_awarded == total_points`;
-0 ≤ `points_awarded` ≤ `points_max` per question; and Q1 == C1a + C1b (the C1 evidence
+0 ≤ `points_awarded` ≤ `points_max` per question; and Q1 == C_Q1_aspect1 + C_Q1_aspect2 (the C_Q1 evidence
 checklist counted once, through its aspects — never with a figure of its own added).
 
 **The rubric.** The question shape (`_question_shape`: questions in paper order with their
@@ -59,7 +59,7 @@ def eng7(tmp_path_factory):
     # Preconditions: the shape the property ranges over is ENG7's.
     assert [(q["question_id"], q["points_max"]) for q in questions] == [
         (q, float(points)) for q, (_lines, points) in ENG7_QUESTIONS.items()], questions
-    assert line_question == {"C1a": "Q1", "C1b": "Q1", "C2": "Q2", "C3": "Q3"}, line_question
+    assert line_question == {"C_Q1_aspect1": "Q1", "C_Q1_aspect2": "Q1", "C_Q2": "Q2", "C_Q3": "Q3"}, line_question
     for line in line_question:
         assert scales.get(line), f"no declared levels for {line}: {scales}"
     return questions, line_question, scales
@@ -95,6 +95,6 @@ def test_tc_console_98_rollup_property_over_the_eng7_rubric(eng7) -> None:
         assert total_max == 8.0
         for question in rolled:
             assert 0 <= question["points_awarded"] <= question["points_max"], question
-        assert rolled[0]["points_awarded"] == bands["C1a"] + bands["C1b"]
+        assert rolled[0]["points_awarded"] == bands["C_Q1_aspect1"] + bands["C_Q1_aspect2"]
 
     check()

@@ -8,7 +8,7 @@ behind them, the one the grade is computed from (FR-GRADE-22):
 
 * a `bands`, `general` or multiple-choice line shows the band awarded and its points;
 * an evidence checklist (`evidence_sum`, the English test's C1) shows ONE line, the sum of its
-  items' points, with each item (C1a, C1b) and the band awarded to it beneath. While any item
+  items' points, with each item (the ENG7 package's C_Q1_aspect1, C_Q1_aspect2) and the band awarded to it beneath. While any item
   is still unscored the sum is shown as `unscored`: the system never presents a partial sum.
 
 It then checks what the live-test guide says can be checked to the mark: every checklist line

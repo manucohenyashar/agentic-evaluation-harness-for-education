@@ -289,8 +289,14 @@ function VerbatimBody({ item, asked, answered }:
 function AiCallRowView({ item }: { item: AiCallRow }) {
   const [asked, answered] = PANEL_TITLES[item.kind] ?? ["What the AI was asked", "What it answered"];
   const display = item.display?.format === DISPLAY_FORMAT ? item.display : undefined;
+  // The rubric id rides the heading whenever it says more than the question: a question
+  // with two rubrics (Q1's two aspects) would otherwise show two rows both named "Q1".
+  const question = item.question ?? "";
+  const where = item.criterion_id !== null && item.criterion_id !== question
+    ? `${question} · ${item.criterion_id}`
+    : question;
   const head = item.student_name !== null
-    ? `${item.student_name} — ${item.question ?? ""}`
+    ? `${item.student_name} — ${where}`
     : item.kind_label;
   return (
     <li className={`ai-call-row ai-call-${item.kind}`}>

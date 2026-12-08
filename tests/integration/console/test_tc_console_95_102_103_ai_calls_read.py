@@ -11,7 +11,7 @@ journal (`aeh.prov`: `call_context`, `JsonlCallJournal`).
 | CONSOLE-103 (FR-CONSOLE-79) | `python -m aeh logs ai-calls --data-dir D --run R --student "Tomas Reader" --question Q2`: one summary line per call, newest first; `--full` adds each request and response verbatim; `--json` lines parse to the journal's own records; an unknown student prints "No AI calls match." and exits 0; a missing data folder exits 2 with a plain message and creates nothing |
 
 **The world (rung 3).** A real store; the shipped ENG7 package built through `aeh package
-build`'s path (`clarity_world.build_eng7_package`; C1a and C1b grade Q1, C2 grades Q2, C3 Q3); a
+build`'s path (`clarity_world.build_eng7_package`; C_Q1_aspect1 and C_Q1_aspect2 grade Q1, C_Q2 grades Q2, C_Q3 Q3); a
 `synthetic` class with "Tomas Reader" and "Dana Levi" and a run created by the real
 `Orchestrator`; and the clarity seed's `real` cohort (`seed_jev_final`, students E7-001 and
 E7-002) administering the same version. The journal is written by the real `JsonlCallJournal`
@@ -93,8 +93,8 @@ TOMAS = "Tomas Reader"
 DANA = "Dana Levi"
 NAMES = {TOMAS: "ref-tomas", DANA: "ref-dana"}
 SUBMISSIONS = {TOMAS: "sub-tomas", DANA: "sub-dana"}
-#: ENG7's judged lines and the question each grades (C1 = C1a + C1b is Q1's checklist).
-QUESTION_OF = {"C1a": "Q1", "C1b": "Q1", "C2": "Q2", "C3": "Q3"}
+#: ENG7's judged lines and the question each grades (C_Q1 = C_Q1_aspect1 + C_Q1_aspect2 is Q1's checklist).
+QUESTION_OF = {"C_Q1_aspect1": "Q1", "C_Q1_aspect2": "Q1", "C_Q2": "Q2", "C_Q3": "Q3"}
 #: FR-CONSOLE-78's teacher labels, transcribed from the design (not imported from the module).
 LABELS = {
     "jev_decision": "Jev decision", "ai_judge": "AI judge", "page_reading": "Page reading",
@@ -105,7 +105,7 @@ PAGES_PER_PAPER = 10
 #: The run's per-cell kinds, in the order the pipeline calls them.
 CELL_KINDS = ("answer_extraction", "jev_decision", "ai_judge", "feedback_writing")
 #: The live-provider cell (the CT-PROV-32 arm).
-LIVE_CELL = (TOMAS, "C2")
+LIVE_CELL = (TOMAS, "C_Q2")
 LIVE_JUDGE_ANSWER = '{"band": "adequate", "why": "names two causes"}'
 
 KEY = "sk-or-TESTKEY-0123456789"
@@ -265,7 +265,7 @@ def _seed_run_steps(store: Any, cohort_id: str, run_id: str,
     with store.cohort(cohort_id).transaction() as tx:
         for submission_id in submissions.values():
             for criterion_id in QUESTION_OF:
-                failed = criterion_id == "C3"
+                failed = criterion_id == "C_Q3"
                 tx.execute(
                     "INSERT INTO work_unit (work_id, run_id, submission_id, stage, status, "
                     "criterion_id, judge_id, attempts, last_error) VALUES (:w, :r, :s, "
@@ -402,7 +402,7 @@ def test_tc_console_95_newest_first_fifty_per_page(world, port):
     ({"student": TOMAS},
      lambda r: r["submission_id"] == SUBMISSIONS[TOMAS], 4 * 4 + 1),
     ({"question_id": "Q2"},
-     lambda r: r["criterion_id"] == "C2", 2 * 4 + 1),
+     lambda r: r["criterion_id"] == "C_Q2", 2 * 4 + 1),
     ({"kind": "jev_decision"},
      lambda r: r["kind"] == "jev_decision", 2 * 4),
     ({"outcome": "ok"},
@@ -443,8 +443,8 @@ def test_tc_console_95_a_fixture_record_and_a_live_record_read_alike(world, port
     assert set(by_student) == {TOMAS, DANA}
     live, fixture = by_student[TOMAS], by_student[DANA]
     families = {(sub, crit, kind): family for family, kind, sub, crit in world.emitted}
-    assert families[(SUBMISSIONS[TOMAS], "C2", "jev_decision")] == "live"
-    assert families[(SUBMISSIONS[DANA], "C2", "jev_decision")] == "fixture"
+    assert families[(SUBMISSIONS[TOMAS], "C_Q2", "jev_decision")] == "live"
+    assert families[(SUBMISSIONS[DANA], "C_Q2", "jev_decision")] == "fixture"
     assert live["model"] != fixture["model"], "precondition: two different providers"
     raw = {(r["call_id"], r["attempt"]): r for r in world.records}
     assert set(raw[(live["call_id"], live["attempt"])]) == set(
@@ -505,7 +505,7 @@ def _cli(*args: str) -> subprocess.CompletedProcess[str]:
 def _tomas_q2(world: AiCallWorld) -> list[dict[str, Any]]:
     """Tomas's Q2 calls in the run, newest first: every kind (the CLI's default)."""
     found = [r for r in world.records if r["run_id"] == world.run_id
-             and r["submission_id"] == SUBMISSIONS[TOMAS] and r["criterion_id"] == "C2"]
+             and r["submission_id"] == SUBMISSIONS[TOMAS] and r["criterion_id"] == "C_Q2"]
     return sorted(found, key=lambda r: r["at"], reverse=True)
 
 

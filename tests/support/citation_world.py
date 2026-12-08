@@ -37,7 +37,7 @@ from tests.support.orch_run import ORCH_COHORT_ID, seed_cohort, seed_document
 #: The judged student: the strong paper, whose three answers are all present.
 STUDENT = "E7-001"
 
-#: C2's real band set, from the shipped `eng7-read-01.package.toml` (worst first).
+#: C_Q2's real band set, from the shipped `eng7-read-01.package.toml` (worst first).
 C2_BANDS: tuple[tuple[str, float, str], ...] = (
     ("none", 0.0, "No relevant answer."),
     ("limited", 1.0, "Repeats the passage ('he lights it every night') without giving a reason."),
@@ -168,7 +168,7 @@ def citation_world(
     provider: Any,
     *,
     offered: Sequence[dict[str, Any]] = (),
-    criterion_id: str = "C2",
+    criterion_id: str = "C_Q2",
     question_id: str = "Q2",
     bands: tuple[tuple[str, float, str], ...] = C2_BANDS,
     roster_name: str | None = None,

@@ -202,6 +202,10 @@ def test_tc_pipe_33_one_judge_and_no_extra_judges_completes_without_widening(
         tmp_data_dir, tmp_path, physics, capsys, monkeypatch):
     fake, run = physics
     monkeypatch.setenv("HARNESS_ORCH_RANDOM_ARM_RATE", "0")
+    # This case pins the seatless mechanism; the fidelity guard that keeps capped cells
+    # out of escalation is TC-AGG-09's own case (owner observation, 2026-12-08).
+    monkeypatch.setattr("aeh.pipeline.hooks.escalation_cannot_settle",
+                        lambda score, criterion: False)
     code, result, err = run(_config(tmp_path), capsys)
     assert fake.refused == [], f"a seat's name went out as a model: {fake.refused}"
     assert code == 0 and result["status"] == "complete", (result, err)
@@ -215,8 +219,11 @@ def test_tc_pipe_33_one_judge_and_no_extra_judges_completes_without_widening(
 
 
 def test_tc_pipe_33_escalation_judges_take_the_seats_past_the_panel(
-        tmp_data_dir, tmp_path, physics, capsys):
+        tmp_data_dir, tmp_path, physics, capsys, monkeypatch):
     fake, run = physics
+    # The widening under test is the seat ladder; TC-AGG-09 covers the fidelity guard.
+    monkeypatch.setattr("aeh.pipeline.hooks.escalation_cannot_settle",
+                        lambda score, criterion: False)
     fake.models.update(EXTRA_JUDGES)
     code, result, err = run(_config(tmp_path, EXTRA_JUDGES), capsys)
     assert fake.refused == [], f"a seat's name went out as a model: {fake.refused}"

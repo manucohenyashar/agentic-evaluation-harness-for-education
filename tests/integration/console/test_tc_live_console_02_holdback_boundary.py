@@ -139,7 +139,7 @@ def test_tc_live_console_02_holdback_scope_copy_and_the_privileged_cli_agree(
                      answer=DRAWN_SENTINEL))
         sink(_record(call_id="call-foreign", cohort="foreign-class",
                      run="foreign-run", submission="foreign-submission",
-                     criterion="C1", answer=FOREIGN_SENTINEL))
+                     criterion="C_Q1", answer=FOREIGN_SENTINEL))
 
         before = store_digest(root)
         # Reinstall the guard for the read window: loopback is allowed and censused, any

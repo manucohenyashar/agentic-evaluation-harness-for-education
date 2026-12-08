@@ -433,11 +433,13 @@ the students whose grade could move, choose **Could move a grade** in the *Flag*
 Results; checking their answers in the review queue is the quickest way to settle them.
 
 **Approving one answer.** Every question and every line on Results shows the grade's **confidence**
-(the system's own number for that line). A line still marked **Check** carries **Approve as
-graded**: it accepts exactly the figure the AI gave that line, records your decision on the answer,
-and updates the paper's total immediately — you do not have to change the grade to clear the check.
-To reject or change it, use **Change the grade** below the paper; that path still records your
-reason and keeps the original figure in the history.
+(the system's own number for that line). When a question carries more than one rubric, each line
+names its rubric beside the question — for example *Q1 · C_Q1_aspect2* — so a mark, a confidence
+and a **Check** belong to a named line and not just to the question. A line still marked **Check**
+carries **Approve as graded**: it accepts exactly the figure the AI gave that line, records your
+decision on the answer, and updates the paper's total immediately — you do not have to change the
+grade to clear the check. To reject or change it, use **Change the grade** below the paper; that
+path still records your reason and keeps the original figure in the history.
 
 **What a high confidence means.** The confidence is the graders' own certainty. When Jev decides a
 line, it is Jev's confidence in the band it chose — a line Jev placed with confidence above the
@@ -446,9 +448,11 @@ strongest support Jev found for that band among the quotations it read, recorded
 used to overrule the band. When a panel decides, a clear majority of the judges reporting certainty
 above the threshold settles the line, and one unsure or outvoted judge does not hold it back. What a
 confident panel **cannot** override is a problem with the evidence itself: a quotation that does not
-match the paper, no evidence found, a risky OCR overlap, or evidence described rather than
-extracted. Those lines stay **Check** whatever the judges said, because they are the cases where the
-system's own reading cannot be trusted.
+match the paper, no evidence where the graders say the answer is there, a risky OCR overlap, or
+evidence described rather than extracted. Those lines stay **Check** whatever the judges said,
+because they are the cases where the system's own reading cannot be trusted. A line the graders
+place at their lowest level is the exception: *no answer* means there is nothing to quote, so a
+confident Jev decision and an agreeing judge settle it like any other answer.
 
 **Approving everything.** **Approve all grades** on Results asks first, and the question counts
 what you are about to accept: *"Approve all grades for 10a — physics-midterm? 49 answers you have

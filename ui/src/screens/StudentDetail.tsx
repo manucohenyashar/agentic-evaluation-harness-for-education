@@ -10,7 +10,7 @@ import { OverrideForm, type OverrideChange } from "../components/Override";
 import { useToast } from "../state/StateDisplay";
 import { NOT_FINAL_REASON_TEXT } from "../wizard/vocabulary";
 import { useNavigate } from "../navigate";
-import { flagLabel, flagTone, scoreStateLabel } from "../state/model";
+import { flagLabel, flagTone, lineLabel, scoreStateLabel } from "../state/model";
 import { useScreenRead } from "../useScreenRead";
 import { studentName } from "../studentNames";
 import { useRunParams } from "../selection";
@@ -46,7 +46,7 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, ap
     return (
       <li key={criterion.criterion_id} className="criterion-card">
         <div className="criterion-head">
-          <strong>{criterion.label}</strong>
+          <strong>{lineLabel(criterion)}</strong>
           <HeldBack />
         </div>
       </li>
@@ -55,7 +55,7 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, ap
   return (
     <li key={criterion.criterion_id} className="criterion-card">
       <div className="criterion-head">
-        <strong>{criterion.label}</strong>
+        <strong>{lineLabel(criterion)}</strong>
         {criterion.flag !== null && (
           <span className={`badge badge-${flagTone(criterion.flag)}`}>
             <TriangleAlert aria-hidden="true" size={14} />

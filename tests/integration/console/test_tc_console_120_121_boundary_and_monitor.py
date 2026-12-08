@@ -184,7 +184,7 @@ def test_tc_console_121_the_monitor_serves_m_orchs_position_and_no_student(
                 # (dev-ci has one judge, so without it index == total and a judge-position
                 # mix-up could not show).
                 served.execute("UPDATE work_unit SET status = 'pending' WHERE run_id = ? AND "
-                               "stage = 'score' AND criterion_id IN ('C2', 'C3')", served.run_id)
+                               "stage = 'score' AND criterion_id IN ('C_Q2', 'C_Q3')", served.run_id)
                 (run,) = served.rows("SELECT panel_config FROM run WHERE run_id = ?",
                                      served.run_id)
                 arms = json.loads(run["panel_config"])["arms"]
@@ -196,8 +196,8 @@ def test_tc_console_121_the_monitor_serves_m_orchs_position_and_no_student(
             assert _position(monitor) == expected, (phase, _position(monitor), expected)
             assert monitor["criterion_position"]["label"], (phase, monitor["criterion_position"])
             if phase == "mid-run":
-                # An anchor independent of the axis derivation: C2 is the first open line.
-                assert monitor["criterion_position"]["label"] == questions["C2"], (
+                # An anchor independent of the axis derivation: C_Q2 is the first open line.
+                assert monitor["criterion_position"]["label"] == questions["C_Q2"], (
                     monitor["criterion_position"])
                 assert monitor["judge_position"] == {"index": 1, "total": 2}, monitor
             seen.append(json.dumps(_position(monitor), sort_keys=True))

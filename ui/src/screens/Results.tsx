@@ -31,6 +31,7 @@ import { useToast } from "../state/StateDisplay";
 import {
   flagLabel,
   flagTone,
+  lineLabel,
   scoreStateLabel,
 } from "../state/model";
 import { useScreenRead } from "../useScreenRead";
@@ -502,7 +503,7 @@ export function Results() {
                                     criterion.question_id === question.question_id)
                                   .map((criterion) => (
                                     <li key={criterion.criterion_id}>
-                                      <span className="step-note">{criterion.label}</span>{" "}
+                                      <span className="step-note">{lineLabel(criterion)}</span>{" "}
                                       {criterion.hidden_until_blind === true ? (
                                         <HeldBack link={false} />
                                       ) : (
@@ -555,7 +556,7 @@ export function Results() {
                         <ul className="band-list">
                           {student.criteria.map((criterion) => (
                             <li key={criterion.criterion_id}>
-                              <span className="step-note">{criterion.label}</span>{" "}
+                              <span className="step-note">{lineLabel(criterion)}</span>{" "}
                               {criterion.hidden_until_blind === true ? (
                                 <HeldBack />
                               ) : (

@@ -114,17 +114,17 @@ def _install_engine_threshold(store: Any, seed: Any) -> None:
 def _write_journal(data_dir: Path, store: Any, seed: Any, *,
                    student_name: str) -> None:
     """One Jev decision (gate passed, confidence 0.91) and one below-gate judge call for
-    the named student's C2 cell, appended through the journal's own sink."""
+    the named student's C_Q2 cell, appended through the journal's own sink."""
     from aeh.prov.journal import JsonlCallJournal
 
     submission_id = seed.submissions[student_name]
     sink = JsonlCallJournal(data_dir)
     sink.append(_call_record(
-        "jev_decision", seed, submission_id, "C2",
+        "jev_decision", seed, submission_id, "C_Q2",
         request=JEV_REQUEST, response=JEV_RESPONSE,
         at="2026-10-22T10:00:00+00:00"))
     sink.append(_call_record(
-        "ai_judge", seed, submission_id, "C2",
+        "ai_judge", seed, submission_id, "C_Q2",
         request=[["instructions", "Mark this answer's band."],
                  ["question", "Why does Tomas keep the lamp burning?"]],
         response="limited — the answer repeats the passage without a reason.",
@@ -252,6 +252,19 @@ def test_tc_ui_31_rows_by_question_and_the_exact_average_label(
                 problems.append("no per-question bars render")
             if not page.locator("figure.question-bars").count():
                 problems.append("no per-question bars figure renders")
+            # Owner amendment (2026-12-08): a question with more than one rubric names
+            # each rubric id in its scored-lines detail, so Q1's two aspects differ.
+            details = page.locator("li.result-row").first.locator(
+                "details.question-detail").first
+            if not details.count():
+                problems.append("no 'How each line was scored' detail on the first row")
+            else:
+                details.locator("summary").click()
+                page.wait_for_timeout(150)
+                lines = details.inner_text()
+                for rubric in ("Q1 · C_Q1_aspect1", "Q1 · C_Q1_aspect2"):
+                    if rubric not in lines:
+                        problems.append(f"the scored lines do not name {rubric!r}")
             grade_chart = page.locator("figure.question-bars").filter(
                 has_text="Students per grade.")
             if not grade_chart.count():
@@ -287,10 +300,10 @@ def test_tc_ui_31_rows_by_question_and_the_exact_average_label(
         del rows_world
     # The exact-label arm: TC-CONSOLE-100's marks (Q2 at 3, 2, 2, 0) over four students.
     four_bands = {
-        "E7-101": {"C1a": "present", "C1b": "present", "C2": "full", "C3": "change"},
-        "E7-102": {"C1a": "present", "C1b": "absent", "C2": "adequate", "C3": "retell"},
-        "E7-103": {"C1a": "absent", "C1b": "present", "C2": "adequate", "C3": "retell"},
-        "E7-104": {"C1a": "absent", "C1b": "absent", "C2": "none", "C3": "retell"},
+        "E7-101": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "Change"},
+        "E7-102": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "absent", "C_Q2": "Adequate", "C_Q3": "Retell"},
+        "E7-103": {"C_Q1_aspect1": "absent", "C_Q1_aspect2": "present", "C_Q2": "Adequate", "C_Q3": "Retell"},
+        "E7-104": {"C_Q1_aspect1": "absent", "C_Q1_aspect2": "absent", "C_Q2": "None", "C_Q3": "Retell"},
     }
     with _results_world(tmp_path / "label-arm", network_guard, monkeypatch,
                         bands=four_bands) as box:
@@ -313,12 +326,12 @@ def test_tc_ui_32_the_not_final_banner_and_the_approval(
     """`TC-UI-32` (P0) — a two-not-final world: the banner's exact sentence with both
     buttons; each Check badge's FR-UI-32 sentence; the FR-UI-33 confirmation; then
     "All grades are final." with no Check badge left."""
-    # Only C1b stands not-final — one per student, two in all.
-    # Every criterion seeded; only C1b stands not-final — one per student, two in all
+    # Only C_Q1_aspect2 stands not-final — one per student, two in all.
+    # Every criterion seeded; only C_Q1_aspect2 stands not-final — one per student, two in all
     # (a restricted kinds set would leave two package criteria ungraded, and the
     # compute pass reads those grades `incomplete`, which no batch settles).
-    kinds = {"C1a": "decision_accepted", "C1b": "llm_single",
-             "C2": "decision_accepted", "C3": "decision_accepted"}
+    kinds = {"C_Q1_aspect1": "decision_accepted", "C_Q1_aspect2": "llm_single",
+             "C_Q2": "decision_accepted", "C_Q3": "decision_accepted"}
     with _results_world(tmp_path / "banner-arm", network_guard, monkeypatch,
                         kinds=kinds) as box:
         origin = box["origin"]
@@ -599,7 +612,7 @@ def test_tc_ui_34_how_was_this_graded_opens_the_ai_calls_tab(
                 if page.locator(".question-group").count():
                     break
             # The link that matters is the one on the journal's own question: the
-            # C2 record the world wrote grades Q2.
+            # C_Q2 record the world wrote grades Q2.
             group = page.locator(".question-group").filter(has_text="Q2").first
             link = group.get_by_role("link", name="How was this graded?")
             if not link.count():
@@ -652,6 +665,11 @@ def test_tc_ui_34_how_was_this_graded_opens_the_ai_calls_tab(
                         if student_name not in summary:
                             problems.append(f"the Jev row's heading does not name the "
                                             f"student ({summary[:80]!r})")
+                        # The rubric id rides the heading beside the question, so two
+                        # rubrics of one question are told apart (owner amendment).
+                        if "Q2 · C_Q2" not in summary:
+                            problems.append("the Jev row's heading does not name the "
+                                            f"rubric id ({summary[:80]!r})")
                         # The rows were expanded above; the answer's own text rides
                         # the open row.
                         if "Most likely: full" not in row.inner_text():

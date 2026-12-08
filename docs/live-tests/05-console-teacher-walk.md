@@ -220,7 +220,7 @@ cannot prove this live path.
 |---|---|---|
 | Starting the console, with the key and the config file | Environment settings are read when the console starts | Step 0, once |
 | The exact sample package (route B) | The console imports only `.aehpkg` backups; building from a spec is a developer route | Import `eng7-read-01.aehpkg` (or `ps9-forces-01.aehpkg`) on **Set up a test package**, or use the one `aeh package build` line |
-| `show_criterion_marks.py` (C1 = C1a + C1b) | It is an engineer's check script | Run it after the session, as the README's step 4 says |
+| `show_criterion_marks.py` (C_Q1 = its two aspects' sum) | It is an engineer's check script | Run it after the session, as the README's step 4 says |
 
 ## If something goes wrong in the console
 

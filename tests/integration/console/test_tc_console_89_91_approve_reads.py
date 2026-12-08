@@ -153,9 +153,9 @@ def test_tc_console_90_package_summary_of_the_answered_eng7_draft(served_console
     assert [len(q["rubric"]) for q in questions] == [3, 1, 1]
     q2_levels = questions[1]["rubric"][0]["levels"]["value"]
     assert [(lvl["name"], lvl["points"]) for lvl in q2_levels] == [
-        ("none", 0), ("limited", 1), ("adequate", 2), ("full", 3)]
+        ("None", 0), ("Limited", 1), ("Adequate", 2), ("Full", 3)]
     q3_levels = questions[2]["rubric"][0]["levels"]["value"]
-    assert [lvl["name"] for lvl in q3_levels] == ["none", "retell", "change", "evidenced"]
+    assert [lvl["name"] for lvl in q3_levels] == ["None", "Retell", "Change", "Evidenced"]
     assert summary["unanswered"] == 0
 
 

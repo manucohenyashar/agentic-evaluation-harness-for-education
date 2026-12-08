@@ -130,7 +130,7 @@ until they have finished the blind sample.
 python -m aeh results show --data-dir $D --run <physics run_id>
 python -m aeh results show --data-dir $D --run <english run_id>
 
-# The English marks line by line, and the check that every C1 equals C1a + C1b
+# The English marks line by line, and the check that every C_Q1 equals its two aspects' sum
 python docs\live-tests\sample-materials\show_criterion_marks.py --data-dir $D --cohort eng7-class --run <english run_id>
 
 # The console: the browser surface for the rest of the day — review flagged
@@ -139,7 +139,7 @@ python docs\live-tests\sample-materials\show_criterion_marks.py --data-dir $D --
 python -m aeh console --data-dir $D --config $CFG
 ```
 
-Compare the marks with the expected ones in [`03-sample-tests-and-answer-sheets.md`](03-sample-tests-and-answer-sheets.md): the physics table in section 2, the English table in section 3. Multiple-choice marks and the C1 = C1a + C1b sums must be exact. A written line one band off is normal; two or more bands off is a finding. Record what you see on the record sheet in [`04-test-day-plan.md`](04-test-day-plan.md).
+Compare the marks with the expected ones in [`03-sample-tests-and-answer-sheets.md`](03-sample-tests-and-answer-sheets.md): the physics table in section 2, the English table in section 3. Multiple-choice marks and the C_Q1 evidence-sum lines must be exact. A written line one band off is normal; two or more bands off is a finding. Record what you see on the record sheet in [`04-test-day-plan.md`](04-test-day-plan.md).
 
 ### If something goes wrong
 

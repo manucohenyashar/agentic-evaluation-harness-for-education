@@ -86,7 +86,7 @@ def test_tc_console_104_a_the_lifecycle_and_differences_by_name(
         cells = served.judged_cells()
         teacher_of: dict[str, str] = {}
         for seat in read["seats"]:
-            # The stand-in judge marks C2 at its top band and every other line at its lowest:
+            # The stand-in judge marks C_Q2 at its top band and every other line at its lowest:
             # the teacher answers the opposite end, so differences run both ways.
             system = cells[seats[seat["seat_id"]]]["band"]
             scale = [band["name"] for band in seat["bands"]]

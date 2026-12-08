@@ -9,7 +9,7 @@ with the recorded model boundary); the named consumer is `M-CONSOLE`.
 | TC-LIVE-PIPE-C-17 | CT-PIPE-17 | A Resume persisted through the console's pinned-run control is driven by an independent headless supervisor from the durable intent alone, and the driver rebuilds the run's frozen snapshot rather than the serving process's ambient configuration. |
 | TC-LIVE-PIPE-C-18 | CT-PIPE-18 | With scoring drained and finishing blocked, the projection reads `finishing`/`scoring_drained` with no results revision; only after the barrier opens does it become `results_ready` with a durable readable revision. |
 | TC-LIVE-PIPE-C-19 | CT-PIPE-19 | On a mixed paper (one confirmed-blank open answer plus answered controls) the blank is a typed zero, its nonresponse units complete, and no extract/score unit, verdict or blind-draw seat exists for the blank scope, while the answered controls are judged ordinarily. |
-| TC-LIVE-PIPE-C-20 | CT-PIPE-20 | A citation-required cell whose required evidence is empty does not auto-finalize even when the accepted decision and the confirming judge agree; the correctly cited control still does. |
+| TC-LIVE-PIPE-C-20 | CT-PIPE-20 | A citation-required cell whose required evidence is empty does not auto-finalize even when the accepted decision and the confirming judge agree; the correctly cited control still does, and a confident no-credit (`absent`) band settles because it claims no evidence to cite. |
 
 **Written-ahead state.** The issue says "Written ahead of implementation: yes", but the
 surfaces differ per clause:
@@ -67,7 +67,8 @@ from aeh.pipeline import (
 from aeh.pipeline.driver import run_to_completion
 from tests.support.conf_builders import edge_cfg
 from tests.support.impl import require
-from tests.support.jev_final_pipe import JevFinalPipeWorld, cells, drive
+from tests.support.jev_final_pipe import (
+    AbsentBandWorld, CreditBandWorld, EmptyEvidenceWorld, NO_CREDIT_CELL, cells, drive)
 from tests.support.pipe_world import corpus_refs, recordings_dir, replay_world
 
 CELL = ("S1", "C1")
@@ -475,15 +476,6 @@ def test_tc_live_pipe_c_19_a_confirmed_blank_is_a_zero_with_no_judged_observatio
 # --- TC-LIVE-PIPE-C-20 --------------------------------------------------------------------------
 
 
-class _EmptyEvidenceWorld(JevFinalPipeWorld):
-    """The Jev-final world with the chosen cell's extraction returning no spans, so the gate
-    reads `evidence_present` as not-True and the accepted decision has nothing to cite."""
-
-    def _stage_spans(self) -> None:
-        super()._stage_spans()
-        self.spans_by_cell[(self.sid_of(1), CELL[1])] = []
-
-
 def _jev_world(root: Path, world_class: type) -> Any:
     for sub in ("packages", "cohorts", "blobs"):
         (root / "data" / sub).mkdir(parents=True, exist_ok=True)
@@ -503,26 +495,28 @@ def test_tc_live_pipe_c_20_unverified_required_evidence_does_not_auto_finalize(
 ) -> None:
     """`CT-PIPE-20`: a citation-required cell without verified evidence does not auto-finalize
     even when the accepted decision and the confirming judge agree. Red if Jev confirmation
-    short-circuits the integrity route and the cell is stored `final`/`auto`."""
+    short-circuits the integrity route and the cell is stored `final`/`auto`. The cell is
+    placed at a credit-awarding band (`CreditBandWorld`), because the clause is about a
+    verdict that CLAIMS the answer is there."""
     require("aeh.pipeline.hooks", "_cites_a_span", issue="#998")
     monkeypatch.delenv("HARNESS_PROFILE", raising=False)
 
     # Control: verified, correctly cited evidence keeps the ordinary final/auto path.
-    control = _jev_world(tmp_path / "control", JevFinalPipeWorld)
+    control = _jev_world(tmp_path / "control", CreditBandWorld)
     try:
         _drive_jev(control)
         band, points, state, routing, judge_count, _confidence, reason = (
-            cells(control)[CELL]["score"])
+            cells(control)[NO_CREDIT_CELL]["score"])
         assert (state, routing) == ("final", "auto"), (state, routing, reason)
     finally:
         control.store.close()
 
     # Empty required evidence: the decision is accepted and the judge confirms, but the
     # citation-required cell must stay unresolved with a named outcome.
-    empty = _jev_world(tmp_path / "empty", _EmptyEvidenceWorld)
+    empty = _jev_world(tmp_path / "empty", EmptyEvidenceWorld)
     try:
         _drive_jev(empty)
-        seen = cells(empty)[CELL]
+        seen = cells(empty)[NO_CREDIT_CELL]
         assert seen["prescreen"] is not None and seen["prescreen"][0] == "accepted", (
             "the precondition failed: the decision was not accepted")
         band, points, state, routing, judge_count, _confidence, reason = seen["score"]
@@ -534,3 +528,30 @@ def test_tc_live_pipe_c_20_unverified_required_evidence_does_not_auto_finalize(
         assert reason in ("evidence_not_found", "quote_not_verified"), reason
     finally:
         empty.store.close()
+
+
+@pytest.mark.integration
+def test_tc_live_pipe_c_20_a_no_credit_band_settles_without_evidence(
+    tmp_path: Path, monkeypatch: Any,
+) -> None:
+    """`CT-PIPE-20` (owner observation, 2026-12-08): FR-PIPE-28's hold-back is for a cell
+    that CLAIMS the answer is there. A confident `absent` verdict has no quotation to
+    give, and holding it provisional contradicts both agreeing graders — the live ENG7
+    run's Q1 aspect2 (Jev 0.90, confirming judge 0.90) was held by exactly this rule."""
+    require("aeh.pipeline.hooks", "_claims_answer_evidence", issue="#998")
+    monkeypatch.delenv("HARNESS_PROFILE", raising=False)
+
+    world = _jev_world(tmp_path / "absent", AbsentBandWorld)
+    try:
+        _drive_jev(world)
+        seen = cells(world)[NO_CREDIT_CELL]
+        assert seen["prescreen"] is not None and seen["prescreen"][0] == "accepted", (
+            "the precondition failed: the decision was not accepted")
+        band, points, state, routing, judge_count, _confidence, reason = seen["score"]
+        assert band == "absent" and float(points) == 0.0, (band, points)
+        assert (state, routing) == ("final", "auto"), (
+            "a confident no-credit verdict was held provisional for a quotation it cannot "
+            f"have (state={state!r}, routing={routing!r}, reason={reason!r})")
+        assert int(judge_count) == 1, judge_count
+    finally:
+        world.store.close()
