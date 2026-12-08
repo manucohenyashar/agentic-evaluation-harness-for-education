@@ -10,7 +10,7 @@ __pycache__/
 *.so
 
 #.claude
-settings.json
+.claude/settings.json
 
 # Distribution / packaging
 .Python
@@ -230,3 +230,4 @@ ui/node_modules/
 # M-UI: the rebuild's scratch output — the bundle that ships lives at
 # src/aeh/console_assets/spa/, and the byte-identity gate rebuilds to its own temp dir.
 build-spa-out/
+
