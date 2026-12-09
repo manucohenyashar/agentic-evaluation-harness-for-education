@@ -47,14 +47,14 @@ def _judge_top_band_on(fake: Any, criterion_id: str) -> None:
     def send(request: Any) -> Any:
         response = original(request)
         fields = dict(_fields_from_wire(json.loads(request.body)))
-        if "evidence_rules" not in fields or \
-                f"criterion_id: {criterion_id}\n" not in fields.get("criterion", "") + "\n":
+        from tests.support.judge_wire import band_names, criterion_id as cid_of, is_judge_request, set_band
+
+        if not is_judge_request(fields) or cid_of(fields) != criterion_id:
             return response
-        bands = re.findall(r"^- ([^:\n]+)", fields.get("bands", ""), re.M)
+        bands = band_names(fields)
         body = json.loads(response.body)
-        content = json.loads(body["choices"][0]["message"]["content"])
-        content["band"] = bands[-1]
-        body["choices"][0]["message"]["content"] = json.dumps(content)
+        body["choices"][0]["message"]["content"] = set_band(
+            body["choices"][0]["message"]["content"], bands[-1])
         return type(response)(response.status, response.headers,
                               json.dumps(body).encode("utf-8"))
 

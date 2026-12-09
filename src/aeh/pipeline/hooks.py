@@ -375,9 +375,9 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
                          and not escalation_cannot_settle(score, criterion))
             # FR-PIPE-28 (#998): the Jev-final route settles a cell on the engine's acceptance
             # and a confirming judge's agreement alone. On a citation-required criterion that
-            # agreement cannot settle a cell whose evidence is not verified — the gate's own
-            # signals say so, or the accepted verdict cites nothing, or everything it cites is
-            # a zero-length span that certifies no bytes. The cell keeps the gate's existing
+            # agreement cannot settle a cell whose evidence is not verified — the accepted
+            # verdict cites nothing, or everything it cites is a zero-length span that
+            # certifies no bytes. The cell keeps the gate's existing
             # route (the review `gate.verify` enqueued, FR-INTEG-03) and its outcome is named
             # by its not-final reason; a correctly cited cell keeps the ordinary
             # decision/confirmation path. The hold-back needs a band that CLAIMS the answer
@@ -388,15 +388,23 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
             # no verdict reaches this hook with an unverified blank behind it. The escalation
             # decision above was taken on the unmodified score — a held-back cell is still
             # not an escalation candidate (FR-ORCH-45).
+            #
+            # What counts as verified evidence is the accepted verdict's own citations: every
+            # one was byte-verified against the document at acceptance (FR-JUDGE-30/40), and
+            # a confirmed decision carries its confirming judge's verified quotes too
+            # (`ScoringWorker._with_confirming_citations`). The extractor's signals describe
+            # the extracted spans, not the graders' quotes: an extractor that found nothing
+            # does not make a verified quotation unverified. Holding such a cell made two
+            # confident, agreeing graders land in review (owner observation, 2026-12-08).
+            # The gate's signals still name the outcome of a cell that cites nothing.
             holdback = ""
             if (criterion.evidence_required and is_jev_final(score)
-                    and _claims_answer_evidence(score)):
-                if _evidence_unverified(signals):
-                    holdback = (EVIDENCE_NOT_FOUND
-                                if getattr(signals, "evidence_present", None) is not True
-                                else QUOTE_NOT_VERIFIED)
-                elif not _cites_a_span(verdicts[0]):
-                    holdback = QUOTE_NOT_VERIFIED
+                    and _claims_answer_evidence(score)
+                    and not _cites_a_span(verdicts[0])):
+                holdback = (EVIDENCE_NOT_FOUND
+                            if _evidence_unverified(signals)
+                            and getattr(signals, "evidence_present", None) is not True
+                            else QUOTE_NOT_VERIFIED)
             if holdback:
                 score = replace(
                     score, routing="provisional", state="provisional_unreviewed",

@@ -31,7 +31,7 @@
 
 HARNESS_PROFILE = "edge-local"
 
-prompt_template_v = "judge-prompt/6"
+prompt_template_v = "judge-prompt/7"
 
 [profiles.edge-local]
 # The memory class of the machine. It sets how many requests the system keeps in flight at once

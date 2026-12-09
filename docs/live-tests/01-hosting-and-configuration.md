@@ -138,7 +138,7 @@ The ready-made file is [`config/live-test.dev-ci.toml`](config/live-test.dev-ci.
 | `[profiles.dev-ci.transcriber]` | The model that reads page images | `openrouter/openai/gpt-6-luna@2026-06-01` |
 | `[[profiles.dev-ci.panel]]` | The judges the Jev fallback uses. **Must be 1, 3 or 5** (an even panel cannot break a tie). | three: `openrouter/openai/gpt-6-luna@2026-06-01`, `openrouter/openai/gpt-6.2-sol@2026-12-07`, `openrouter/deepseek/deepseek-v4-pro-0813@2026-08-13` |
 | `[[profiles.dev-ci.escalation_judge]]` | The models added when the three judges disagree or are unsure, so an answer can still finish instead of waiting for teacher review | three, one from another family each |
-| `prompt_template_v` | The wording version the judges are given | `judge-prompt/6` |
+| `prompt_template_v` | The wording version the judges are given; `judge-prompt/7` reads the judge, escalation and Jev prompts from `docs/grading/` | `judge-prompt/7` |
 
 Rules the system enforces, checked:
 

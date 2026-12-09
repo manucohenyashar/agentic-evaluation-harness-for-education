@@ -144,6 +144,7 @@ def install_examples_transport(fake: Any, rule: Callable[[], "JudgeRule | None"]
     it offers none — and the judge answers what `rule()` names (both read at call time, so a
     case can change them between steps)."""
     from aeh.prov.live import _fields_from_wire
+    from tests.support import judge_wire
 
     panel = tomllib.loads(PANEL_CONFIG.read_text(encoding="utf-8"))["profiles"]["dev-ci"]
     for judge in list(panel["panel"]) + list(panel.get("escalation_judge", ())):
@@ -162,21 +163,20 @@ def install_examples_transport(fake: Any, rule: Callable[[], "JudgeRule | None"]
             if offered is not None and not offered(paper_of(document) or "", prompt_text):
                 span = None
             text = json.dumps({"spans": [span] if span else []})
-        elif "evidence_rules" in fields:
-            criterion = re.search(r"criterion_id: (\S+)", fields.get("criterion", ""))
-            bands = tuple(re.findall(r"^- ([^:\n]+)", fields.get("bands", ""), re.M))
+        elif judge_wire.is_judge_request(fields):
+            # Either prompt contract (`tests/support/judge_wire.py`).
+            criterion = judge_wire.criterion_id(fields)
+            bands = judge_wire.band_names(fields)
             current = rule()
             band = None
             if current is not None and criterion is not None:
-                band = current(paper_of(fields.get("submission", "")) or "",
-                               criterion.group(1), bands, fields.get("bands", ""))
+                band = current(paper_of(judge_wire.submission_text(fields)) or "",
+                               criterion, bands, judge_wire.bands_text(fields))
             if band is None:
                 return response
             body = json.loads(response.body)
-            content = json.loads(body["choices"][0]["message"]["content"])
-            content["band"] = band
-            content["self_confidence"] = 0.95
-            body["choices"][0]["message"]["content"] = json.dumps(content)
+            body["choices"][0]["message"]["content"] = judge_wire.set_band(
+                body["choices"][0]["message"]["content"], band, 0.95)
             return type(response)(response.status, response.headers,
                                   json.dumps(body).encode("utf-8"))
         else:

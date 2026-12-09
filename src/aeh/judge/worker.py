@@ -34,6 +34,15 @@ from .results import ScoringResult
 from .prompt import prompt_fields, _span_document
 from .assembly import UNRESOLVED_QUESTION, assemble, _field_of, _find_cohort, _unit_question_id
 from .replies import _amended_payload, _refuse_unverified_citations, _verdict_of
+from .docs_prompts import (
+    evidence_inventory,
+    is_docs_version,
+    judge_payload,
+    merged_citations,
+    parse_judge_reply,
+    quote_citation,
+)
+from .grading_prompts import grading_prompts
 from .decision_engine import (
     IsolationViolation,
     Accepted,
@@ -52,6 +61,21 @@ from .decision_engine import (
 )
 
 
+def _confirmation_spans(reason: Any) -> tuple:
+    """The confirming judge's verified quotes recorded with a `confirmed_by` confirmation, or ()
+    when none were (an older row, or a judge that quoted nothing)."""
+    try:
+        parsed = json.loads(reason) if isinstance(reason, str) else None
+    except ValueError:
+        return ()
+    entry = parsed.get(CONFIRMED_BY) if isinstance(parsed, dict) else None
+    spans = entry.get("cited_spans") if isinstance(entry, dict) else None
+    if not isinstance(spans, list):
+        return ()
+    return tuple(span for span in spans if isinstance(span, dict)
+                 and isinstance(span.get("start"), int) and isinstance(span.get("end"), int))
+
+
 class ScoringWorker:
     """Runs judging for one leased score unit: the unit in, a verdict row out.
 
@@ -68,9 +92,14 @@ class ScoringWorker:
 
     _layout = False
     _question_only = False
+    #: `judge-prompt/7`: prompts read from `docs/grading` (`docs_prompts`).
+    _docs = False
+    #: The arm is an escalation seat past the panel: it gets the escalation judge's prompt.
+    _escalation = False
 
     def __init__(self, store: Any = None, provider: Any = None, judge: Any = None, *,
-                 decision_provider: Any = None, run_config: Any = None) -> None:
+                 decision_provider: Any = None, run_config: Any = None,
+                 escalation: bool = False) -> None:
         self._store = store
         self._provider = provider
         self._judge = judge
@@ -81,8 +110,20 @@ class ScoringWorker:
         from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION
 
         version = getattr(run_config, "prompt_template_v", None)
-        self._layout = version in (LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION)
-        self._question_only = version == SCOPED_PROMPT_VERSION
+        self._docs = is_docs_version(version)
+        # `judge-prompt/7` keeps `/6`'s reading: laid-out text scoped to the unit's question.
+        self._layout = self._docs or version in (LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION)
+        self._question_only = self._docs or version == SCOPED_PROMPT_VERSION
+        self._escalation = bool(escalation)
+        if self._docs:
+            # Read (or reuse) the prompts now, so a missing or unreadable prompt file fails
+            # the unit before any call is made, naming the file.
+            from .grading_prompts import GradingPromptsError
+
+            try:
+                grading_prompts()
+            except GradingPromptsError as error:
+                raise JudgmentError(f"The grading prompts cannot be read: {error}") from error
 
     def assemble(self, unit: Any) -> ScoringRequest:
         """Build the whitelisted request for one unit. It takes exactly one parameter.
@@ -198,6 +239,8 @@ class ScoringWorker:
                 "no provider bound to this worker — the model boundary is injected "
                 "(the third seam's knob is the strike budget, not the boundary itself)"
             )
+        if self._docs:
+            return self._dispatch_docs_llm(request, judge)
         payload = prompt_fields(request, layout=True) if self._layout else prompt_fields(request)
         params = SamplingParams(
             temperature=_env_float(
@@ -280,6 +323,85 @@ class ScoringWorker:
             f"last refusal: {last_error}. No fallback verdict exists (NFR-JUDGE-05)."
         )
 
+
+    def _locate_quotes(self, request: ScoringRequest, quotes: tuple) -> "tuple[tuple, bool, int]":
+        """Locate each quoted passage in the unit's answer (`judge-prompt/7`: the judge gives
+        quotes, never offsets). Each quote goes through the citation gate on its own, so one
+        quote that cannot be found is dropped and counted instead of refusing the whole reply
+        (the doc: a quote that is not found is a matter for review, not a lost verdict). Returns
+        the located spans, whether any was re-anchored, and how many quotes were not found."""
+        located: list[Any] = []
+        reanchored = False
+        missing = 0
+        for quote in quotes:
+            try:
+                spans, moved = self._accept_citations(request, (quote_citation(quote),))
+            except MalformedResponseError:
+                missing += 1
+                continue
+            located.extend(spans)
+            reanchored = reanchored or moved
+        return merged_citations(tuple(located), ()), reanchored, missing
+
+    def _dispatch_docs_llm(self, request: ScoringRequest, judge: Any) -> ScoringResult:
+        """`_dispatch_llm` for a `judge-prompt/7` run: the docs' prompt (the escalation judge's
+        on an escalation seat), the docs' reply format, and the quotes located by their words.
+        The strike budget, the temperature and output knobs and the outage taxonomy are
+        `_dispatch_llm`'s exactly; there is no fallback verdict on any path (NFR-JUDGE-05)."""
+        payload = judge_payload(request, escalation=self._escalation, layout=self._layout)
+        params = SamplingParams(
+            temperature=_env_float(TEMPERATURE_ENV, JUDGE_TEMPERATURE, low=0.0, high=2.0),
+            max_tokens=_env_int(MAX_OUTPUT_TOKENS_ENV, 0) or None,
+        )
+        budget = _env_int(MAX_ATTEMPTS_ENV, ORCH_MAX_ATTEMPTS)
+        strikes: list[str] = []
+        violations = 0
+        last_error: Exception | None = None
+        for attempt in range(1, budget + 1):
+            try:
+                with call_context(kind="ai_judge"):
+                    completion = self._provider.complete(payload, judge, params)
+                verdict = parse_judge_reply(completion.text, request)
+            except (RateLimitedError, ProviderUnavailableError, BuildChangedError):
+                self._record_contract_violations(request, judge, violations)
+                raise
+            except (ProviderError, ValueError) as error:
+                last_error = error
+                strikes.append(f"attempt {attempt}/{budget}: {error}")
+                if isinstance(error, (MalformedResponseError, ValueError)):
+                    violations += 1
+                continue
+            cited_spans, reanchored, missing = self._locate_quotes(request, verdict.quotes)
+            self._record_contract_violations(request, judge, violations)
+            flags = [f"review_reason:{reason}" for reason in verdict.review_reasons]
+            if missing:
+                flags.append("quote_not_located")
+            return ScoringResult(
+                work_id=request.work_id,
+                judge_id=_judge_id_of(judge),
+                band=verdict.band,
+                band_ordinal=verdict.band_ordinal,
+                self_confidence=verdict.self_confidence,
+                cited_spans=cited_spans,
+                uncited=not cited_spans,
+                reanchored=reanchored,
+                evidence_assessment=evidence_inventory(verdict, len(cited_spans), missing),
+                # Evidence is sufficient when the reply's quotes were found in the answer, or
+                # the band is the lowest, which needs no evidence.
+                evidence_sufficient=bool(cited_spans) or verdict.lowest_band,
+                resolved_build=completion.resolved_build,
+                attempts=attempt,
+                notes="; ".join(strikes) or None,
+                prefix_bytes=sum(len(value.encode("utf-8")) for _name, value in payload.fields[:-1]),
+                total_bytes=sum(len(value.encode("utf-8")) for _name, value in payload.fields),
+                integrity_flags=tuple(flags),
+                latency_ms=int(completion.latency_ms),
+            )
+        self._record_contract_violations(request, judge, violations)
+        raise JudgmentError(
+            f"judgment for {request.work_id[:12]} refused after {budget} attempt(s); "
+            f"last refusal: {last_error}. No fallback verdict exists (NFR-JUDGE-05)."
+        )
 
     # -- the decision-seat pre-screen (FR-JUDGE-30…34) -------------------------------------------
 
@@ -380,10 +502,20 @@ class ScoringWorker:
             confirmation = prescreen_confirmation(stored["reason"])
             if confirmation is not None:
                 kind, _judge, _band = confirmation
-                return accepted if kind == CONFIRMED_BY else UNCONFIRMED
+                if kind != CONFIRMED_BY:
+                    return UNCONFIRMED
+                # The confirming judge's verified quotes were recorded with the confirmation,
+                # so a redelivered unit stores the same citations the first delivery would.
+                quoted = _confirmation_spans(stored["reason"])
+                if quoted and self._merges_confirming_quotes():
+                    return self._with_confirming_citations(
+                        accepted, dataclasses.replace(accepted, cited_spans=quoted))
+                return accepted
             return self._confirm(request, judge, accepted)
         capabilities = self._decision_provider.decision_capabilities(engine.model)
         layout = {"layout": True} if self._layout else {}
+        if self._docs:
+            layout["docs"] = True
         eligibility = decision_eligibility(request, engine, capabilities, **layout)
         if isinstance(eligibility, Ineligible):
             self._write_prescreen(request, engine, "ineligible", reason=eligibility.reason)
@@ -397,7 +529,7 @@ class ScoringWorker:
             # a strike, surfaced as JudgmentError (the executor's strike path), never a fallback.
             raise JudgmentError(f"the decision request for {request.work_id[:12]} cannot be built: {error}") from error
         try:
-            scan_decision_request(request, decision_req)
+            scan_decision_request(request, decision_req, docs=self._docs)
         except IsolationViolation:
             # The engine's request contract cannot carry this rubric (for example a band
             # named by a bare number). The LLM path is the designed fallback, not a pause.
@@ -486,25 +618,69 @@ class ScoringWorker:
             return decision
         llm = self._dispatch_llm(request, judge)
         kind = CONFIRMED_BY if llm.band == decision.band else UNCONFIRMED_BY
-        if not self._record_confirmation(request, kind, _judge_id_of(judge), llm.band):
+        if kind == CONFIRMED_BY and "review_reason:injection_suspected" in llm.integrity_flags:
+            # The judge saw text addressed to the marker. Agreement on the band does not make
+            # that safe to settle unseen: the judge's own (capped) verdict takes the ordinary
+            # single-LLM path, which widens the panel and keeps it out of auto-acceptance.
+            kind = UNCONFIRMED_BY
+        merge = kind == CONFIRMED_BY and self._merges_confirming_quotes()
+        quoted = tuple(llm.cited_spans) if merge else ()
+        if not self._record_confirmation(request, kind, _judge_id_of(judge), llm.band,
+                                         quoted=quoted):
             # Another delivery of this unit recorded its confirmation first: that one decides.
             stored = self._stored_prescreen(request.work_id)
             recorded = prescreen_confirmation(stored["reason"]) if stored is not None else None
             if recorded is not None:
                 kind = recorded[0]
+                # The other delivery's judge decided; its quotes (not this judge's) are the
+                # ones recorded, and only they may travel with the decision.
+                quoted = (_confirmation_spans(stored["reason"]) if stored is not None else ())
+                llm = dataclasses.replace(llm, cited_spans=quoted)
         if kind == CONFIRMED_BY:
-            return decision
+            # The merge is limited to the question-scoped versions (`/5` on): there a quote
+            # verifies only inside the unit's own answer. On an unscoped run a quote could
+            # verify against the printed question text, so it is not carried over.
+            return (self._with_confirming_citations(decision, llm)
+                    if self._merges_confirming_quotes() else decision)
         return dataclasses.replace(llm, scoring_engine="llm", engine_build=llm.resolved_build,
                                    prescreen_outcome=UNCONFIRMED)
 
+    def _merges_confirming_quotes(self) -> bool:
+        """Whether a confirmed decision carries its judge's quotes: on the question-scoped
+        versions (`/5` on), where a quote verifies only inside the unit's own answer."""
+        return self._layout
+
+    @staticmethod
+    def _with_confirming_citations(decision: ScoringResult, llm: ScoringResult) -> ScoringResult:
+        """The confirmed decision verdict carrying the confirming judge's verified citations as
+        well as its own. Both graders gave this band; when the engine marked no span relevant,
+        the judge's quotes — verified against the document at its own citation gate — are the
+        evidence for it. Dropping them made every such cell look uncited, and FR-PIPE-28 then
+        held a confident, agreed cell for review."""
+        spans = merged_citations(tuple(decision.cited_spans), tuple(llm.cited_spans))
+        if len(spans) == len(decision.cited_spans):
+            return decision
+        added = len(spans) - len(decision.cited_spans)
+        return dataclasses.replace(
+            decision, cited_spans=spans, uncited=not spans,
+            evidence_assessment=(f"{decision.evidence_assessment}; confirming judge's verified "
+                                 f"quotes added: {added}"),
+            evidence_sufficient=bool(decision.evidence_sufficient or llm.evidence_sufficient),
+            reanchored=bool(getattr(decision, "reanchored", False)
+                            or getattr(llm, "reanchored", False)))
+
     def _record_confirmation(self, request: ScoringRequest, kind: str, judge_id: str,
-                             band: str) -> bool:
+                             band: str, *, quoted: tuple = ()) -> bool:
         """Record the confirming judge and its band on the unit's accepted pre-screen row. False
         when another delivery recorded first (the row's `reason` was no longer NULL)."""
         if self._store is None:
             return True
         cohort = _find_cohort(self._store, request.work_id)
-        reason = json.dumps({kind: {"judge_id": judge_id, "band": band}}, sort_keys=True)
+        entry: dict[str, Any] = {"judge_id": judge_id, "band": band}
+        if quoted:
+            # The judge's verified quotes, so a redelivered unit can carry them too.
+            entry["cited_spans"] = [_span_document(span) for span in quoted]
+        reason = json.dumps({kind: entry}, sort_keys=True)
         with cohort.transaction() as tx:
             guard_run_write(tx, work_id=request.work_id)
             tx.execute(JUDGE_STATEMENTS["record_prescreen_confirmation"],

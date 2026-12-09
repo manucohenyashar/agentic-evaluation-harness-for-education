@@ -130,6 +130,9 @@ HEADINGS: dict[str, str] = {
 _JEV_KEY_LABELS: dict[str, str] = {
     "band": "Band",
     "evidence_sufficient": "Evidence sufficient",
+    # `judge-prompt/7` (docs/grading/jev-prompt.md).
+    "attempted": "Readable attempt",
+    "addressed_to_marker": "Text addressed to the marker",
 }
 
 #: The recorded prompt field names the scoring/extraction grammar maps to a section.

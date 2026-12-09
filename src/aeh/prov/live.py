@@ -108,7 +108,11 @@ def _field_message(name: str, value: str) -> dict[str, Any]:
                          "image_url": {"url": _IMAGE_DATA_URL_PREFIX + value}}]
     else:
         content = value
-    return {"role": "user", "name": name, "content": content}
+    # `judge-prompt/7` carries its system prompt in a field named `system`; it goes as the
+    # `system` message it is. No earlier payload has a field of that name, so their bodies are
+    # unchanged. The name still rides along, so `_fields_from_wire` recovers the payload.
+    role = "system" if name == "system" else "user"
+    return {"role": role, "name": name, "content": content}
 
 
 def _fields_from_wire(body: Any) -> list[list[str]]:

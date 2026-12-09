@@ -23,6 +23,7 @@ from .prompt import (
     _render_question,
 )
 from .assembly import _field_of
+from aeh.orch import _env_float
 
 
 # --- the driver (§3.10 Interfaces, the three methods verbatim) -----------------------------------
@@ -34,6 +35,16 @@ from .assembly import _field_of
 # the engine may answer it, and turn an answer into a verdict. No store, no provider, no clock:
 # every property the design pins is asserted against values (NFR-JUDGE-08). Dispatch
 # integration (pre-screen persistence, fallback, outage) is `ScoringWorker.dispatch`'s (#448).
+
+#: `judge-prompt/7`: the `attempted` answer below this sends the unit to the LLM path (a
+#: production default; the env knob lets a test box or a tuning pass move it).
+JEV_ATTEMPTED_THRESHOLD = 0.5
+JEV_ATTEMPTED_THRESHOLD_ENV = "HARNESS_JEV_ATTEMPTED_THRESHOLD"
+#: `judge-prompt/7`: the `addressed_to_marker` answer at or above this sends the unit to the LLM
+#: path, where the judges see the injection and mark it (`docs/grading/jev-prompt.md`).
+JEV_ADDRESSED_THRESHOLD = 0.5
+JEV_ADDRESSED_THRESHOLD_ENV = "HARNESS_JEV_ADDRESSED_THRESHOLD"
+
 
 #: FR-JUDGE-28's integrity flag on a decision-engine verdict: its `evidence_assessment` is the
 #: engine-generated inventory, never judge reasoning (FR-JUDGE-29, CT-JUDGE-23).
@@ -154,7 +165,8 @@ def _band_level(view: BandView) -> str:
     return f"{view.band}: {view.descriptor}" if view.descriptor else view.band
 
 
-def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = False) -> DecisionRequest:
+def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = False,
+                     docs: bool = False) -> DecisionRequest:
     """The decision-engine request for one unit, built only from the whitelisted scoring request
     (FR-JUDGE-24).
 
@@ -170,6 +182,11 @@ def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = Fal
         raise ValueError("decision_request needs a declared band set (check decision_eligibility first)")
     if len(request.evidence) > len(_SPAN_LABELS):
         raise ValueError("decision_request has more spans than labels (check decision_eligibility first)")
+    if docs:
+        # `judge-prompt/7`: the request is written in `docs/grading/jev-prompt.md`.
+        from .docs_prompts import decision_request_v7
+
+        return decision_request_v7(request, layout=layout)
     questions: list[Any] = [
         ScoreQuestion("band", _JEV_BAND_INSTRUCTIONS, tuple(_band_level(view) for view in bands)),
     ]
@@ -214,7 +231,8 @@ def _offending_numeral(text: str, *, rubric: bool) -> str | None:
     return None
 
 
-def scan_decision_request(request: ScoringRequest, decision: DecisionRequest) -> None:
+def scan_decision_request(request: ScoringRequest, decision: DecisionRequest, *,
+                          docs: bool = False) -> None:
     """Check a decision request before it is sent (FR-JUDGE-25, CT-JUDGE-27): `assert_isolated` on
     the source request, then the ban on numerals in the rubric's scoring language. The question
     strings and the fixed directive are checked strictly; the worked examples are checked as
@@ -228,6 +246,19 @@ def scan_decision_request(request: ScoringRequest, decision: DecisionRequest) ->
     grading. Raises `IsolationViolation`; nothing may be dispatched after a raise."""
     assert_isolated(request)
     surfaces: list[tuple[str, str, bool]] = []
+    if docs:
+        from .docs_prompts import scan_surfaces
+
+        surfaces = scan_surfaces(request, decision)
+        if request.criterion.exemplars:  # not in the `/7` state, scanned as content if present
+            surfaces.append(("exemplars", _render_exemplars(request.criterion.exemplars), False))
+        for where, text, rubric in surfaces:
+            numeral = _offending_numeral(text, rubric=rubric)
+            if numeral is not None:
+                raise IsolationViolation(
+                    f"the decision request's {where} carries a score-denoting numeral {numeral!r} "
+                    f"(FR-JUDGE-03/25); nothing is dispatched")
+        return
     for question in decision.questions:
         surfaces.append((f"question {question.key}", question.instructions, True))
         for level in getattr(question, "levels", ()) or ():
@@ -266,7 +297,8 @@ ELIGIBILITY_REASONS: tuple[str, ...] = ("no_band_set", "band_count", "too_many_s
 
 
 def decision_eligibility(request: ScoringRequest, engine: Any,
-                         capabilities: DecisionCapabilities, *, layout: bool = False) -> Eligible | Ineligible:
+                         capabilities: DecisionCapabilities, *, layout: bool = False,
+                         docs: bool = False) -> Eligible | Ineligible:
     """Whether the decision engine may answer this unit (FR-JUDGE-26). Checked in this order,
     reporting the first failure: no declared band set; a band count outside 2..10; more evidence
     spans than `max_citation_questions`; an estimated context over 90% of the engine's window
@@ -280,15 +312,29 @@ def decision_eligibility(request: ScoringRequest, engine: Any,
     spans = len(request.evidence)
     if spans > engine.max_citation_questions or spans > len(_SPAN_LABELS):
         return Ineligible("too_many_spans")
-    state = decision_fields(request, layout=layout)
-    question_bytes = sum(
-        len(text.encode("utf-8"))
-        for text in (_JEV_BAND_INSTRUCTIONS, *(_band_level(view) for view in bands),
-                     *(_cite_instructions(_span_label(i)) for i in range(spans))))
+    if docs:
+        from .docs_prompts import decision_request_v7
+
+        built = decision_request_v7(request, layout=layout)
+        state, questions = built.state, built.questions
+        question_bytes = sum(
+            len(text.encode("utf-8"))
+            for question in questions
+            for text in (question.instructions, *(getattr(question, "levels", ()) or ()),
+                         getattr(question, "when_true", None) or "",
+                         getattr(question, "when_false", None) or ""))
+        count = len(questions)
+    else:
+        state = decision_fields(request, layout=layout)
+        question_bytes = sum(
+            len(text.encode("utf-8"))
+            for text in (_JEV_BAND_INSTRUCTIONS, *(_band_level(view) for view in bands),
+                         *(_cite_instructions(_span_label(i)) for i in range(spans))))
+        count = 1 + spans
     estimated = math.ceil((len(state.encode("utf-8")) + question_bytes) / engine.token_bytes_ratio)
     if estimated > 0.9 * capabilities.max_context_tokens:
         return Ineligible("context")
-    if 1 + spans > capabilities.max_questions:
+    if count > capabilities.max_questions:
         return Ineligible("question_count")
     return Eligible()
 
@@ -379,6 +425,17 @@ def gate_decision(decision: Decision, request: ScoringRequest, engine: Any, *,
     top = [index for index, p in enumerate(probabilities) if p == peak]
     if len(top) != 1:
         return BelowGate(gate, "argmax_tie")
+    # `judge-prompt/7` (`docs/grading/jev-prompt.md`): a unit with no readable attempt, or with
+    # text addressed to the marker, is not Jev's to settle. Both go to the LLM path, which reads
+    # the whole answer and records why. Earlier requests carry neither key, so nothing changes.
+    attempted = decision.answers.get("attempted")
+    if attempted is not None and float(attempted.p_true) < _env_float(
+            JEV_ATTEMPTED_THRESHOLD_ENV, JEV_ATTEMPTED_THRESHOLD, low=0.0, high=1.0):
+        return BelowGate(gate, "not_attempted")
+    addressed = decision.answers.get("addressed_to_marker")
+    if addressed is not None and float(addressed.p_true) >= _env_float(
+            JEV_ADDRESSED_THRESHOLD_ENV, JEV_ADDRESSED_THRESHOLD, low=0.0, high=1.0):
+        return BelowGate(gate, "addressed_to_marker")
     if not Decimal(repr(gate)) > Decimal(engine.confidence_threshold):
         return BelowGate(gate, "below_threshold")
     ordinal = top[0]

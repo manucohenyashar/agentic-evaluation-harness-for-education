@@ -273,9 +273,9 @@ class SynthesisWorker:
 
     @staticmethod
     def _layout_scope(run_row: Any, question_id: str) -> dict[str, Any]:
-        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION
+        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSIONS
 
-        if run_row["prompt_template_v"] == SCOPED_PROMPT_VERSION:
+        if run_row["prompt_template_v"] in SCOPED_PROMPT_VERSIONS:
             return {"question_only": True}
         return ({"layout_question": question_id}
                 if run_row["prompt_template_v"] == LAYOUT_PROMPT_VERSION else {})
