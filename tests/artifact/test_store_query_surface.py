@@ -419,13 +419,13 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # statements are the same three. Re-read from the walker, never hand-unioned.)
     # #361's durable write: `_record_contract_violations`' `tx.execute` of the declared
     # `JUDGE_STATEMENTS["add_contract_violations"]` upsert (FR-JUDGE-21).
-    "aeh.judge.worker:309",
-    "aeh.judge.worker:510",
-    "aeh.judge.worker:512",
-    "aeh.judge.worker:534",
-    "aeh.judge.worker:575",
-    "aeh.judge.worker:580",
-    "aeh.judge.worker:590",
+    "aeh.judge.worker:431",
+    "aeh.judge.worker:686",
+    "aeh.judge.worker:688",
+    "aeh.judge.worker:710",
+    "aeh.judge.worker:751",
+    "aeh.judge.worker:756",
+    "aeh.judge.worker:766",
     # #806 FR-JUDGE-39: the confirming judge recorded on the accepted pre-screen row
     # (`record_prescreen_confirmation`), and the changed-row count that tells it it won.
     # #448 (Jev design delta FR-JUDGE-34): the decision-seat pre-screen row, one declared

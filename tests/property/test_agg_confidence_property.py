@@ -102,17 +102,22 @@ def test_tc_agg_10_confidence_is_monotone_non_increasing_as_signals_worsen(
 @given(panel=_panel, combo=_signal_combo)
 def test_tc_agg_10_confidence_never_exceeds_the_minimum_applicable_cap(panel, combo):
     """`TC-AGG-10` (`FR-AGG-05`, property / rung 0, P0) — for every generated input,
-    the confidence never exceeds the minimum applicable cap of the injected table.
+    the confidence never exceeds the minimum applicable cap of the injected table
+    (caps apply only to a band that awards credit, FR-AGG-24).
     When no cap binds, the ceiling is the design's base figure: the agreement itself
     (`ordinal_alpha`) for a panel of three or more — no multiplier applies to the
     generated all-cited atomic panels — and the domain bound 1.0 for the
     single-judge shape, whose base is the band-position prior, a different figure."""
     score = _aggregate(panel, signals(**combo))
 
+    # FR-AGG-24 (owner decision, 2026-12-08): a settled band that awards no credit claims
+    # the answer is not there, so no cap applies to it — its adverse signals describe the
+    # empty answer. Caps are applicable only to a band that awards credit.
+    claims_answer = float(score.points) > 0.0
     applicable = [
         DESIGN_CAPS[name]
         for name, value in combo.items()
-        if value != _FAVOURABLE[name]
+        if claims_answer and value != _FAVOURABLE[name]
     ]
     if applicable:
         ceiling = min(applicable)
@@ -127,6 +132,12 @@ def test_tc_agg_10_confidence_never_exceeds_the_minimum_applicable_cap(panel, co
         ceiling = alpha
     else:
         ceiling = 1.0
+    if getattr(score, "settled_by", None) == "confident_majority":
+        # FR-AGG-23: a confident majority's figure is the larger of the ordinary figure and
+        # the majority's weakest reported confidence. Under FR-AGG-24 that reaches a
+        # no-credit band whatever its signals, so the majority's figure is a ceiling too.
+        majority = [v.self_confidence for v in _verdicts(panel) if v.band == score.band]
+        ceiling = max(ceiling, min(majority))
     assert score.confidence <= ceiling, (
         f"panel={panel} signals={combo}: confidence {score.confidence!r} exceeds the "
         f"minimum applicable cap {ceiling!r} — a cap is a min, not a penalty term "
