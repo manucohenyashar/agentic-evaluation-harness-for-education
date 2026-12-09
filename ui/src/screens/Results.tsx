@@ -519,8 +519,9 @@ export function Results() {
                                           {" "}· confidence {Math.round(criterion.confidence * 100)}%
                                         </span>
                                       )}
-                                      {criterion.state !== "final" &&
-                                        criterion.hidden_until_blind !== true && (
+                                      {criterion.hidden_until_blind !== true &&
+                                        (criterion.state !== "final" ||
+                                          criterion.routing === "queued") && (
                                         <button
                                           type="button"
                                           className="button"
@@ -541,6 +542,11 @@ export function Results() {
                                           <TriangleAlert size={12} aria-hidden="true" />
                                           <span> {flagLabel(criterion.flag)}</span>
                                         </span>
+                                      )}
+                                      {criterion.state_reason !== "" && (
+                                        <p className="band-note check-reason">
+                                          {criterion.state_reason}
+                                        </p>
                                       )}
                                     </li>
                                   ))}

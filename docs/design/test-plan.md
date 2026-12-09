@@ -2196,6 +2196,37 @@ agreement rules govern exactly as before.
 
 **Automatable**: yes — `tests/unit/agg/test_fr_agg_23_confident_majority.py`
 
+#### TC-AGG-37 — A no-credit band makes no evidence claim
+
+| Field | Value |
+|---|---|
+| Requirements | FR-AGG-24 (owner decision, 2026-12-08); FR-AGG-05 amended |
+| Risk | RISK-01 (Critical) — the guard must stay for bands that claim the answer |
+| Level / type | Unit |
+| Technique | Decision table over the settled band's credit and the six integrity signals |
+| Isolation | Rung 0 — pure function |
+| Priority | P0 |
+
+**Preconditions / fixtures**: a 4-band criterion whose lowest band is `None` at 0 points; an odd
+panel of three; every integrity signal adverse (`spans_verified=false`, `evidence_present=false`,
+`sufficiency_flag=true`, the extractor signals unmeasured); verdicts uncited, as an empty answer's
+are.
+
+**Steps**:
+1. Three verdicts on `None`, all confident, every signal adverse. Expected: `state=final`,
+   `routing=auto`, `caps_fired` empty, no not-final reason, confidence at or above the threshold.
+2. Repeat with self-confidence below the threshold, so the confident-majority rule does not fire:
+   the ordinary agreement path still settles the cell (the uncited multiplier does not apply).
+3. Replay step 1's row through `recompute_confidence` with empty `caps_fired`: the figure is
+   reproduced.
+4. The same panel and signals on the top (credit) band: still capped at the evidence cap and
+   routed — RISK-01's guard is unchanged.
+
+**Oracle**: a zero-point band settles confidently; a credit band does not. The scoping key is the
+settled band's points, read through the canonical mapping, never a band name.
+
+**Automatable**: yes — `tests/unit/agg/test_fr_agg_24_no_credit_band.py`
+
 #### TC-AGG-01 — Points are derived once from the aggregated band, and never averaged
 
 | Field | Value |

@@ -142,3 +142,27 @@ def test_tc_console_101_an_open_review_window_defers_and_questions_stay_open(see
         assert student["state"] != "final", (name, student["state"])
         assert [q for q, state, _reason in _not_final(student)] == ["Q2", "Q3"], (name, student)
     assert after["not_final_questions"] == 4
+
+
+def test_tc_console_97_a_queued_line_names_its_reason(seeded) -> None:
+    """A queued line whose stored reason column is empty still says why it is flagged
+    (owner report, 2026-12-08: "low confidence with no reason"): the read serves the
+    aggregate's own FR-AGG-20 reason, so the screen never shows the flag alone."""
+    store, seed, console = seeded()
+    submission = seed.submissions[STUDENT_A]
+    handle = store.cohort(seed.cohort_id)
+    with handle.transaction() as tx:
+        tx.execute(
+            "UPDATE criterion_score SET routing = 'queued', state = 'final', "
+            "state_reason = NULL, caps_fired = :caps "
+            "WHERE run_id = :r AND submission_id = :s AND criterion_id = 'C_Q2'",
+            caps='["evidence_present"]', r=seed.run_id, s=submission,
+        )
+
+    doc = results_screen_read(None, console, {"run_id": seed.run_id})
+    student = next(s for s in doc["students"] if s["full_name"] == STUDENT_A)
+    line = next(c for c in student["criteria"] if c["criterion_id"] == "C_Q2")
+
+    assert line["routing"] == "queued", line
+    assert line["state_reason"] == (
+        "The AI grader could not find the evidence this grading point asks for."), line

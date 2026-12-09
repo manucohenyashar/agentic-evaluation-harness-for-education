@@ -70,7 +70,7 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, ap
             {" "}· confidence {Math.round(criterion.confidence * 100)}%
           </span>
         )}
-        {criterion.state !== "final" && (
+        {(criterion.state !== "final" || criterion.routing === "queued") && (
           <button type="button" className="button" onClick={() => approve(criterion)}>
             Approve as graded
           </button>

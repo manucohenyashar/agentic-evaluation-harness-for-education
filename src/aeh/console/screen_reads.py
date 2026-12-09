@@ -1084,6 +1084,12 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             continue
         criterion_id = str(row["criterion_id"])
         cell = roll_cells.get(str(row["submission_id"]), {}).get(criterion_id, {})
+        # A queued line without a stored reason still has the aggregate's own reason
+        # (FR-AGG-20's code, derived from the row): serving it as the reason is what lets
+        # the line say why it is flagged instead of reading "Low confidence" alone.
+        state_reason = str(row["state_reason"] or "")
+        if not state_reason and str(row["routing"] or "") == "queued":
+            state_reason = str(cell.get("not_final_reason") or "")
         student["criteria"].append({
             "criterion_id": criterion_id,
             # FR-UI-31: the line's question — the row's expandable detail groups by it.
@@ -1095,7 +1101,7 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "routing": str(row["routing"] or ""),
             "state": str(row["state"] or ""),
             "state_reason": _state_reason_text(
-                str(row["state_reason"] or ""), routing=str(row["routing"] or ""),
+                state_reason, routing=str(row["routing"] or ""),
                 state=str(row["state"] or "")),
             "confidence": cell.get("confidence"),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
@@ -1283,6 +1289,14 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                 "score_level": str(vrow["band"]),
                 "cited": cited,
             })
+        # The same reason fallback the results read applies: a queued line without a
+        # stored reason still carries the aggregate's own, so the card says why.
+        state_reason = str(row["state_reason"] or "")
+        if not state_reason and str(row["routing"] or "") == "queued":
+            state_reason = cell_not_final_reason(
+                str(row["state"] or ""), str(row["routing"] or ""),
+                judge_count=row["judge_count"], caps_fired=row["caps_fired"],
+                state_reason=row["state_reason"]) or ""
         criteria.append({
             "criterion_id": criterion_id,
             # FR-UI-31: the line's question — the detail groups the lines under it.
@@ -1293,7 +1307,7 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "routing": str(row["routing"] or ""),
             "state": str(row["state"] or ""),
             "state_reason": _state_reason_text(
-                str(row["state_reason"] or ""), routing=str(row["routing"] or ""),
+                state_reason, routing=str(row["routing"] or ""),
                 state=str(row["state"] or "")),
             "confidence": None if row["confidence"] is None else float(row["confidence"]),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),

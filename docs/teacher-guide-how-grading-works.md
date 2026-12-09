@@ -460,8 +460,10 @@ confident panel **cannot** override is a problem with the evidence itself: a quo
 match the paper, no evidence where the graders say the answer is there, a risky OCR overlap, or
 evidence described rather than extracted. Those lines stay **Check** whatever the judges said,
 because they are the cases where the system's own reading cannot be trusted. A line the graders
-place at their lowest level is the exception: *no answer* means there is nothing to quote, so a
-confident Jev decision and an agreeing judge settle it like any other answer.
+place at their lowest level is the exception: *no answer* means there is nothing to quote or
+verify, so the evidence checks and the confidence caps do not apply to it. A confident panel that
+agrees the answer is empty settles it like any other answer — you are not asked to approve a zero
+the graders all agreed on.
 
 **Approving everything.** **Approve all grades** on Results asks first, and the question counts
 what you are about to accept: *"Approve all grades for 10a — physics-midterm? 49 answers you have

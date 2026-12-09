@@ -324,7 +324,10 @@ def test_tc_ui_40_drawn_lines_hidden_on_results_and_the_student_page(tmp_path, m
                     else:
                         assert lines.nth(line_index).locator(".band-value").inner_text() == \
                             band, (submission, criterion, line)
-                        assert head == f"{question} · {cells[(submission, criterion)]['points']:g}" \
+                        # The head may carry the question's confidence beside its points
+                        # (FR-UI-31); this case is about blind hold-back, not the figure.
+                        assert head.split(" · confidence")[0] == \
+                            f"{question} · {cells[(submission, criterion)]['points']:g}" \
                             f" / 3", head
                         checked_kept = True
         assert checked_kept, "the undrawn control line was never seen on Results"

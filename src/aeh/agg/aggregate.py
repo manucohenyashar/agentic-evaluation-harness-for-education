@@ -270,6 +270,12 @@ def aggregate(
     # a lookup, not a computation — and there is deliberately no other place in
     # this module that reads a band's points.
     points = points_for_band(criterion.bands, band)
+    # FR-AGG-24 (owner decision, 2026-12-08): a band that awards no credit claims the
+    # answer is not there. Every integrity signal is then describing the expected state —
+    # an empty answer has nothing to quote, nothing to verify and nothing to extract — so
+    # its adverse value is not doubt about the decision and must not lower the figure.
+    # The same scope FR-PIPE-28's amendment gave the finality hold-back.
+    claims_answer = float(points) > 0.0
 
     counts: dict[int, int] = {}
     for ordinal in ordinals:
@@ -320,7 +326,9 @@ def aggregate(
     # `ordinal_alpha`), and a single judge always has a prior.
     base = _confidence_base(verdicts, criterion)
     multiplier = 1.0
-    if any(not _verdict_cited(v) for v in verdicts):
+    # FR-AGG-24: a no-credit band cannot cite what is not there, so "uncited" is its
+    # expected state and not a penalty on the decision's confidence.
+    if claims_answer and any(not _verdict_cited(v) for v in verdicts):
         multiplier *= uncited_multiplier
     if scoring_model == "holistic":
         multiplier *= holistic_multiplier
@@ -328,25 +336,29 @@ def aggregate(
 
     # Step 3 — the caps. A cap is a `min`, never a penalty term (ADR-10): each
     # adverse signal's cap is a hard ceiling on the figure, taken in any order,
-    # and unanimity cannot buy any of it back.
+    # and unanimity cannot buy any of it back. FR-AGG-24: a no-credit band asks no
+    # question of the evidence, so no cap binds it — its adverse signals are the
+    # empty answer's own description, and recording them as caps would queue a
+    # decision the panel was sure of.
     confidence = confidence_base
     caps_fired: list[str] = []
-    for signal_name, favourable in _AGG_FAVOURABLE.items():
-        if not _signal_adverse(getattr(signals, signal_name, None), favourable):
-            continue
-        # §3.12's one conditional cap: `evidence_present` binds only where
-        # evidence is required. A criterion that does not declare the flag is
-        # read as requiring it — fail-closed (the cap can bind, never be
-        # skipped by an omission).
-        if signal_name == "evidence_present" and not getattr(
-            criterion, "evidence_required", True
-        ):
-            continue
-        cap = cap_table.get(signal_name)
-        if cap is not None:
-            confidence = min(confidence, float(cap))
-            if float(cap) < confidence_base:
-                caps_fired.append(signal_name)
+    if claims_answer:
+        for signal_name, favourable in _AGG_FAVOURABLE.items():
+            if not _signal_adverse(getattr(signals, signal_name, None), favourable):
+                continue
+            # §3.12's one conditional cap: `evidence_present` binds only where
+            # evidence is required. A criterion that does not declare the flag is
+            # read as requiring it — fail-closed (the cap can bind, never be
+            # skipped by an omission).
+            if signal_name == "evidence_present" and not getattr(
+                criterion, "evidence_required", True
+            ):
+                continue
+            cap = cap_table.get(signal_name)
+            if cap is not None:
+                confidence = min(confidence, float(cap))
+                if float(cap) < confidence_base:
+                    caps_fired.append(signal_name)
 
     # --- #93: routing and state, assigned per cause (FR-AGG-07, FR-AGG-11) -------------------
     # Precedence is the cause's, not the confidence's: the breaker mark and the
@@ -390,7 +402,10 @@ def aggregate(
         majority = (_confident_majority(verdicts, threshold)
                     if confident_majority_final else None)
         if (majority is not None and majority[0] == band
-                and not _fidelity_cap_binds(signals, criterion)):
+                # FR-AGG-24: a no-credit band makes no evidence claim, so there is no
+                # fidelity to guard — the confident majority settles it as it would any
+                # other claim the evidence cannot contradict.
+                and (not claims_answer or not _fidelity_cap_binds(signals, criterion))):
             # FR-AGG-23 (owner decision, 2026-12-07): a strict majority of the panel reported
             # confidence above the cell's threshold in the same band, and no evidence-fidelity
             # cap binds. The vote is the majority's — the median band is already that band —
