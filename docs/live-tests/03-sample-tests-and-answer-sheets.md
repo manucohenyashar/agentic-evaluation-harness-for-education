@@ -169,7 +169,8 @@ Each test has a package spec in [`config/`](config/), built and published with `
 |---|---|---|
 | [`ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml) | 4 multiple-choice keys, 2 four-band lines | key lookup, `bands` |
 | [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml) | 1 evidence checklist (2 items), 1 four-band line, 1 line in the teacher's own words | `evidence_sum`, `bands`, `general` |
-| [`eng7-read-01.aehpkg`](config/eng7-read-01.aehpkg), [`ps9-forces-01.aehpkg`](config/ps9-forces-01.aehpkg) | The same two packages as console-importable `.aehpkg` backups (Route B in [05](05-console-teacher-walk.md)) | Console **Set up a test package → Import a test from its backup file** |
+| [`eng7-read-01.aehpkg`](config/eng7-read-01.aehpkg), [`ps9-forces-01.aehpkg`](config/ps9-forces-01.aehpkg) | The same two packages as console-importable `.aehpkg` backups (Route B in [05](05-console-teacher-walk.md)) | Console **Set up a test package → Import a test** |
+| [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml), [`ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml) | The same two packages as the exchangeable `.package.toml` test file (the questions and rubrics, no student work) | Console **Set up a test package → Import a test** |
 
 **Run both to grade every kind of rubric line the system supports.** The comments in each file say what every field means.
 

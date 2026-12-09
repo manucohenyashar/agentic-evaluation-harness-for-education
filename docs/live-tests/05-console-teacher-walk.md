@@ -80,24 +80,19 @@ A drafted package's rubric is the model's reading of `03-rubric.pdf`, so its mar
 When the session must reproduce [03](03-sample-tests-and-answer-sheets.md)'s expected marks exactly, import the shipped backup of that package:
 
 1. Open **Set up a test package** (`/#/package`).
-2. Under **Import a test from its backup file**, choose
-   `docs\live-tests\config\eng7-read-01.aehpkg` and press **Import the test**.
+2. Under **Import a test**, choose `docs\live-tests\config\eng7-read-01.aehpkg` and press
+   **Import the test**.
 3. Confirm **Import**. The console adds it as a **published** test named `ENG7-READ-01`,
    with the rubric and answer keys the expected-marks tables were written for.
 4. Open **Test & rubrics** (the sidebar, or **See the questions and rubrics** beside the
    published test) and check the questions and levels are the ones you meant to grade.
    An imported test has no draft to review, so this screen is the only way to read it.
 
-The `.package.toml` beside the backup is the package **spec**, not a backup: it is text, and
-the console's import accepts only `.aehpkg` archives. A developer who wants to build from the
-spec can do so with the console stopped (or in a separate data folder):
-
-```powershell
-python -m aeh package build --data-dir $D --spec docs\live-tests\config\eng7-read-01.package.toml
-```
-
-That publishes the same package; the teacher then sees it as *Published* in the top bar and skips
-to step 3.
+The `.package.toml` beside the backup is the package **spec** — the small, diffable test file
+teachers exchange. It imports the same way: choose it under **Import a test** in step 2 and the
+console builds and publishes it through the same door `aeh package build` uses, so no terminal
+is needed. (The backup and the spec produce versions with the same questions, rubrics and grade
+policy; import one of the two, not both — a test already here is never overwritten.)
 
 **Expect (either route):** the home page's stages 2–4 are *Done* and the top bar's package badge says *Published*.
 
@@ -193,7 +188,7 @@ Still on **Results**, the **Download the results** panel:
 | Marks file (CSV) | The same marks as a CSV file |
 | The chosen student's report (PDF) | The report of the student picked in *Student for the report* |
 | The test and its grading guide (PDF) | The test package as a readable document |
-| Backup of the test | The package's `.aehpkg` backup file, which **Set up a test package → Import a test from its backup file** imports on another console |
+| Backup of the test | The package's `.aehpkg` backup file, which **Set up a test package → Import a test** imports on another console |
 
 The same screen also has **Correct an answer key** (a multiple-choice key found wrong after the run: choose the question and the right answer, and that question's marks are worked out again for the class) and **Review window** (how many hours grades stay open before finalizing settles them).
 
@@ -222,7 +217,6 @@ cannot prove this live path.
 | What | Why | Instead |
 |---|---|---|
 | Starting the console, with the key and the config file | Environment settings are read when the console starts | Step 0, once |
-| The exact sample package (route B) | The console imports only `.aehpkg` backups; building from a spec is a developer route | Import `eng7-read-01.aehpkg` (or `ps9-forces-01.aehpkg`) on **Set up a test package**, or use the one `aeh package build` line |
 | `show_criterion_marks.py` (C_Q1 = its two aspects' sum) | It is an engineer's check script | Run it after the session, as the README's step 4 says |
 
 ## If something goes wrong in the console

@@ -603,14 +603,13 @@ misleading, and the system is deliberately built not to produce it. Even your ma
 ## 8. Using the same test again next year
 
 The package you approved is a versioned artefact: it keeps the test, the rubric as understood, the
-answer keys and the grade policy under one version id. It can travel two ways, and neither is a
-teacher screen: the operator's terminal route exports a spec file (`aeh package export --data-dir
-<folder> --package-version <version> --spec out.toml`) that `aeh package build --spec` rebuilds
-unchanged, so a later class can grade against the same package without re-drafting it; and the
-console itself carries a package export/import action that writes the package as a `.aehpkg`
-backup archive and imports one back (served beside the teacher-readable package PDF on the
-console's API). The teacher app has no package-import or download screen; both routes are operator
-work.
+answer keys and the grade policy under one version id. It can travel between consoles: the
+Results screen downloads it as a `.aehpkg` backup, and another console loads it with **Set up a
+test package → Import a test**. Teachers exchanging tests usually send the smaller
+`.package.toml` test file — the questions and rubrics, with no answer papers and no student
+work — which imports the same way. Importing never overwrites a test already on the console.
+The operator's terminal can also write and rebuild those files (`aeh package export` and
+`aeh package build --spec`), but moving a test needs no terminal.
 
 There is no before-run comparison against last year's marks in the teacher's workflow: no screen
 draws a sample of papers and reports rubric drift before a run. The system's statistics code

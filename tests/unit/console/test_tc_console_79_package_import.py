@@ -1,18 +1,23 @@
-"""`TC-CONSOLE-79` — a test's backup file is imported from the console.
+"""`TC-CONSOLE-79` — a test is imported from the console.
 
-*Inline regression.* Design delta §3.2.3 names the `.aehpkg` backup as a test's one import path,
-and the console's "export/import package" control carried only the export half: a teacher who
+*Inline regression.* Design delta §3.2.3 names the `.aehpkg` backup as one import path, and the
+console's "export/import package" control carried only the export half: a teacher who
 downloaded a test's backup from the results screen had no way to bring it into another console.
-The import goes through M-PKG's own all-or-nothing `import_file` (FR-PKG-10/13); the console adds
+The backup goes through M-PKG's own all-or-nothing `import_file` (FR-PKG-10/13); the console adds
 only the transport (the file's bytes in the action's body, never a URL, `CT-CONSOLE-34`).
+
+FR-CONSOLE-105 adds the file teachers actually exchange: the `.package.toml` spec
+(`aeh package export`'s output), built and published through M-PKG's own build door — the same
+`read_package_spec`/`build_package` pair `aeh package build` runs — so an exchanged test needs no
+terminal.
 
 Arms: (a) a published package's backup imports into an EMPTY data folder — no package yet, so
 nothing may be opened just to find the packages directory — and the imported version is the one
 exported; (b) importing it again is refused (a package is never overwritten); (c) bytes that are
 not an archive, or an archive whose content was altered, are refused and write no package file;
-(d) the shipped `.aehpkg` backup imports; (e) a package SPEC (`.package.toml`) is refused with
-the build line, because it is text, never an archive — the 2026-12-07 live walkthrough's
-"I chose Route B and loaded the TOML" failure.
+(d) the shipped `.aehpkg` backup imports; (e) the shipped `.package.toml` test file imports as a
+published test with its rubrics, and importing it again is refused as already present;
+(f) a binary blob that is neither kind is refused naming both accepted file kinds.
 """
 
 from __future__ import annotations
@@ -45,10 +50,10 @@ def _backup(tmp_path: Path) -> tuple[bytes, str, str]:
         source.close()
 
 
-def _import(store, data: bytes):
+def _import(store, data: bytes, *, name: str = "backup.aehpkg"):
     return build_console(store=store).perform(
         "export/import package", content_base64=base64.b64encode(data).decode("ascii"),
-        name="backup.aehpkg")
+        name=name)
 
 
 def test_tc_console_79_a_backup_imports_into_an_empty_folder_and_never_overwrites(tmp_path):
@@ -104,17 +109,36 @@ def test_tc_console_79_e_the_shipped_backup_imports_as_a_published_test(tmp_path
         target.close()
 
 
-def test_tc_console_79_e_a_package_spec_is_refused_with_the_build_line(tmp_path):
+def test_tc_console_79_e_a_package_spec_imports_as_a_published_test(tmp_path):
     target = open_store(tmp_path / "spec")
     try:
-        outcome = build_console(store=target).perform(
-            "export/import package",
-            content_base64=base64.b64encode(SAMPLE_SPEC.read_bytes()).decode("ascii"),
-            name="eng7-read-01.package.toml",
-        )
+        data = SAMPLE_SPEC.read_bytes()
+        outcome = _import(target, data, name="eng7-read-01.package.toml")
+        assert outcome.dispatched, outcome.detail
+        assert "ENG7-READ-01" in outcome.detail
+        assert "imported as version" in outcome.detail, outcome.detail
+        packages = Path(target.data_dir, "packages")
+        assert [p.name for p in packages.glob("*.pkg.sqlite")] == ["ENG7-READ-01.pkg.sqlite"]
+        catalog = PackageCatalog(target.package("ENG7-READ-01"), package_id="ENG7-READ-01")
+        version = catalog.latest_version()
+        assert version is not None and catalog.is_locked(version), (
+            "a test file imports as a published version, the state a run needs")
+        assert len(catalog.criteria(version)) == 5
+
+        again = _import(target, data, name="eng7-read-01.package.toml")
+        assert not again.dispatched
+        assert "already exists" in again.detail, again.detail
+    finally:
+        target.close()
+
+
+def test_tc_console_79_f_a_file_of_neither_kind_names_both_accepted_kinds(tmp_path):
+    target = open_store(tmp_path / "binary")
+    try:
+        outcome = _import(target, b"\x00\x01\x02\xff\xfe binary", name="mystery.bin")
         assert not outcome.dispatched, outcome.detail
-        assert "package spec" in outcome.detail and "aeh package build" in outcome.detail, outcome.detail
+        assert ".aehpkg" in outcome.detail and ".package.toml" in outcome.detail, outcome.detail
         assert not list(Path(target.data_dir, "packages").glob("*.pkg.sqlite")), (
-            "a spec file wrote a package")
+            "a file of neither kind wrote a package")
     finally:
         target.close()

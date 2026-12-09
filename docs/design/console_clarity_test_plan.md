@@ -656,6 +656,15 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
 
   The same view is reachable from the sidebar at every stage and from Results beside the
   PDF export, which carries the run's exact version.
+- **TC-UI-55** (FR-CONSOLE-105, CT-CONSOLE-66) — *a test file from another teacher imports
+  from the Package screen.* Start from an empty data folder and upload the shipped English
+  spec `docs/live-tests/config/eng7-read-01.package.toml` through **Set up a test package →
+  Import a test** and its confirmation. Expected:
+  - the test appears as a published test with its **See the questions and rubrics** link;
+  - following the link shows "ENG7-READ-01 version 1", the approver, "8 points in total",
+    "Question 2 · C_Q2" with its "Full" level at 3 points, and the grade sentence;
+  - no terminal command is needed anywhere on the path;
+  - no page error, no unhandled rejection, no request leaving the origin.
 
 ### 3.10 Help and tutorial (M-HELP) — E1
 
@@ -751,6 +760,7 @@ cases exist, so the report's exact defects stay pinned.
 | CT-CONSOLE-09 | security | amended (breaking) | TC-CONSOLE-102 | M-UI | contract/console |
 | CT-CONSOLE-53 | data | new | TC-CONSOLE-87, TC-UI-24 | M-UI | contract/console |
 | CT-CONSOLE-54 | data | new | TC-CONSOLE-97, TC-CONSOLE-98, TC-UI-31 | M-UI | contract/console |
+| CT-CONSOLE-66 | behaviour | new | TC-CONSOLE-79, TC-UI-55 | M-UI | contract/console |
 | CT-CONF-25 | config | new | TC-CONF-40, TC-CONF-41 | M-ORCH, M-CONSOLE | contract/conf |
 | CT-STORE-10 | state | amended | TC-STORE-30 | M-CONSOLE | contract/store |
 | CT-AUTHOR-27 | behaviour | new | TC-AUTHOR-45, TC-UI-27 | M-CONSOLE, M-UI | contract/author |
@@ -761,6 +771,7 @@ cases exist, so the report's exact defects stay pinned.
 - CT-PROV-32: drop the journal call in the Jev SDK route. TC-PROV-65[Jev] goes red.
 - CT-STORE-10: remove the `rmtree` from purge. TC-STORE-30 goes red.
 - CT-CONSOLE-54: sum every criterion row. TC-CONSOLE-97 goes red.
+- CT-CONSOLE-66: drop the non-zip branch of the import effect. TC-CONSOLE-79(c) goes red.
 - CT-CONF-25: drop the config read in `run_start.py`. TC-CONF-41(b) goes red.
 
 ### 4.2 Regression sets (blast radius) and referenced requirements
@@ -845,6 +856,7 @@ covered by the existing console access suite.
 | FR-UI-36 | TC-UI-27, TC-UI-28 |
 | FR-UI-61 | TC-UI-54 |
 | FR-CONSOLE-104 | TC-CONSOLE-125, TC-UI-54 |
+| FR-CONSOLE-105 | TC-CONSOLE-79, TC-UI-55 |
 | FR-CONSOLE-71 | TC-CONSOLE-87, TC-CONSOLE-88 |
 | FR-CONSOLE-72 | TC-CONSOLE-90 |
 | FR-CONSOLE-73 | TC-CONSOLE-91, TC-REG-18 |

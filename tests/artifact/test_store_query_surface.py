@@ -893,8 +893,9 @@ KNOWN_EXECUTE_SITES: frozenset[str] = frozenset({
     # statement. #882 re-pin: the blind effect moved to `blind_actions`, moving it up
     # again; same statement. #887 re-pin: the start-run effect's clarified-rubric check moved
     # it down; same statement. #889 regression-fix re-pin: the graders check left the
-    # start-run effect for the worker, moving it up; same statement.)
-    "aeh.console.effects:849",
+    # start-run effect for the worker, moving it up; same statement. 2026-12-09 re-pin: the
+    # import effect's new test-file branch moved it down; same statement.)
+    "aeh.console.effects:888",
     "aeh.console.key_correction:142",
     "aeh.console.driver:120",
     "aeh.console.driver:159",

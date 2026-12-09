@@ -324,12 +324,17 @@ Negative and boundary cases are marked. Every case names its oracle.
   list-only class posted to `purge cohort` is removed (`aeh.store.discard_empty_cohort`): its
   file is gone and the class read no longer lists it; (b) a class holding a paper is refused
   with the purge's reason and keeps its file and its paper.
-- **TC-CONSOLE-79** (§3.2.3's package import / FR-PKG-10/13 / CT-CONSOLE-34) — *inline
-  regression, a test's backup file is imported from the console*. Arms: (a) the sample English
-  package's `.aehpkg` imports through `export/import package` into an empty data folder, landing
-  exactly that package file (nothing opened to find the folder), with the exported version's
-  criteria; importing it again is refused as already present. (b) bytes that are not an archive,
-  and an archive whose database byte was altered, are refused and write no package file.
+- **TC-CONSOLE-79** (§3.2.3's package import / FR-PKG-10/13, FR-CONSOLE-105 / CT-CONSOLE-34,
+  CT-CONSOLE-66) — *inline regression, a test is imported from the console in either accepted
+  file kind*. Arms: (a) the sample English package's `.aehpkg` imports through
+  `export/import package` into an empty data folder, landing exactly that package file (nothing
+  opened to find the folder), with the exported version's criteria; importing it again is
+  refused as already present. (b) bytes that are not an archive, and an archive whose database
+  byte was altered, are refused and write no package file. (c) the shipped `.package.toml` test
+  file imports into an empty folder as a published version — `is_locked` is true and its five
+  rubric lines are held — and importing the same file again is refused as already present,
+  writing nothing. (d) a binary file that is neither kind is refused in words naming both
+  `.aehpkg` and `.package.toml`, and writes no package file.
 - **TC-UI-22** (FR-UI-03 / FR-CONSOLE-42/43 / B4 / B8) — *inline regression, the teacher's
   lifecycle controls work in the browser with no terminal*. One E6 journey over a real console
   and store, the page reader being `OpenRouterProvider` on a stand-in transport: the class

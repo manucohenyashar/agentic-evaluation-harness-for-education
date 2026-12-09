@@ -116,10 +116,10 @@ resolution rather than quietly bending:
 | R5c | Structured editor: add/edit/reorder/delete via forms; field-level validation; before/after diff; approved-package editing shows affected runs | Editor FR-UI-13; edit action FR-CONSOLE-56; impact read FR-CONSOLE-49 |
 | R5d | Create from scratch with the same editor | Editor starts from an empty draft (FR-AUTHOR-29) |
 | R6 | Results viewer: cohort overview, per-student drill-down, per-criterion justification in plain language, engineering detail expandable, log side panel, search/sort/filter, override with reason | Results screens FR-UI-15…17; justification from `agg` score reasons + evidence spans (FR-UI-16); override via existing amend action |
-| R7 | Files: upload picker + drag-drop + preview before commit; export XLSX; export package as readable PDF + backup file; imports for every artefact | Upload preview FR-CONSOLE-50; workbook FR-CONSOLE-58; readable export FR-CONSOLE-59; backup = `.aehpkg` (exists); imports §3.2.3 |
+| R7 | Files: upload picker + drag-drop + preview before commit; export XLSX; export package as readable PDF + backup file; imports for every artefact | Upload preview FR-CONSOLE-50; workbook FR-CONSOLE-58; readable export FR-CONSOLE-59; backup = `.aehpkg` (exists); imports §3.2.3 — a backup or an exchanged `.package.toml` test file (FR-CONSOLE-105) |
 | R8 | Help/Q&A on every screen, context-aware | Help panel FR-UI-21; context passing FR-HELP-06 |
 | R9 | Startup prints a clickable URL + next step; optional auto-open with a disable flag | FR-PIPE-11 |
-| R10 | Import existing packages and cohorts; an import option for every artefact | §3.2.3 — packages (`.aehpkg`), cohorts/classes (roster import), student submissions (papers upload); results deliberately refused (user-confirmed 2026-10-12) |
+| R10 | Import existing packages and cohorts; an import option for every artefact | §3.2.3 — packages (`.aehpkg` backup or `.package.toml` test file, FR-CONSOLE-105), cohorts/classes (roster import), student submissions (papers upload); results deliberately refused (user-confirmed 2026-10-12) |
 | R11 | Create a cohort from an existing class | `create cohort from class` FR-CONSOLE-54; ADR-48 |
 | R12 | Create class and cohort by typing, no file import | `create class` FR-CONSOLE-53; the roster editor's paste path surfaced in the SPA |
 | R13 | View and edit the configuration | Config page FR-UI-20; guided-form write path FR-CONF-34/35; config read FR-CONSOLE-60 |

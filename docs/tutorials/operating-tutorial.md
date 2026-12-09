@@ -341,7 +341,7 @@ The console keeps a parity inventory (`NFR-CONSOLE-09`): every `aeh` command is 
 | `aeh cohort add-students` | Add late students to a cohort's roster | **Add students** under the class on the Classes screen |
 | `aeh cohort show` | Print a cohort's consent class and roster size | The Classes screen shows the same read |
 | `aeh package build` | Build and publish a package from a spec file | The console's **Approve** (section 5.1) goes through the same build gate; the spec path is a developer/export route |
-| `aeh package export` | Write a published version's spec TOML for rebuilding or diffing | The Results screen downloads the test as a readable PDF and as its `.aehpkg` backup; the spec TOML stays a developer file |
+| `aeh package export` | Write a published version's spec TOML for rebuilding or diffing | The Results screen downloads the test as a readable PDF and as its `.aehpkg` backup; the console's **Import a test** takes either that backup or an exchanged `.package.toml` |
 | `aeh author draft` | Turn teacher-authored documents into a draft package spec + report | The console's author screen does the same through a job, with progress (section 5.1) |
 | `aeh author review` | Walk a draft's unresolved items to resolution in the terminal | The console's draft review screen answers the same items (section 5.1) |
 | `aeh ingest` | Read scanned papers through the intake checks | The Papers inbox (section 5.2) reads uploads through the same intake |

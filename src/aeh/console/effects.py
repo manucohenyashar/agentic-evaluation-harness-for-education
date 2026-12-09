@@ -729,11 +729,17 @@ class DomainEffectsMixin:
 
 
     def _import_package_effect(self, params: dict[str, Any]) -> tuple[str, bool]:
-        """The import half of `export/import package` (§3.2.3: a test's import path is its
-        `.aehpkg` backup): the archive arrives base64 in the body — file bytes never travel
-        in a URL (`CT-CONSOLE-34`) — and goes through M-PKG's own all-or-nothing import
-        (FR-PKG-10/13): a corrupt, altered, too-new or already-present package is refused
-        with M-PKG's reason and nothing is written."""
+        """The import half of `export/import package` (§3.2.3): the file arrives base64 in the
+        body — file bytes never travel in a URL (`CT-CONSOLE-34`) — and one of two kinds is
+        accepted by its content (FR-CONSOLE-105):
+
+        * a `.aehpkg` backup, through M-PKG's own all-or-nothing `import_file` (FR-PKG-10/13):
+          a corrupt, altered, too-new or already-present package is refused with M-PKG's
+          reason and nothing is written;
+        * a `.package.toml` test file — the spec `aeh package export` writes and teachers
+          exchange — built and published through M-PKG's own build door, the same one
+          `aeh package build` uses, so no terminal is needed.
+        """
         import base64
         import binascii
         import tempfile
@@ -743,7 +749,7 @@ class DomainEffectsMixin:
         data_dir = getattr(self._store, "data_dir", None)
         if data_dir is None:
             return "no data folder is attached; nothing was imported", False
-        name = str(params.get("name") or "the backup file")
+        name = str(params.get("name") or "the test file")
         try:
             data = base64.b64decode(str(params.get("content_base64") or ""), validate=True)
         except (binascii.Error, ValueError):
@@ -755,35 +761,68 @@ class DomainEffectsMixin:
             return (f"{name} is larger than the {author_doc_max_bytes() // (1024 * 1024)} MB "
                     "limit for one file. Nothing was imported.", False)
         with tempfile.TemporaryDirectory(prefix="aeh-import-") as folder:
-            archive = Path(folder, "package.aehpkg")
-            archive.write_bytes(data)
-            # A package SPEC (the `.package.toml` a developer builds from) is the most common
-            # wrong file here: it is text, never an archive. Name the fix instead of letting
-            # zipfile say "File is not a zip file".
+            uploaded = Path(folder, "package.aehpkg")
+            uploaded.write_bytes(data)
             import zipfile
 
-            looks_like_spec = (name.lower().endswith(".toml")
-                               or b"[[question]]" in data[:65536]
-                               or data.lstrip()[:9] == b"package =")
-            if looks_like_spec and not zipfile.is_zipfile(archive):
-                return (
-                    f"{name} is a package spec (TOML), not a backup file. Build it with "
-                    "`python -m aeh package build --data-dir <data folder> --spec <file>`, or "
-                    "import the package's ready-made .aehpkg backup. Nothing was imported.",
-                    False,
-                )
+            # Classified by content, never by extension, so a renamed file still imports.
+            if not zipfile.is_zipfile(uploaded):
+                return self._import_spec(uploaded, name, data_dir)
             try:
                 report = PackageCatalog.for_import(
-                    Path(data_dir, "packages"), blobs=self._store.blobs()).import_file(archive)
+                    Path(data_dir, "packages"), blobs=self._store.blobs()).import_file(uploaded)
             except Exception as refusal:  # noqa: BLE001 — M-PKG's refusal is the outcome
                 # M-PKG names the file it read — here the console's temporary copy; the
                 # teacher knows it by their own file name.
-                return f"{name} was not imported: {str(refusal).replace(str(archive), name)}", False
+                return (f"{name} was not imported: "
+                        f"{str(refusal).replace(str(uploaded), name)}", False)
         signature = {"verified": "its signature checked out",
                      "unsigned": "it carries no signature"}.get(
             str(report.signature_status), f"its signature is {report.signature_status}")
         return (f"test {report.package_id} imported as version {report.package_version_id} "
                 f"({signature})", True)
+
+    def _import_spec(self, path: Path, name: str, data_dir: Any) -> tuple[str, bool]:
+        """A `.package.toml` test file, built and published through M-PKG's own build door
+        (FR-CONSOLE-105): `read_package_spec` then `build_package`, the same pair
+        `aeh package build` runs, so an exchanged test needs no terminal. The build runs on a
+        worker store over the same data folder, never `self._store`: `build_package`'s failure
+        path closes the store it is given, and the console's store serves other requests and
+        run workers. A refusal writes nothing and carries the owning module's reason."""
+        from aeh.pipeline.packages import build_package, read_package_spec
+        from aeh.pipeline.runtime import _open_store
+
+        def refusal_text(refusal: Exception) -> str:
+            # The owning module names the file it read — the console's temporary copy; the
+            # teacher knows it by their own file name.
+            return str(refusal).replace(str(path), name)
+
+        try:
+            path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            return (
+                f"{name} was not imported: it is neither a backup file (ending .aehpkg) nor a "
+                "test file (ending .package.toml). Choose the file another console or teacher "
+                "sent you.",
+                False,
+            )
+        try:
+            spec = read_package_spec(path)
+        except Exception as refusal:  # noqa: BLE001 — the spec reader's reason is the outcome
+            return f"{name} was not imported: {refusal_text(refusal)}", False
+        try:
+            store = _open_store(str(data_dir))
+            try:
+                built = build_package(store, spec)
+            finally:
+                store.close()
+        except Exception as refusal:  # noqa: BLE001 — M-PKG's refusal is the outcome
+            return f"{name} was not imported: {refusal_text(refusal)}", False
+        return (
+            f"test {built.package_id} imported as version {built.package_version} "
+            "(from its test file: the questions and rubrics, with no answer papers)",
+            True,
+        )
 
     def _resolve_parked_effect(self, params: dict[str, Any]) -> tuple[str, bool]:
         """`resolve quarantine item` (live-test blocker B8): release, close or assign a parked

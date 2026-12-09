@@ -171,7 +171,7 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
               empty one there and write every question yourself in the editor.
             </p>
           </section>
-          <ImportBackup onDone={read.retry} />
+          <ImportTest onDone={read.retry} />
         </>
       )}
     </ReadScreen>
@@ -180,42 +180,54 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
 
 /**
  * The test's import path (design delta §3.2.3): a backup file (`.aehpkg`) another console
- * exported — the Results screen's "Backup of the test" — is imported through M-PKG's own
- * all-or-nothing import, behind the "export/import package" control's confirmation. A corrupt,
- * altered or already-present test is refused with the reason, and nothing is written.
+ * exported, or the `.package.toml` test file another teacher shared — the test and its
+ * rubrics, with nothing personal in it. A backup goes through M-PKG's own all-or-nothing
+ * import; a test file is built and published through M-PKG's own build door, the same one
+ * `aeh package build` uses. Both sit behind the "export/import package" control's
+ * confirmation; a corrupt, altered or already-present test is refused with the reason, and
+ * nothing is written.
  */
-function ImportBackup({ onDone }: { onDone: () => void }) {
+function ImportTest({ onDone }: { onDone: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const action = useActionState(onDone);
   const open = async (): Promise<void> => {
     if (file === null) return;
     const content = await fileToBase64(file);
+    const isTestFile = file.name.toLowerCase().endsWith(".toml");
     action.open({
       title: "Import this test",
-      description:
-        `The test in ${file.name} is added to this console as a published test, exactly as ` +
-        "it was exported. A test that is already here is never overwritten.",
+      description: isTestFile
+        ? `The test in ${file.name} is added to this console as a published test with its ` +
+          "questions and rubrics, ready to mark with. A test that is already here is never " +
+          "overwritten."
+        : `The test in ${file.name} is added to this console as a published test, exactly as ` +
+          "it was exported. A test that is already here is never overwritten.",
       confirm: "Import",
       action: "export/import package",
       body: { content_base64: content, name: file.name },
     });
   };
   return (
-    <section className="panel" aria-label="Import a test from its backup file">
-      <h2>Import a test from its backup file</h2>
+    <section className="panel" aria-label="Import a test">
+      <h2>Import a test</h2>
+      <p>
+        A test another console exported as a backup file (ending <code>.aehpkg</code>), or a
+        test file another teacher shared — the questions and rubrics, with no answer papers
+        in it.
+      </p>
       <div className="settings-form">
         <div className="settings-row">
-          <label htmlFor="import-backup">Backup file (.aehpkg)</label>
+          <label htmlFor="import-backup">Test file</label>
           <input
             id="import-backup"
             type="file"
-            accept=".aehpkg"
+            accept=".aehpkg,.toml"
             aria-describedby={formatIdFor("import-backup")}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
           <FormatLine
             id={formatIdFor("import-backup")}
-            spec="A test's backup file, ending in .aehpkg"
+            spec="A backup file another console exported, or a test file another teacher shared"
           />
         </div>
         <div className="settings-actions">
