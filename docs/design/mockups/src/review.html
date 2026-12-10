@@ -30,6 +30,8 @@
 .qitem { display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: var(--r-sm); font-size: 14px; line-height: 20px; }
 .qitem.on { background: var(--brand-subtle); }
 .qitem .s { margin-left: auto; }
+.qitem .conf { margin-left: auto; } .qitem .conf .cbar { width: 22px; }
+.lvl .votes .conf .cbar { width: 26px; }
 .why { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
 </style></head>
 <body data-active="review" data-step="8" data-reviewcount="6" data-parked="1">
@@ -40,7 +42,7 @@
 
   <div class="layout">
     <section class="card">
-      <div class="card-h" style="margin-bottom:12px"><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span><span class="muted">·</span><span><b>Question 3</b> <span class="muted">— Uses evidence from the text</span></span><span class="pill info" style="margin-left:auto" data-i="clock">Provisional</span></div>
+      <div class="card-h" style="margin-bottom:12px"><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span><span class="muted">·</span><span><b>Question 3</b> <span class="muted">— Uses evidence from the text</span></span><span style="margin-left:auto" data-conf="58" data-word data-lab="Final confidence"></span><span class="pill info" data-i="clock">Provisional</span></div>
       <p class="sm muted" style="margin-bottom:10px">“Why does Ada decide to stay in the village? Use evidence from the story.”</p>
       <div style="display:flex; gap:18px; align-items:flex-start">
         <div class="paper" style="flex:1">Ada stays because she <mark>“could not leave her grandmother alone with the goats”</mark> and she thinks the city is too loud. Also she promised her brother she would finish school here, so she has a reason.</div>
@@ -50,12 +52,12 @@
       <h3 style="margin:22px 0 12px;display:flex;align-items:center;gap:10px">Choose the level <span class="pill neutral" data-i="book">Levels from your rubric · v1</span></h3>
       <div class="levels">
         <div class="lvl"><div class="h"><b>No evidence</b><span class="radio"></span></div><span class="pts">0 pts</span><p>Gives a reason with nothing from the text.</p><div class="votes">No votes</div></div>
-        <div class="lvl sel"><div class="h"><b>Partial</b><span class="radio"></span></div><span class="pts">1 pt</span><p>One relevant detail, quoted or paraphrased, not explained.</p><div class="votes"><span class="vd">G1</span><span class="vd">G3</span>2 graders</div></div>
-        <div class="lvl"><div class="h"><b>Clear</b><span class="radio"></span></div><span class="pts">2 pts</span><p>Accurate quotation linked to the reason with an explanation.</p><div class="votes"><span class="vd alt">G2</span>1 grader</div></div>
+        <div class="lvl sel"><div class="h"><b>Partial</b><span class="radio"></span></div><span class="pts">1 pt</span><p>One relevant detail, quoted or paraphrased, not explained.</p><div class="votes"><span class="vd">G1</span><span data-conf="88"></span></div><div class="votes" style="margin-top:4px"><span class="vd">G3</span><span data-conf="81"></span></div></div>
+        <div class="lvl"><div class="h"><b>Clear</b><span class="radio"></span></div><span class="pts">2 pts</span><p>Accurate quotation linked to the reason with an explanation.</p><div class="votes"><span class="vd alt">G2</span><span data-conf="64"></span></div></div>
         <div class="lvl"><div class="h"><b>Strong</b><span class="radio"></span></div><span class="pts">3 pts</span><p>Two or more pieces of evidence, each explained.</p><div class="votes">No votes</div></div>
       </div>
 
-      <div class="callout info" style="margin-top:18px"><span data-i="info"></span><div class="why"><b>Why they disagreed.</b> Grader 2 counted the promise to her brother as a second piece of evidence; Graders 1 and 3 read it as the student's own idea, not from the text.</div></div>
+      <div class="callout info" style="margin-top:18px"><span data-i="info"></span><div class="why"><b>Why confidence is low (58%).</b> The graders split 2 to 1, though each was fairly sure of itself (64–88%). <b>Why they disagreed:</b> Grader 2 counted the promise to her brother as a second piece of evidence; Graders 1 and 3 read it as the student's own idea, not from the text.</div></div>
 
       <div class="actions"><button class="btn ghost">Skip for now</button><span class="sm muted">Skipped answers keep the graders' majority choice.</span>
         <span style="margin-left:auto;display:flex;gap:8px"><button class="btn secondary">Change to another level</button><button class="btn primary" data-i="check"> Accept “Partial”</button></span></div>
@@ -66,12 +68,12 @@
       <div class="qitem"><span class="pill ok" data-i="check"></span>Jonas Berg · Q2<span class="s sm muted">Changed</span></div>
       <div class="qitem"><span class="pill ok" data-i="check"></span>Ravi Menon · Q3<span class="s sm muted">Accepted</span></div>
       <div class="qitem"><span class="pill ok" data-i="check"></span>Chidi Eze · Q1<span class="s sm muted">Accepted</span></div>
-      <div class="qitem on"><span class="pill info">4</span><b>Amara Okafor · Q3</b></div>
-      <div class="qitem"><span class="pill neutral">5</span>Priya Nair · Q2</div>
-      <div class="qitem"><span class="pill neutral">6</span>Kwame Asante · Q3</div>
-      <div class="qitem"><span class="pill neutral">7</span>Fatima Sani · Q3</div>
-      <div class="qitem"><span class="pill neutral">8</span>Leo Martin · Q2</div>
-      <div class="qitem"><span class="pill neutral">9</span>Zainab Musa · Q1</div>
+      <div class="qitem on"><span class="pill info">4</span><b>Amara Okafor · Q3</b><span data-conf="58"></span></div>
+      <div class="qitem"><span class="pill neutral">5</span>Priya Nair · Q2<span data-conf="61"></span></div>
+      <div class="qitem"><span class="pill neutral">6</span>Kwame Asante · Q3<span data-conf="66"></span></div>
+      <div class="qitem"><span class="pill neutral">7</span>Fatima Sani · Q3<span data-conf="49"></span></div>
+      <div class="qitem"><span class="pill neutral">8</span>Leo Martin · Q2<span data-conf="71"></span></div>
+      <div class="qitem"><span class="pill neutral">9</span>Zainab Musa · Q1<span data-conf="55"></span></div>
     </aside>
   </div>
   <div class="footer-line" data-i="info"> <span>Graded on <b>your rubric</b>: Reading check 1 v1, approved by you on 9 Dec · every grade quotes the paper · three AI graders + a decision model</span></div>

@@ -443,6 +443,20 @@ These come from the existing tests and requirements. Breaking one turns the gate
 - **Voice:** say "Partial, by your rubric: one detail, not explained." Never "Our AI scored this answer 1/2."
 - **Naming rule:** the name must not credit the system with the judgement (this lowers Markwise).
 
+**Confidence on every grade** (user direction, 2026-12-10). Confidence is a key element of trust, so it is shown for **every grader and for the final grade**, on every question and every rubric part, wherever a grade or result appears. This holds on student detail, grades by question, the review queue, AI logs, results, the phone views and the exports. The blind sample is the one exception: it hides every AI judgement by design (TC-UI-45).
+
+- **Two different numbers, labelled for what they are:**
+  - **Grader confidence** is how sure each AI grader said it was: the judge's `self_confidence`. It is shown next to that grader's level, e.g. "G1 Partial 88%".
+  - **Final confidence** is how sure Daymark is of the final grade. It is the aggregation module's confidence (`M-AGG`), computed from observable signals: grader agreement, quoted evidence, the handwriting read, integrity signals and the override history. Grader self-confidence is only one weighted input (FR-AGG-08). The final confidence carries a one-line "Based on: …" explanation, so a teacher can see why it is low ("graders agreed 2 of 3 (lowers it) · their own confidence 64–88% · evidence quoted ✓ · handwriting read 97%").
+- **Display:** the `ConfidenceMeter` (B.4) always shows a bar, a percentage and a word (High / Medium / Low), never colour alone. Bands start at High ≥ 85%, Medium 60–84%, Low < 60%. They are proposed values: they become knobs alongside the escalation thresholds, so the bands and the routing never disagree.
+- **Aggregates show the spread, not just an average:**
+  - Results shows a "Confidence in the grades" tile (the median plus a high/medium/low bar) and a "Lowest confidence" column per student.
+  - A question header shows the final confidence for that question.
+  - The student header shows the student's lowest confidence.
+- **After the teacher decides,** the grade is marked "Confirmed by you". The AI's confidence from before the review stays on record next to it; it is never overwritten by 100%.
+- **Low confidence is an action, not just a number.** Low items link to the review queue, and lists can sort by lowest confidence.
+- **Calibration is shown honestly (R22).** Where the blind sample supports it, Results and Help say how often grades at each band turned out right ("of grades marked High, 96% matched your marking"). Until then the bands carry a "not yet checked against your marking" note.
+
 Attributes that follow:
 
 - trustworthy and honest: no hype, and doubt is shown openly
@@ -572,6 +586,7 @@ Every screen uses these. None imports a vendor primitive directly. Each componen
 | `ProgressBar` / `ProgressRing` / `SegmentedProgress` | Determinate with a text label ("14 of 58 grading steps"). Segmented: one segment per pipeline stage. **Never per student** (R63). | VI-074, 092, 102 |
 | `FlowGraph` (stepper DAG) | B.6. | VI-025, 040 |
 | `StatusPill` | Icon + label + colour, from a single map in `vocabulary.ts`. Sizes sm/md. Keeps `span.badge` with `svg[aria-hidden]` + inner `span` (TC-UI-20). | VI-014 |
+| `ConfidenceMeter` | Bar + percentage + word (High/Medium/Low), sizes sm/md, optional leading label ("Final", "G1 Partial"). Bands come from the same knob as routing. Used for every grader and every final grade; an aggregate variant shows the median plus a high/medium/low distribution bar. A tooltip states what the number is: grader self-confidence or final confidence, and what it is based on. | Trust: confidence on every grade |
 | `FileDropzone` | Large dashed zone with an upload icon, title, accepted types as chips, and a "Browse files" secondary button. The visually hidden native `<input type=file>` keeps its id and `aria-label` (`#papers-test`, `#papers-sheets`, "Choose files to upload", `#import-backup`). States: drag-over, uploading (per-file progress), done, error. File list rows show a type icon, name, size, status pill, and a remove `IconButton`. | VI-007, 070, 071, 091 |
 | `ChoiceCards` | Large radio cards (icon, title, one-line description) for consequential single choices, e.g. the consent class. A native radio stays underneath for tests (`input[name="consent"][value=…]`). A lock icon plus "Can't be changed later" for irreversible choices. | VI-054, 155 |
 | `SegmentedControl` / `Tabs` | `role=tablist`; tabs are used for sections of one screen (Results, Settings, Logs). | VI-120, 141 |
@@ -997,6 +1012,18 @@ Format for each work package:
 - **Closes:** guards everything (re-scores every VI-ID).
 - **Principles:** N4 (consistency enforced by tests), the harness rule "every capability ships with its case" (CLAUDE.md co-evolution). Pattern: visual regression / budget census.
 - **Accept:** B.9.
+
+### B.7b Confidence on every grade (user direction, 2026-12-10)
+
+Applies to WP-13 (student), WP-16 (AI logs), WP-17 (review queue; *not* the blind sample), WP-18 (results and exports) and WP-21 (phone). Each lists in its Accept:
+
+- every grader's level shows that grader's confidence, and every final grade shows the final confidence with its "Based on" line
+- question and student headers show the lowest or per-question final confidence
+- lists can sort and filter by confidence
+- teacher-confirmed grades keep the AI's confidence beside "Confirmed by you"
+- CSV/Excel exports carry the final-confidence column and the per-grader confidence columns
+
+The paired test issue adds a census: no grade on these routes renders without a `ConfidenceMeter`.
 
 ### B.7a Additions from the independent review (part of each WP's spec and its Closes list)
 

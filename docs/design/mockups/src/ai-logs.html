@@ -44,9 +44,24 @@
 .res .bar .sort { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; color: var(--ink-soft); }
 .grp { padding: 8px 16px; background: var(--sunken, #f4f2ee); font-size: 12px; font-weight: 700; color: var(--ink-soft); border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
 .grp span { color: var(--muted); font-weight: 400; }
-.r { display: grid; grid-template-columns: 172px 1fr 96px 92px 16px; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.r { display: grid; grid-template-columns: 1fr 104px 150px 112px; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.rh { display: grid; grid-template-columns: 1fr 104px 150px 112px; gap: 12px; padding: 8px 16px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.r .a { display: grid; gap: 3px; min-width: 0; }
+.gs { display: grid; gap: 3px; }
+.g { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.g .vd { width: 18px; height: 18px; font-size: 8px; }
+.g .gl { width: 44px; color: var(--ink-soft); }
+.g .conf .cbar { width: 22px; }
+.fc { display: grid; gap: 4px; justify-items: start; }
+.fc .you, .fconf .you { font-size: 11px; font-weight: 700; color: var(--brand); background: var(--brand-subtle); border-radius: 999px; padding: 1px 8px; }
+.fc .q { font-size: 11px; font-weight: 700; color: #b45309; }
+.fconf { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.fct { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.why2 { font-size: 12px; line-height: 17px; color: var(--ink-soft); margin-top: 6px; }
+.tl .top .conf { margin-left: auto; } .tl .top .conf + .m { margin-left: 8px; }
 .r.sel { background: #f5f5ff; box-shadow: inset 3px 0 0 var(--brand); }
 .r .who { display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; }
+.r .ev { padding-left: 34px; }
 .r .av { width: 26px; height: 26px; font-size: 10px; }
 .r .ev { font-size: 13px; color: var(--ink-soft); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .r .ev q { font-style: italic; }
@@ -124,56 +139,54 @@
 
   <div class="lay">
     <section class="card res">
-      <div class="bar"><span style="white-space:nowrap"><b>14 answers</b> of 190</span><span style="display:inline-flex;gap:10px;align-items:center;white-space:nowrap;margin-left:8px">Votes: <span class="vd p" style="width:12px;height:12px"></span>Partial <span class="vd c" style="width:12px;height:12px"></span>Clear <span class="vd z" style="width:12px;height:12px"></span>None</span>
-        <span class="sort" style="white-space:nowrap">Sort: most disagreement ▾</span></div>
+      <div class="bar"><span style="white-space:nowrap"><b>14 answers</b> of 190</span><span class="xs" style="white-space:nowrap">Confidence: <b style="color:#115e59">High</b> 85%+ · <b style="color:#92400e">Medium</b> 60–84% · <b style="color:#b91c1c">Low</b> under 60%</span>
+        <span class="sort" style="white-space:nowrap">Sort: lowest confidence ▾</span></div>
+      <div class="rh"><span>Answer</span><span>Final level</span><span>Each grader · how sure</span><span>Final confidence</span></div>
       <div class="grp">Uses evidence from the text <span>11 answers</span></div>
-      <div class="r sel"><span class="who"><span class="av" style="background:#0f766e">AO</span>Amara Okafor</span>
-        <span class="ev"><q><mark>could not leave her grandmother alone</mark> with the goats</q></span>
-        <span><span class="lvc l1">Partial · 1</span></span>
-        <span class="votes"><span class="vd p">G1</span><span class="vd c">G2</span><span class="vd p">G3</span></span>
-        <span class="muted" data-i="arrow"></span></div>
-      <div class="r"><span class="who"><span class="av" style="background:#be185d">JB</span>Jonas Berg</span>
-        <span class="ev"><q>the <mark>village needs her</mark> because the well is broken</q></span>
-        <span><span class="lvc l1">Partial · 1</span></span>
-        <span class="votes"><span class="vd p">G1</span><span class="vd p">G2</span><span class="vd c">G3</span></span><span></span></div>
-      <div class="r"><span class="who"><span class="av" style="background:#7c3aed">KA</span>Kwame Asante</span>
-        <span class="ev"><q>she looked at the hills and <mark>knew she belonged</mark></q></span>
-        <span><span class="lvc l2">Clear · 2</span></span>
-        <span class="votes"><span class="vd c">G1</span><span class="vd p">G2</span><span class="vd c">G3</span></span><span></span></div>
-      <div class="r"><span class="who"><span class="av" style="background:#b45309">FS</span>Fatima Sani</span>
-        <span class="ev">No quotation — a reason in her own words</span>
+      <div class="r"><div class="a"><span class="who"><span class="av" style="background:#b45309">FS</span>Fatima Sani</span><span class="ev">No quotation — a reason in her own words</span></div>
         <span><span class="lvc l0">No evidence · 0</span></span>
-        <span class="votes"><span class="vd z">G1</span><span class="vd p">G2</span><span class="vd z">G3</span></span><span></span></div>
-      <div class="r"><span class="who"><span class="av" style="background:#1d4ed8">LM</span>Leo Martin</span>
-        <span class="ev"><q>Grandmother said <mark>the goats know your voice</mark></q></span>
+        <span class="gs"><span class="g"><span class="vd z">G1</span><span class="gl">None</span><span data-conf="72"></span></span><span class="g"><span class="vd p">G2</span><span class="gl">Partial</span><span data-conf="55"></span></span><span class="g"><span class="vd z">G3</span><span class="gl">None</span><span data-conf="77"></span></span></span>
+        <span class="fc"><span data-conf="49" data-word></span><span class="q">In your review</span></span></div>
+      <div class="r sel"><div class="a"><span class="who"><span class="av" style="background:#0f766e">AO</span>Amara Okafor</span><span class="ev"><q><mark>could not leave her grandmother alone</mark> with the goats</q></span></div>
+        <span><span class="lvc l1">Partial · 1</span></span>
+        <span class="gs"><span class="g"><span class="vd p">G1</span><span class="gl">Partial</span><span data-conf="88"></span></span><span class="g"><span class="vd c">G2</span><span class="gl">Clear</span><span data-conf="64"></span></span><span class="g"><span class="vd p">G3</span><span class="gl">Partial</span><span data-conf="81"></span></span></span>
+        <span class="fc"><span data-conf="58" data-word></span><span class="you">Confirmed by you</span></span></div>
+      <div class="r"><div class="a"><span class="who"><span class="av" style="background:#9333ea">CE</span>Chidi Eze</span><span class="ev"><q>the <mark>village needs her</mark> because the well is broken</q></span></div>
+        <span><span class="lvc l1">Partial · 1</span></span>
+        <span class="gs"><span class="g"><span class="vd p">G1</span><span class="gl">Partial</span><span data-conf="79"></span></span><span class="g"><span class="vd p">G2</span><span class="gl">Partial</span><span data-conf="74"></span></span><span class="g"><span class="vd c">G3</span><span class="gl">Clear</span><span data-conf="70"></span></span></span>
+        <span class="fc"><span data-conf="62" data-word></span><span class="q">In your review</span></span></div>
+      <div class="r"><div class="a"><span class="who"><span class="av" style="background:#7c3aed">KA</span>Kwame Asante</span><span class="ev"><q>she looked at the hills and <mark>knew she belonged</mark></q></span></div>
         <span><span class="lvc l2">Clear · 2</span></span>
-        <span class="votes"><span class="vd c">G1</span><span class="vd c">G2</span><span class="vd p">G3</span></span><span></span></div>
+        <span class="gs"><span class="g"><span class="vd c">G1</span><span class="gl">Clear</span><span data-conf="83"></span></span><span class="g"><span class="vd p">G2</span><span class="gl">Partial</span><span data-conf="69"></span></span><span class="g"><span class="vd c">G3</span><span class="gl">Clear</span><span data-conf="86"></span></span></span>
+        <span class="fc"><span data-conf="66" data-word></span></span></div>
       <div class="grp">Quotes accurately <span>3 answers</span></div>
-      <div class="r"><span class="who"><span class="av" style="background:#0e7490">ZM</span>Zainab Musa</span>
-        <span class="ev"><q>she <mark>promised her brother</mark> to stay</q> — not in the story</span>
+      <div class="r"><div class="a"><span class="who"><span class="av" style="background:#0e7490">ZM</span>Zainab Musa</span><span class="ev"><q>she <mark>promised her brother</mark> to stay</q> — not in the story</span></div>
         <span><span class="lvc l0">0 of 1</span></span>
-        <span class="votes"><span class="vd z">G1</span><span class="vd c">G2</span><span class="vd z">G3</span></span><span></span></div>
-      <div class="more"><span>Showing 6 of 14 · scroll for more</span><span><kbd>J</kbd> <kbd>K</kbd> next / previous</span></div>
+        <span class="gs"><span class="g"><span class="vd z">G1</span><span class="gl">None</span><span data-conf="85"></span></span><span class="g"><span class="vd c">G2</span><span class="gl">Clear</span><span data-conf="52"></span></span><span class="g"><span class="vd z">G3</span><span class="gl">None</span><span data-conf="80"></span></span></span>
+        <span class="fc"><span data-conf="55" data-word></span><span class="q">In your review</span></span></div>
+      <div class="more"><span>Showing 5 of 14 · scroll for more</span><span><kbd>J</kbd> <kbd>K</kbd> next / previous</span></div>
     </section>
 
     <aside class="card det">
       <div class="h">
         <div class="t"><span class="av" style="background:#0f766e;width:30px;height:30px;font-size:11px">AO</span><div><h3>Amara Okafor · Q3</h3><div class="sub">Uses evidence from the text</div></div><span class="lvc l1" style="margin-left:auto">Partial · 1 of 2</span></div>
         <div class="rub"><span data-i="book"></span><span><b>Your rubric, Partial:</b> “One relevant detail, quoted or paraphrased, not explained.”</span></div>
+        <div class="fconf"><div class="fct"><b>Final confidence</b><span data-conf="58" data-word></span><span class="you" style="margin-left:auto">Confirmed by you</span></div>
+          <div class="why2">Based on: graders agreed <b>2 of 3</b> (lowers it) · their own confidence <b>64–88%</b> · evidence quoted from the paper <b>✓</b> · handwriting read <b>97%</b>. The graders' own confidence is one input; agreement and evidence weigh more.</div></div>
       </div>
       <ol class="tl">
-        <li><span class="ico" data-i="eye"></span><div class="top"><b>Read the answer</b><span class="m">page 3 · 20:41</span></div>
+        <li><span class="ico" data-i="eye"></span><div class="top"><b>Read the answer</b><span data-conf="97"></span><span class="m">page 3 · 20:41</span></div>
           Ada stays because she “could not leave her grandmother alone with the goats” and… <span class="muted">Handwriting read clearly.</span></li>
-        <li><span class="ico" style="border-color:#d97706;color:#d97706">G1</span><div class="top"><b>Grader 1 → Partial</b><span class="m">20:43</span></div>
+        <li><span class="ico" style="border-color:#d97706;color:#d97706">G1</span><div class="top"><b>Grader 1 → Partial</b><span data-conf="88"></span><span class="m">20:43</span></div>
           <q>could not leave her grandmother alone</q><div class="why">Relevant quotation, but she doesn't explain how it shows why Ada stays.</div></li>
-        <li><span class="ico" style="border-color:#0f766e;color:#0f766e">G2</span><div class="top"><b>Grader 2 → Clear</b><span class="m">20:43</span></div>
+        <li><span class="ico" style="border-color:#0f766e;color:#0f766e">G2</span><div class="top"><b>Grader 2 → Clear</b><span data-conf="64"></span><span class="m">20:43</span></div>
           <div class="why">Counted “promised her brother” as a second piece of evidence.</div></li>
-        <li><span class="ico" style="border-color:#d97706;color:#d97706">G3</span><div class="top"><b>Grader 3 → Partial</b><span class="m">20:44</span></div>
+        <li><span class="ico" style="border-color:#d97706;color:#d97706">G3</span><div class="top"><b>Grader 3 → Partial</b><span data-conf="81"></span><span class="m">20:44</span></div>
           <div class="why">“Promised her brother” is not in the story, so only one piece of evidence.</div></li>
-        <li class="dec"><span class="ico" data-i="flag" style="color:#b45309"></span><div class="top"><b>Decision → Partial, sent to you</b><span class="m">20:44</span></div>
-          <div class="why">2 of 3 graders chose Partial. Because they split, it waited in your review queue instead of going straight into the grades.</div></li>
-        <li class="you"><span class="ico" data-i="check"></span><div class="top"><b>You accepted Partial</b><span class="m">10 Dec · 07:42</span></div>
-          <div class="why">Now final. Feedback for Amara was written from this level.</div></li>
+        <li class="dec"><span class="ico" data-i="flag" style="color:#b45309"></span><div class="top"><b>Decision → Partial, sent to you</b><span data-conf="58"></span><span class="m">20:44</span></div>
+          <div class="why">2 of 3 graders chose Partial. Confidence was low because they split, so it waited in your review queue instead of going straight into the grades.</div></li>
+        <li class="you"><span class="ico" data-i="check"></span><div class="top"><b>You confirmed Partial</b><span class="m">10 Dec · 07:42</span></div>
+          <div class="why">Now final, marked “Confirmed by you”. The AI's 58% stays on record next to it.</div></li>
       </ol>
       <div class="raw"><span data-i="down"></span>Show the exact AI requests and replies <span class="muted">· for support</span></div>
       <div class="f"><button class="btn secondary sm" data-i="eye"> Open Amara's paper</button><button class="btn tertiary sm">Change the grade</button><span class="xs muted" style="margin-left:auto">3 graders + decision · 4.1 s · $0.003</span></div>

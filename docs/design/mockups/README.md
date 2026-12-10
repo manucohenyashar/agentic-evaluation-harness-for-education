@@ -13,6 +13,8 @@ Every screen shares one shell:
 The sample class (English 7 · Room 4, 38 students, "Reading check 1") is the same on every
 screen, so the images can be read as one evening's work.
 
+**Confidence on every grade.** Every grader's level and every final grade carry a confidence meter: a bar, the percentage and High/Medium/Low. This holds on student detail, grades by question, the review queue (desktop and phone), AI logs and results, and the final confidence says what it is based on. The blind sample deliberately shows none. Rule: plan B.2 "Confidence on every grade" and B.7b.
+
 ## Brand and home
 
 | Image | Shows | Plan |

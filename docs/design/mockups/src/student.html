@@ -19,6 +19,11 @@
 blockquote { margin: 0; border-left: 3px solid #e7dcc4; padding: 2px 0 2px 12px; font-size: 14px; line-height: 21px; color: #44403c; }
 .fb { background: var(--secondary-subtle); border: 1px solid #99f6e4; border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 21px; color: #134e4a; max-width: 72ch; }
 .viewer .scan { height: 520px; }
+.qh .qc { margin-left: 8px; }
+.hdr .big { flex: none; }
+.gline { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; color: var(--ink-soft); border-top: 1px dashed var(--line); padding-top: 8px; }
+.gp { display: inline-flex; gap: 5px; align-items: center; } .gp > b { color: var(--muted); font-size: 11px; }
+.gp.fin { margin-left: auto; } .gp.fin > b { color: var(--ink); }
 .rub { display: flex; gap: 8px; align-items: flex-start; background: var(--brand-subtle); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 19px; color: #312e81; }
 .rub b { color: #312e81; }
 </style></head>
@@ -26,21 +31,23 @@ blockquote { margin: 0; border-left: 3px solid #e7dcc4; padding: 2px 0 2px 12px;
 <div class="page wide">
   <div class="bc"><a>Results</a> › Amara Okafor</div>
   <section class="card" style="margin-bottom:20px">
-    <div class="hdr"><span class="big">AO</span><div><h1 style="font-size:30px;line-height:36px;letter-spacing:-.02em">Amara Okafor</h1><div style="display:flex;gap:8px;margin-top:6px"><span class="pill neutral">Not yet a pass</span><span class="pill info" data-i="clock">Provisional — 1 answer in your review queue</span></div></div>
+    <div class="hdr"><span class="big">AO</span><div><h1 style="font-size:30px;line-height:36px;letter-spacing:-.02em">Amara Okafor</h1><div style="display:flex;gap:8px;margin-top:6px"><span class="pill neutral">Not yet a pass</span><span class="pill info" data-i="clock">Provisional · 1 in review</span><span data-conf="58" data-word data-lab="Lowest confidence"></span></div></div>
       <div class="total"><b class="num">4</b><span class="muted"> / 8</span><div class="sm muted">Pass at 6 · class average 5.1</div></div>
-      <div style="display:flex;gap:8px;margin-left:24px"><button class="btn tertiary sm">← Previous</button><button class="btn tertiary sm">Next →</button><button class="btn secondary sm" data-i="download"> Report</button></div></div>
+      <div style="display:flex;gap:8px;margin-left:24px"><button class="btn tertiary sm" title="Previous student">←</button><button class="btn tertiary sm" title="Next student">→</button><button class="btn secondary sm" data-i="download"> Report</button></div></div>
   </section>
   <div class="lay">
     <section>
-      <div class="q"><div class="qh"><b>Q1 · Who and where</b><div class="sc"><span class="bar"><i style="width:100%"></i></span><b class="num">2 / 2</b></div></div></div>
-      <div class="q"><div class="qh"><b>Q2 · Ada's motive</b><div class="sc"><span class="bar"><i style="width:33%;background:#d97706"></i></span><b class="num">1 / 3</b></div></div></div>
-      <div class="q on"><div class="qh"><b>Q3 · Evidence for staying</b><span class="pill info" data-i="clock">Provisional</span><div class="sc"><span class="bar"><i style="width:33%;background:#d97706"></i></span><b class="num">1 / 3</b></div></div>
+      <div class="q"><div class="qh"><b>Q1 · Who and where</b><span class="qc" data-conf="96" data-word></span><div class="sc"><span class="bar"><i style="width:100%"></i></span><b class="num">2 / 2</b></div></div></div>
+      <div class="q"><div class="qh"><b>Q2 · Ada's motive</b><span class="qc" data-conf="74" data-word></span><div class="sc"><span class="bar"><i style="width:33%;background:#d97706"></i></span><b class="num">1 / 3</b></div></div></div>
+      <div class="q on"><div class="qh"><b>Q3 · Evidence for staying</b><span class="pill info" data-i="clock">Provisional</span><span class="qc" data-conf="58" data-word></span><div class="sc"><span class="bar"><i style="width:33%;background:#d97706"></i></span><b class="num">1 / 3</b></div></div>
         <div class="qb">
           <div class="crit"><b>Uses evidence from the text</b><span class="lvlchip l1">Partial · 1 of 2</span>
             <div class="rub" style="grid-column:1/3"><span data-i="book"></span><span><b>Your rubric, Partial:</b> “One relevant detail, quoted or paraphrased, not explained.”</span></div>
             <blockquote style="grid-column:1/3">“could not leave her grandmother alone with the goats”</blockquote>
-            <span class="xs muted" style="grid-column:1/3">Why it matches your Partial level: the quotation is relevant but not explained. Graders: 2 chose Partial, 1 chose Clear.</span></div>
-          <div class="crit"><b>Quotes accurately</b><span class="lvlchip l1">0 of 1</span><span class="xs muted" style="grid-column:1/3">The quotation adds words that are not in the story (“and she thinks the city is too loud”).</span></div>
+            <span class="xs muted" style="grid-column:1/3">Why it matches your Partial level: the quotation is relevant but not explained.</span>
+            <div class="gline" style="grid-column:1/3"><span class="gp"><b>G1</b> Partial <span data-conf="88"></span></span><span class="gp"><b>G2</b> Clear <span data-conf="64"></span></span><span class="gp"><b>G3</b> Partial <span data-conf="81"></span></span><span class="gp fin"><b>Final</b> <span data-conf="58" data-word></span></span></div></div>
+          <div class="crit"><b>Quotes accurately</b><span class="lvlchip l1">0 of 1</span><span class="xs muted" style="grid-column:1/3">The quotation adds words that are not in the story (“and she thinks the city is too loud”).</span>
+            <div class="gline" style="grid-column:1/3"><span class="gp"><b>G1</b> 0 <span data-conf="92"></span></span><span class="gp"><b>G2</b> 0 <span data-conf="86"></span></span><span class="gp"><b>G3</b> 0 <span data-conf="90"></span></span><span class="gp fin"><b>Final</b> <span data-conf="91" data-word></span></span></div></div>
           <div class="fb"><b>Feedback for Amara</b><br>You picked a strong quotation about Ada's grandmother. Next time, explain <i>how</i> it shows why Ada stays — for example, “this shows she feels responsible for her family.”</div>
           <div style="display:flex;gap:12px;align-items:center" class="sm"><a style="color:var(--brand);font-weight:700">How was this graded?</a><span class="muted">·</span><a style="color:var(--brand);font-weight:700">Change the grade</a><span class="muted" style="margin-left:auto">Graded on your rubric · v1</span></div>
         </div></div>

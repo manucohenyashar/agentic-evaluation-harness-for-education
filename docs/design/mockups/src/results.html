@@ -15,6 +15,7 @@
 .chip { height: 32px; border: 1px solid var(--line); border-radius: 999px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); background: #fff; }
 .chip.on { background: var(--brand-subtle); border-color: #c7d2fe; color: var(--brand); font-weight: 700; }
 a.link { color: var(--brand); text-decoration: none; font-weight: 700; }
+.cdist { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px; gap: 2px; } .cdist i { display: block; }
 </style></head>
 <body data-active="results" data-step="8" data-reviewcount="9" data-parked="1">
 <div class="page wide">
@@ -25,10 +26,11 @@ a.link { color: var(--brand); text-decoration: none; font-weight: 700; }
 
   <div class="callout info" style="margin-bottom:20px"><span data-i="info"></span><div><b>28 grades are final, 9 are provisional.</b> Provisional grades become final when you review the disputed answers or the review window closes on 12 Dec.</div></div>
 
-  <section class="tiles">
+  <section class="tiles" style="grid-template-columns:repeat(5,1fr)">
     <div class="tile"><div class="lab">Class average</div><div class="val num">5.1 <small>/ 8</small></div><div class="sub">64% · up 6 points on last test</div></div>
     <div class="tile"><div class="lab">Passed</div><div class="val num">23 <small>of 37</small></div><div class="bar"><i style="width:62%"></i></div></div>
     <div class="tile"><div class="lab">Grader agreement</div><div class="val num">91%</div><div class="sub">Strong — beyond chance (κ 0.82)</div></div>
+    <div class="tile"><div class="lab">Confidence in the grades</div><div class="val num">92% <small>median</small></div><div class="cdist"><i style="width:81%;background:#0f766e"></i><i style="width:13%;background:#d97706"></i><i style="width:6%;background:#dc2626"></i></div><div class="sub">149 high · 25 medium · 11 low. Every low one was sent to you.</div></div>
     <div class="tile"><div class="lab">Run</div><div class="val num">41 <small>min</small></div><div class="sub">$1.84 · 3 graders + decision model</div></div>
   </section>
 
@@ -59,13 +61,13 @@ a.link { color: var(--brand); text-decoration: none; font-weight: 700; }
       <span class="chip on">All</span><span class="chip">Provisional · 9</span><span class="chip">Not yet a pass · 14</span><span class="chip" data-i="flag"> Flagged · 3</span>
       <span class="muted sm" style="margin-left:auto">Sort: total, low to high</span></div>
     <table>
-      <thead><tr><th>Student</th><th>Total</th><th>Grade</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Student</th><th>Total</th><th>Grade</th><th>Lowest confidence</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Status</th><th></th></tr></thead>
       <tbody>
-        <tr><td><span class="who"><span class="av" style="background:#be185d">TB</span>Tobi Bello</span></td><td><span class="minibar"><b class="num">—</b></span></td><td><span class="pill warn" data-i="alert">Parked</span></td><td>—</td><td>—</td><td>—</td><td class="sm muted">Page 2 missing</td><td class="r muted" data-i="more"></td></tr>
-        <tr><td><span class="who"><span class="av" style="background:#7c3aed">JB</span>Jonas Berg</span></td><td><span class="minibar"><span class="bar"><i style="width:25%;background:#d97706"></i></span><b class="num">2 / 8</b></span></td><td><span class="pill neutral">Not yet</span></td><td><span class="cell c1">1/2</span></td><td><span class="cell c0">0/3</span></td><td><span class="cell c1">1/3</span></td><td><span class="pill warn" data-i="flag">Low confidence</span></td><td class="r muted" data-i="more"></td></tr>
-        <tr><td><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span></td><td><span class="minibar"><span class="bar"><i style="width:50%;background:#d97706"></i></span><b class="num">4 / 8</b></span></td><td><span class="pill neutral">Not yet</span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c1">1/3</span></td><td><span class="cell c1">1/3</span></td><td><span class="pill info" data-i="clock">Provisional</span></td><td class="r muted" data-i="more"></td></tr>
-        <tr><td><span class="who"><span class="av" style="background:#15803d">RM</span>Ravi Menon</span></td><td><span class="minibar"><span class="bar"><i style="width:75%"></i></span><b class="num">6 / 8</b></span></td><td><span class="pill ok" data-i="check">Pass</span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c2">2/3</span></td><td><span class="cell c2">2/3</span></td><td><span class="pill ok" data-i="lock">Final</span></td><td class="r muted" data-i="more"></td></tr>
-        <tr><td><span class="who"><span class="av" style="background:#b45309">IM</span>Ines Moreau</span></td><td><span class="minibar"><span class="bar"><i style="width:100%"></i></span><b class="num">8 / 8</b></span></td><td><span class="pill ok" data-i="check">Pass</span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c3">3/3</span></td><td><span class="cell c3">3/3</span></td><td><span class="pill ok" data-i="lock">Final</span></td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#be185d">TB</span>Tobi Bello</span></td><td><span class="minibar"><b class="num">—</b></span></td><td><span class="pill warn" data-i="alert">Parked</span></td><td>—</td><td>—</td><td>—</td><td>—</td><td class="sm muted">Page 2 missing</td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#7c3aed">JB</span>Jonas Berg</span></td><td><span class="minibar"><span class="bar"><i style="width:25%;background:#d97706"></i></span><b class="num">2 / 8</b></span></td><td><span class="pill neutral">Not yet</span></td><td><span data-conf="41" data-word></span></td><td><span class="cell c1">1/2</span></td><td><span class="cell c0">0/3</span></td><td><span class="cell c1">1/3</span></td><td><span class="pill warn" data-i="flag">Low confidence</span></td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span></td><td><span class="minibar"><span class="bar"><i style="width:50%;background:#d97706"></i></span><b class="num">4 / 8</b></span></td><td><span class="pill neutral">Not yet</span></td><td><span data-conf="58" data-word></span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c1">1/3</span></td><td><span class="cell c1">1/3</span></td><td><span class="pill info" data-i="clock">Provisional</span></td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#15803d">RM</span>Ravi Menon</span></td><td><span class="minibar"><span class="bar"><i style="width:75%"></i></span><b class="num">6 / 8</b></span></td><td><span class="pill ok" data-i="check">Pass</span></td><td><span data-conf="88" data-word></span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c2">2/3</span></td><td><span class="cell c2">2/3</span></td><td><span class="pill ok" data-i="lock">Final</span></td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#b45309">IM</span>Ines Moreau</span></td><td><span class="minibar"><span class="bar"><i style="width:100%"></i></span><b class="num">8 / 8</b></span></td><td><span class="pill ok" data-i="check">Pass</span></td><td><span data-conf="97" data-word></span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c3">3/3</span></td><td><span class="cell c3">3/3</span></td><td><span class="pill ok" data-i="lock">Final</span></td><td class="r muted" data-i="more"></td></tr>
       </tbody>
     </table>
   </section>

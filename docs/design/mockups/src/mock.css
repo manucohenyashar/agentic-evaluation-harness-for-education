@@ -192,3 +192,13 @@ td.r, th.r { text-align: right; }
 .empty svg.ill { display: block; margin: 0 auto 10px; }
 .tile > b { display: block; font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; }
 .badge { font-size: 12px; font-weight: 700; background: var(--highlight-subtle); color: #92400e; border-radius: 999px; padding: 0 8px; line-height: 20px; }
+
+/* Confidence meter */
+.conf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; vertical-align: middle; }
+.conf .cbar { width: 34px; height: 6px; border-radius: 3px; background: #e7e5e4; overflow: hidden; display: inline-block; }
+.conf .cbar i { display: block; height: 100%; border-radius: 3px; }
+.conf b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.conf .cw, .conf .cl { color: var(--muted); font-weight: 400; }
+.conf.h .cbar i { background: #0f766e; } .conf.h b { color: #115e59; }
+.conf.m .cbar i { background: #d97706; } .conf.m b { color: #92400e; }
+.conf.l .cbar i { background: #dc2626; } .conf.l b { color: #b91c1c; }

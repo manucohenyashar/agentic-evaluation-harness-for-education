@@ -61,9 +61,19 @@ window.BRAND_NAME = 'Daymark';
 
 const STAGES = ['Set up the class', 'Create the test', 'Mark examples', 'Approve the test', 'Upload the papers', 'Read the papers', 'Grade', 'Review', 'Export results'];
 
+// Confidence meter (plan B.4 ConfidenceMeter): a bar, the percentage and a word, never colour alone.
+// <span data-conf="88"></span>; data-word adds High/Medium/Low; data-lab adds a leading label.
+window.CONF = (v, word = false, lab = '') => {
+  const k = v >= 85 ? 'h' : v >= 60 ? 'm' : 'l';
+  const w = { h: 'High', m: 'Medium', l: 'Low' }[k];
+  return `<span class="conf ${k}" title="${w} confidence">${lab ? `<span class="cl">${lab}</span>` : ''}<span class="cbar"><i style="width:${v}%"></i></span><b>${v}%</b>${word ? `<span class="cw">${w}</span>` : ''}</span>`;
+};
+const fillConf = (b) => b.querySelectorAll('[data-conf]').forEach((el) => { el.outerHTML = CONF(Number(el.dataset.conf), el.dataset.word !== undefined, el.dataset.lab || ''); });
+
 function buildShell() {
   const b = document.body;
   if (b.dataset.noshell !== undefined) {
+    fillConf(b);
     b.querySelectorAll('[data-i]').forEach((el) => { el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)); });
     b.querySelectorAll('[data-mark]').forEach((el) => { el.innerHTML = MARK(Number(el.dataset.mark), el.dataset.v || (el.classList.contains('dark') ? 'dark' : 'light')); });
     return;
@@ -110,6 +120,7 @@ function buildShell() {
   const content = b.innerHTML;
   b.innerHTML = top + `<div class="shell">${side}<main>${content}</main></div>` +
     `<div class="watermark">Design mockup · not the shipped UI</div>`;
+  fillConf(b);
   b.querySelectorAll('[data-i]').forEach((el) => { el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)); });
   b.querySelectorAll('[data-variant]').forEach((el) => { el.style.display = location.hash === '#' + el.dataset.variant ? '' : 'none'; });
 }
