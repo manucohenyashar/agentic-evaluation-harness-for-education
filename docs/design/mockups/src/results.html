@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Results</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.hbar { display: grid; grid-template-columns: 250px 1fr 76px; align-items: center; gap: 14px; font-size: 14px; line-height: 20px; padding: 7px 0; }
+.hbar .q { color: var(--muted); font-size: 12px; display: block; }
+.hbar .track { height: 14px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
+.hbar .track i { display: block; height: 100%; border-radius: 4px; }
+.stack { display: flex; height: 28px; border-radius: 8px; overflow: hidden; font-size: 13px; font-weight: 700; color: #fff; }
+.stack span { display: grid; place-items: center; }
+.kv { display: flex; justify-content: space-between; font-size: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.kv:last-child { border: 0; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.input { height: 36px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; color: var(--muted); background: #fff; }
+.chip { height: 32px; border: 1px solid var(--line); border-radius: 999px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); background: #fff; }
+.chip.on { background: var(--brand-subtle); border-color: #c7d2fe; color: var(--brand); font-weight: 700; }
+a.link { color: var(--brand); text-decoration: none; font-weight: 700; }
+</style></head>
+<body data-active="results" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Results</h1><p>Reading check 1 · English 7 · Room 4 · graded 9 Dec, 21:38</p></div>
+    <div class="acts"><button class="btn tertiary" data-i="review"> Review 9 answers</button><button class="btn primary"><span data-i="download"></span>Download marks <span data-i="down"></span></button></div></div>
+
+  <div class="tabs"><span class="tab on">Overview</span><span class="tab">Students <span class="n">37</span></span><span class="tab">Questions <span class="n">3</span></span><span class="tab">Downloads</span></div>
+
+  <div class="callout info" style="margin-bottom:20px"><span data-i="info"></span><div><b>28 grades are final, 9 are provisional.</b> Provisional grades become final when you review the disputed answers or the review window closes on 12 Dec.</div></div>
+
+  <section class="tiles">
+    <div class="tile"><div class="lab">Class average</div><div class="val num">5.1 <small>/ 8</small></div><div class="sub">64% · up 6 points on last test</div></div>
+    <div class="tile"><div class="lab">Passed</div><div class="val num">23 <small>of 37</small></div><div class="bar"><i style="width:62%"></i></div></div>
+    <div class="tile"><div class="lab">Grader agreement</div><div class="val num">91%</div><div class="sub">Strong — beyond chance (κ 0.82)</div></div>
+    <div class="tile"><div class="lab">Run</div><div class="val num">41 <small>min</small></div><div class="sub">$1.84 · 3 graders + decision model</div></div>
+  </section>
+
+  <section class="grid" style="grid-template-columns: 1.6fr 1fr; margin-top:24px">
+    <div class="card">
+      <div class="card-h"><h2>What to reteach</h2><span class="pill warn" data-i="flag">Top priority: evidence</span><span class="more">By question →</span></div>
+      <p class="sm muted" style="margin-bottom:8px">Students who did not reach the expected level on each part of the rubric.</p>
+      <div class="hbar"><span><b>Uses evidence from the text</b><span class="q">Question 3</span></span><span class="track"><i style="width:68%;background:#f59e0b"></i></span><b class="num">25 · 68%</b></div>
+      <div class="hbar"><span><b>Explains the character's motive</b><span class="q">Question 2</span></span><span class="track"><i style="width:41%;background:#f59e0b"></i></span><b class="num">15 · 41%</b></div>
+      <div class="hbar"><span><b>Quotes accurately</b><span class="q">Question 3</span></span><span class="track"><i style="width:35%;background:#fbbf24"></i></span><b class="num">13 · 35%</b></div>
+      <div class="hbar"><span><b>Describes the setting</b><span class="q">Question 1</span></span><span class="track"><i style="width:19%;background:#5eead4"></i></span><b class="num">7 · 19%</b></div>
+      <div class="hbar"><span><b>Names the main character</b><span class="q">Question 1</span></span><span class="track"><i style="width:8%;background:#5eead4"></i></span><b class="num">3 · 8%</b></div>
+    </div>
+    <div class="grid" style="gap:24px">
+      <div class="card"><div class="card-h"><h3>Grades</h3></div>
+        <div class="stack"><span style="width:62%;background:var(--secondary)">Pass · 23</span><span style="width:38%;background:#d97706">Not yet · 14</span></div>
+        <div class="sm muted" style="margin-top:10px">Pass mark: 6 of 8</div></div>
+      <div class="card"><div class="card-h"><h3>Needs your attention</h3></div>
+        <div class="kv"><span>Disputed answers</span><a class="link">9 to review</a></div>
+        <div class="kv"><span>Low-confidence reads</span><a class="link">2 students</a></div>
+        <div class="kv"><span>Parked papers</span><a class="link">1 paper</a></div></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:24px; padding:20px 24px 8px">
+    <div class="card-h"><h2>Students</h2><span class="more">See all 37 →</span></div>
+    <div class="toolbar"><span class="input" style="width:260px"><span data-i="search"></span>Find a student</span>
+      <span class="chip on">All</span><span class="chip">Provisional · 9</span><span class="chip">Not yet a pass · 14</span><span class="chip" data-i="flag"> Flagged · 3</span>
+      <span class="muted sm" style="margin-left:auto">Sort: total, low to high</span></div>
+    <table>
+      <thead><tr><th>Student</th><th>Total</th><th>Grade</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><span class="who"><span class="av" style="background:#be185d">TB</span>Tobi Bello</span></td><td><span class="minibar"><b class="num">—</b></span></td><td><span class="pill warn" data-i="alert">Parked</span></td><td>—</td><td>—</td><td>—</td><td class="sm muted">Page 2 missing</td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#7c3aed">JB</span>Jonas Berg</span></td><td><span class="minibar"><span class="bar"><i style="width:25%;background:#d97706"></i></span><b class="num">2 / 8</b></span></td><td><span class="pill neutral">Not yet</span></td><td><span class="cell c1">1/2</span></td><td><span class="cell c0">0/3</span></td><td><span class="cell c1">1/3</span></td><td><span class="pill warn" data-i="flag">Low confidence</span></td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span></td><td><span class="minibar"><span class="bar"><i style="width:50%;background:#d97706"></i></span><b class="num">4 / 8</b></span></td><td><span class="pill neutral">Not yet</span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c1">1/3</span></td><td><span class="cell c1">1/3</span></td><td><span class="pill info" data-i="clock">Provisional</span></td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#15803d">RM</span>Ravi Menon</span></td><td><span class="minibar"><span class="bar"><i style="width:75%"></i></span><b class="num">6 / 8</b></span></td><td><span class="pill ok" data-i="check">Pass</span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c2">2/3</span></td><td><span class="cell c2">2/3</span></td><td><span class="pill ok" data-i="lock">Final</span></td><td class="r muted" data-i="more"></td></tr>
+        <tr><td><span class="who"><span class="av" style="background:#b45309">IM</span>Ines Moreau</span></td><td><span class="minibar"><span class="bar"><i style="width:100%"></i></span><b class="num">8 / 8</b></span></td><td><span class="pill ok" data-i="check">Pass</span></td><td><span class="cell c3">2/2</span></td><td><span class="cell c3">3/3</span></td><td><span class="cell c3">3/3</span></td><td><span class="pill ok" data-i="lock">Final</span></td><td class="r muted" data-i="more"></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <div class="footer-line" data-i="info"> Marked with Reading check 1 v1 · Online AI service · Three AI graders + decision model</div>
+</div>
+</body></html>

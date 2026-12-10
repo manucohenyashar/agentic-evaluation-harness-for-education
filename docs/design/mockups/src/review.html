@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Review queue</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: #fff; }
+.seg span { padding: 0 14px; height: 36px; display: grid; place-items: center; font-size: 14px; color: var(--ink-soft); border-right: 1px solid var(--line); }
+.seg span:last-child { border: 0; }
+.seg span.on { background: var(--brand); color: #fff; font-weight: 700; }
+.prog { display: flex; align-items: center; gap: 14px; margin: 4px 0 24px; }
+.prog .bar { flex: 1; height: 8px; margin: 0; }
+.layout { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
+.paper { background: #fffdf8; border: 1px solid #ece6d9; border-radius: var(--r-md); padding: 18px 20px; font-size: 16px; line-height: 28px; color: #292524; position: relative; box-shadow: inset 4px 0 0 #e7dcc4; }
+.paper mark { background: #fef3c7; padding: 0 2px; border-radius: 3px; }
+.thumb { width: 120px; height: 156px; border-radius: 8px; border: 1px solid var(--line); background: repeating-linear-gradient(#fff 0 13px, #eef0f5 13px 14px); position: relative; flex: none; box-shadow: var(--sh-sm); }
+.thumb span { position: absolute; bottom: 8px; left: 8px; right: 8px; background: rgba(28,25,23,.75); color: #fff; font-size: 12px; border-radius: 6px; padding: 3px 6px; display: flex; gap: 4px; align-items: center; justify-content: center; }
+.thumb span svg.i { width: 13px; height: 13px; }
+.levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.lvl { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 8px; min-height: 168px; }
+.lvl .h { display: flex; align-items: center; justify-content: space-between; }
+.lvl .pts { align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--neutral-bg); border-radius: 999px; padding: 0 8px; line-height: 20px; }
+.lvl p { font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.lvl .votes { margin-top: auto; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.vd { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--brand); }
+.vd.alt { background: #a5b4fc; }
+.lvl.sel { border: 2px solid var(--brand); background: var(--brand-subtle); box-shadow: 0 0 0 4px rgba(55,48,163,.08); }
+.lvl.sel .h b { color: var(--brand); }
+.radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); }
+.lvl.sel .radio { border: 5px solid var(--brand); }
+.actions { display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
+.qitem { display: flex; gap: 10px; align-items: center; padding: 10px 8px; border-radius: var(--r-sm); font-size: 14px; line-height: 20px; }
+.qitem.on { background: var(--brand-subtle); }
+.qitem .s { margin-left: auto; }
+.why { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+</style></head>
+<body data-active="review" data-step="8" data-reviewcount="6" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Review disputed answers</h1><p>The graders disagreed on these answers. Your choice is final.</p></div>
+    <div class="acts" style="align-items:center"><span class="sm muted">Time you have</span><div class="seg"><span>15 min</span><span class="on">30 min</span><span>60 min</span></div></div></div>
+  <div class="prog"><b class="num sm">3 of 9 checked</b><div class="bar"><i style="width:33%"></i></div><span class="sm muted">About 8 minutes left</span></div>
+
+  <div class="layout">
+    <section class="card">
+      <div class="card-h" style="margin-bottom:12px"><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span><span class="muted">·</span><span><b>Question 3</b> <span class="muted">— Uses evidence from the text</span></span><span class="pill info" style="margin-left:auto" data-i="clock">Provisional</span></div>
+      <p class="sm muted" style="margin-bottom:10px">“Why does Ada decide to stay in the village? Use evidence from the story.”</p>
+      <div style="display:flex; gap:18px; align-items:flex-start">
+        <div class="paper" style="flex:1">Ada stays because she <mark>“could not leave her grandmother alone with the goats”</mark> and she thinks the city is too loud. Also she promised her brother she would finish school here, so she has a reason.</div>
+        <div class="thumb"><span data-i="zoom">Page 2</span></div>
+      </div>
+
+      <h3 style="margin:22px 0 12px">Choose the level</h3>
+      <div class="levels">
+        <div class="lvl"><div class="h"><b>No evidence</b><span class="radio"></span></div><span class="pts">0 pts</span><p>Gives a reason with nothing from the text.</p><div class="votes">No votes</div></div>
+        <div class="lvl sel"><div class="h"><b>Partial</b><span class="radio"></span></div><span class="pts">1 pt</span><p>One relevant detail, quoted or paraphrased, not explained.</p><div class="votes"><span class="vd">G1</span><span class="vd">G3</span>2 graders</div></div>
+        <div class="lvl"><div class="h"><b>Clear</b><span class="radio"></span></div><span class="pts">2 pts</span><p>Accurate quotation linked to the reason with an explanation.</p><div class="votes"><span class="vd alt">G2</span>1 grader</div></div>
+        <div class="lvl"><div class="h"><b>Strong</b><span class="radio"></span></div><span class="pts">3 pts</span><p>Two or more pieces of evidence, each explained.</p><div class="votes">No votes</div></div>
+      </div>
+
+      <div class="callout info" style="margin-top:18px"><span data-i="info"></span><div class="why"><b>Why they disagreed.</b> Grader 2 counted the promise to her brother as a second piece of evidence; Graders 1 and 3 read it as the student's own idea, not from the text.</div></div>
+
+      <div class="actions"><button class="btn ghost">Skip for now</button><span class="sm muted">Skipped answers keep the graders' majority choice.</span>
+        <span style="margin-left:auto;display:flex;gap:8px"><button class="btn secondary">Change to another level</button><button class="btn primary" data-i="check"> Accept “Partial”</button></span></div>
+    </section>
+
+    <aside class="card" style="padding:16px">
+      <div class="card-h" style="margin-bottom:8px"><h3>Queue</h3><span class="more sm">9 answers</span></div>
+      <div class="qitem"><span class="pill ok" data-i="check"></span>Jonas Berg · Q2<span class="s sm muted">Changed</span></div>
+      <div class="qitem"><span class="pill ok" data-i="check"></span>Ravi Menon · Q3<span class="s sm muted">Accepted</span></div>
+      <div class="qitem"><span class="pill ok" data-i="check"></span>Chidi Eze · Q1<span class="s sm muted">Accepted</span></div>
+      <div class="qitem on"><span class="pill info">4</span><b>Amara Okafor · Q3</b></div>
+      <div class="qitem"><span class="pill neutral">5</span>Priya Nair · Q2</div>
+      <div class="qitem"><span class="pill neutral">6</span>Kwame Asante · Q3</div>
+      <div class="qitem"><span class="pill neutral">7</span>Fatima Sani · Q3</div>
+      <div class="qitem"><span class="pill neutral">8</span>Leo Martin · Q2</div>
+      <div class="qitem"><span class="pill neutral">9</span>Zainab Musa · Q1</div>
+    </aside>
+  </div>
+  <div class="footer-line" data-i="info"> Marked with Reading check 1 v1 · Online AI service · Three AI graders + decision model</div>
+</div>
+</body></html>
