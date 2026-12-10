@@ -17,8 +17,8 @@ screen, so the images can be read as one evening's work.
 
 | Image | Shows | Plan |
 |---|---|---|
-| [brand.png](brand.png) | The recommended brand, Daymark: logo and its meaning (clock ring, check as clock hands, amber AI node), sizes and variants, the five brand themes, voice, colour, how the brand shows in the product | B.2–B.4 · WP-01/02 |
-| [brand-names.png](brand-names.png) | Four name and logo options scored against education, trust, time, AI and modern tech, plus the naming rules | B.2 · WP-02 |
+| [brand.png](brand.png) | The recommended brand, Daymark, built on trust in the teacher's own test and rubric (the trust chain: you write it, Daymark applies it with evidence, you sign off): logo and its meaning (clock ring, check as clock hands, amber AI node), sizes and variants, the five brand themes, voice, colour, how the brand shows in the product | B.2–B.4 · WP-01/02 |
+| [brand-names.png](brand-names.png) | Four name and logo options scored against the teacher's ownership, education, trust, time, AI and modern tech, plus the naming rules | B.2 · WP-02 |
 | [home.png](home.png) | Dashboard: next-step hero, parked callout, the nine stages as a flow graph (class and test tracks meet at the upload), stat tiles, recent activity, what to reteach | B.5, B.6 · WP-04/05 |
 
 ## Prepare

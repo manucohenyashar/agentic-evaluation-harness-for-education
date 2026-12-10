@@ -57,6 +57,24 @@ body { padding: 48px 56px; }
 .sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .sw div { border-radius: 10px; height: 64px; padding: 7px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 11px; line-height: 14px; border: 1px solid rgba(0,0,0,.06); }
 .sw b { font-size: 12px; }
+.chain { margin-top: 20px; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 32px 36px; }
+.chain h2 { font-size: 28px; line-height: 34px; letter-spacing: -.02em; }
+.chain h2 span { color: var(--brand); }
+.chain .lead { font-size: 16px; line-height: 25px; color: var(--ink-soft); margin-top: 8px; max-width: 900px; }
+.steps3 { display: grid; grid-template-columns: 1fr 40px 1fr 40px 1fr; align-items: stretch; margin-top: 24px; }
+.st { border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.st.t { background: var(--brand-subtle); border: 1px solid #c7d2fe; }
+.st.d { background: #f0fdfa; border: 1px solid #99f6e4; }
+.st .who { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.st.t .who { color: var(--brand); } .st.d .who { color: #0f766e; }
+.st h3 { font-size: 18px; line-height: 24px; display: flex; gap: 10px; align-items: center; }
+.st h3 .ic { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #fff; flex: none; }
+.st p { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.arr { display: grid; place-items: center; color: var(--muted); }
+.own { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 20px; }
+.own div { border-top: 3px solid var(--brand); padding-top: 10px; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.own b { display: block; font-size: 14px; color: var(--ink); }
+.rub { display: flex; gap: 8px; align-items: flex-start; background: var(--brand-subtle); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 19px; color: #312e81; margin-top: 10px; }
 </style></head>
 <body data-noshell>
 <div class="wrap">
@@ -65,14 +83,33 @@ body { padding: 48px 56px; }
   <section class="hero">
     <div class="dk">
       <div class="lock"><span data-mark="84" data-v="dark"></span><b>Daymark</b></div>
-      <div class="tag">Marked overnight.<br><span>Trusted by morning.</span></div>
-      <p>Every paper graded while the school sleeps, every grade showing the student's own words as evidence, and the final say left with the teacher.</p>
+      <div class="tag">Your test. Your rubric.<br><span>Every paper marked by morning.</span></div>
+      <p>Daymark applies the rubric <i>you</i> wrote to every paper, quotes the student's own words as evidence for each mark, and leaves the final say with you. We automate your judgement. We don't replace it.</p>
     </div>
     <div class="lt">
       <div class="lock"><span data-mark="60"></span><b>Daymark</b></div>
       <div class="def"><i>day·mark</i> (noun) — an unlit beacon that sailors steer by in daylight: a fixed point you can check your course against.</div>
-      <p class="idea">The name carries the whole promise in two words. <b>Day</b>: the teacher's evening and the next morning are given back. <b>Mark</b>: what teachers do, and the reference point they can trust. It sounds like a calm, reliable instrument rather than a flashy AI product.</p>
+      <p class="idea">The name carries the promise in two words. <b>Mark</b>: the teacher's own marking, set down in their rubric, is the fixed point every grade is checked against. <b>Day</b>: the evening and the next morning are given back. It sounds like a calm, reliable instrument rather than a flashy AI product.</p>
       <p class="idea" style="font-size:14px;line-height:21px;color:var(--muted)">Short, two plain English syllables, easy to say in Hausa, Yoruba, Hindi and English classrooms. Needs a trademark and domain check in education software before adoption.</p>
+    </div>
+  </section>
+
+  <section class="chain">
+    <div class="k">The foundation of trust</div>
+    <h2>It's <span>your</span> test and <span>your</span> grading logic. We automate it — with evidence.</h2>
+    <p class="lead">Teachers trust Daymark for the same reason they trust their own marking: the questions, the levels and the points are theirs. Daymark never invents a standard. It applies the teacher's rubric to every paper the same way, shows the evidence for every mark, and hands the decision back.</p>
+    <div class="steps3">
+      <div class="st t"><span class="who">You</span><h3><span class="ic" data-i="book" style="color:var(--brand)"></span>Write the test and rubric</h3><p>Your questions, your levels, your points — from your own marking notes. Nothing is graded until you approve it.</p></div>
+      <div class="arr" data-i="arrow"></div>
+      <div class="st d"><span class="who">Daymark</span><h3><span class="ic"><span data-mark="24"></span></span>Applies it to every paper</h3><p>Overnight, the same rubric for every student. Each mark quotes the words on the paper and the rubric level it matches.</p></div>
+      <div class="arr" data-i="arrow"></div>
+      <div class="st t"><span class="who">You</span><h3><span class="ic" data-i="check" style="color:var(--brand)"></span>Review and sign off</h3><p>Disagreements and doubts come to you first. You can change any grade; your choice is final.</p></div>
+    </div>
+    <div class="own">
+      <div><b>Your rubric is the rule</b>Every grade names the rubric level it matches, quoted in your words.</div>
+      <div><b>Evidence for every mark</b>The student's own words are highlighted on the scanned page.</div>
+      <div><b>The same standard for all</b>Paper 1 and paper 300 are marked against the same approved version.</div>
+      <div><b>Doubt comes to you</b>When graders disagree, the answer goes to your review queue, not into the grade book.</div>
     </div>
   </section>
 
@@ -86,8 +123,8 @@ body { padding: 48px 56px; }
           <span class="n" style="left:140px;top:120px">4</span></div>
         <ol>
           <li><span class="n">1</span><span><b>The open ring — time</b>A clock face and the overnight run. It is open, like progress still filling, and the same ring is the run's progress indicator inside the product.</span></li>
-          <li><span class="n">2</span><span><b>The check — the teacher's verdict</b>Education's oldest sign. It is drawn in the brand indigo because the final mark belongs to the teacher.</span></li>
-          <li><span class="n">3</span><span><b>The amber node — AI, in service</b>Morning light where the hand meets the ring. Small on purpose: the AI is a helper inside the teacher's process, not the hero.</span></li>
+          <li><span class="n">2</span><span><b>The check — your rubric, your verdict</b>Education's oldest sign, in the indigo used for everything the teacher owns: the rubric it is graded on and the final say.</span></li>
+          <li><span class="n">3</span><span><b>The amber node — AI, in service</b>Morning light where the hand meets the ring. Small on purpose: the AI carries out the teacher's grading logic. It is not the hero and it sets no standard of its own.</span></li>
           <li><span class="n">4</span><span><b>The check is the clock's hands — time handed back</b>Both strokes pivot from one point, so the symbol reads as a check and a clock at the same time.</span></li>
         </ol>
       </div></div>
@@ -114,8 +151,8 @@ body { padding: 48px 56px; }
 
   <div class="k" style="margin-top:28px">Five things the brand must say — and where each one shows</div>
   <section class="pillars" style="margin-top:0">
-    <div class="pl"><span class="ic" style="background:#eef2ff;color:#3730a3" data-i="book"></span><h3>Education</h3><p>The check mark and the word "mark" come from the teacher's own desk, not from tech.</p><div class="how">Language: papers, marks, reteach. Never "inference" or "pipeline".</div></div>
-    <div class="pl"><span class="ic" style="background:#f0fdfa;color:#0f766e" data-i="check"></span><h3>Trust</h3><p>A beacon you check your course against. Every grade shows its evidence; doubt is shown openly.</p><div class="how">Evidence quotes, confidence shown, "Can be wrong" labels, the teacher signs off.</div></div>
+    <div class="pl"><span class="ic" style="background:#eef2ff;color:#3730a3" data-i="book"></span><h3>Education</h3><p>The teacher's test and rubric are the centre of the product; the check mark and "mark" come from their desk.</p><div class="how">Language: papers, marks, reteach. Never "inference" or "pipeline".</div></div>
+    <div class="pl"><span class="ic" style="background:#f0fdfa;color:#0f766e" data-i="check"></span><h3>Trust</h3><p>Graded on the teacher's own rubric, the same way for every paper, with evidence for every mark.</p><div class="how">"Graded on your rubric" on every grade, the level quoted, evidence highlighted, the teacher signs off.</div></div>
     <div class="pl"><span class="ic" style="background:#fffbeb;color:#b45309" data-i="clock"></span><h3>Time given back</h3><p>"Day" and the clock ring. The promise is <i>time back</i>, not speed — speed words make grading sound careless.</p><div class="how">Results "by morning", minutes saved on Home, a review queue sized to 30 min.</div></div>
     <div class="pl"><span class="ic" style="background:#fdf4ff;color:#86198f" data-i="activity"></span><h3>AI, in service</h3><p>The small amber node: present, useful, never the hero. No robots, brains or sparkles.</p><div class="how">"Three AI graders" in plain words; the assistant cites sources and cannot change grades.</div></div>
     <div class="pl"><span class="ic" style="background:#f4f2ee;color:#1c1917" data-i="pkg"></span><h3>Modern and calm</h3><p>Geometric line mark, indigo and teal, generous white space. Feels like a precise instrument.</p><div class="how">One accent per screen, soft cards, motion under 300 ms, works on a low-end laptop.</div></div>
@@ -128,7 +165,8 @@ body { padding: 48px 56px; }
         <div class="ringp"><svg width="76" height="76" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#e7e5e4" stroke-width="2.6"/><path d="M16 4A12 12 0 1 1 6.3 23.05" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round"/><circle cx="6.3" cy="23.05" r="2.2" fill="#f59e0b"/></svg><b>70%</b></div>
         <p class="sm" style="color:var(--ink-soft)"><b style="color:var(--ink)">The ring is the progress.</b> The run indicator is the logo's ring filling up, with the amber node at the leading edge — the brand appears where the product is working for you.</p>
       </div>
-      <div class="ev"><div class="q">"Mara keeps the lamp lit because she is afraid of the dark."</div><div class="src"><span data-i="check" style="color:#0f766e"></span>Quoted from Ines Moreau's paper, page 1 · Q2 — the evidence behind the mark</div></div>
+      <div class="rub"><span data-i="book"></span><span><b>Q3 · Partial, by your rubric:</b> “One relevant detail, quoted or paraphrased, not explained.”</span></div>
+      <div class="ev" style="margin-top:8px"><div class="q">“could not leave her grandmother alone with the goats”</div><div class="src"><span data-i="check" style="color:#0f766e"></span>Quoted from Amara Okafor's paper, page 3 — the evidence for that level</div></div>
     </div>
 
     <div class="card"><div class="k">Voice</div>
@@ -137,6 +175,8 @@ body { padding: 48px 56px; }
         <div><span class="n">NOT</span><span><s>AI-powered lightning-fast grading!</s></span></div>
         <div><span class="y">SAY</span><span>We weren't sure about this answer — here's why.</span></div>
         <div><span class="n">NOT</span><span><s>Confidence 0.41, escalated.</s></span></div>
+        <div><span class="y">SAY</span><span>Partial, by your rubric: one detail, not explained.</span></div>
+        <div><span class="n">NOT</span><span><s>Our AI scored this answer 1/2.</s></span></div>
         <div><span class="y">SAY</span><span>You have the final say on every grade.</span></div>
         <div><span class="n">NOT</span><span><s>Let AI do your grading for you.</s></span></div>
       </div>

@@ -222,7 +222,7 @@ The *WP* column names the Part B work package that fixes the issue.
 | VI-103 | Monitor (24, 27) | Pause, Stop, Cancel and Delete are four equal outline buttons, side by side. Delete has no danger style and no separation. All four are still shown after the run is Done. "Revision 2." / "Revision 4." is meaningless to a teacher. | N5, VR, HICK, N2 | S1 | 15 |
 | VI-104 | Monitor (24 vs 27) | The content column narrows while the run is running (x 526–1111) and widens when it is done (x 355–1283). The layout jumps. | GRID, N4 | S2 | 04, 15 |
 | VI-105 | Monitor (24) | "The grading run — Running." and "Reading the papers" float as two loose lines between the banner and the cards, with no visual status component. | VH, G-REG | S2 | 15 |
-| VI-106 | Jobs (09, 34) | The table has inconsistent cell styling (bold first column, the rest regular) and no zebra or hover. Values wrap badly ("58 of / 58", "2 min 1 / s", "Reading the / papers"). Numbers are left-aligned and not tabular. Progress is text, not a bar. "Grade again" and "Details" are stacked buttons that grow the row. | DATA, GRID, TYPO | S2 | 16 |
+| VI-106 | Jobs (09, 34) | The table has inconsistent cell styling (bold first column, the rest regular) and no zebra or hover. Values wrap badly ("58 of / 58", "2 min 1 / s", "Reading the / papers"). Numbers are left-aligned and not tabular. Progress is text, not a bar. "Grade again" and "Details" are stacked buttons that grow the row. | DATA, GRID, TYPO | S2 | 19 |
 | VI-107 | Logs (35) | The run log is a list of bordered cards with no timeline (no time rail, icons or connectors). Some rows have timestamps and some don't. "Copy this page for support" is a large button next to the filter. | DATA, N4 | S3 | 16 |
 
 ## A.11 Blind sample / Review queue
@@ -431,6 +431,18 @@ These come from the existing tests and requirements. Breaking one turns the gate
 
 **The brand must carry five things at once** (user direction, 2026-12-10): *education*, *trust*, *time given back*, *AI* and *modern tech*. Trust leads. The system saves the teacher time, but only matters if its grades can be relied on.
 
+**The foundation of trust: it is the teacher's test and the teacher's grading logic** (user direction, 2026-12-10). The system grades only on the rubric the teacher wrote and approved. It automates that logic, with evidence; it never brings a standard of its own. The brand and the console must say this everywhere it applies:
+
+- **The trust chain** is the brand's core story, shown on the brand board and on About/onboarding:
+  1. *You* write the test and rubric, from your own marking notes. Nothing is graded until you approve it.
+  2. *Daymark* applies it to every paper overnight, the same way for every student. Each mark quotes the student's words and the rubric level it matches.
+  3. *You* review and sign off. Doubts come to you first, and your choice is final.
+- **Every grade names its rubric level in the teacher's words.** Student detail shows "Your rubric, Partial: <descriptor>" above the evidence quote. The review screen labels the choices "Levels from your rubric · v1". The grades-by-question side panel is titled "Your rubric".
+- **The R66 grade footer leads with ownership:** "Graded on **your rubric**: Reading check 1 v1, approved by you on 9 Dec · every grade quotes the paper · three AI graders + a decision model". It is restyled, never removed.
+- **Authoring copy says whose rubric it is.** "We turn your own marking notes into a rubric for you to check, change and approve." "Papers are graded only on the rubric you approve." The test page subtitle: "Your test and your rubric: the only rules the AI graders apply."
+- **Voice:** say "Partial, by your rubric: one detail, not explained." Never "Our AI scored this answer 1/2."
+- **Naming rule:** the name must not credit the system with the judgement (this lowers Markwise).
+
 Attributes that follow:
 
 - trustworthy and honest: no hype, and doubt is shown openly
@@ -446,14 +458,14 @@ Attributes that follow:
 - no acronyms or codenames (AEH, Jev)
 - two syllables of plain English
 
-**Candidate names** (the user picks one; each needs a trademark and domain check in education software before adoption). Scores are a design judgement, 1–3 per theme, across education, trust, time, AI, modern and easy to say:
+**Candidate names** (the user picks one; each needs a trademark and domain check in education software before adoption). Scores are a design judgement, 1–3 per column, across the teacher's ownership, education, trust, time, AI, modern and easy to say:
 
-| Name | Story | Logo concept | Score /18 |
+| Name | Story | Logo concept | Score /21 |
 |---|---|---|---|
-| **Daymark** *(recommended)* | A daymark is the beacon sailors check their course against by day. "Day" is the evening and morning handed back; "mark" is the teacher's craft and a reference point to trust. Tagline: **"Marked overnight. Trusted by morning."** | An open teal clock ring (the overnight run) holding an indigo check whose two strokes are the clock hands (the teacher's verdict, time handed back). An amber node where the hand meets the ring stands for morning light and the AI's insight: small, in service. | 16 |
-| **Markwise** | Wise marks: judgement plus the AI's insight. | An open book with a check on one page and an amber spark on the other. | 14 |
-| **Fairmark** | Fairness first: every grade can be questioned and answered with evidence. | A shield holding a check. | 12 |
-| **Lantern** | The earlier placeholder: a light that works offline, through the night. | A lantern whose flame is a check mark. | 10 |
+| **Daymark** *(recommended)* | A daymark is the beacon sailors check their course against by day. "Day" is the evening and morning handed back; "mark" is the teacher's craft and a reference point to trust. Promise: **"Your test. Your rubric. Every paper marked by morning."** Like the beacon, the teacher's rubric is the fixed point every grade is checked against. | An open teal clock ring (the overnight run) holding an indigo check whose two strokes are the clock hands (the teacher's verdict, time handed back). An amber node where the hand meets the ring stands for morning light and the AI's insight: small, in service. | 16 |
+| **Markwise** | Wise marks: judgement plus the AI's insight. Risk: "wise" credits the system with the judgement. | An open book with a check on one page and an amber spark on the other. | 15 |
+| **Fairmark** | Fairness first: every grade can be questioned and answered with evidence. | A shield holding a check. | 14 |
+| **Lantern** | The earlier placeholder: a light that works offline, through the night. | A lantern whose flame is a check mark. | 12 |
 
 **Working name until chosen:** "Daymark", built as a swappable `<BrandMark/>` + `<Wordmark/>` pair. Changing the name is a single constant (`ui/src/brand.ts`) plus one SVG file. The mockups use it (`docs/design/mockups/brand.png`, `brand-names.png`).
 
@@ -470,7 +482,7 @@ Attributes that follow:
 - A wordmark in the display face, 700 weight, tight tracking.
 - A favicon (16, 32, and 180 for apple-touch) generated from the app-icon variant. It replaces the hard-coded blue `ui/src/assets/favicon.svg`.
 - `<title>` = "<Name> — grading console".
-- **Tagline** (splash, empty states, About): "Marked overnight. Trusted by morning." Alternative: "Feedback for every student, by morning."
+- **Promise line** (splash, About, onboarding): "Your test. Your rubric. Every paper marked by morning." Short tagline: "Marked overnight. Trusted by morning."
 
 **Voice:** calm, plain, honest about doubt ("We weren't sure about this answer — here's why", never "AI-powered lightning-fast grading!"). Short labels, verbs on buttons, one-line subtitles under page titles, and explanations in the Help drawer. Repo rules still apply: no internal IDs or codenames — "Jev" becomes "the decision model", and "dev-ci" becomes "Test setup".
 
