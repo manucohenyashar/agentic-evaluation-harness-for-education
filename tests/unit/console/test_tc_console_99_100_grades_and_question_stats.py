@@ -5,7 +5,7 @@ Console clarity test plan §3.7, story T10.
 
 | Case | Expected |
 |---|---|
-| 99 | ENG7 totals 0, 5, 6 and 8 grade "not yet a pass", "not yet a pass", "pass", "pass" |
+| 99 | ENG7 totals 0, 5, 6 and 8 grade "fail", "fail", "pass", "pass" |
 | 100 | 4 students on Q2 at 3, 2, 2 and 0: `mean_points` 1.75, `full_marks` 1, `zero_marks` 1, `graded` 4, `points_max` 3; a question with no graded answer: `graded` 0 and a null mean (not 0) |
 
 **99's oracle.** FR-CONSOLE-76's `grade` is the stored submission grade M-GRADE resolved (the
@@ -61,7 +61,7 @@ def _cells(points: dict[str, int]) -> dict[str, dict]:
 
 
 @pytest.mark.parametrize(("total", "expected"), [
-    (0, "not yet a pass"), (5, "not yet a pass"), (6, "pass"), (8, "pass")])
+    (0, "fail"), (5, "fail"), (6, "pass"), (8, "pass")])
 def test_tc_console_99_eng7_grade_boundaries(total: int, expected: str) -> None:
     questions = student_questions(QUESTIONS, LINE_QUESTION, _cells(LINES_FOR_TOTAL[total]),
                                   grade_final=True)

@@ -574,7 +574,7 @@ single source both the SPA copy and the test-plan's vocabulary scan import.
 | authoring report | What we understood |
 | transcriber | Page reader |
 | judge / panel | Grader |
-| escalation | Second opinion |
+| escalation | Second opinion (shown only while the cell is unresolved; a settled cell whose widened panel agreed raises no flag — amended 2026-12-10) |
 | decision engine | Decision engine |
 | review window | Review period |
 | blind sample | Spot-check |

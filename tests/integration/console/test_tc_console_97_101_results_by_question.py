@@ -208,3 +208,33 @@ def test_tc_console_97_a_queued_line_opens_in_the_student_detail(seeded) -> None
     # The question roll-up still agrees with the line: Q2 and Q3 are not final.
     not_final = {q["question_id"] for q in detail["questions"] if q["state"] != "final"}
     assert {"Q2", "Q3"} <= not_final, detail["questions"]
+
+
+def test_a_settled_cell_with_a_second_opinion_raises_no_flag(seeded) -> None:
+    """Owner report (2026-12-10): Q1 · C_Q1_aspect1 was settled `final`/`auto` by three
+    agreeing graders (the panel had been widened 1 -> 3), yet the screen badged it "Second
+    opinion" — sending the teacher to a line with nothing to decide. Escalation-origin units
+    alone must not flag a settled cell; an unsettled one still says a second opinion was had."""
+    store, seed, console = seeded()
+    submission = seed.submissions[STUDENT_A]
+    handle = store.cohort(seed.cohort_id)
+    with handle.transaction() as tx:
+        tx.execute(
+            "INSERT INTO work_unit (work_id, run_id, submission_id, criterion_id, stage, "
+            "status, judge_id, origin) VALUES ('w-settled-esc', :r, :s, 'C_Q1_aspect1', "
+            "'score', 'done', 'judge-x', 'escalation')",
+            r=seed.run_id, s=submission)
+        tx.execute(
+            "INSERT INTO work_unit (work_id, run_id, submission_id, criterion_id, stage, "
+            "status, judge_id, origin) VALUES ('w-open-esc', :r, :s, 'C_Q2', "
+            "'score', 'done', 'judge-y', 'escalation')",
+            r=seed.run_id, s=submission)
+
+    doc = results_screen_read(None, console, {"run_id": seed.run_id})
+    student = next(s for s in doc["students"] if s["full_name"] == STUDENT_A)
+    by_line = {c["criterion_id"]: c for c in student["criteria"]}
+    assert (by_line["C_Q1_aspect1"]["state"], by_line["C_Q1_aspect1"]["routing"]) == (
+        "final", "auto"), by_line["C_Q1_aspect1"]
+    assert by_line["C_Q1_aspect1"]["flag"] is None, by_line["C_Q1_aspect1"]
+    # Not settled: the second opinion is why it is not, so it still says so.
+    assert by_line["C_Q2"]["flag"] == "second_opinion", by_line["C_Q2"]

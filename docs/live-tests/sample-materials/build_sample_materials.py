@@ -543,7 +543,7 @@ ENGLISH_TOTAL_SENTENCE = (
     "(out of 3).")
 
 #: The shipped rubric's grade table, in words: both grades with their boundary.
-ENGLISH_GRADE_POLICY = ENGLISH_TOTAL_SENTENCE + " 6 or more is a pass; below 6 is not yet a pass."
+ENGLISH_GRADE_POLICY = ENGLISH_TOTAL_SENTENCE + " 6 or more is a pass; below 6 is a fail."
 
 #: The console-clarity authoring variants (test plan `console_clarity_test_plan.md` §2.4), built
 #: from the same rubric with only the grade policy changed. AF-22 omits the grade policy
@@ -553,7 +553,7 @@ ENGLISH_GRADE_POLICY = ENGLISH_TOTAL_SENTENCE + " 6 or more is a pass; below 6 i
 #: never asked. `fixtures/F-AUTHOR/build_authoring_fixtures.py` imports these and writes them as
 #: AF-22 and AF-23, where TC-AUTHOR-28's census pins their bytes.
 ENGLISH_GRADE_POLICY_PASS_NO_BOUNDARY = (
-    ENGLISH_TOTAL_SENTENCE + " Two grades are given: pass, or not yet a pass. A paper that has "
+    ENGLISH_TOTAL_SENTENCE + " Two grades are given: pass, or fail. A paper that has "
     "not reached a pass is marked not yet.")
 
 

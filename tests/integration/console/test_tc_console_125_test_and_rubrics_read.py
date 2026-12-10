@@ -114,7 +114,7 @@ def test_tc_console_125_an_imported_backup_reads_back_with_its_questions_and_rub
     assert rubrics["C_Q1"]["score_levels"] == []
 
     assert doc["grades"]["rows"] == [
-        {"grade": "not yet a pass", "lowest_total": 0.0},
+        {"grade": "fail", "lowest_total": 0.0},
         {"grade": "pass", "lowest_total": 6.0},
     ]
     assert "Sum of criterion points" in doc["grades"]["plain_language"]
