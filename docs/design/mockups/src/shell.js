@@ -57,7 +57,7 @@ function buildShell() {
     `<div class="nav ${k === active ? 'active' : ''}">${icon(ic)}${label}${count ? `<span class="count">${count}</span>` : ''}</div>`;
   const steps = STAGES.map((s, i) => {
     const n = i + 1;
-    const cls = n < cur ? 'done' : n === cur ? 'cur' : '';
+    const cls = (n < cur ? 'done' : n === cur ? 'cur' : '') + (String(n) === b.dataset.on ? ' on' : '');
     return `<li class="${cls}"><span class="sdot">${n < cur ? icon('check') : n}</span>${s}</li>`;
   }).join('');
   const job = run === 'running'
@@ -71,6 +71,7 @@ function buildShell() {
       <span class="sep">›</span>
       <span class="ctx"><span class="dot ${run === 'running' ? 'info' : ''}"></span><span class="k">Run</span><b>9 Dec</b>${icon('down')}</span>
     </nav>
+    <div class="gsearch">${icon('search')}<span>Search students, answers, logs…</span><kbd>Ctrl K</kbd></div>
     <div class="right">${job}<span class="iconbtn">${icon('help')}</span><span class="iconbtn">${icon('more')}</span><span class="avatar-sm">AT</span></div>
   </header>`;
   const side = `<aside class="side">
@@ -79,17 +80,19 @@ function buildShell() {
     <ol class="steps">${steps}</ol>
     <h6>Records</h6>
     ${nav('results', 'chart', 'Results')}
+    ${nav('grading', 'list', 'Grades by question')}
     ${nav('review', 'review', 'Review queue', b.dataset.reviewcount || '')}
     ${nav('past', 'history', 'Past tests')}
     ${nav('rubrics', 'file', 'Test & rubrics')}
     <h6>Operations</h6>
     ${nav('parked', 'alert', 'Parked', b.dataset.parked || '')}
-    ${nav('jobs', 'activity', 'Jobs & logs')}
-    <div class="foot">${nav('settings', 'cog', 'Settings')}${nav('help', 'book', 'Manuals & help')}</div>
+    ${nav('logs', 'search', 'Jobs & logs')}
+    <div class="foot">${nav('settings', 'cog', 'Settings')}${nav('status', 'activity', 'System status')}${nav('help', 'book', 'Manuals & help')}</div>
   </aside>`;
   const content = b.innerHTML;
   b.innerHTML = top + `<div class="shell">${side}<main>${content}</main></div>` +
     `<div class="watermark">Design mockup · not the shipped UI</div>`;
   b.querySelectorAll('[data-i]').forEach((el) => { el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)); });
+  b.querySelectorAll('[data-variant]').forEach((el) => { el.style.display = location.hash === '#' + el.dataset.variant ? '' : 'none'; });
 }
 document.addEventListener('DOMContentLoaded', buildShell);

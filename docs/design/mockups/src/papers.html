@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Upload papers</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.vstep { display: grid; grid-template-columns: 36px 1fr; gap: 16px; position: relative; padding-bottom: 22px; }
+.vstep::before { content: ""; position: absolute; left: 17px; top: 38px; bottom: 0; width: 2px; background: var(--line); }
+.vstep:last-child::before { display: none; }
+.vstep .n { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; border: 2px solid var(--line-strong); background: #fff; color: var(--muted); }
+.vstep.done .n { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+.vstep.done::before { background: var(--secondary); }
+.vstep.cur .n { border-color: var(--brand); color: var(--brand); }
+.lay { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+.prog { height: 8px; border-radius: 999px; background: var(--sunken); overflow: hidden; width: 120px; }
+.prog i { display: block; height: 100%; background: var(--brand); }
+</style></head>
+<body data-active="none" data-step="6" data-on="5" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Upload the papers</h1><p>English 7 · Room 4 — Reading check 1. One PDF per student, or one big scan we split for you.</p></div></div>
+  <div class="lay">
+    <section class="card">
+      <div class="vstep done"><span class="n" data-i="check"></span><div><div class="field"><label>Test version</label><span class="input" style="width:460px;white-space:nowrap">Reading check 1 · version 1 (published 9 Dec) <span data-i="down" style="margin-left:auto"></span></span><span class="h">Only published versions can be graded.</span></div></div></div>
+      <div class="vstep done"><span class="n" data-i="check"></span><div><b>Test paper</b>
+        <div class="filerow" style="margin-top:8px"><span class="ficon">PDF</span><div><b>reading-check-1-paper.pdf</b><div class="xs muted">3 pages · 412 KB · matches the test</div></div><span class="pill ok" style="margin-left:auto" data-i="check">In</span><button class="btn ghost sm">Replace</button></div></div></div>
+      <div class="vstep cur"><span class="n">3</span><div><b>Answer sheets</b>
+        <div class="dz" style="margin-top:10px"><span class="big" data-i="upload"></span><div><b>Drop answer sheets here</b><div class="sm muted">PDF or images · one file per student, or one scan of the whole class · up to 400 files</div></div><button class="btn secondary" style="margin-left:auto">Browse files</button></div>
+        <div style="margin-top:12px">
+          <div class="filerow"><span class="ficon">PDF</span><div><b>class-scan-room4.pdf</b><div class="xs muted">114 pages · 38.2 MB · split into 38 students</div></div><span style="margin-left:auto" class="sm muted">Reading 31 of 38</span><span class="prog"><i style="width:82%"></i></span></div>
+          <div class="filerow"><span class="ficon">JPG</span><div><b>tobi-bello-p1.jpg</b><div class="xs muted">1 page · 2.1 MB · matched to Tobi Bello</div></div><span class="pill warn" style="margin-left:auto" data-i="alert">Page 2 missing</span></div>
+        </div></div></div>
+      <div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:16px"><span class="sm muted">Reading continues if you leave this screen.</span><button class="btn primary" style="margin-left:auto" data-i="arrow"> Go to grading</button></div>
+    </section>
+
+    <aside class="card" style="padding:16px 8px 8px">
+      <div class="card-h" style="padding:0 10px"><h3>Students' papers</h3><span class="more sm">31 of 38 read</span></div>
+      <div class="bar" style="margin:0 10px 12px"><i style="width:82%"></i></div>
+      <table>
+        <tbody>
+          <tr><td><span class="who" style="font-weight:400"><span class="av" style="background:#0f766e;width:26px;height:26px;font-size:10px">CA</span>Chinedu Abara</span></td><td class="r"><span class="pill ok" data-i="check">Read</span></td></tr>
+          <tr><td><span class="who" style="font-weight:400"><span class="av" style="background:#be185d;width:26px;height:26px;font-size:10px">TB</span>Tobi Bello</span></td><td class="r"><span class="pill warn" data-i="alert">Parked</span></td></tr>
+          <tr><td><span class="who" style="font-weight:400"><span class="av" style="background:#7c3aed;width:26px;height:26px;font-size:10px">JB</span>Jonas Berg</span></td><td class="r"><span class="pill ok" data-i="check">Read</span></td></tr>
+          <tr><td><span class="who" style="font-weight:400"><span class="av" style="background:#ca8a04;width:26px;height:26px;font-size:10px">KA</span>Kwame Asante</span></td><td class="r"><span class="pill info" data-i="loader">Reading</span></td></tr>
+          <tr><td><span class="who" style="font-weight:400"><span class="av" style="background:#475569;width:26px;height:26px;font-size:10px">ZM</span>Zainab Musa</span></td><td class="r"><span class="pill neutral">Queued</span></td></tr>
+          <tr><td><span class="who" style="font-weight:400"><span class="av" style="background:#64748b;width:26px;height:26px;font-size:10px">LM</span>Leo Martin</span></td><td class="r"><span class="pill neutral">No paper yet</span></td></tr>
+        </tbody>
+      </table>
+      <div class="callout info" style="margin:12px 8px 4px"><span data-i="info"></span><div class="sm"><b>1 page we couldn't match</b> to a student. <a style="color:var(--info);font-weight:700">Assign it</a></div></div>
+    </aside>
+  </div>
+</div>
+</body></html>

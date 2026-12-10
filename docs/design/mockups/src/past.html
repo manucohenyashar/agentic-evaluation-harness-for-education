@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Past tests</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.chart { position: relative; height: 210px; }
+.chart svg { width: 100%; height: 100%; overflow: visible; }
+.chart text { font-size: 11px; fill: #57534e; font-family: Inter; }
+.legend2 { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
+.legend2 i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.spark { display: inline-block; vertical-align: middle; }
+</style></head>
+<body data-active="past" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Past tests</h1><p>Every grading run for your classes, newest first. Open one to see its results, reports and downloads.</p></div>
+    <div class="acts"><button class="btn tertiary" data-i="download"> Export summary (Excel)</button></div></div>
+
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px">
+    <span class="input phd" style="width:300px"><span data-i="search"></span>Search tests, classes or students</span>
+    <span class="chip on">English 7 · Room 4 ✕</span><span class="chip">All classes</span><span class="chip">Term: Autumn 2026 ▾</span><span class="chip">Status: any ▾</span>
+    <span class="segc" style="margin-left:auto"><span class="on">Table</span><span>Timeline</span></span></div>
+
+  <section class="grid" style="grid-template-columns: 1.7fr 1fr; gap:24px; margin-bottom:24px">
+    <div class="card">
+      <div class="card-h"><h2>Class progress this term</h2><div class="legend2" style="margin-left:auto"><span><i style="background:#3730a3"></i>Class average</span><span><i style="background:#0f766e"></i>Pass rate</span></div></div>
+      <div class="chart"><svg viewBox="0 0 640 200" preserveAspectRatio="none">
+        <g stroke="#e7e5e4"><line x1="30" y1="20" x2="630" y2="20"/><line x1="30" y1="70" x2="630" y2="70"/><line x1="30" y1="120" x2="630" y2="120"/><line x1="30" y1="170" x2="630" y2="170"/></g>
+        <text x="0" y="24">100%</text><text x="6" y="74">75%</text><text x="6" y="124">50%</text><text x="6" y="174">25%</text>
+        <polyline fill="none" stroke="#0f766e" stroke-width="2.5" points="60,140 200,128 340,104 480,96 610,94"/>
+        <polyline fill="none" stroke="#3730a3" stroke-width="2.5" points="60,122 200,116 340,106 480,98 610,92"/>
+        <g fill="#3730a3"><circle cx="60" cy="122" r="4"/><circle cx="200" cy="116" r="4"/><circle cx="340" cy="106" r="4"/><circle cx="480" cy="98" r="4"/><circle cx="610" cy="92" r="6" stroke="#fff" stroke-width="2"/></g>
+        <g fill="#0f766e"><circle cx="60" cy="140" r="4"/><circle cx="200" cy="128" r="4"/><circle cx="340" cy="104" r="4"/><circle cx="480" cy="96" r="4"/><circle cx="610" cy="94" r="4"/></g>
+        <text x="40" y="196">Diagnostic</text><text x="176" y="196">Poetry 1</text><text x="310" y="196">Grammar quiz</text><text x="455" y="196">Poetry 2</text><text x="570" y="196">Reading check 1</text>
+        <g><rect x="486" y="44" width="116" height="36" rx="6" fill="#1c1917"/><text x="496" y="59" style="fill:#fff;font-weight:700">Reading check 1</text><text x="496" y="74" style="fill:#e7e5e4">avg 64% · pass 62%</text></g>
+      </svg></div>
+    </div>
+    <div class="card"><div class="card-h"><h2>Skills over time</h2></div>
+      <div class="kv"><span>Uses evidence</span><span><svg class="spark" width="80" height="22"><polyline fill="none" stroke="#d97706" stroke-width="2" points="0,18 26,17 52,15 80,14"/></svg> <b class="num">32%</b> <span class="xs" style="color:var(--warning)">still low</span></span></div>
+      <div class="kv"><span>Explains motive</span><span><svg class="spark" width="80" height="22"><polyline fill="none" stroke="#0f766e" stroke-width="2" points="0,16 26,12 52,9 80,7"/></svg> <b class="num">59%</b> <span class="xs" style="color:var(--success)">rising</span></span></div>
+      <div class="kv"><span>Quotes accurately</span><span><svg class="spark" width="80" height="22"><polyline fill="none" stroke="#0f766e" stroke-width="2" points="0,14 26,13 52,10 80,8"/></svg> <b class="num">65%</b> <span class="xs" style="color:var(--success)">rising</span></span></div>
+      <div class="kv"><span>Spelling &amp; grammar</span><span><svg class="spark" width="80" height="22"><polyline fill="none" stroke="#57534e" stroke-width="2" points="0,9 26,8 52,9 80,8"/></svg> <b class="num">71%</b> <span class="xs muted">steady</span></span></div>
+    </div>
+  </section>
+
+  <section class="card" style="padding:8px 8px 4px">
+    <table>
+      <thead><tr><th>Test</th><th>Class</th><th>Graded</th><th class="r">Students</th><th>Average</th><th>Passed</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><b>Reading check 1</b><div class="xs muted">v1 · 3 questions</div></td><td>English 7 · Room 4</td><td>9 Dec 2026</td><td class="r num">37</td><td><span class="minibar"><span class="bar"><i style="width:64%"></i></span><b class="num">64%</b></span></td><td class="num">23 of 37</td><td><span class="pill info" data-i="clock">9 provisional</span></td><td class="r"><button class="btn sm secondary">Open</button></td></tr>
+        <tr><td><b>Poetry 2</b><div class="xs muted">v2 · 4 questions</div></td><td>English 7 · Room 4</td><td>25 Nov 2026</td><td class="r num">38</td><td><span class="minibar"><span class="bar"><i style="width:61%"></i></span><b class="num">61%</b></span></td><td class="num">23 of 38</td><td><span class="pill ok" data-i="lock">Final · exported</span></td><td class="r"><button class="btn sm tertiary">Open</button></td></tr>
+        <tr><td><b>Grammar quiz</b><div class="xs muted">v1 · 10 questions</div></td><td>English 7 · Room 4</td><td>11 Nov 2026</td><td class="r num">36</td><td><span class="minibar"><span class="bar"><i style="width:58%"></i></span><b class="num">58%</b></span></td><td class="num">20 of 36</td><td><span class="pill ok" data-i="lock">Final · exported</span></td><td class="r"><button class="btn sm tertiary">Open</button></td></tr>
+        <tr><td><b>Poetry 1</b><div class="xs muted">v1 · 4 questions</div></td><td>English 7 · Room 4</td><td>28 Oct 2026</td><td class="r num">38</td><td><span class="minibar"><span class="bar"><i style="width:53%;background:#d97706"></i></span><b class="num">53%</b></span></td><td class="num">17 of 38</td><td><span class="pill ok" data-i="lock">Final · exported</span></td><td class="r"><button class="btn sm tertiary">Open</button></td></tr>
+        <tr><td><b>Diagnostic</b><div class="xs muted">v1 · 6 questions</div></td><td>English 7 · Room 4</td><td>14 Oct 2026</td><td class="r num">38</td><td><span class="minibar"><span class="bar"><i style="width:50%;background:#d97706"></i></span><b class="num">50%</b></span></td><td class="num">14 of 38</td><td><span class="pill neutral">Final · not exported</span></td><td class="r"><button class="btn sm tertiary">Open</button></td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+</body></html>

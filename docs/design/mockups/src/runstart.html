@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Start grading</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.lay { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: start; }
+.cost { text-align: center; padding: 28px 20px; }
+.cost .big { font-size: 48px; line-height: 52px; font-weight: 700; letter-spacing: -.02em; color: var(--brand); }
+.who { display: flex; align-items: center; gap: 10px; }
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+.flow div { background: var(--sunken); border-radius: 8px; padding: 10px; font-size: 13px; line-height: 18px; text-align: center; }
+.flow b { display: block; font-size: 14px; }
+</style></head>
+<body data-active="none" data-step="7" data-on="7" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Start grading</h1><p>Check what will be graded and what it costs. The run keeps going if you close the browser.</p></div></div>
+  <div class="lay">
+    <section class="grid" style="gap:20px">
+      <div class="tiles" style="grid-template-columns:repeat(4,1fr)">
+        <div class="tile"><span class="lab">Papers to grade</span><b>37</b><span class="sub">1 parked, not included</span></div>
+        <div class="tile"><span class="lab">Questions</span><b>3</b><span class="sub">5 rubric parts · 8 points</span></div>
+        <div class="tile"><span class="lab">AI graders</span><b>3 + 1</b><span class="sub">plus a decision model</span></div>
+        <div class="tile"><span class="lab">Takes about</span><b>40 min</b><span class="sub">ready well before morning</span></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>What happens</h3></div>
+        <div class="flow"><div><b>Read</b>answers from scans</div><div><b>Grade</b>3 graders per part</div><div><b>Second opinion</b>where they disagree</div><div><b>Combine</b>decision model</div><div><b>Feedback</b>for every student</div></div>
+        <p class="sm muted" style="margin-top:14px">Progress is shown per stage and per rubric part, never per student.</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Settings for this run</h3><a class="more sm">Change in Settings</a></div>
+        <div class="kv"><span>Class</span><b>English 7 · Room 4</b></div>
+        <div class="kv"><span>Test</span><span>Reading check 1 · version 1</span></div>
+        <div class="kv"><span>Where grading runs</span><span>Online AI service</span></div>
+        <div class="kv"><span>Second opinion when</span><span>graders are 1 level apart</span></div>
+        <div class="kv"><span>Spending limit</span><span class="num">$5.00 per run</span></div>
+      </div>
+    </section>
+    <aside class="card cost" style="position:sticky;top:72px">
+      <div class="sm muted" style="font-weight:700">Estimated cost</div>
+      <div class="big num">$1.90</div>
+      <div class="sm muted">about 5¢ per student · limit $5.00</div>
+      <button class="btn primary lg" style="width:100%;justify-content:center;margin-top:20px" data-i="play"> Start grading</button>
+      <div class="xs muted" style="margin-top:10px">You'll confirm once more before anything is spent.</div>
+    </aside>
+  </div>
+</div>
+
+<div data-variant="confirm"><div class="scrim"></div>
+<div class="modal" style="width:520px">
+  <div style="display:flex;align-items:center"><h2>Start grading?</h2><span class="muted" style="margin-left:auto" data-i="x"></span></div>
+  <p class="sm muted" style="margin:6px 0 18px">37 papers of English 7 · Room 4 with Reading check 1.</p>
+  <div style="background:var(--brand-subtle);border-radius:var(--r-md);padding:18px;display:flex;align-items:center;gap:16px">
+    <span data-i="wallet" style="color:var(--brand)"></span><div><div class="sm muted">Estimated cost</div><div style="font-size:30px;line-height:36px;font-weight:700;color:var(--brand)" class="num">$1.90</div></div>
+    <div style="margin-left:auto;text-align:right" class="sm muted">Pauses and asks you<br>before going over $5.00</div></div>
+  <ul class="sm" style="margin:16px 0 0 18px;display:grid;gap:6px;color:var(--ink-soft)"><li>Takes about 40 minutes. You can close the browser.</li><li>Only answer text is sent; scans stay on this computer.</li></ul>
+  <div class="foot"><button class="btn tertiary">Not now</button><button class="btn primary" data-i="play"> Start grading</button></div>
+</div></div>
+</body></html>

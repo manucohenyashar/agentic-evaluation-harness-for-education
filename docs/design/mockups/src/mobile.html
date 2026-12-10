@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Phone</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+body { background: #efece6; }
+.wrap { padding: 40px 48px; }
+.phones { display: flex; gap: 40px; justify-content: center; margin-top: 28px; }
+.ph-f { width: 390px; height: 800px; border-radius: 44px; background: #1c1917; padding: 12px; box-shadow: 0 24px 48px rgba(28,25,23,.25); flex: none; }
+.scr { width: 100%; height: 100%; border-radius: 34px; background: var(--bg); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.mbar { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--line); margin-top: 26px; }
+.mbar .ctx { font-size: 13px; font-weight: 700; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.mbody { padding: 16px; display: grid; gap: 14px; overflow: hidden; }
+.mbody h1 { font-size: 24px; line-height: 30px; }
+.mt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mt .tile b { font-size: 24px; }
+.mrow { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.drawer2 { position: absolute; inset: 82px 70px 0 0; background: #fff; box-shadow: var(--sh-lg); padding: 14px 10px; display: grid; align-content: start; gap: 2px; }
+.drawer2 .it { display: flex; gap: 12px; align-items: center; height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px; }
+.drawer2 .it.on { background: var(--brand-subtle); color: var(--brand); font-weight: 700; }
+.drawer2 .sec { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .06em; padding: 12px 12px 4px; }
+.mscrim { position: absolute; inset: 82px 0 0 0; background: rgba(28,25,23,.45); }
+.cap { text-align: center; margin-top: 14px; font-weight: 700; }
+.cap span { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+</style></head>
+<body data-noshell>
+<div class="wrap">
+  <h1 style="font-size:30px">On a phone</h1>
+  <p class="muted">390 px wide. No sideways scrolling, 44 px touch targets, navigation in a drawer, tables become stacked rows.</p>
+  <div class="phones">
+    <div><div class="ph-f"><div class="scr">
+      <div class="mbar"><span data-i="list"></span><span data-mark="22"></span><span class="ctx"><i style="width:7px;height:7px;border-radius:50%;background:var(--secondary)"></i>English 7</span><span data-i="help"></span></div>
+      <div class="mbody">
+        <div><h1>Your grading day</h1><p class="sm muted">Reading check 1 · run of 9 Dec</p></div>
+        <div class="card" style="padding:16px;border-left:4px solid var(--highlight)"><div class="xs muted" style="font-weight:700">NEXT</div><b style="font-size:17px">Review 9 answers</b><p class="sm muted" style="margin:4px 0 12px">About 12 minutes. Graders disagreed on these.</p><button class="btn primary" style="width:100%;justify-content:center;height:44px">Start reviewing</button></div>
+        <div class="mt"><div class="tile"><span class="lab">Read</span><b>37/38</b></div><div class="tile"><span class="lab">Graded</span><b>37</b></div><div class="tile"><span class="lab">Needs you</span><b>10</b></div><div class="tile"><span class="lab">Cost</span><b>$1.84</b></div></div>
+        <div class="card" style="padding:12px 16px"><b class="sm">Grading day</b>
+          <div class="mrow"><span class="pill ok" data-i="check">Done</span>Prepare · 4 steps</div>
+          <div class="mrow"><span class="pill ok" data-i="check">Done</span>Read and grade</div>
+          <div class="mrow" style="border:0"><span class="pill info">Now</span>Review · then export</div></div>
+      </div></div></div><div class="cap">Home<span>Next step first, then the summary</span></div></div>
+
+    <div><div class="ph-f"><div class="scr">
+      <div class="mbar"><span data-i="list"></span><b class="sm">Review queue</b><span class="ctx">3 of 9</span></div>
+      <div class="mbody">
+        <div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#0369a1">AO</span><div><b>Amara Okafor</b><div class="xs muted">Q3 · Uses evidence from the text</div></div></div>
+        <div class="paper" style="font-size:15px;line-height:24px;padding:14px">Ada stays because she <mark>“could not leave her grandmother alone with the goats”</mark> and she thinks the city is too loud.</div>
+        <div class="sm muted">Graders: 2 chose <b>Partial</b>, 1 chose <b>Clear</b></div>
+        <div class="grid" style="gap:8px">
+          <div class="lvl" style="flex-direction:row;align-items:center;padding:12px"><span class="radio"></span><b>No evidence</b><span class="pts" style="margin-left:auto">0</span></div>
+          <div class="lvl sel" style="flex-direction:row;align-items:center;padding:12px"><span class="radio"></span><b>Partial</b><span class="pts" style="margin-left:auto">1</span></div>
+          <div class="lvl" style="flex-direction:row;align-items:center;padding:12px"><span class="radio"></span><b>Clear</b><span class="pts" style="margin-left:auto">2</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px"><button class="btn tertiary" style="height:44px;justify-content:center">Skip</button><button class="btn primary" style="height:44px;justify-content:center">Accept Partial</button></div>
+      </div></div></div><div class="cap">Review on the go<span>One answer per screen, big level buttons</span></div></div>
+
+    <div><div class="ph-f"><div class="scr">
+      <div class="mbar"><span data-i="x"></span><span data-mark="22"></span><b>Lantern</b></div>
+      <div class="mbody" style="opacity:.5"><h1>Results</h1><div class="mt"><div class="tile"><span class="lab">Average</span><b>64%</b></div><div class="tile"><span class="lab">Passed</span><b>23</b></div></div></div>
+      <div class="mscrim"></div>
+      <div class="drawer2">
+        <div class="it" data-i="home"> Home</div>
+        <div class="sec">GRADING DAY</div>
+        <div class="it" data-i="upload"> Upload the papers</div>
+        <div class="it on" data-i="review"> Review <span class="badge" style="margin-left:auto">9</span></div>
+        <div class="it" data-i="download"> Export results</div>
+        <div class="sec">RECORDS</div>
+        <div class="it" data-i="chart"> Results</div>
+        <div class="it" data-i="history"> Past tests</div>
+        <div class="sec">OPERATIONS</div>
+        <div class="it" data-i="alert"> Parked <span class="badge" style="margin-left:auto">1</span></div>
+        <div class="it" data-i="search"> Jobs &amp; logs</div>
+        <div class="it" data-i="help"> Manuals &amp; help</div>
+      </div></div></div><div class="cap">Navigation drawer<span>Same groups as the desktop sidebar</span></div></div>
+  </div>
+</div>
+</body></html>

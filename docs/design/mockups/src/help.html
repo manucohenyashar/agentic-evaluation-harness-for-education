@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Help and assistant</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.lay { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
+.chat { display: flex; flex-direction: column; min-height: 760px; padding: 0; overflow: hidden; }
+.chat .hd { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.bot { width: 34px; height: 34px; border-radius: 10px; background: #fffbeb; display: grid; place-items: center; border: 1px solid #fde68a; flex: none; }
+.msgs { padding: 20px; display: flex; flex-direction: column; gap: 18px; flex: 1; background: #fcfcfb; }
+.me { align-self: flex-end; max-width: 70%; background: var(--brand); color: #fff; padding: 12px 16px; border-radius: 16px 16px 4px 16px; font-size: 15px; line-height: 22px; }
+.ai { display: flex; gap: 12px; max-width: 92%; }
+.ai .body { display: grid; gap: 12px; }
+.trace { border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; font-size: 13px; line-height: 18px; }
+.trace .th { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 700; }
+.trace .st { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.trace .st .ok { width: 18px; height: 18px; border-radius: 50%; background: var(--secondary-subtle); color: var(--secondary); display: grid; place-items: center; flex: none; }
+.trace .st .ok svg.i { width: 11px; height: 11px; stroke-width: 3; }
+.trace .st .w { margin-left: auto; color: var(--muted); font-size: 12px; }
+.answer { background: #fff; border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 14px 16px; font-size: 15px; line-height: 23px; }
+.answer ol { padding-left: 20px; margin: 8px 0; display: grid; gap: 4px; }
+.cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 5px; background: var(--brand-subtle); color: var(--brand); font-size: 11px; font-weight: 700; padding: 0 4px; vertical-align: 2px; }
+.srcs { display: flex; gap: 8px; flex-wrap: wrap; }
+.src { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.acts2 { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.composer { border-top: 1px solid var(--line); padding: 14px 20px 16px; background: #fff; }
+.composer .box { border: 1px solid var(--line-strong); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.composer .send { margin-left: auto; width: 34px; height: 34px; border-radius: 10px; background: var(--brand); color: #fff; display: grid; place-items: center; }
+.man { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.man:last-child { border: 0; }
+.man .ic { width: 34px; height: 34px; border-radius: 9px; background: var(--brand-subtle); color: var(--brand); display: grid; place-items: center; flex: none; }
+.man p { font-size: 13px; line-height: 18px; color: var(--muted); }
+</style></head>
+<body data-active="help" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Help</h1><p>Ask the assistant about your class, your run or the console — or read the manuals.</p></div></div>
+  <div class="lay">
+    <section class="card chat">
+      <div class="hd"><span class="bot" id="botmark"></span><div><b>Lantern assistant</b><div class="xs muted">Looks at your run and the manuals. It can suggest actions; you decide. It never changes a grade by itself.</div></div><span class="pill neutral" style="margin-left:auto">Can be wrong — check its sources</span></div>
+      <div class="msgs">
+        <div class="me">Why is Tobi Bello not graded, and what should I do?</div>
+        <div class="ai"><span class="bot b2"></span><div class="body">
+          <div class="trace"><div class="th" data-i="activity"> What I checked · 4 steps · 6 s</div>
+            <div class="st"><span class="ok" data-i="check"></span>Looked up Tobi Bello in English 7 · Room 4<span class="w">class list</span></div>
+            <div class="st"><span class="ok" data-i="check"></span>Read the parking record for his paper<span class="w">run of 9 Dec</span></div>
+            <div class="st"><span class="ok" data-i="check"></span>Compared his scan with the test paper: page 2 of 3 is missing<span class="w">scan</span></div>
+            <div class="st"><span class="ok" data-i="check"></span>Read “Parked papers” in the Operator manual<span class="w">manual</span></div></div>
+          <div class="answer">Tobi's answer sheet was <b>parked</b> because his scan has pages 1 and 3 but <b>not page 2</b>, where Question 2 is answered <span class="cite">1</span>. Parked papers are kept out of grading so a missing page is never marked as a wrong answer <span class="cite">2</span>.
+            <div style="margin-top:8px">You have three choices:</div>
+            <ol><li><b>Upload page 2</b> if you have it — he is graded in about 2 minutes.</li><li><b>Grade without page 2</b> — Question 2 is marked as not answered (0 of 3).</li><li><b>Leave him out</b> of this run — his report says “not graded”.</li></ol>
+            Most teachers re-scan the page; the run does not need to be restarted <span class="cite">2</span>.</div>
+          <div class="srcs"><span class="src" data-i="file"> <b>1</b> Parking record · Tobi Bello · 20:57</span><span class="src" data-i="book"> <b>2</b> Operator manual · Parked papers</span></div>
+          <div class="acts2"><button class="btn primary sm" data-i="upload"> Upload page 2</button><button class="btn secondary sm" data-i="eye"> Open his paper</button><button class="btn tertiary sm">Grade without it…</button><span class="xs muted">Each opens the screen; nothing happens until you confirm.</span></div>
+        </div></div>
+      </div>
+      <div class="composer">
+        <div style="display:flex;gap:8px;margin-bottom:10px"><span class="chip">Which question did the class find hardest?</span><span class="chip">Explain Amara's grade</span><span class="chip">How do I export to Excel?</span></div>
+        <div class="box"><span data-i="search"></span>Ask about this run, a student, or how to do something…<span class="send" data-i="arrow"></span></div>
+        <div class="xs muted" style="margin-top:8px">The assistant sees this class and run only. Your questions are kept in the run log.</div>
+      </div>
+    </section>
+
+    <aside class="grid" style="gap:20px">
+      <div class="card"><div class="card-h"><h3>Manuals</h3><span class="input sm phd" style="margin-left:auto;width:150px"><span data-i="search"></span>Search</span></div>
+        <div class="man"><span class="ic" data-i="book"></span><div><b>Teacher guide</b><p>Grading day step by step, reviewing, reports.</p></div></div>
+        <div class="man"><span class="ic" data-i="file"></span><div><b>Writing a good rubric</b><p>Levels, model answers, marked examples.</p></div></div>
+        <div class="man"><span class="ic" data-i="alert"></span><div><b>Operator manual</b><p>Parked papers, jobs, logs, backups.</p></div></div>
+        <div class="man"><span class="ic" data-i="chart"></span><div><b>Reading the results</b><p>Agreement, provisional grades, what to reteach.</p></div></div>
+        <div class="man"><span class="ic" data-i="lock"></span><div><b>Privacy and data</b><p>What leaves this computer and when.</p></div></div></div>
+      <div class="card"><div class="card-h"><h3>On this screen</h3></div><p class="sm muted">Press <kbd>?</kbd> on any screen for help about it, or <kbd>Ctrl K</kbd> to search everything.</p></div>
+    </aside>
+  </div>
+</div>
+<script>document.addEventListener('DOMContentLoaded', () => setTimeout(() => { document.querySelectorAll('.bot').forEach((e) => { e.innerHTML = MARK(22); }); }, 0));</script>
+</body></html>

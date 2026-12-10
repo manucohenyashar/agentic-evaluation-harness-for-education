@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Blind sample</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.focus { max-width: 860px; }
+.prog { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.prog .bar { flex: 1; margin: 0; }
+.paperq { background: #fffdf8; border: 1px solid #ece4d3; border-radius: var(--r-md); padding: 22px 26px; font-size: 17px; line-height: 28px; color: #292524; box-shadow: var(--sh-sm); }
+.lvl3 .h { justify-content: flex-start; } .lvl3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.bfoot { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 24px; }
+</style></head>
+<body data-active="none" data-step="8" data-on="8" data-reviewcount="9" data-parked="1">
+<div class="page focus">
+  <div class="ph"><div><h1>Mark a few answers yourself</h1><p>You don't see the AI grade or the student's name. Comparing your marks with the AI's tells you how far to trust it.</p></div></div>
+  <div class="prog"><b class="sm">Answer 4 of 10</b><span class="bar"><i style="width:40%"></i></span><span class="sm muted">about 3 min left</span></div>
+  <section class="card" style="padding:24px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><span class="pill neutral">Question 3</span><span class="sm muted">Uses evidence from the text · 2 points</span><button class="btn ghost sm" style="margin-left:auto" data-i="eye"> View the page</button></div>
+    <p class="sm" style="margin-bottom:14px;color:var(--ink-soft)">Why does Ada decide to stay in the village? Use evidence from the story.</p>
+    <div class="paperq">Ada feels she belongs there. When the bus came she said “the road home was the only road I wanted” and she stayed to help with the harvest because her grandmother can't do it alone.</div>
+    <div class="xs muted" style="margin-top:8px">Answer sheet · page 3 of 3</div>
+    <h3 style="margin:22px 0 10px">Which level fits best?</h3>
+    <div class="lvl3">
+      <div class="lvl"><div class="h"><span class="radio"></span><b>No evidence</b></div><span class="pts">0</span><p>A reason with nothing from the story.</p><span class="xs muted">Press 1</span></div>
+      <div class="lvl"><div class="h"><span class="radio"></span><b>Partial</b></div><span class="pts">1</span><p>One relevant detail, quoted or paraphrased, not explained.</p><span class="xs muted">Press 2</span></div>
+      <div class="lvl sel"><div class="h"><span class="radio"></span><b>Clear</b></div><span class="pts">2</span><p>Accurate quotation linked to the reason and explained.</p><span class="xs muted">Press 3</span></div>
+    </div>
+    <div class="bfoot"><button class="btn tertiary">Skip this sample…</button><span class="xs muted">Skipping means agreement is not measured; grades stay provisional longer.</span><button class="btn primary" style="margin-left:auto" data-i="arrow"> Next answer</button></div>
+  </section>
+</div>
+</body></html>

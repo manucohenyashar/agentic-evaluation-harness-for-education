@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Student</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.hdr { display: flex; align-items: center; gap: 20px; }
+.hdr .big { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: #fff; background: #0369a1; }
+.total { margin-left: auto; text-align: right; }
+.total .sm { white-space: nowrap; } .total b { font-size: 36px; line-height: 40px; letter-spacing: -.02em; }
+.lay { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+.q { border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; margin-bottom: 14px; overflow: hidden; }
+.q.on { border: 2px solid var(--brand); }
+.q .qh { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+.q .qb { padding: 0 18px 16px; display: grid; gap: 12px; }
+.sc { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.sc .bar { width: 120px; margin: 0; }
+.crit { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 10px 12px; border-radius: 8px; background: var(--sunken); font-size: 14px; line-height: 20px; }
+.lvlchip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+.l1 { background: #fef3c7; color: #92400e; } .l2 { background: #e0e7ff; color: #3730a3; } .l3 { background: #ccfbf1; color: #115e59; }
+blockquote { margin: 0; border-left: 3px solid #e7dcc4; padding: 2px 0 2px 12px; font-size: 14px; line-height: 21px; color: #44403c; }
+.fb { background: var(--secondary-subtle); border: 1px solid #99f6e4; border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 21px; color: #134e4a; max-width: 72ch; }
+.viewer .scan { height: 520px; }
+</style></head>
+<body data-active="results" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="bc"><a>Results</a> › Amara Okafor</div>
+  <section class="card" style="margin-bottom:20px">
+    <div class="hdr"><span class="big">AO</span><div><h1 style="font-size:30px;line-height:36px;letter-spacing:-.02em">Amara Okafor</h1><div style="display:flex;gap:8px;margin-top:6px"><span class="pill neutral">Not yet a pass</span><span class="pill info" data-i="clock">Provisional — 1 answer in your review queue</span></div></div>
+      <div class="total"><b class="num">4</b><span class="muted"> / 8</span><div class="sm muted">Pass at 6 · class average 5.1</div></div>
+      <div style="display:flex;gap:8px;margin-left:24px"><button class="btn tertiary sm">← Previous</button><button class="btn tertiary sm">Next →</button><button class="btn secondary sm" data-i="download"> Report</button></div></div>
+  </section>
+  <div class="lay">
+    <section>
+      <div class="q"><div class="qh"><b>Q1 · Who and where</b><div class="sc"><span class="bar"><i style="width:100%"></i></span><b class="num">2 / 2</b></div></div></div>
+      <div class="q"><div class="qh"><b>Q2 · Ada's motive</b><div class="sc"><span class="bar"><i style="width:33%;background:#d97706"></i></span><b class="num">1 / 3</b></div></div></div>
+      <div class="q on"><div class="qh"><b>Q3 · Evidence for staying</b><span class="pill info" data-i="clock">Provisional</span><div class="sc"><span class="bar"><i style="width:33%;background:#d97706"></i></span><b class="num">1 / 3</b></div></div>
+        <div class="qb">
+          <div class="crit"><b>Uses evidence from the text</b><span class="lvlchip l1">Partial · 1 of 2</span>
+            <blockquote style="grid-column:1/3">“could not leave her grandmother alone with the goats”</blockquote>
+            <span class="xs muted" style="grid-column:1/3">The quotation is relevant but not explained. Graders: 2 chose Partial, 1 chose Clear.</span></div>
+          <div class="crit"><b>Quotes accurately</b><span class="lvlchip l1">0 of 1</span><span class="xs muted" style="grid-column:1/3">The quotation adds words that are not in the story (“and she thinks the city is too loud”).</span></div>
+          <div class="fb"><b>Feedback for Amara</b><br>You picked a strong quotation about Ada's grandmother. Next time, explain <i>how</i> it shows why Ada stays — for example, “this shows she feels responsible for her family.”</div>
+          <div style="display:flex;gap:12px;align-items:center" class="sm"><a style="color:var(--brand);font-weight:700">How was this graded?</a><span class="muted">·</span><a style="color:var(--brand);font-weight:700">Change the grade</a><span class="muted" style="margin-left:auto">Marked with Reading check 1 v1</span></div>
+        </div></div>
+      <div class="footer-line" data-i="info"> Marked with Reading check 1 v1 · Online AI service · Three AI graders + decision model</div>
+    </section>
+    <aside class="card viewer" style="position:sticky;top:72px">
+      <div class="card-h"><h3>Answer sheet</h3><span class="sm muted" style="margin-left:auto">Page 3 of 3</span><span class="muted" data-i="zoom"></span></div>
+      <div class="scan"><span class="hw" style="top:46px">3. Why does Ada stay?</span><span class="hw" style="top:94px">Ada stays because she "could</span><span class="hw" style="top:118px">not leave her grandmother alone</span><span class="hw" style="top:142px">with the goats" and she thinks</span><span class="hw" style="top:166px">the city is too loud. Also she</span><span class="hw" style="top:190px">promised her brother…</span><span class="hl" style="left:8%;right:6%;top:92px;height:76px"></span></div>
+      <div class="xs muted" style="margin-top:8px">Highlighted: the words the graders quoted for Q3.</div>
+    </aside>
+  </div>
+</div>
+</body></html>

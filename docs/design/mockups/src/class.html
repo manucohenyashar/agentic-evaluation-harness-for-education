@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Class</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.lay { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
+.cls { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: var(--r-md); }
+.cls.on { background: var(--brand-subtle); box-shadow: inset 3px 0 0 var(--brand); }
+.cls .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
+.cls .m { font-size: 12px; color: var(--muted); }
+.choice { display: grid; gap: 10px; }
+.cc { display: flex; gap: 14px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; align-items: flex-start; }
+.cc.sel { border: 2px solid var(--brand); background: var(--brand-subtle); }
+.cc .ic { width: 34px; height: 34px; border-radius: 9px; background: var(--neutral-bg); display: grid; place-items: center; flex: none; color: var(--ink-soft); }
+.cc.sel .ic { background: var(--brand); color: #fff; }
+.cc p { font-size: 13px; line-height: 18px; color: var(--muted); }
+.cc .radio { margin-left: auto; } .cc.sel .radio { border: 5px solid var(--brand); }
+</style></head>
+<body data-active="none" data-step="8" data-on="1" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Classes</h1><p>Your classes and who is on each list. Students are shown by name on every screen.</p></div>
+    <div class="acts"><button class="btn tertiary" data-i="upload"> Import a class list</button><button class="btn primary" data-i="users"> New class</button></div></div>
+  <div class="lay">
+    <aside class="card" style="padding:8px">
+      <div style="padding:8px"><span class="input sm phd"><span data-i="search"></span>Find a class</span></div>
+      <div class="cls on"><span class="ic" style="background:#3730a3">E7</span><div><b>English 7 · Room 4</b><div class="m">38 students · Reading check 1</div></div></div>
+      <div class="cls"><span class="ic" style="background:#0f766e">E8</span><div><b>English 8 · Room 2</b><div class="m">41 students · no test yet</div></div></div>
+      <div class="cls"><span class="ic" style="background:#b45309">P9</span><div><b>Physics 9 · Lab</b><div class="m">32 students · Forces quiz</div></div></div>
+      <div class="cls"><span class="ic" style="background:#78716c">PR</span><div><b>Practice set</b><div class="m">6 made-up students</div></div></div>
+    </aside>
+    <section class="grid" style="gap:20px">
+      <div class="card">
+        <div class="card-h" style="margin-bottom:6px"><h2>English 7 · Room 4</h2><span class="pill ok" data-i="check">Ready</span><span class="pill neutral" data-i="lock">Real student work</span>
+          <span style="margin-left:auto;display:flex;gap:8px"><button class="btn secondary sm" data-i="users"> Add students</button><button class="btn tertiary sm" data-i="more"> More</button></span></div>
+        <p class="sm muted">Created 2 Sep · 38 students · used by 5 tests this term</p>
+      </div>
+      <div class="card" style="padding:16px 8px 8px">
+        <div style="display:flex;gap:8px;align-items:center;padding:0 12px 12px"><span class="input sm phd" style="width:260px"><span data-i="search"></span>Find a student</span><span class="chip on">All 38</span><span class="chip" data-i="alert"> Paper missing · 1</span><span class="chip">Not yet a pass · 14</span><span class="sm muted" style="margin-left:auto">Sorted by surname</span></div>
+        <table>
+          <thead><tr><th>Student</th><th>Reading check 1</th><th>Last grade</th><th>Trend (5 tests)</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><span class="who"><span class="av" style="background:#0f766e">CA</span>Chinedu Abara</span></td><td><span class="pill ok" data-i="check">Graded</span></td><td><span class="pill ok">Pass · 7/8</span></td><td><svg width="90" height="20"><polyline fill="none" stroke="#0f766e" stroke-width="2" points="0,14 22,12 45,10 67,6 90,4"/></svg></td><td class="r muted" data-i="more"></td></tr>
+            <tr><td><span class="who"><span class="av" style="background:#be185d">TB</span>Tobi Bello</span></td><td><span class="pill warn" data-i="alert">Parked — page 2 missing</span></td><td class="muted">—</td><td><svg width="90" height="20"><polyline fill="none" stroke="#57534e" stroke-width="2" points="0,10 22,12 45,9 67,11 90,10"/></svg></td><td class="r muted" data-i="more"></td></tr>
+            <tr><td><span class="who"><span class="av" style="background:#7c3aed">JB</span>Jonas Berg</span></td><td><span class="pill info" data-i="clock">Provisional</span></td><td><span class="pill neutral">Not yet · 2/8</span></td><td><svg width="90" height="20"><polyline fill="none" stroke="#d97706" stroke-width="2" points="0,8 22,10 45,12 67,14 90,16"/></svg></td><td class="r muted" data-i="more"></td></tr>
+            <tr><td><span class="who"><span class="av" style="background:#b45309">IM</span>Ines Moreau</span></td><td><span class="pill ok" data-i="check">Graded</span></td><td><span class="pill ok">Pass · 8/8</span></td><td><svg width="90" height="20"><polyline fill="none" stroke="#0f766e" stroke-width="2" points="0,6 22,5 45,5 67,4 90,3"/></svg></td><td class="r" style="position:relative"><span class="muted" data-i="more"></span>
+              <div style="position:absolute;right:8px;top:36px;width:200px;background:#fff;border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--sh-md);padding:6px;z-index:3;text-align:left;font-size:14px">
+                <div style="padding:8px 10px;border-radius:6px;background:var(--neutral-bg)">Open student</div><div style="padding:8px 10px">Correct the name</div><div style="padding:8px 10px">Move to another class</div><hr style="border:0;border-top:1px solid var(--line);margin:6px 0"><div style="padding:8px 10px;color:var(--danger)">Take off the list…</div></div></td></tr>
+            <tr><td><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span></td><td><span class="pill info" data-i="clock">Provisional</span></td><td><span class="pill neutral">Not yet · 4/8</span></td><td><svg width="90" height="20"><polyline fill="none" stroke="#0f766e" stroke-width="2" points="0,16 22,14 45,13 67,12 90,10"/></svg></td><td class="r muted" data-i="more"></td></tr>
+          </tbody>
+        </table>
+        <div class="sm muted" style="padding:12px">Showing 5 of 38 · <a style="color:var(--brand);font-weight:700">Show all</a></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div data-variant="new"><div class="scrim"></div>
+<div class="modal" style="width:620px">
+  <div style="display:flex;align-items:center"><h2>New class</h2><span class="muted" style="margin-left:auto" data-i="x"></span></div>
+  <p class="sm muted" style="margin:4px 0 20px">You can add or correct students later.</p>
+  <div class="grid" style="gap:18px">
+    <div class="field"><label>Class name</label><span class="input focus">English 8 · Room 2</span><span class="h">Up to 60 characters. Shown on reports and exports.</span></div>
+    <div class="field"><label>Students</label><span class="input phd" style="height:84px;align-items:flex-start;padding-top:10px">One student per line — or paste a column from a spreadsheet</span><span class="h">2 to 400 names. Full names as they should appear on reports.</span></div>
+    <div class="field"><label>Whose work is this? <span class="pill neutral" style="margin-left:6px" data-i="lock">Can't be changed later</span></label>
+      <div class="choice">
+        <div class="cc sel"><span class="ic" data-i="users"></span><div><b>Real student work</b><p>Papers from your students. Kept on this computer; only answer text is sent for grading.</p></div><span class="radio"></span></div>
+        <div class="cc"><span class="ic" data-i="file"></span><div><b>Made-up practice work</b><p>For trying the console out. Can use cheaper graders.</p></div><span class="radio"></span></div>
+        <div class="cc"><span class="ic" data-i="lock"></span><div><b>Work shared with consent for research</b><p>Only if your school has collected written consent.</p></div><span class="radio"></span></div>
+      </div></div>
+  </div>
+  <div class="foot"><button class="btn tertiary">Cancel</button><button class="btn primary">Make the class</button></div>
+</div></div>
+</body></html>

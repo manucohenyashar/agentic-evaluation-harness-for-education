@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Grades by question</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.qtabs { display: flex; gap: 10px; margin-bottom: 20px; }
+.qt { flex: 1; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.qt.on { border: 2px solid var(--brand); background: var(--brand-subtle); }
+.qt b { font-size: 14px; } .qt span { font-size: 12px; color: var(--muted); }
+.dist { display: flex; height: 34px; border-radius: 8px; overflow: hidden; font-size: 13px; font-weight: 700; }
+.dist span { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.lay { display: grid; grid-template-columns: 1fr 260px; gap: 24px; align-items: start; }
+.ans { display: grid; grid-template-columns: 150px 1fr 140px 130px 28px; gap: 16px; align-items: start; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.ans:last-child { border-bottom: 0; }
+.ans .txt { font-size: 14px; line-height: 22px; color: #292524; }
+.ans .txt mark { background: #fef3c7; border-radius: 3px; padding: 0 2px; }
+.lvlchip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 6px; font-size: 13px; font-weight: 700; }
+.l0 { background: #fee2e2; color: #991b1b; } .l1 { background: #fef3c7; color: #92400e; } .l2 { background: #e0e7ff; color: #3730a3; }
+.votes { display: flex; gap: 4px; margin-top: 6px; }
+.vd { width: 20px; height: 20px; border-radius: 50%; font-size: 10px; font-weight: 700; display: grid; place-items: center; color: #fff; }
+.vd.a { background: #b91c1c; } .vd.b { background: #d97706; } .vd.c { background: #3730a3; }
+.conf { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.ans.disp { background: #fffdf5; box-shadow: inset 3px 0 0 var(--highlight); }
+.guide .g { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.guide .g:last-child { border: 0; }
+.guide p { font-size: 13px; line-height: 19px; color: var(--ink-soft); margin-top: 4px; }
+</style></head>
+<body data-active="grading" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Grades by question</h1><p>Every answer, question by question. Check that the levels are consistent across the class — not only the disputed ones.</p></div>
+    <div class="acts"><button class="btn tertiary" data-i="eye"> Show student names</button><button class="btn primary" data-i="check"> Mark Q3 as checked</button></div></div>
+
+  <div class="qtabs">
+    <div class="qt"><b>Q1 · Who and where</b><span>37 answers · all final</span><div class="bar" style="margin-top:6px"><i style="width:100%"></i></div></div>
+    <div class="qt"><b>Q2 · Ada's motive</b><span>37 answers · 3 disputed</span><div class="bar" style="margin-top:6px"><i style="width:92%"></i></div></div>
+    <div class="qt on"><b>Q3 · Evidence for staying</b><span>37 answers · 6 disputed · 2 low confidence</span><div class="bar" style="margin-top:6px"><i style="width:78%;background:var(--brand)"></i></div></div>
+  </div>
+
+  <section class="card" style="margin-bottom:20px">
+    <div class="card-h" style="margin-bottom:10px"><h3>Q3 · Uses evidence from the text</h3><span class="sm muted">How the class was graded on this part</span><span class="sm" style="margin-left:auto"><b>Graders agreed</b> on 31 of 37 (84%)</span></div>
+    <div class="dist"><span class="l0" style="width:24%">No evidence · 9</span><span class="l1" style="width:43%">Partial · 16</span><span class="l2" style="width:33%">Clear · 12</span></div>
+  </section>
+
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
+    <span class="chip">All 37</span><span class="chip on" data-i="users"> Disputed · 6</span><span class="chip" data-i="eye"> Low-confidence reading · 2</span><span class="chip">Changed by you · 1</span><span class="chip">Level: any ▾</span>
+    <span class="input sm phd" style="margin-left:auto;width:240px"><span data-i="search"></span>Search the answers</span></div>
+
+  <div class="lay">
+    <section class="card" style="padding:0;overflow:hidden">
+      <div class="ans" style="padding:10px 18px;background:var(--sunken)"><span class="xs muted" style="font-weight:700">STUDENT</span><span class="xs muted" style="font-weight:700">ANSWER · EVIDENCE THE GRADERS QUOTED</span><span class="xs muted" style="font-weight:700">LEVEL · VOTES</span><span class="xs muted" style="font-weight:700">STATUS</span><span></span></div>
+      <div class="ans disp"><span class="who"><span class="av" style="background:#0369a1">AO</span>Amara Okafor</span><span class="txt">Ada stays because she <mark>“could not leave her grandmother alone with the goats”</mark> and she thinks the city is too loud…</span><div><span class="lvlchip l1">Partial · 1</span><div class="votes"><span class="vd b">G1</span><span class="vd c">G2</span><span class="vd b">G3</span></div></div><span class="pill info" data-i="clock">Provisional</span><span class="muted" data-i="more"></span></div>
+      <div class="ans disp"><span class="who"><span class="av" style="background:#7c3aed">JB</span>Jonas Berg</span><span class="txt">She stays because she wants to help. Her grandmother is old and <span class="unclear">needs</span> her and the goats.</span><div><span class="lvlchip l0">No evidence · 0</span><div class="votes"><span class="vd a">G1</span><span class="vd b">G2</span><span class="vd a">G3</span></div><div class="conf">Reading confidence: low</div></div><span class="pill info" data-i="clock">Provisional</span><span class="muted" data-i="more"></span></div>
+      <div class="ans"><span class="who"><span class="av" style="background:#b45309">IM</span>Ines Moreau</span><span class="txt">Ada feels responsible: she <mark>“could not leave her grandmother alone”</mark>. The road home <mark>“was the only road she wanted”</mark>, which shows she loves it.</span><div><span class="lvlchip l2">Clear · 2</span><div class="votes"><span class="vd c">G1</span><span class="vd c">G2</span><span class="vd c">G3</span></div></div><span class="pill ok" data-i="lock">Final</span><span class="muted" data-i="more"></span></div>
+      <div class="ans"><span class="who"><span class="av" style="background:#15803d">RM</span>Ravi Menon</span><span class="txt">Because of her grandmother. In the story it says <mark>“alone with the goats”</mark> so she has to stay and look after her.</span><div><span class="lvlchip l1">Partial · 1</span><div class="votes"><span class="vd b">G1</span><span class="vd b">G2</span><span class="vd b">G3</span></div></div><span class="pill ok" data-i="check">Changed by you</span><span class="muted" data-i="more"></span></div>
+      <div class="ans"><span class="who"><span class="av" style="background:#be185d">PN</span>Priya Nair</span><span class="txt">Ada stays because the village is her home and her brother asked her to finish school there.</span><div><span class="lvlchip l0">No evidence · 0</span><div class="votes"><span class="vd a">G1</span><span class="vd a">G2</span><span class="vd a">G3</span></div></div><span class="pill ok" data-i="lock">Final</span><span class="muted" data-i="more"></span></div>
+      <div style="padding:12px 18px" class="sm muted">Showing 5 of 37 · <a style="color:var(--brand);font-weight:700">Show all</a> · Keyboard: <kbd>J</kbd> <kbd>K</kbd> to move, <kbd>1</kbd>–<kbd>3</kbd> to set a level</div>
+    </section>
+
+    <aside class="card guide">
+      <div class="card-h" style="margin-bottom:4px"><h3>Level guide</h3><span class="more sm">Open rubric</span></div>
+      <div class="g"><span class="lvlchip l0">No evidence · 0</span><p>A reason with nothing from the story.</p></div>
+      <div class="g"><span class="lvlchip l1">Partial · 1</span><p>One relevant detail, quoted or paraphrased, not explained.</p></div>
+      <div class="g"><span class="lvlchip l2">Clear · 2</span><p>Accurate quotation linked to the reason and explained.</p><p class="xs muted" style="margin-top:6px">Example from your marking: Ines Moreau</p></div>
+      <div class="callout info" style="margin-top:8px"><span data-i="info"></span><div class="sm">Changing a level here updates the student's total and report. Final grades can still be changed, and the change is logged.</div></div>
+    </aside>
+  </div>
+</div>
+</body></html>
