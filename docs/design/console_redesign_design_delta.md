@@ -710,7 +710,9 @@ verdicts) each linking to its student; search/sort/filter by student, score leve
 with its **justification in plain language** — the aggregate's score-reason text plus the
 evidence spans that grounded it, rendered as "What the paper shows" quotes; the feedback
 narrative; and an expandable **Details** section carrying the engineering trail (judge
-verdicts, per-judge outputs, the log side panel filtered to this student) — expandable, never
+verdicts with each grader's own level and confidence and whether it counted, plus what kept
+the line open; amended 2026-12-09 — the run's stage log is no longer embedded here, the AI-call
+log stays one link away) — expandable, never
 the default view. **Override**: on a finalized grade, "Change a final grade" opens a band
 selection (the same bands, no numeric entry) plus a required reason field; it rides the
 existing amend action and the grade's audit trail records who/when/why — rendered back to the

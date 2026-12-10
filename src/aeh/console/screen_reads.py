@@ -629,6 +629,15 @@ _ESCALATED_CELLS_SQL = (
     "WHERE run_id = :run_id AND stage = 'score' AND origin = 'escalation'"
 )
 
+#: Cells whose next AI round is still pending (2026-12-09): the widening is admitted and its
+#: judges have not answered yet. The detail says so rather than presenting the cell as simply
+#: low-confidence.
+_PENDING_ESCALATION_SQL = (
+    "SELECT DISTINCT submission_id, criterion_id FROM work_unit "
+    "WHERE run_id = :run_id AND stage = 'score' AND origin = 'escalation' "
+    "AND status = 'pending'"
+)
+
 #: One cell's grader verdicts (FR-JUDGE-18, CT-JUDGE-20) — the same row shape and `work_id`
 #: order M-JUDGE's own statement answers. Inlined because the console's `aeh.*` import set
 #: is frozen (`CT-CONSOLE-36`): the read borrows the ledger's schema, not M-JUDGE's module.
@@ -637,6 +646,23 @@ _CELL_VERDICTS_SQL = (
     "JOIN work_unit w ON w.work_id = v.work_id "
     "WHERE w.run_id = :run_id AND w.submission_id = :submission_id "
     "AND w.criterion_id = :criterion_id ORDER BY v.work_id"
+)
+
+#: One cell's scoring work with BOTH records that can decide it: the seat's verdict, and the
+#: decision engine's pre-screen on the same work unit (`decision_prescreen` is keyed on the
+#: work id). The detail's grader trail reads this instead of the verdicts alone, so a Jev
+#: suggestion that never became a ballot is still shown — marked as not counted.
+_CELL_SOURCES_SQL = (
+    "SELECT w.work_id, w.origin, v.judge_id AS verdict_judge, v.band, "
+    "v.self_confidence, v.cited_spans, v.scoring_engine, "
+    "p.outcome AS prescreen_outcome, p.argmax_band, p.gate_confidence, "
+    "p.reason AS prescreen_reason "
+    "FROM work_unit w "
+    "LEFT JOIN verdict v ON v.work_id = w.work_id "
+    "LEFT JOIN decision_prescreen p ON p.work_id = w.work_id "
+    "WHERE w.run_id = :run_id AND w.submission_id = :submission_id "
+    "AND w.criterion_id = :criterion_id AND w.stage = 'score' "
+    "ORDER BY w.work_id"
 )
 
 
@@ -860,6 +886,149 @@ def _cell_flag(routing: str, state: str, escalated: bool) -> str | None:
     if state == "provisional_unreviewed":
         return "not_final"
     return None
+
+
+def _cited_texts(raw_spans: Any) -> list[str]:
+    """The verified quotes a verdict cited, as text, for the teacher's evidence list."""
+    if not raw_spans:
+        return []
+    try:
+        parsed = json.loads(str(raw_spans))
+    except ValueError:
+        return []
+    if not isinstance(parsed, list):
+        return []
+    return [str(span.get("text") or "") for span in parsed
+            if isinstance(span, dict) and span.get("text")]
+
+
+def _float_or_none(value: Any) -> float | None:
+    return None if value is None else float(value)
+
+
+_JEV_OUTCOME_NOTES = {
+    "below_gate": "Below its confidence threshold, so its suggestion was not counted.",
+    "ineligible": "It did not settle this grading point, so its suggestion was not counted.",
+    "rejected": "Its answer was refused, so it was not counted.",
+    "malformed": "Its answer could not be read, so it was not counted.",
+}
+
+
+def _confirmation_of(raw_reason: Any) -> dict[str, Any] | None:
+    """FR-JUDGE-39's confirmation record on an accepted pre-screen row: the AI judge that
+    answered the same unit, whether it agreed, and — on records written since the confidence
+    was stored — its own confidence. `None` when no confirming judge has answered."""
+    if not isinstance(raw_reason, str) or not raw_reason.startswith("{"):
+        return None
+    try:
+        parsed = json.loads(raw_reason)
+    except ValueError:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    for kind in ("confirmed_by", "unconfirmed_by"):
+        entry = parsed.get(kind)
+        if isinstance(entry, dict):
+            return {
+                "agreed": kind == "confirmed_by",
+                "judge_id": str(entry.get("judge_id") or ""),
+                "band": str(entry.get("band") or ""),
+                "confidence": _float_or_none(entry.get("self_confidence")),
+            }
+    return None
+
+
+def _grader_trail(handle: Any, *, run_id: str, submission_id: str, criterion_id: str,
+                  judge_count: Any, registry: dict[str, str]) -> list[dict[str, Any]]:
+    """FR-UI-16: every grader this grading point's stored records can name, with its level,
+    its recorded confidence and whether it counted — not the run's stage log.
+
+    The source of truth is the scoring work units, with the verdict and the decision
+    pre-screen joined on the work id. A Jev suggestion that never passed its gate appears
+    as a non-counted entry (it never became a ballot); an accepted Jev decision is one
+    counted vote, and the confirming AI judge is shown as corroboration, never a second
+    vote. A historical record without a stored confidence says so; nothing is inferred
+    from retries or from the AI-call journal."""
+    try:
+        rows = handle.query(
+            _CELL_SOURCES_SQL, run_id=run_id,
+            submission_id=submission_id, criterion_id=criterion_id)
+    except Exception:  # noqa: BLE001 — a ledger without the tables shows no trail
+        rows = ()
+    counted_budget = int(judge_count) if judge_count is not None else len(rows)
+    out: list[dict[str, Any]] = []
+    llm_rows: list[Any] = []
+    confirmer: dict[str, Any] | None = None
+    for row in rows:
+        engine = str(row["scoring_engine"] or "")
+        outcome = str(row["prescreen_outcome"] or "")
+        if outcome:
+            confirmer = confirmer or _confirmation_of(row["prescreen_reason"])
+        if engine == "decision" and row["band"] is not None:
+            out.append({
+                "grader": "Jev",
+                "source": "jev",
+                "score_level": str(row["band"]),
+                "confidence": _float_or_none(row["gate_confidence"]),
+                "counted": True,
+                "note": "",
+                "cited": _cited_texts(row["cited_spans"]),
+            })
+            continue
+        if row["band"] is not None and engine in ("", "llm"):
+            llm_rows.append(row)
+        if outcome and outcome != "accepted" and engine != "decision":
+            out.append({
+                "grader": "Jev",
+                "source": "jev",
+                # A tie or a "not attempted" pre-screen records no candidate band; the
+                # entry then names the outcome, never an invented level.
+                "score_level": (str(row["argmax_band"])
+                                if row["argmax_band"] not in (None, "") else None),
+                "confidence": _float_or_none(row["gate_confidence"]),
+                "counted": False,
+                "note": _JEV_OUTCOME_NOTES.get(outcome, "Its suggestion was not counted."),
+                "cited": [],
+            })
+        elif outcome == "accepted" and engine != "decision" and confirmer is not None:
+            # Accepted by Jev, but the AI judge gave another band: the unit's vote is the
+            # judge's. Jev's suggestion is shown, not counted.
+            out.append({
+                "grader": "Jev",
+                "source": "jev",
+                "score_level": (str(row["argmax_band"])
+                                if row["argmax_band"] not in (None, "") else None),
+                "confidence": _float_or_none(row["gate_confidence"]),
+                "counted": False,
+                "note": "The AI judge below gave another level, so this was not counted.",
+                "cited": [],
+            })
+    counted_used = sum(1 for entry in out if entry["counted"])
+    for row in llm_rows:
+        counted = counted_used < counted_budget
+        if counted:
+            counted_used += 1
+        out.append({
+            "grader": _grader_label(registry, str(row["verdict_judge"])),
+            "source": "ai",
+            "score_level": str(row["band"]),
+            "confidence": _float_or_none(row["self_confidence"]),
+            "counted": counted,
+            "note": "" if counted else "Discarded when an unusable panel was reduced.",
+            "cited": _cited_texts(row["cited_spans"]),
+        })
+    if confirmer is not None and confirmer["agreed"]:
+        out.append({
+            "grader": _grader_label(registry, confirmer["judge_id"]),
+            "source": "ai",
+            "score_level": confirmer["band"],
+            "confidence": confirmer["confidence"],
+            "counted": False,
+            "note": "Also checked Jev's decision and agreed, so it was not a separate vote.",
+            "cited": [],
+        })
+    return out
+
 
 
 #: FR-CONSOLE-75: the timed stages in run order, each with the name the teacher reads. The
@@ -1243,8 +1412,21 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 — a ledger without the work units flags nothing
         escalation_pairs = set()
     try:
+        awaiting_pairs = {
+            (str(row["submission_id"]), str(row["criterion_id"]))
+            for row in handle.query(_PENDING_ESCALATION_SQL, run_id=run_id)
+            if str(row["submission_id"]) == submission_id
+        }
+    except Exception:  # noqa: BLE001 — a ledger without the work units flags nothing
+        awaiting_pairs = set()
+    try:
+        # `judge_count` and `caps_fired` are the two columns the not-final reason fallback
+        # below re-derives from — the same projection the overview's `_CELL_ROWS_SQL` reads.
+        # Omitting them made a queued line with no stored reason raise `No item with that
+        # key`, which the API surfaced as an unreadable screen.
         cells = handle.query(
-            "SELECT criterion_id, band, routing, state, state_reason, score_kind, confidence "
+            "SELECT criterion_id, band, routing, state, state_reason, score_kind, confidence, "
+            "judge_count, caps_fired "
             "FROM criterion_score "
             "WHERE run_id = :run_id AND submission_id = :submission_id "
             "ORDER BY criterion_id",
@@ -1266,29 +1448,10 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                 amended_level = _level_of(scale, entry.get("points"))
                 if amended_level is not None:
                     criterion_band = amended_level
-        graders: list[dict[str, Any]] = []
-        try:
-            verdict_rows = handle.query(
-                _CELL_VERDICTS_SQL, run_id=run_id,
-                submission_id=submission_id, criterion_id=criterion_id)
-        except Exception:  # noqa: BLE001 — a cell without verdicts shows the aggregate alone
-            verdict_rows = ()
-        for vrow in verdict_rows:
-            cited: list[str] = []
-            raw_spans = vrow["cited_spans"]
-            if raw_spans:
-                try:
-                    parsed = json.loads(str(raw_spans))
-                except ValueError:
-                    parsed = []
-                if isinstance(parsed, list):
-                    cited = [str(span.get("text") or "") for span in parsed
-                             if isinstance(span, dict) and span.get("text")]
-            graders.append({
-                "grader": _grader_label(grader_registry, str(vrow["judge_id"])),
-                "score_level": str(vrow["band"]),
-                "cited": cited,
-            })
+        graders: list[dict[str, Any]] = _grader_trail(
+            handle, run_id=run_id, submission_id=submission_id,
+            criterion_id=criterion_id, judge_count=row["judge_count"],
+            registry=grader_registry)
         # The same reason fallback the results read applies: a queued line without a
         # stored reason still carries the aggregate's own, so the card says why.
         state_reason = str(row["state_reason"] or "")
@@ -1312,6 +1475,7 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "confidence": None if row["confidence"] is None else float(row["confidence"]),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
                                (submission_id, criterion_id) in escalation_pairs),
+            "awaiting_more_judges": (submission_id, criterion_id) in awaiting_pairs,
             "score_kind": str(row["score_kind"] or "band"),
             "levels": [] if blank else [name for name, _points in scale],
             "graders": graders,

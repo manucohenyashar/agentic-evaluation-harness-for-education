@@ -130,10 +130,11 @@ class ProfileSummary:
 class RunConfig:
     """One frozen answer to "which grader is this run?" (design §3.1).
 
-    The field set is **exactly** these sixteen (Jev design delta FR-CONF-17 added
+    The field set is **exactly** these seventeen (Jev design delta FR-CONF-17 added
     `decision_engine`, the operator-requirements delta FR-CONF-30 / CT-CONF-22 added
-    `qa_model`, the console-clarity delta FR-AGG-20 added `jev_final_on_accept`, and the
-    statistical-validity delta FR-AGG-21 added `agg_knobs`; each has a default so a literal
+    `qa_model`, the console-clarity delta FR-AGG-20 added `jev_final_on_accept`, the
+    statistical-validity delta FR-AGG-21 added `agg_knobs`, and FR-CONF-41 added
+    `escalation_judges`; each has a default so a literal
     written before it still constructs).
     `CT-CONF-C02` asserts set equality rather than a
     subset, so adding a convenience field here breaks the contract suite by design — that is the
@@ -179,6 +180,16 @@ class RunConfig:
     #: with the same values. Not part of the grader identity. `None` only on a literal or a row
     #: written before FR-AGG-21, where `aggregate` uses M-AGG's declared constants.
     agg_knobs: AggKnobs | None = None
+    #: FR-CONF-41: the escalation jury — the models that fill the judge seats past the panel
+    #: (`escalation-arm-<k>`), resolved once at start and frozen here with the panel. A resumed
+    #: run seats the same models it started with, whatever the serving process's profile says
+    #: now; without this, a profile edit between start and resume silently changed who decided
+    #: an escalated cell (owner report, 2026-12-09). A rehydrated row that predates the field
+    #: reads as the empty tuple, so it too is served no seats past its panel — the pre-freeze
+    #: legacy of resolving them from the serving process's configuration is deliberately not
+    #: reinstated. `None` only survives on a literal written before this field existed; the
+    #: resolver and the rehydrator both produce a tuple.
+    escalation_judges: tuple[ModelRef, ...] | None = None
 
     def __post_init__(self) -> None:
         """Enforce CT-CONF-02 and CT-CONF-03 on the type itself, not only in the resolver.
@@ -323,6 +334,25 @@ class RunConfig:
         if self.agg_knobs is not None and not isinstance(self.agg_knobs, AggKnobs):
             raise ConfigurationError(
                 f"agg_knobs must be an AggKnobs or None, got {type(self.agg_knobs).__name__}.")
+        if self.escalation_judges is not None:
+            if not isinstance(self.escalation_judges, tuple):
+                raise ConfigurationError(
+                    "escalation_judges must be a tuple of ModelRefs or None (FR-CONF-41), got "
+                    f"{type(self.escalation_judges).__name__}.")
+            # One model, one seat: the runtime refuses a doubled seat because it would let one
+            # model outvote the panel (`_escalation_judge_refs`); the frozen form carries the
+            # same rule so a resume cannot seat a model the panel already holds.
+            seen = {_build_identity(member) for member in self.panel}
+            for position, member in enumerate(self.escalation_judges):
+                where = f"escalation_judge[{position}]"
+                _require_model_ref(member, where, "judge")
+                _check_resolved(member, where, self.backend_profile)
+                identity = _build_identity(member)
+                if identity in seen:
+                    raise ConfigurationError(
+                        f"{where} names a build that already has a seat: one model, one seat "
+                        "(FR-CONF-41) — a doubled seat lets one model outvote the others.")
+                seen.add(identity)
 
         expected_ref = compute_panel_build_ref(self.panel, self.decision_engine)
         if self.panel_build_ref != expected_ref:
@@ -412,6 +442,14 @@ class RunConfig:
                 ),
                 "prompt_template_v": self.prompt_template_v,
                 "panel_build_ref": self.panel_build_ref,
+                # FR-CONF-41: the frozen escalation jury, recorded only when the run has
+                # seats past the panel, so a row with none (and every row written before
+                # this field) stays byte-identical to its pre-delta form (NFR-CONF-04,
+                # NFR-SYS-14). A run that froze no jury resumes with no seats past its
+                # panel; the serving process's profile is never consulted for them.
+                **({} if not self.escalation_judges else {
+                    "escalation_judge": [_ref_to_dict(ref)
+                                         for ref in self.escalation_judges]}),
             },
             "provider_config": {
                 "hardware_profile": self.hardware_profile,

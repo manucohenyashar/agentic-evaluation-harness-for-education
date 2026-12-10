@@ -200,10 +200,16 @@ def test_tc_integ_c08_a_lone_flagging_judge_is_recorded_as_an_extraction_problem
 
 def test_tc_integ_c08_repeated_insufficiency_goes_to_a_human_never_a_band(
         tmp_data_dir):
-    """`TC-INTEG-C08` — the repeat half: the same insufficiency again widens
-    the panel (score units beyond the original three, the ledger's escalation
-    shape) and still writes no `criterion_score` row — a human queue and a
-    verdict are mutually exclusive outcomes of the same signal."""
+    """`TC-INTEG-C08` — the repeat half: the same insufficiency again asks for the
+    re-extraction and writes no `criterion_score` row — a human queue and a
+    verdict are mutually exclusive outcomes of the same signal.
+
+    Amended 2026-12-09 (owner decision): the gate no longer inserts two anonymous
+    escalation score units. They carried no `judge_id`, so a live worker could not
+    dispatch them, and their escalation origin also made M-ORCH believe the cell was
+    already widened. Widening for an unsettled cell is M-ORCH's own, requested by the
+    aggregate hook through the configured seats; the gate's job remains the extraction
+    problem and the retry. This case therefore asserts no unit was invented here."""
     handle, run_id, gate, store = _scenario(
         tmp_data_dir, PanelFlags((False, True, True)))
     gate.verify(run_id, _SUBMISSION, _CRITERION)
@@ -211,8 +217,7 @@ def test_tc_integ_c08_repeated_insufficiency_goes_to_a_human_never_a_band(
     # round asked twice and routes nothing, so the second round is driven the way a
     # real one arrives — the re-extraction the first round asked for lands, and the
     # panel answers again. That is a terminal EXTRACT unit, which moves the cell's
-    # panel state; it is deliberately not a score unit, which would inflate the count
-    # asserted below.
+    # panel state; it is deliberately not a score unit.
     with handle.transaction() as tx:
         tx.execute(
             statement(
@@ -224,15 +229,16 @@ def test_tc_integ_c08_repeated_insufficiency_goes_to_a_human_never_a_band(
         )
     gate.verify(run_id, _SUBMISSION, _CRITERION)
     score_units = handle.query(
-        "SELECT work_id FROM work_unit WHERE run_id = :r AND submission_id = :s "
-        "AND criterion_id = :c AND stage = 'score'",
+        "SELECT work_id, judge_id, origin FROM work_unit WHERE run_id = :r AND "
+        "submission_id = :s AND criterion_id = :c AND stage = 'score'",
         r=run_id, s=_SUBMISSION, c=_CRITERION,
     )
-    assert len(score_units) > _PANEL_SIZE, (
-        f"two insufficiency rounds left {len(score_units)} score units — the repeat "
-        "must escalate to a human, and the escalation is the widened panel the "
-        "ledger already knows how to express"
+    assert len(score_units) == _PANEL_SIZE, (
+        f"the gate invented {len(score_units) - _PANEL_SIZE} escalation score unit(s); "
+        "widening is M-ORCH's through the configured seats, never an anonymous row"
     )
+    assert all(row["judge_id"] for row in score_units), (
+        "a score unit with no judge id cannot be dispatched to a real model")
     assert not _score_rows(handle), (
         "the escalation path wrote a band — a human queue and a verdict are mutually "
         "exclusive outcomes of the same signal"

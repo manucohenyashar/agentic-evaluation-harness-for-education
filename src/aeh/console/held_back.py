@@ -43,6 +43,9 @@ LINE_KEYS: frozenset[str] = frozenset({
     "level",
     # #991: a drawn line's score kind would reveal a confirmed blank.
     "score_kind",
+    # 2026-12-09: whether the AI panel is still re-deciding a drawn line is a fact about
+    # the system's grade, so a drawn line hides it with the rest of its trail.
+    "awaiting_more_judges",
 })
 
 #: A student's figures that *total − visible lines* would reveal a drawn line through.

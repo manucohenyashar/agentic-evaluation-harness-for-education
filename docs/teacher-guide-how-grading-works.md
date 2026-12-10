@@ -454,8 +454,13 @@ path still records your reason and keeps the original figure in the history.
 line, it is Jev's confidence in the band it chose — a line Jev placed with confidence above the
 test's threshold is trusted. The AI log beside it also shows the **evidence confidence**: the
 strongest support Jev found for that band among the quotations it read, recorded for you but never
-used to overrule the band. When a panel decides, a clear majority of the judges reporting certainty
-above the threshold settles the line, and one unsure or outvoted judge does not hold it back. What a
+used to overrule the band. When a panel decides, a strict majority of the judges must report
+certainty above the threshold **and** agree on the same level; a minority — including two of
+five judges — does not settle a line. Before a line reaches your queue, the system asks the
+other AI judges configured for this test for their opinion, and only when they have all
+answered and still disagree (or the evidence itself cannot be trusted) does the line wait for
+you. "More AI judges are already reviewing this grading point" on the student's page means
+exactly that: nothing is asked of you yet. What a
 confident panel **cannot** override is a problem with the evidence itself: a quotation that does not
 match the paper, no evidence where the graders say the answer is there, a risky OCR overlap, or
 evidence described rather than extracted. Those lines stay **Check** whatever the judges said,

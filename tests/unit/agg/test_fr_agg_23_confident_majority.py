@@ -160,3 +160,24 @@ def test_tc_agg_36_the_rule_never_lowers_the_ordinary_figure():
     assert score.confidence == pytest.approx(1.0), score.confidence
     assert score.settled_by == "confident_majority", score
     assert (score.state, score.routing) == ("final", "auto"), score
+
+
+def test_tc_agg_36_a_minority_of_the_whole_panel_never_settles():
+    """Amended 2026-12-09 (FR-AGG-23): the settling band needs a strict majority of the WHOLE
+    panel. Two confident votes on one band out of five is a minority — the old reading counted
+    a majority of the confident subset and let 2/5 settle a cell against three other verdicts.
+    Three of five still settles."""
+    two_of_five = [verdict("B3", 3, self_confidence=0.95) for _ in range(2)]
+    two_of_five += [verdict("B1", 1, self_confidence=0.95),
+                    verdict("B2", 2, self_confidence=0.40),
+                    verdict("B2", 2, self_confidence=0.40)]
+    score = _aggregate(two_of_five)
+    assert score.settled_by != "confident_majority", score
+    assert score.state != "final" or score.routing != "auto", score
+
+    three_of_five = [verdict("B3", 3, self_confidence=0.95) for _ in range(3)]
+    three_of_five += [verdict("B1", 1, self_confidence=0.95),
+                      verdict("B1", 1, self_confidence=0.95)]
+    settled = _aggregate(three_of_five)
+    assert settled.settled_by == "confident_majority", settled
+    assert (settled.state, settled.routing) == ("final", "auto"), settled

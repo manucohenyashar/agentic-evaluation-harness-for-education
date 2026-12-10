@@ -295,6 +295,10 @@ DECISION_NO_REAL_SEAT = "no_real_seat"
 #: escalation path). `kind` namespaces the two id spaces; the module name prefixes the
 #: digest so these cannot collide with anything else keyed by bare sha256.
 _CONTENT_ID_KIND_REQUEST = "escalation_request"
+#: One request per TARGET RUNG (owner decision 2026-12-09): a cell may widen once to three
+#: and again to five, and each rung is content-addressed so a redelivered pass re-uses its
+#: own row instead of reading the earlier rung as "already escalated".
+_CONTENT_ID_KIND_RUNG = "escalation_rung"
 
 
 _CONTENT_ID_KIND_BREAKER = "criterion_breaker"

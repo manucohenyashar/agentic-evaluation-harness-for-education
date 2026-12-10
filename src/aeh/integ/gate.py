@@ -540,18 +540,16 @@ class IntegrityGate:
             writes.append(_own_unit("pending"))
             writes.append(_bump())
             if pre_attempts is not None and pre_attempts >= 1:
-                # The repeat half: widen the criterion's score units — the
-                # escalation shape the ledger already knows how to express.
-                for ordinal in ("a", "b"):
-                    writes.append(("insert_escalation_unit", {
-                        "work_id": (
-                            f"integ-escalate-{run_id}-{submission_id}-"
-                            f"{criterion_id}-{ordinal}"
-                        ),
-                        "run_id": run_id,
-                        "submission_id": submission_id,
-                        "criterion_id": criterion_id,
-                    }))
+                # The repeat half: the reading keeps coming back insufficient. Two anonymous
+                # score units used to be inserted here; they carried no `judge_id`, so a live
+                # worker could not dispatch them, and their escalation origin also made the
+                # regular widening think the cell was already widened (owner report
+                # 2026-12-09). The widening is now M-ORCH's own, requested by the aggregate
+                # hook through the configured seats when this cell stays unsettled
+                # (`_needs_more_voices`); extraction-quality signals are outvotable there and
+                # a persistent evidence failure still routes to review. Nothing is inserted
+                # here.
+                pass
         elif ocr_risk:
             writes.append(_review("ocr-overlap-risk"))
         elif described and _described_routes_enabled():

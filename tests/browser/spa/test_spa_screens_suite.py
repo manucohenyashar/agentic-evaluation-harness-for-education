@@ -1583,8 +1583,11 @@ def test_tc_ui_14_results_render_the_distribution_drilldown_and_the_amendment(
                 problems.append(f"arm (b): the justification reads {why!r}, not the read's own "
                                 f"reason {cell['state_reason']!r}")
             state_text = card.locator("p.criterion-state").inner_text()
-            if state_text != ("The graders refused to grade this criterion — it is recorded as "
-                              "ungradeable, not as awaiting review"):
+            # The state line also carries the "Approve as graded" control (the cell is not
+            # final), so the label is the leading sentence, not the paragraph's whole text.
+            if not state_text.startswith(
+                    "The graders refused to grade this criterion — it is recorded as "
+                    "ungradeable, not as awaiting review"):
                 problems.append(f"arm (b): the cell's state reads {state_text!r}")
             evidence = card.locator(".evidence blockquote").all_inner_texts()
             flat_quotes = [quote for grader in cell["graders"] for quote in grader["cited"]]
@@ -1598,26 +1601,19 @@ def test_tc_ui_14_results_render_the_distribution_drilldown_and_the_amendment(
                 pass
             detail_body = card.locator(".detail-body")
             for grader in cell["graders"]:
-                expected_line = f"{grader['grader']} chose {grader['score_level']}."
+                choice = (f"suggested {grader['score_level']}."
+                          if grader["score_level"] is not None else "suggested no level.")
+                expected_line = f"{grader['grader']} {choice}"
                 if expected_line not in detail_body.inner_text():
                     problems.append(f"arm (b): the trail does not name {expected_line!r} "
                                     f"({cell['graders']!r})")
-            # SHIPPED DEFECT (flagged on #772, fix belongs to #765's implementation): the
-            # per-student log panel behind the Details expander never loads — StudentDetail
-            # declares `showDetails` but never sets it (no `onToggle` on the expander), so
-            # the logs read never starts and the panel shows "Reading." permanently. The
-            # plan's TC-UI-14(b) oracle is the panel's own records; until the defect is
-            # fixed this case asserts the shipped state at the same spot and names the gap
-            # — never a silent weakening.
-            if card.locator(".detail-body h3", has_text="The run's log").count() != 1:
-                problems.append("arm (b): the log panel's heading is missing behind Details")
-            elif card.locator(".detail-body p.log-note").count() != 1:
-                problems.append("arm (b): the log panel's grain note is missing behind "
-                                "Details")
-            elif card.locator(".log-list li").count() == 0 and \
-                    "Reading." not in detail_body.inner_text():
-                problems.append(f"arm (b): the log panel renders neither its records nor the "
-                                f"shipped placeholder: {detail_body.inner_text()!r}")
+            # The Details expander carries the grading point's own trail; the run's generic
+            # stage log is no longer embedded (owner report 2026-12-09). The separate
+            # "How was this graded?" link and the Logs screen still hold the AI-call record.
+            if card.locator(".detail-body h3", has_text="The graders' trail").count() != 1:
+                problems.append("arm (b): the graders' trail heading is missing behind Details")
+            if card.locator(".detail-body h3", has_text="The run's log").count() != 0:
+                problems.append("arm (b): the generic run log is still embedded behind Details")
             problems += _health(page, log, "arms (a)+(b)")
             problems += _egress_problems(log, "arms (a)+(b)")
             _fail_with(problems)

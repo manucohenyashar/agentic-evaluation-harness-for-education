@@ -27,6 +27,7 @@ from .escalation_policy import (
     admit_escalations,
     criterion_breaker_tripped,
     escalation_plan,
+    MAX_ESCALATION_PANEL,
     _extension_arms,
     _judge_id_of,
 )
@@ -35,7 +36,7 @@ from .reports import (
     _content_id,
     _CONTENT_ID_KIND_BREAKER,
     _CONTENT_ID_KIND_REPLACEMENT,
-    _CONTENT_ID_KIND_REQUEST,
+    _CONTENT_ID_KIND_RUNG,
     DECISION_ADMITTED,
     DECISION_HALTED_BY_BREAKER,
     DECISION_NO_REAL_SEAT,
@@ -278,16 +279,57 @@ class EscalationMixin:
             f"{len(prior)} -> {len(target)} judges (+{', '.join(additions)})"
         )
 
-        # 2. Idempotence: the pair is already escalated — a no-op that reports the
-        #    panel it finds. The widened panel exists; that is what `admitted` means.
+        # The ladder's ceiling (2026-12-09): five judges is as wide as escalation goes. Past
+        # it, further votes do not make a decision, and the cell is the teacher's.
+        if len(target) > MAX_ESCALATION_PANEL:
+            gates["plan"] = (
+                f"{len(prior)} -> {len(target)} would exceed the "
+                f"{MAX_ESCALATION_PANEL}-judge ceiling; no further widening")
+            processed, escalated, rate = self._escalation_rate(tx.execute, run_id)
+            return self._escalation_report(
+                tx, row, submission_id, criterion_id, DECISION_ADMITTED,
+                prior_judges=prior, added_judges=(), judge_count=len(prior),
+                units_inserted=0, expected_value=expected_value,
+                escalation_rate=rate, processed_results=processed,
+                escalated_results=escalated, budget=budget,
+                breaker_tripped=False, gates=gates,
+            )
+
+        # 2b. The pair's current panel must have answered before another rung is bought
+        #     (2026-12-09): a redelivered pass over a panel that is still running would
+        #     otherwise widen it again mid-flight.
         if int(tx.execute(
-            ORCH_STATEMENTS["select_pair_escalated"],
+            ORCH_STATEMENTS["select_pair_running_score_units"],
             run_id=run_id,
             submission_id=submission_id,
             criterion_id=criterion_id,
         )[0]["n"]):
             gates["idempotence"] = (
-                "pair already carries escalation-origin units; widened panel stands"
+                f"the current {len(prior)}-judge panel is still answering; no new rung")
+            processed, escalated, rate = self._escalation_rate(tx.execute, run_id)
+            return self._escalation_report(
+                tx, row, submission_id, criterion_id, DECISION_ADMITTED,
+                prior_judges=prior, added_judges=(), judge_count=len(prior),
+                units_inserted=0, expected_value=expected_value,
+                escalation_rate=rate, processed_results=processed,
+                escalated_results=escalated, budget=budget,
+                breaker_tripped=False, gates=gates,
+            )
+
+        # 2. Idempotence, per TARGET RUNG (owner decision 2026-12-09). The earlier rule
+        #    stopped at any escalation-origin unit, which made a cell that widened once
+        #    impossible to widen again — a three-judge disagreement could never reach
+        #    five even with the seats for it. A rung's request row is content-addressed on
+        #    the target panel size, so a redelivered pass re-finds ITS row and changes
+        #    nothing, while the next rung (a wider target) is a new request.
+        rung_request_id = _content_id(
+            _CONTENT_ID_KIND_RUNG, run_id, submission_id, criterion_id, str(len(target))
+        )
+        if int(tx.execute(ORCH_STATEMENTS["select_request_exists"],
+                          request_id=rung_request_id)[0]["n"]):
+            gates["idempotence"] = (
+                f"this cell's rung to {len(target)} judges was already requested; "
+                "that panel stands"
             )
             processed, escalated, rate = self._escalation_rate(tx.execute, run_id)
             return self._escalation_report(
@@ -383,11 +425,9 @@ class EscalationMixin:
         # 4. The request row (the record the dispatch-time admission reads its EV
         #    from) and the units — written UNCONDITIONALLY: the budget rations
         #    dispatch, not the plan write (`FR-ORCH-14` at the claim pass, not here;
-        #    see the method docstring's step 4). Content-addressed: a retried
-        #    enqueue lands on the same rows and changes nothing.
-        request_id = _content_id(
-            _CONTENT_ID_KIND_REQUEST, run_id, submission_id, criterion_id
-        )
+        #    see the method docstring's step 4). Content-addressed per rung: a retried
+        #    enqueue lands on the same row and changes nothing.
+        request_id = rung_request_id
         detail = json.dumps(
             {"judges": list(named) if named is not None else None},
             sort_keys=True,

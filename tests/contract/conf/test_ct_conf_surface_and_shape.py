@@ -71,6 +71,10 @@ DESIGN_RUN_CONFIG_FIELDS = (
     # FR-AGG-21 (statistical-validity delta, #865): the aggregation constants are "frozen into
     # `RunConfig`, recorded on the run row, and read back on resume". The 16th field.
     "agg_knobs",
+    # FR-CONF-41 (owner decision, 2026-12-09): the escalation jury is frozen with the panel, so
+    # a resumed run seats the models it started with rather than the serving process's current
+    # profile. The 17th field.
+    "escalation_judges",
 )
 
 

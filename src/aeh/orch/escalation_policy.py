@@ -88,6 +88,12 @@ def _dependency_closure(
 #: (`enqueue_escalation`'s `judges`), which is the design's own `judges` parameter.
 ESCALATION_ARM_PREFIX = "escalation-arm"
 
+#: The widest panel an escalation may reach (FR-ORCH-10; the Jev delta's 1 -> 3 -> 5). The
+#: ladder stops here: past five judges the vote is no more decisive, and an unsettled cell is
+#: the teacher's (2026-12-09). A rung-a-day enqueue path that lost its old blanket no-op
+#: needs this ceiling, or a fixture with unlimited seats widens forever.
+MAX_ESCALATION_PANEL = 5
+
 
 def _extension_arms(
     panel_arms: Sequence[str], prior_judges: Sequence[str], count: int = 2

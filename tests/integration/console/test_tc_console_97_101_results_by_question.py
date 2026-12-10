@@ -166,3 +166,45 @@ def test_tc_console_97_a_queued_line_names_its_reason(seeded) -> None:
     assert line["routing"] == "queued", line
     assert line["state_reason"] == (
         "The AI grader could not find the evidence this grading point asks for."), line
+
+
+def test_tc_console_97_a_queued_line_opens_in_the_student_detail(seeded) -> None:
+    """Defect regression (2026-12-09; owner report: a low-confidence question in a
+    student's review opened "The console could not read this screen — No item with that
+    key"). The detail read's score query omitted `judge_count` and `caps_fired`, the two
+    columns its not-final reason fallback reads; a queued line with no stored reason then
+    raised `IndexError`. The same row that names its reason on Results must open here,
+    and a one-grader line with no caps must name its own reason rather than raise."""
+    from aeh.console.screen_reads import student_detail_read
+
+    store, seed, console = seeded()
+    submission = seed.submissions[STUDENT_A]
+    handle = store.cohort(seed.cohort_id)
+    with handle.transaction() as tx:
+        tx.execute(
+            "UPDATE criterion_score SET routing = 'queued', state = 'final', "
+            "state_reason = NULL, caps_fired = :caps "
+            "WHERE run_id = :r AND submission_id = :s AND criterion_id = 'C_Q2'",
+            caps='["evidence_present"]', r=seed.run_id, s=submission,
+        )
+        tx.execute(
+            "UPDATE criterion_score SET routing = 'queued', state = 'final', "
+            "state_reason = NULL, caps_fired = '[]', judge_count = 1 "
+            "WHERE run_id = :r AND submission_id = :s AND criterion_id = 'C_Q3'",
+            r=seed.run_id, s=submission,
+        )
+
+    detail = student_detail_read(None, console, {
+        "run_id": seed.run_id, "submission_id": submission})
+
+    by_line = {c["criterion_id"]: c for c in detail["criteria"]}
+    assert by_line["C_Q2"]["flag"] == "low_confidence", by_line["C_Q2"]
+    assert by_line["C_Q2"]["state_reason"] == (
+        "The AI grader could not find the evidence this grading point asks for."
+    ), by_line["C_Q2"]
+    assert by_line["C_Q3"]["flag"] == "low_confidence", by_line["C_Q3"]
+    assert by_line["C_Q3"]["state_reason"] == (
+        "The AI grader was not sure."), by_line["C_Q3"]
+    # The question roll-up still agrees with the line: Q2 and Q3 are not final.
+    not_final = {q["question_id"] for q in detail["questions"] if q["state"] != "final"}
+    assert {"Q2", "Q3"} <= not_final, detail["questions"]

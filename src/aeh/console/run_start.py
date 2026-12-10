@@ -11,6 +11,7 @@ from typing import Any
 from aeh.conf import (
     CONFIDENCE_THRESHOLD_FILE_KEY,
     ESCALATION_BUDGET_FILE_KEY,
+    ESCALATION_JUDGES_KEY,
     RANDOM_ARM_RATE_FILE_KEY,
     RunConfigError,
     effective_config,
@@ -127,6 +128,12 @@ def compose_restart_config(app: Any, run_id: str) -> dict[str, Any]:
         flat["HARNESS_JEV_CITE_THRESHOLD"] = str(engine.cite_threshold)
         flat["HARNESS_JEV_MAX_CITATION_QUESTIONS"] = engine.max_citation_questions
         flat["HARNESS_JEV_TOKEN_BYTES_RATIO"] = engine.token_bytes_ratio
+    # FR-CONF-41: the run's frozen escalation jury, restored for a restart exactly as the
+    # panel is — never today's profile. Absent on a row written before the field, where the
+    # legacy resolution from this process's configuration applies.
+    if config.escalation_judges:
+        flat[ESCALATION_JUDGES_KEY] = list(
+            config.to_persisted_dict()["panel_config"][ESCALATION_JUDGES_KEY])
     # FR-CONF-36: the budget and random-arm rate the run recorded at start, so a restart's
     # checks and banner see the run's own values rather than today's file.
     flat.update(_recorded_orch_knobs(rows[0]["provider_config"]))

@@ -113,6 +113,31 @@ def _evidence_unverified(signals: Any) -> bool:
     return not (spans is True and present is True)
 
 
+def _needs_more_voices(score: Any) -> bool:
+    """Whether more judges could still settle this cell (owner decision 2026-12-09).
+
+    The escalation trigger the live run lacked: a grading point that ends unsettled because
+    the panel has only one vote is not yet the teacher's work. A lone counted verdict that did
+    not settle (a below-gate Jev fallback, an unconfirmed decision, or one LLM verdict) widens
+    1 -> 3. A cell that is `final`/`auto` is settled, and a state the panel cannot move
+    (`ungradeable_by_panel`, `unresolved_selection`) is not the panel's to fix. The caller
+    still applies the Jev-final, confident-majority and evidence-fidelity exclusions; this
+    predicate reads only the aggregate's own route and vote count, never a judge's reported
+    confidence (FR-AGG-08). Wider rungs remain the concern rule's."""
+    state = str(getattr(score, "state", "") or "")
+    routing = str(getattr(score, "routing", "") or "")
+    if state not in ("final", "provisional_unreviewed"):
+        return False
+    if state == "final" and routing == "auto":
+        return False
+    count = int(getattr(score, "judge_count", 0) or 0)
+    # One vote is provisional by construction and is the shape the live run lacked. Wider
+    # rungs (3 -> 5) stay with the observable concern rule, which already widens an interior
+    # disagreement; forcing every queued three-panel to five would spend seats on cells whose
+    # evidence, not whose vote count, keeps them back.
+    return count == 1
+
+
 def _claims_answer_evidence(score: Any) -> bool:
     """Whether a settled cell's band awards credit — and so claims the answer is there.
 
@@ -369,7 +394,19 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
             # already decided. And a cell held down by an evidence-fidelity signal is never
             # escalated: the cap comes from the reading, not the panel, so more judges cannot
             # clear it (owner observation, 2026-12-08).
-            escalates = (bool(getattr(decision, "escalate", False))
+            #
+            # Owner decision 2026-12-09: a disagreed or low-confidence cell is not a teacher's
+            # problem while the configured AI panel can still settle it. Beyond the concern
+            # rule, an unsettled cell now escalates when more voices can resolve it: a lone
+            # counted vote (below-gate Jev fallback, an unconfirmed decision, a single LLM
+            # verdict) widens 1 -> 3, and an unsettled panel widens 3 -> 5. Raw self-confidence
+            # alone never triggers this (FR-AGG-08); the triggers are the aggregate's own
+            # state and routing, which a genuine evidence failure still excludes below.
+            escalates = ((bool(getattr(decision, "escalate", False))
+                          # The one-vote trigger needs a real seat to fill (2026-12-09):
+                          # widening is pointless when the run has no other judge to call,
+                          # and a recording's derived seats are not a promise of models.
+                          or (seats is not None and _needs_more_voices(score)))
                          and not is_jev_final(score)
                          and not is_confident_majority_final(score)
                          and not escalation_cannot_settle(score, criterion))
@@ -413,6 +450,9 @@ def _aggregate_hook(orch: Any, handle: Any, gate: Any, catalog: Any, view: Any,
                         "FR-PIPE-28: the criterion requires cited evidence and the "
                         "accepting decision's evidence is unverified - Jev and the "
                         "confirming judge do not settle it; routed to review",))
+                # A held-back cell waits on the reading, not the panel: more judges would
+                # spend seats re-deciding a cell the evidence cannot settle (2026-12-09).
+                escalates = False
             seatless = False
             with handle.cohort.transaction() as tx:
                 guard_run_write(tx, handle.run_id)

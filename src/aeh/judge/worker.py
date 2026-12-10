@@ -626,6 +626,7 @@ class ScoringWorker:
         merge = kind == CONFIRMED_BY and self._merges_confirming_quotes()
         quoted = tuple(llm.cited_spans) if merge else ()
         if not self._record_confirmation(request, kind, _judge_id_of(judge), llm.band,
+                                         confidence=getattr(llm, "self_confidence", None),
                                          quoted=quoted):
             # Another delivery of this unit recorded its confirmation first: that one decides.
             stored = self._stored_prescreen(request.work_id)
@@ -670,13 +671,20 @@ class ScoringWorker:
                             or getattr(llm, "reanchored", False)))
 
     def _record_confirmation(self, request: ScoringRequest, kind: str, judge_id: str,
-                             band: str, *, quoted: tuple = ()) -> bool:
+                             band: str, *, confidence: float | None = None,
+                             quoted: tuple = ()) -> bool:
         """Record the confirming judge and its band on the unit's accepted pre-screen row. False
         when another delivery recorded first (the row's `reason` was no longer NULL)."""
         if self._store is None:
             return True
         cohort = _find_cohort(self._store, request.work_id)
         entry: dict[str, Any] = {"judge_id": judge_id, "band": band}
+        # The confirming judge's own confidence, when the result carries one (owner decision
+        # 2026-12-09): the Student review explains a not-final cell by each grader's figure,
+        # and this call is a grader. Optional in the record, so an older writer's shape and
+        # every historical row stay valid — the screen says "not recorded" for those.
+        if confidence is not None:
+            entry["self_confidence"] = float(confidence)
         if quoted:
             # The judge's verified quotes, so a redelivered unit can carry them too.
             entry["cited_spans"] = [_span_document(span) for span in quoted]

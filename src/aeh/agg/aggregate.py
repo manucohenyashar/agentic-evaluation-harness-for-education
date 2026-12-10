@@ -137,8 +137,8 @@ def _fidelity_cap_binds(signals: Any, criterion: Any) -> bool:
 
 def _confident_majority(verdicts: Sequence[Any], threshold: float) -> "tuple[str, float] | None":
     """`(band, confidence)` when a strict majority of an odd panel reported its own confidence
-    above `threshold` **and** those confident judges, by majority vote, name one band; otherwise
-    None.
+    above `threshold` **and** one band holds a strict majority of the whole panel among those
+    voters; otherwise None.
 
     The owner's rule (2026-12-07): "if the majority of judges are confident above 80% we should
     trust them; if one judge is not confident and the rest are, use the majority vote and ignore
@@ -170,7 +170,11 @@ def _confident_majority(verdicts: Sequence[Any], threshold: float) -> "tuple[str
         counts[band] = counts.get(band, 0) + 1
     top = max(counts.values())
     winners = [band for band, count in counts.items() if count == top]
-    if len(winners) != 1 or top * 2 <= len(voting):
+    # Owner decision 2026-12-09: the winning band must hold a strict majority of the WHOLE
+    # panel, not merely of the confident subset. A five-verdict panel with two confident
+    # votes on one band and three votes (two confident, one not) elsewhere had settled on
+    # 2/5 — a minority presented as a majority. Three of five still settles; two never does.
+    if len(winners) != 1 or top * 2 <= len(verdicts):
         return None
     band = winners[0]
     return band, min(confidence for verdict, confidence in voting
@@ -491,6 +495,11 @@ def escalation_cannot_settle(score: Any, criterion: Any) -> bool:
     Extraction-quality signals are deliberately not included: a new panel can flip
     `sufficiency_flag`, and a confident majority can outvote `extractor_disagreement`."""
     if getattr(score, "routing", None) == "auto":
+        return False
+    # FR-AGG-24's scope, aligned with finalisation (owner decision 2026-12-09): a settled
+    # band that awards no credit makes no evidence claim, so its adverse signals are the
+    # expected state, not an obstruction the panel cannot clear.
+    if float(getattr(score, "points", 1) or 0) == 0:
         return False
     for name in _EVIDENCE_FIDELITY_SIGNALS:
         if name == "evidence_present" and not getattr(criterion, "evidence_required", True):

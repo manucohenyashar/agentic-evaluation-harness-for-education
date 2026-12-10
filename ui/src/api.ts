@@ -496,10 +496,18 @@ export interface NarrativeRow extends HeldBack {
 }
 
 /** One grader's verdict for a cell: its teacher label, the score level it chose, and the
- * evidence it cited (`FR-UI-16`'s per-judge outputs and "what the paper shows" quotes). */
+ * evidence it cited (`FR-UI-16`'s per-judge outputs and "what the paper shows" quotes).
+ * `source` separates Jev's suggestion from an AI judge; `counted` says whether this result
+ * was one of the votes the aggregate used; `confidence` is that grader's own figure, which
+ * differs from the aggregate's and is `null` on a record that never stored one. */
 export interface GraderVerdict {
   grader: string;
-  score_level: string;
+  source: "jev" | "ai";
+  /** The suggested level, or `null` when the record names no candidate band. */
+  score_level: string | null;
+  confidence: number | null;
+  counted: boolean;
+  note: string;
   cited: string[];
 }
 
@@ -518,6 +526,9 @@ export interface CriterionDetail extends HeldBack {
   /** The aggregate's confidence in this line, when one was recorded (0–1). */
   confidence?: number | null;
   flag: FlagKind | null;
+  /** True while this grading point's next AI round has not answered yet: more judges are
+   * already booked, so the teacher is not being asked to settle it (2026-12-09). */
+  awaiting_more_judges?: boolean;
   levels: string[];
   graders: GraderVerdict[];
 }

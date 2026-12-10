@@ -287,7 +287,8 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
   With budget 1.0 and two escalation judges configured, run a fixture pass where cell X is
   Jev-final and cell Y is an LLM-only single verdict. Expected:
   - X has no escalation units and consumes no budget.
-  - Y is escalated.
+  - Y is escalated; still unsettled, it widens again to the five-judge ceiling (amended
+    2026-12-09: a second rung is no longer blocked by the first rung's units).
   - With `orch_random_arm_rate = 1.0`, X still receives a random-arm unit (CT-ORCH-15
     independence). Once the arm's verdicts land, X is re-aggregated by the ordinary panel
     rule (FR-ORCH-45's widening clause). With three agreeing recorded verdicts it is `final`
@@ -315,9 +316,9 @@ The format is: ID (traces) — *title*. Setup / input. **Oracle.** Expected. Lev
     scored by the median band;
   - (b) the holistic cell starts at three judges;
   - (c) a three-judge spread that still disagrees widens to five;
-  - (d) a single confident LLM verdict at a scale edge, with a citation and no adverse signal,
-    is **not** escalated and stays `provisional_unreviewed` / `one_grader_unsure`, exactly as
-    with the engine off.
+  - (d) a single LLM verdict at a scale edge, cited, no adverse signal, **is** escalated
+    to three (amended 2026-12-09: one vote never settles a grading point, so the aggregate
+    requests the next rung; the concern rule itself still does not fire on it);
 
   Mutation check: make `enqueue_escalation` skip any cell whose seat ran the engine. Arms (a)
   and (c) go red. Rung 3.
@@ -874,6 +875,7 @@ covered by the existing console access suite.
 | FR-ORCH-45 | TC-ORCH-61, TC-ORCH-62 |
 | FR-JUDGE-39 | TC-JUDGE-47, TC-JUDGE-46 |
 | FR-CONF-36 | TC-CONF-40, TC-CONF-41, TC-CONF-43, TC-REG-21 |
+| FR-CONF-41 | TC-CONF-04's round-trip cases (unit: frozen jury, absent record, shared seat); the seat harness in TC-PIPE-33 |
 | FR-CONF-37 | TC-CONF-42 |
 | FR-PROV-44 | TC-PROV-65, TC-PROV-66 |
 | FR-PROV-45 | TC-PROV-68, TC-PROV-69 |

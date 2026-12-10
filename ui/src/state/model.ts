@@ -61,7 +61,13 @@ export function classifyReadFailure(error: string): StateMessage {
  * presentation of the four states M-AGG's schema pins (`CT-AGG-07`); a state this build
  * does not know reads as neutral (CT-CONSOLE-38), never as an error.
  */
-export function scoreStateLabel(state: string): string {
+export function scoreStateLabel(state: string, routing: string = ""): string {
+  // A queued line is stored `final` by the aggregation but still waits for the teacher's
+  // review: "Final" beside a Low-confidence badge read as a contradiction. The route, not
+  // the state alone, is what the teacher needs named.
+  if (state === "final" && routing === "queued") {
+    return "Needs review — this grading point is not final yet";
+  }
   switch (state) {
     case "final":
       return "Final";

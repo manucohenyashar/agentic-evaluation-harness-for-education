@@ -7,7 +7,7 @@ Traces: FR-ORCH-45, CT-AGG-24, FR-AGG-08, FR-ORCH-10, FR-ORCH-14, CT-ORCH-15. So
 | Case | Asserted |
 |---|---|
 | TC-ORCH-61 | Base panel of one, two escalation judges, budget 1.0, knob on. X = (S2, C1), an accepted decision the seat judge confirms; Y = (S2, C2), a below-gate cell whose LLM verdict is interior. X: one unit, no `enqueue_escalation` call, so no escalation unit and no budget, stored `final`/`auto` at the gate. Y: escalated 1 → 3. Random arm at rate 1.0 (on the edge-band Jev-final cell (S3, C1)): it still gets its two random-arm units and no escalation (CT-ORCH-15), and is re-aggregated by the panel rule: three agreeing → `final` with the panel's confidence (0.85), not the gate; one disagreeing → not final, `graders_disagree` (see the divergences) |
-| TC-ORCH-62 | Differential. The same F-DEV-PIPE run is driven with the engine off and with the engine on. On the engine-on run every recorded `decide` is below the gate, and (S1, C1) passes the gate but fails citation verification. Per cell the two runs match on: the `should_escalate` decisions and reasons, the `enqueue_escalation` reports (judges added in order, depth, budget figures), the score units (judge, origin), the verdict depth, and the stored band/points/state/routing/judge count/confidence/reason. Arms: (a) the ladder: mid-scale (S2, C1) goes 1 → 3 distinct models and is scored at the median band; (b) the three-model panel: every C2 cell starts at three; (c) its spread persists and it widens to five; (d) a confident edge-band single LLM verdict (S3, C1) is not escalated and stays `provisional_unreviewed` / `one_grader_unsure`. Mutation: `enqueue_escalation` skips every cell whose seat ran the engine, and the differential goes red on (a) and (c) |
+| TC-ORCH-62 | Differential. The same F-DEV-PIPE run is driven with the engine off and with the engine on. On the engine-on run every recorded `decide` is below the gate, and (S1, C1) passes the gate but fails citation verification. Per cell the two runs match on: the `should_escalate` decisions and reasons, the `enqueue_escalation` reports (judges added in order, depth, budget figures), the score units (judge, origin), the verdict depth, and the stored band/points/state/routing/judge count/confidence/reason. Arms: (a) the ladder: mid-scale (S2, C1) goes 1 → 3 distinct models and is scored at the median band; (b) the three-model panel: every C2 cell starts at three; (c) its spread persists and it widens to five; (d) a single LLM verdict at a scale edge (S3, C1) now widens 1 → 3 (amended 2026-12-09: one vote never settles a grading point) — the concern rule itself still does not fire. Mutation: `enqueue_escalation` skips every cell whose seat ran the engine, and the differential goes red on (a) and (c) |
 
 **Rung.** Rung 3: the composed pipeline (`aeh.pipeline.run_to_completion`) over a real store and
 F-DEV-PIPE, with every model answer a recording keyed on its exact request
@@ -111,15 +111,22 @@ def test_tc_orch_62_the_one_to_three_ladder_is_unchanged_by_the_engine(tmp_path)
     _assert_engine_ran_below_gate(on)
     assert _differential(on, on_seen, off, off_seen) == {}
 
-    # (a) mid-scale: 1 -> 3, each a distinct model, scored at the median band.
+    # (a) mid-scale: the ladder widens 1 -> 3 and, still unsettled, 3 -> 5 — each a
+    # distinct model, scored at the median band of the five (amended 2026-12-09: a second
+    # rung is no longer blocked by the first rung's units).
     a = on[X]
     assert on_seen.should_escalate[X][0][0] is True
-    assert len(a["units"]) == 3 and len({j for j, _o, _s in a["units"]}) == 3, a["units"]
-    assert a["score"][4] == 3
+    assert len(a["units"]) == 5 and len({j for j, _o, _s in a["units"]}) == 5, a["units"]
+    assert a["score"][4] == 5
     assert a["score"][0] == dev_pipe.band_at("C1", int(statistics.median(a["ordinals"])))
     # (d) a confident single LLM verdict at a scale edge, cited, no adverse signal.
+    # A recording reports no real seat count, so the one-vote trigger (2026-12-09) does not
+    # fire here: the cell stays provisional exactly as before, awaiting a panel it cannot
+    # seat. The live path's trigger is exercised by `test_escalation_rungs` and the hook's
+    # own seat handling.
     d = on[("S3", "C1")]
-    assert [escalate for escalate, _r in on_seen.should_escalate[("S3", "C1")]] == [False]
+    decisions = [escalate for escalate, _r in on_seen.should_escalate[("S3", "C1")]]
+    assert decisions and not any(decisions), decisions
     assert len(d["units"]) == 1 and ("S3", "C1") not in on_seen.enqueued
     assert d["score"][2:5] == ("provisional_unreviewed", "provisional", 1)
     assert d["score"][6] == "one_grader_unsure"
@@ -172,9 +179,10 @@ def test_tc_orch_61_a_jev_final_cell_is_not_escalated_and_consumes_no_budget(tmp
     assert x["score"][5] == pytest.approx(ACCEPTED["gate"])
     assert x["units"] == [(x["units"][0][0], "base", "done")], "X: no escalation unit"
     assert X not in seen.enqueued, "X: no escalation admitted, so no budget consumed"
-    # Y escalates on the ordinary path.
+    # Y escalates on the ordinary path — and, still unsettled, widens again to the
+    # five-judge ceiling (amended 2026-12-09: rungs are no longer blocked after the first).
     assert y["prescreen"][0] == "below_gate"
-    assert seen.enqueued[Y][0][0] == "admitted" and len(y["units"]) == 3
+    assert seen.enqueued[Y][0][0] == "admitted" and len(y["units"]) == 5
 
 
 @pytest.mark.parametrize("disagree", [False, True], ids=["three_agree", "one_disagrees"])

@@ -362,6 +362,16 @@ ORCH_STATEMENTS: dict[str, Statement] = {
         "WHERE run_id = :run_id AND submission_id = :submission_id "
         "AND criterion_id = :criterion_id AND origin = 'escalation'"
     ),
+    # Whether the pair's current ESCALATION rung is still answering (2026-12-09): widening
+    # again is legitimate only once the rung that was bought has produced its verdicts, or a
+    # redelivered pass would buy the next rung twice. The base panel does not count — an
+    # operator may widen a cell whose base panel is queued.
+    "select_pair_running_score_units": Statement(
+        "SELECT COUNT(*) AS n FROM work_unit "
+        "WHERE run_id = :run_id AND submission_id = :submission_id "
+        "AND criterion_id = :criterion_id AND stage = 'score' "
+        "AND origin = 'escalation' AND status IN ('pending', 'leased')"
+    ),
     # The run-wide budget's OBSERVED rate (`FR-ORCH-14`): distinct (submission,
     # criterion) pairs whose judged scoring has completed, and pairs whose escalation
     # has completed. Both sides are done-based because the rate is an observation —
@@ -409,14 +419,16 @@ ORCH_STATEMENTS: dict[str, Statement] = {
     # half is the remainder `FR-ORCH-14` marks.
     "select_pending_escalation_pairs": Statement(
         "SELECT w.submission_id, w.criterion_id, "
-        "COALESCE(q.expected_value, 0.0) AS expected_value "
+        "COALESCE(MAX(q.expected_value), 0.0) AS expected_value "
         "FROM work_unit w "
         "LEFT JOIN escalation_request q "
         "ON q.run_id = w.run_id AND q.submission_id = w.submission_id "
         "AND q.criterion_id = w.criterion_id "
         "WHERE w.run_id = :run_id AND w.origin = 'escalation' "
         "AND w.status = 'pending' "
-        "GROUP BY w.submission_id, w.criterion_id, q.expected_value"
+        # One candidate per cell: a cell may now carry a request per rung (2026-12-09),
+        # and ranking it once per rung would admit the same pair twice.
+        "GROUP BY w.submission_id, w.criterion_id"
     ),
     # The deprecated two-element key's resolution (FR-ORCH-34, CT-ORCH-26): the runs
     # whose ledger holds the pair's score panel, open runs flagged. Exactly one

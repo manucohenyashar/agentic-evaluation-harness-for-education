@@ -184,16 +184,17 @@ def _draft_reads(log: spa.SpaLog) -> list[str]:
     return [u for u in log.requests if "/api/v1/authoring/draft" in u]
 
 
-# --- TC-UI-22 — the per-student log panel -------------------------------------------------------------
+# --- TC-UI-22 — the per-student grading trail ---------------------------------------------------------
 
 
-def test_tc_ui_22_opening_the_details_expander_starts_the_logs_read(
+def test_tc_ui_22_opening_the_details_expander_shows_the_grading_trail(
         tmp_data_dir, network_guard, monkeypatch):
-    """`TC-UI-22` (for #765 / FR-UI-16) — the drill-down's Details expander holds the
-    graders' trail and the run's log; opening it starts the logs read, and the panel
-    renders the run's own records. Red before the fix: `showDetails` was declared but
-    never set (no `onToggle`), so the read never started and the panel read "Reading."
-    for as long as the expander stayed open."""
+    """`TC-UI-22` (for #765 / FR-UI-16, owner report 2026-12-09) — the drill-down's Details
+    expander holds this grading point's own grader trail, read from the student-detail
+    document, and no longer embeds the run's stage log. The teacher's report was that the
+    run log ("The run started… 25 done") explained nothing about a not-final grade. The
+    expander must name each grader and its result, and opening it must issue no
+    `/api/v1/logs` read at all."""
     _require_bundle()
 
     def _seed(store):
@@ -205,29 +206,30 @@ def test_tc_ui_22_opening_the_details_expander_starts_the_logs_read(
         doc = crw._get_json(served.port,
                             f"/api/v1/results/student-detail?submission_id={submission_id}")
         assert doc["criteria"], f"the seeded drill-down carries no criteria: {doc!r}"
-        assert doc["run_id"], f"the drill-down names no run: {doc!r}"
-        logs = crw._get_json(served.port, f"/api/v1/logs?run_id={doc['run_id']}")
-        assert logs["records"], (
-            f"the seeded world's log read carries no records — the panel would have "
-            f"nothing to render even fixed: {logs!r}")
 
         with spa.spa_page(served.origin) as (page, log):
             problems: list[str] = []
             _goto(page, served.origin, f"/results/students/{submission_id}")
             card = page.locator("li.criterion-card").first
             card.locator("details.detail-expander summary").click()
-            if not _wait_for(problems, "the log panel", page,
-                             lambda: card.locator(".log-list li").count() > 0,
-                             "the run's log records to render behind Details"):
-                body = card.locator(".detail-body")
-                problems.append(f"the panel behind Details reads {body.inner_text()!r} — the "
-                                "logs read never started")
+            if not _wait_for(problems, "the grading trail", page,
+                             lambda: card.locator(".detail-body").is_visible(),
+                             "the grading trail to open behind Details"):
+                pass
+            body_text = card.locator(".detail-body").inner_text()
+            if "The graders' trail" not in body_text:
+                problems.append(f"Details does not show the graders' trail: {body_text!r}")
+            if "The run's log" in body_text:
+                problems.append(f"Details still embeds the generic run log: {body_text!r}")
+            trail = card.locator(".grader-list li")
+            if trail.count() > 0:
+                for index in range(trail.count()):
+                    line = trail.nth(index).inner_text()
+                    if "This counted." not in line and "This did not count." not in line:
+                        problems.append(f"a trail entry names no counted state: {line!r}")
             panel_reads = [u for u in log.requests if "/api/v1/logs" in u]
-            if not panel_reads:
-                problems.append(f"opening Details issued no logs read: {log.requests!r}")
-            if "Reading." in card.locator(".detail-body").inner_text():
-                problems.append("the panel still reads its loading placeholder after the "
-                                "read had every chance to answer")
+            if panel_reads:
+                problems.append(f"opening Details still issued a run-log read: {panel_reads!r}")
             problems += _health(page, log, "the drill-down")
             problems += _egress_problems(log, "the drill-down")
             _fail_with(problems)

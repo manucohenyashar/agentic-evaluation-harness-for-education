@@ -26,6 +26,8 @@ from aeh.conf import (
     resolve_run_config,
 )
 from tests.support.conf_builders import (
+    EDGE_ESCALATION_A,
+    EDGE_ESCALATION_DUPLICATE,
     EDGE_PANEL_3,
     EDGE_TRANSCRIBER,
     SYNTHETIC_COHORT,
@@ -470,3 +472,70 @@ def test_tc_conf_04_an_unchanged_off_panel_checker_round_trips():
 
     assert restored == started
     assert restored.off_panel_checker == _OFF_PANEL
+
+
+
+# --- FR-CONF-41: the escalation jury is frozen with the panel --------------------------------
+
+
+def test_fr_conf_41_a_frozen_jury_round_trips_through_the_run_row():
+    """The seats past the panel are chosen once, at start, and come back as recorded.
+
+    Before this, `supervisor.frozen_drive_spec` resolved them from the serving process's
+    configuration, so an edit to the profile between start and resume silently changed which
+    model served `escalation-arm-2`.
+    """
+    started = resolve_run_config(
+        edge_cfg(panel=EDGE_PANEL_3, escalation_judge=(EDGE_ESCALATION_A,)),
+        SYNTHETIC_COHORT)
+
+    assert started.escalation_judges == (EDGE_ESCALATION_A,)
+    row = started.to_persisted_dict()
+    assert row["panel_config"]["escalation_judge"][0]["build_id"] == EDGE_ESCALATION_A.build_id
+
+    restored = rehydrate_run_config(row)
+    assert restored.escalation_judges == (EDGE_ESCALATION_A,)
+    assert restored == started
+
+
+def test_fr_conf_41_a_row_written_before_the_field_stays_unrecorded():
+    """A row with no jury records no key, so it stays byte-identical to its pre-delta form and
+    rehydrates to `()` — the same "no seats past the panel" value a current run freezes. The
+    old serving-config resolution is deliberately not reinstated."""
+    started = resolve_run_config(edge_cfg(panel=EDGE_PANEL_3), SYNTHETIC_COHORT)
+    row = started.to_persisted_dict()
+    assert "escalation_judge" not in row["panel_config"], (
+        "a run with no jury records no key, so its row stays byte-identical (NFR-SYS-14)")
+    assert started.escalation_judges == ()
+    assert rehydrate_run_config(row).escalation_judges == ()
+
+
+def test_fr_conf_41_a_jury_cannot_share_a_seat_with_the_panel():
+    with pytest.raises(ConfigurationError):
+        resolve_run_config(
+            edge_cfg(panel=EDGE_PANEL_3,
+                     escalation_judge=(EDGE_ESCALATION_DUPLICATE,)),
+            SYNTHETIC_COHORT)
+
+
+def test_fr_conf_41_runtime_serves_the_frozen_jury_not_todays_profile():
+    """The seam the freeze exists for: M-PIPE's seat resolver reads the run's recorded
+    models first. The serving process's configuration is irrelevant once a jury is frozen."""
+    from aeh.pipeline.runtime import _escalation_judge_refs
+    from aeh.prov import OpenRouterProvider
+
+    started = resolve_run_config(
+        edge_cfg(panel=EDGE_PANEL_3, escalation_judge=(EDGE_ESCALATION_A,)),
+        SYNTHETIC_COHORT)
+    restored = rehydrate_run_config(started.to_persisted_dict())
+    provider = OpenRouterProvider(
+        api_key="sk-or-test", base_url="https://openrouter.test/api/v1",
+        transport=object())
+
+    # Today's profile names a different jury; the frozen one must win.
+    refs = _escalation_judge_refs(
+        {"escalation_judge": [{"role": "judge", "provider": "openrouter",
+                               "build_id": "some/other-model@2026-01-01"}]},
+        restored, SYNTHETIC_COHORT, provider)
+
+    assert refs == {"escalation-arm-4": EDGE_ESCALATION_A}

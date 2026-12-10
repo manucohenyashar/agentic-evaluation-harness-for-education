@@ -401,7 +401,11 @@ class PipeWorld(SynthWorld):
                 # its panel already sat. `C1` reaches here on any interior band, which on a
                 # six-band scale is most of them.
                 return reference
-            return dev_pipe.band_at(cid, escalation[arms.index(judge)])
+            # The recorded extension bands repeat their last value past the declared
+            # entries (2026-12-09): a second rung (seats 4-5) answers like the first, so
+            # the recorded world can serve a 3 -> 5 widening without new corpus data.
+            index = min(arms.index(judge), len(escalation) - 1)
+            return dev_pipe.band_at(cid, escalation[index])
 
         panel = dev_pipe.PANEL_ORDINALS.get(cid)
         arms = [ref.build_id for ref in self.panel_refs]

@@ -280,34 +280,48 @@ def _escalation_judge_refs(config: Mapping[str, Any], run_config: Any, cohort: A
     from aeh.conf import ModelRef, environment_snapshot, resolve_orch_knobs, resolve_run_config
     from aeh.orch import ESCALATION_ARM_PREFIX, RANDOM_ARM_RATE_ENV
 
-    raw = config.get(ESCALATION_JUDGES_KEY, ())
-    if raw in (None, ()):
-        raw = []
-    if not isinstance(raw, list) or not all(isinstance(entry, Mapping) for entry in raw):
-        raise ValueError(f"{ESCALATION_JUDGES_KEY} must be a list of model tables "
-                         f"([[profiles.<name>.{ESCALATION_JUDGES_KEY}]]), like the panel.")
-    if not _is_live(provider):
-        return {}
     panel = tuple(run_config.panel)
-    refs = []
-    for index, entry in enumerate(raw):
-        where = f"{ESCALATION_JUDGES_KEY}[{index}]"
-        # `served_as` (FR-CONF-40): a local escalation judge names the model as its server
-        # serves it, exactly as a panel judge does; the one-judge resolution below refuses a
-        # local entry without it on `edge-local`.
-        fields = ("role", "provider", "build_id", "quantization", "served_as")
-        unknown = sorted(set(entry) - set(fields))
-        missing = [name for name in fields[:3] if name not in entry]
-        if unknown or missing:
-            raise ValueError(f"{where}: " + "; ".join(
-                part for part in (unknown and f"unknown keys {', '.join(unknown)}",
-                                  missing and f"missing {', '.join(missing)}") if part))
-        ref = ModelRef(**{name: entry.get(name) for name in fields})
-        try:
-            resolve_run_config({**config, "panel": (ref,)}, cohort)
-        except Exception as error:  # noqa: BLE001 - re-raised naming the entry
-            raise ValueError(f"{where}: {error}") from error
-        refs.append(ref)
+    frozen = getattr(run_config, "escalation_judges", None)
+    if frozen is not None:
+        # FR-CONF-41: the run froze its jury at start. Serve exactly those models — never
+        # today's profile — so a resume cannot seat a different model in a seat whose
+        # earlier verdicts are already in the ledger. `RunConfig` already validated the
+        # form, the distinct builds and the non-overlap with the panel. The random-arm
+        # capacity check below still runs: it is about this run's seats, not the file.
+        refs = list(frozen)
+        if not _is_live(provider):
+            return {}
+    else:
+        raw = config.get(ESCALATION_JUDGES_KEY, ())
+        if raw in (None, ()):
+            raw = []
+        if not isinstance(raw, list) or not all(isinstance(entry, Mapping) for entry in raw):
+            raise ValueError(f"{ESCALATION_JUDGES_KEY} must be a list of model tables "
+                             f"([[profiles.<name>.{ESCALATION_JUDGES_KEY}]]), like the panel.")
+        if not _is_live(provider):
+            return {}
+        refs = []
+        for index, entry in enumerate(raw):
+            where = f"{ESCALATION_JUDGES_KEY}[{index}]"
+            # `served_as` (FR-CONF-40): a local escalation judge names the model as its server
+            # serves it, exactly as a panel judge does; the one-judge resolution below refuses a
+            # local entry without it on `edge-local`.
+            fields = ("role", "provider", "build_id", "quantization", "served_as")
+            unknown = sorted(set(entry) - set(fields))
+            missing = [name for name in fields[:3] if name not in entry]
+            if unknown or missing:
+                raise ValueError(f"{where}: " + "; ".join(
+                    part for part in (unknown and f"unknown keys {', '.join(unknown)}",
+                                      missing and f"missing {', '.join(missing)}") if part))
+            ref = ModelRef(**{name: entry.get(name) for name in fields})
+            try:
+                # Validate this entry on its own: the other escalation entries are not seats
+                # of this probe panel, and freezing them here would read as a doubled seat.
+                resolve_run_config(
+                    {**config, "panel": (ref,), ESCALATION_JUDGES_KEY: ()}, cohort)
+            except Exception as error:  # noqa: BLE001 - re-raised naming the entry
+                raise ValueError(f"{where}: {error}") from error
+            refs.append(ref)
     seen = [ref.build_id for ref in panel]
     for index, ref in enumerate(refs):
         if ref.build_id in seen:

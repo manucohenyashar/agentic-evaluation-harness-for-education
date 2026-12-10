@@ -472,17 +472,26 @@ The fix-issue exception's cases: defects in the shipped stories, found by the sc
 suite, each without its own `TC-*` coverage. One regression per defect, written red
 against the unfixed tree and planned here in the same PR as the fix.
 
-- **TC-UI-22** (FR-UI-16) — *the per-student log panel loads.* Opening the drill-down's
-  Details expander starts the logs read (the expander carries its `onToggle`; the panel
-  is read when opened, never eagerly behind a closed one), and the panel renders the
-  run's own records — not the loading placeholder, which the unfixed `StudentDetail`
-  showed permanently (`showDetails` declared, never set).
+- **TC-UI-22** (FR-UI-16) — *the per-student grading trail.* Opening the drill-down's
+  Details expander shows this grading point's own grader trail — every Jev suggestion and
+  AI judge with its level, its own confidence and whether it counted — read from the
+  student-detail document, and issues **no** `/api/v1/logs` read. The earlier case asserted
+  the run's stage log behind the expander; the owner reported that log explained nothing
+  about a not-final grade (2026-12-09), so the embed was replaced and the case retargeted.
 - **TC-UI-23** (FR-UI-13) — *an immediate op's failure renders.* A move the console
   refuses renders the refusal through the state model's outcome line; an op the console
   errors on (the 500 a failing save answers) renders the outcome *and* re-reads the
   draft, the server's state being the truth; a dropped connection says the change was
   not sent and re-reads nothing. The unfixed `DraftEditor` recorded every result through
   `action.finish` and rendered none of it.
+- **TC-CONSOLE-97b** (FR-UI-16) — *a queued line opens in the student review.* The Student
+  review read returned "The console could not read this screen — No item with that key"
+  when a low-confidence (queued) question was opened (owner report, 2026-12-09). The
+  read's per-student query omitted `judge_count` and `caps_fired`, which its not-final
+  reason fallback reads; the regression drives the same `final`/`queued`/NULL-reason row
+  through `student_detail_read` and asserts the low-confidence flag and the same
+  plain-language reason Results shows. Implemented in
+  `tests/integration/console/test_tc_console_97_101_results_by_question.py`.
 
 ### 3.6 Vocabulary and the acceptance journeys — E6
 

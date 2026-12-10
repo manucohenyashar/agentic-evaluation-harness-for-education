@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { FileText, TriangleAlert } from "lucide-react";
-import type { CriterionDetail, LogsDoc, StudentDetail as DetailDoc } from "../api";
+import { TriangleAlert } from "lucide-react";
+import type { CriterionDetail, StudentDetail as DetailDoc } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { GradeFooter } from "../components/GradeFooter";
 import { HeldBack } from "../components/HeldBack";
@@ -30,13 +30,11 @@ import { useRunParams } from "../selection";
  * justification and quotes before the level, which sits inside its control (CT-UI-12).
  */
 /** One grading point's card: its justification in plain language, the quotes, then its band
- * inside the level control with its override, and the engineering trail behind an expander that starts the logs read only when the
- * teacher opens it (`ADR-47`'s no-eager-read rule for the trail). */
-function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, approve }: {
+ * inside the level control with its override, and the engineering trail behind an expander
+ * that reads only this grading point's stored grader records (never the run's stage log).
+ */function CriterionCard({ criterion, doc, afterOverride, approve }: {
   criterion: CriterionDetail;
   doc: DetailDoc;
-  setShowDetails: (open: boolean) => void;
-  logs: { error: string | null; data: LogsDoc | null; retry: () => void };
   afterOverride: (_text: string, changes: OverrideChange[], final: boolean) => void;
   approve: (criterion: CriterionDetail) => void;
 }) {
@@ -64,18 +62,25 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, ap
         )}
       </div>
       <p className="criterion-state">
-        {scoreStateLabel(criterion.state)}
+        {scoreStateLabel(criterion.state, criterion.routing)}
         {criterion.confidence != null && (
           <span className="step-note">
             {" "}· confidence {Math.round(criterion.confidence * 100)}%
           </span>
         )}
-        {(criterion.state !== "final" || criterion.routing === "queued") && (
+        {(criterion.state !== "final" || criterion.routing === "queued") &&
+          criterion.awaiting_more_judges !== true && (
           <button type="button" className="button" onClick={() => approve(criterion)}>
             Approve as graded
           </button>
         )}
       </p>
+      {criterion.awaiting_more_judges === true && (
+        <p className="criterion-why">
+          More AI judges are already reviewing this grading point; it will settle when
+          they answer.
+        </p>
+      )}
       {criterion.state_reason !== "" && (
         <p className="criterion-why">{criterion.state_reason}</p>
       )}
@@ -120,19 +125,11 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, ap
           onDone={afterOverride}
         />
       </div>
-      {/* The expander starts the logs read: the trail is read only once a
-          teacher opens an expander, never eagerly behind a closed panel. The
-          flag latches: every criterion card carries its own expander over the
-          same run's log, so closing one must not pull the read out from under
-          another that is still open. */}
-      <details
-        className="detail-expander"
-        onToggle={(event) => {
-          if (event.currentTarget.open) {
-            setShowDetails(true);
-          }
-        }}
-      >
+      {/* The criterion's own grading trail: each grader's level and confidence and whether
+          it counted, so the teacher sees the source of the doubt rather than the run's
+          stage log. The separate "How was this graded?" link and the Logs screen still
+          carry the full AI-call record. */}
+      <details className="detail-expander">
         <summary>Details</summary>
         <div className="detail-body">
           <h3>The graders' trail</h3>
@@ -142,7 +139,15 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, ap
             <ul className="grader-list">
               {criterion.graders.map((grader, index) => (
                 <li key={`${grader.grader}-${index}`}>
-                  <strong>{grader.grader}</strong> chose {grader.score_level}.
+                  <strong>{grader.grader}</strong>
+                  {grader.score_level === null
+                    ? " suggested no level."
+                    : ` suggested ${grader.score_level}.`}{" "}
+                  {grader.confidence === null
+                    ? "Its confidence was not recorded."
+                    : `Its confidence was ${Math.round(grader.confidence * 100)}%.`}{" "}
+                  {grader.counted ? "This counted." : "This did not count."}
+                  {grader.note !== "" && <> {grader.note}</>}
                   {grader.cited.length > 0 && (
                     <div className="evidence">
                       <h4>What the paper shows</h4>
@@ -159,35 +164,10 @@ function CriterionCard({ criterion, doc, setShowDetails, logs, afterOverride, ap
               ))}
             </ul>
           )}
-          <h3>The run's log</h3>
           <p className="log-note">
-            The log is the grading run's own record, at stage and grading-point
-            grain — it never carries a student's data.
+            Confidence here is each grader's own figure. The confidence on the card above is
+            the combined result, and differs from them.
           </p>
-          {logs.error !== null ? (
-            <p role="alert" className="screen-alert">
-              The log could not be read ({logs.error}).{" "}
-              <button type="button" className="button" onClick={logs.retry}>
-                Retry
-              </button>
-            </p>
-          ) : logs.data === null ? (
-            <p>Reading.</p>
-          ) : logs.data.records.length === 0 ? (
-            <p>The run's log holds no records.</p>
-          ) : (
-            <ul className="log-list">
-              {logs.data.records.map((record) => (
-                <li key={record.record_id}>
-                  <FileText size={12} aria-hidden="true" />{" "}
-                  <strong>{record.stage}</strong> — {record.text}
-                  {record.detail !== null && (
-                    <p className="log-detail">{record.detail}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </details>
     </li>
@@ -201,10 +181,7 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
     { submission_id: submissionId, ...useRunParams() },
   );
   const raiseToast = useToast();
-  const [showDetails, setShowDetails] = useState(false);
   const [remount, setRemount] = useState(0);
-  // The log panel rides the Details expander: it reads nothing until the teacher opens
-  // the trail, and only with the run the drill-down's own read named.
   const data = read.data;
   const approve = useActionState(read.retry);
   const openApprove = (criterion: CriterionDetail): void => {
@@ -226,11 +203,6 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
       said: "Approved as graded — the paper's grade was updated.",
     });
   };
-  const logs = useScreenRead<LogsDoc>(
-    showDetails && data !== null && data.run_id !== "" ? "/api/v1/logs" : null,
-    data === null ? undefined : { run_id: data.run_id },
-  );
-
   const afterOverride = (_text: string, changes: OverrideChange[], final: boolean): void => {
     read.retry();
     setRemount((n) => n + 1);
@@ -375,8 +347,6 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
                             key={criterion.criterion_id}
                             criterion={criterion}
                             doc={doc}
-                            setShowDetails={setShowDetails}
-                            logs={logs}
                             afterOverride={afterOverride}
                             approve={openApprove}
                           />
@@ -394,8 +364,6 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
                         key={criterion.criterion_id}
                         criterion={criterion}
                         doc={doc}
-                        setShowDetails={setShowDetails}
-                        logs={logs}
                         afterOverride={afterOverride}
                         approve={openApprove}
                       />

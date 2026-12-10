@@ -59,8 +59,12 @@ class JevFinalPipeWorld(PipeWorld):
         if outcomes is not None:
             self.decision_outcomes = outcomes
         if panel_size == 1:
-            self.escalation_refs = {arm: self._judge_ref(arm)
-                                    for arm in ("escalation-arm-2", "escalation-arm-3")}
+            # Four extension arms, not two (2026-12-09): a cell that widened once may widen
+            # again to five, and the recorded world must be able to serve those seats.
+            self.escalation_refs = {
+                arm: self._judge_ref(arm) for arm in (
+                    "escalation-arm-2", "escalation-arm-3",
+                    "escalation-arm-4", "escalation-arm-5")}
 
     def corpus_id(self, sid: str) -> str:
         return self.cohort[self.index_by_sid[sid] - 1].submission_id

@@ -2161,6 +2161,10 @@ treated as adverse (fail-closed), not as favourable or absent.
 confident majority settles. The cases disable `confident_majority_final` so they pin the cap
 mechanism itself; TC-AGG-36 pins the exception.*
 
+*Amended 2026-12-09 (FR-AGG-23): the band that settles must hold a strict majority of the **whole
+panel**, not merely of the confident subset — two confident votes of five never settle a cell.
+The unit cases assert 3/3 and 3/5 settle; 2/5 does not.*
+
 **Automatable**: yes — `tests/unit/agg/test_confidence_inversion.py`
 
 #### TC-AGG-36 — A confident majority settles the cell

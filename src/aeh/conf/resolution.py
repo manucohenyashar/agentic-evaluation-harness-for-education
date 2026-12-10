@@ -336,6 +336,14 @@ def resolve_run_config(cfg: Mapping[str, Any], cohort: CohortRef) -> RunConfig:
     #     run path before anything starts; `create_run` records the resolved pair on the run row.
     resolve_orch_knobs(cfg)
 
+    # 5d-bis. FR-CONF-41: the escalation jury, frozen with the panel (owner report 2026-12-09).
+    #     A resume seats the models the run started with, never the serving process's. Read
+    #     through the profile reader's own validation so the file form and a restarted run's
+    #     flattened form resolve identically; RunConfig re-checks "one model, one seat".
+    from .panel_profile import ESCALATION_JUDGES_KEY, _judge_refs
+
+    escalation_judges = _judge_refs(cfg, ESCALATION_JUDGES_KEY)
+
     # 5e. FR-AGG-20: whether a lone accepted decision is final, frozen with the decision keys.
     jev_final_on_accept = parse_jev_final_on_accept(cfg.get(JEV_FINAL_ON_ACCEPT_KEY))
 
@@ -367,6 +375,7 @@ def resolve_run_config(cfg: Mapping[str, Any], cohort: CohortRef) -> RunConfig:
         qa_model=qa_model,
         jev_final_on_accept=jev_final_on_accept,
         agg_knobs=agg_knobs,
+        escalation_judges=escalation_judges,
     )
 
 
