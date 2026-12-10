@@ -23,8 +23,8 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 
 /* ---------- top bar ---------- */
 .topbar { height: 56px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 24px; padding: 0 20px; position: sticky; top: 0; z-index: 5; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -.01em; color: var(--ink); width: 216px; }
-.brand small { font-weight: 400; color: var(--muted); font-size: 13px; letter-spacing: 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -.01em; color: var(--ink); width: 216px; white-space: nowrap; letter-spacing: -.02em; }
+.brand small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 2px; letter-spacing: 0; }
 .crumbs { display: flex; align-items: center; gap: 6px; }
 .crumbs .sep { color: var(--line-strong); }
 .ctx { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 14px; line-height: 20px; }

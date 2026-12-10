@@ -429,35 +429,50 @@ These come from the existing tests and requirements. Breaking one turns the gate
 
 **Who the brand serves** (problem statement §0.1–0.6): an overloaded teacher with 150–350 students, often in Nigeria or India. The school may be offline and solar-powered, with one shared machine in the staff room. Papers are scanned in the evening, the batch runs overnight, and the next morning the teacher has evidence-grounded feedback for every student, a review queue sized to the 30 minutes they have, and a class view of what to reteach. The promise: *work that could not be graded becomes assignable*; the teacher keeps final authority; the system is honest about its own doubt.
 
-The brand attributes follow from that:
+**The brand must carry five things at once** (user direction, 2026-12-10): *education*, *trust*, *time given back*, *AI* and *modern tech*. Trust leads. The system saves the teacher time, but only matters if its grades can be relied on.
 
-- trustworthy and honest (no hype)
-- warm and human (teacher-first, not "AI-first")
-- calm and capable
-- light by morning (a hopeful, rested feeling)
-- globally legible (short, easy to pronounce in English, Hausa, Yoruba and Hindi contexts; no idioms)
+Attributes that follow:
 
-**Candidate names** (the user picks one; each needs a trademark and domain check before adoption):
+- trustworthy and honest: no hype, and doubt is shown openly
+- teacher-first, not AI-first: the AI is a helper inside the teacher's process, never the hero
+- time handed back, not speed. Speed words ("fast", "instant") make grading sound careless, so they work against trust.
+- calm and precise, like a reliable instrument
+- globally legible: short, easy to pronounce in English, Hausa, Yoruba and Hindi contexts, with no idioms
 
-| Name | Story | Logo concept |
-|---|---|---|
-| **Lantern** *(recommended)* | A light that works when the grid and the internet don't. It glows through the night run and hands the teacher clarity by morning. | A lantern silhouette whose flame is a check mark. Indigo body, amber flame. |
-| **Kalam** | "Pen" in Hindi/Urdu, and close to the Hausa *alkalami*. The teacher's pen, multiplied. | A pen nib whose slit forms a check mark. *Caution: also a well-known personal name in India. Validate with local partners.* |
-| **Margin** | The teacher's notes in the margin: feedback, not just a number. | An open page with a tick in its margin. |
-| **Daybreak** | "Feedback for every student by morning." | A rising half-sun made of three rubric bars. |
+**Naming rules:**
 
-**Placeholder until chosen:** the wordmark "Lantern", built as a swappable `<BrandMark/>` + `<Wordmark/>` pair. Changing the name is a single constant (`ui/src/brand.ts`) plus one SVG file.
+- no speed words (Swiftmark, GradeFast)
+- no AI-first names (AutoMark, GradeGPT)
+- no acronyms or codenames (AEH, Jev)
+- two syllables of plain English
+
+**Candidate names** (the user picks one; each needs a trademark and domain check in education software before adoption). Scores are a design judgement, 1–3 per theme, across education, trust, time, AI, modern and easy to say:
+
+| Name | Story | Logo concept | Score /18 |
+|---|---|---|---|
+| **Daymark** *(recommended)* | A daymark is the beacon sailors check their course against by day. "Day" is the evening and morning handed back; "mark" is the teacher's craft and a reference point to trust. Tagline: **"Marked overnight. Trusted by morning."** | An open teal clock ring (the overnight run) holding an indigo check whose two strokes are the clock hands (the teacher's verdict, time handed back). An amber node where the hand meets the ring stands for morning light and the AI's insight: small, in service. | 16 |
+| **Markwise** | Wise marks: judgement plus the AI's insight. | An open book with a check on one page and an amber spark on the other. | 14 |
+| **Fairmark** | Fairness first: every grade can be questioned and answered with evidence. | A shield holding a check. | 12 |
+| **Lantern** | The earlier placeholder: a light that works offline, through the night. | A lantern whose flame is a check mark. | 10 |
+
+**Working name until chosen:** "Daymark", built as a swappable `<BrandMark/>` + `<Wordmark/>` pair. Changing the name is a single constant (`ui/src/brand.ts`) plus one SVG file. The mockups use it (`docs/design/mockups/brand.png`, `brand-names.png`).
+
+**Brand motif in the product:** the run-progress ring *is* the logo's ring filling up, with the amber node at the leading edge, so the brand shows where the product is working for the teacher. Evidence quotes carry a teal check ("Quoted from the student's paper"), which makes trust visible on every grade.
 
 **Logo deliverables** (WP-02):
 
-- `ui/src/brand/mark.svg`: a 24×24 grid with 2 px strokes, two colours (`brand.primary`, `brand.highlight`). Readable at 16 px.
-- A wordmark set in the display face.
-- A one-colour version that uses `currentColor`.
-- A favicon (16, 32, and 180 for apple-touch) generated from the mark. It replaces the hard-coded blue `ui/src/assets/favicon.svg`.
+- `ui/src/brand/mark.svg`: a 32×32 grid with round caps, three colours (`secondary` ring, `brand` check, `highlight` node). Readable at 16 px.
+- Variants:
+  - on paper
+  - on indigo/dark (ring teal-300, white check, amber-400 node)
+  - one colour (`currentColor`, for photocopied reports)
+  - app icon (an indigo tile)
+- A wordmark in the display face, 700 weight, tight tracking.
+- A favicon (16, 32, and 180 for apple-touch) generated from the app-icon variant. It replaces the hard-coded blue `ui/src/assets/favicon.svg`.
 - `<title>` = "<Name> — grading console".
-- **Tagline** (login-less splash, empty states, About): "Feedback for every student, by morning."
+- **Tagline** (splash, empty states, About): "Marked overnight. Trusted by morning." Alternative: "Feedback for every student, by morning."
 
-**Voice:** short labels, verbs on buttons, one-line subtitles under page titles, and explanations in the Help drawer. Repo rules still apply: no internal IDs or codenames — "Jev" becomes "the decision model", and "dev-ci" becomes "Test setup".
+**Voice:** calm, plain, honest about doubt ("We weren't sure about this answer — here's why", never "AI-powered lightning-fast grading!"). Short labels, verbs on buttons, one-line subtitles under page titles, and explanations in the Help drawer. Repo rules still apply: no internal IDs or codenames — "Jev" becomes "the decision model", and "dev-ci" becomes "Test setup".
 
 ## B.3 Design system — tokens (WP-01)
 

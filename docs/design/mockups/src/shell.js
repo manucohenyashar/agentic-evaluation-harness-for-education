@@ -33,13 +33,31 @@ const P = {
 };
 window.icon = (n, extra = '') => `<svg class="i ${extra}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 
-window.MARK = (s = 30, dark = false) => (dark ? (x) => x.replaceAll('#3730a3', '#c7d2fe').replace('#fffbeb', '#1e1b4b') : (x) => x)(`<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">
-  <path d="M12.5 3.5h7" stroke="#3730a3" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M10 9h12l-1.8-3.6h-8.4z" fill="#3730a3"/>
-  <rect x="8" y="9" width="16" height="16.5" rx="4.5" fill="#fffbeb" stroke="#3730a3" stroke-width="2.4"/>
-  <path d="M12 17.6l2.9 2.9 5.2-6" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M10.5 28.2h11" stroke="#3730a3" stroke-width="2.4" stroke-linecap="round"/>
-</svg>`);
+// Daymark mark: an open clock ring (the overnight run), a check whose strokes are the clock
+// hands (the teacher's verdict, time handed back), and an amber node where the hand meets the
+// ring (morning light / the AI's insight, small and in service).
+// variant: 'light' (default) · 'dark' (on indigo) · 'mono' (currentColor) · 'app' (indigo tile).
+const MARK_INNER = (ring, check, node, sw = 1) => `
+  <path d="M26.79 10.74A12 12 0 1 1 22.36 5.82" fill="none" stroke="${ring}" stroke-width="${2.6 * sw}" stroke-linecap="round"/>
+  <path d="M11.7 14.1L16 18.2l5.65-6.5" fill="none" stroke="${check}" stroke-width="${3.4 * sw}" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24.92" cy="7.97" r="2.7" fill="${node}"/>`;
+window.MARK = (s = 30, variant = 'light') => {
+  if (variant === true) variant = 'dark';
+  if (variant === false) variant = 'light';
+  const v = {
+    light: ['#0f766e', '#3730a3', '#f59e0b'],
+    dark: ['#5eead4', '#ffffff', '#fbbf24'],
+    mono: ['currentColor', 'currentColor', 'currentColor'],
+  };
+  if (variant === 'app' || variant === 'app-dark') {
+    const bg = variant === 'app' ? '#3730a3' : '#1e1b4b';
+    return `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="${bg}"/>
+      <g transform="translate(4.2 4.2) scale(.74)">${MARK_INNER('#5eead4', '#ffffff', '#fbbf24', 1.15)}</g></svg>`;
+  }
+  const [r, c, n] = v[variant] || v.light;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">${MARK_INNER(r, c, n)}</svg>`;
+};
+window.BRAND_NAME = 'Daymark';
 
 const STAGES = ['Set up the class', 'Create the test', 'Mark examples', 'Approve the test', 'Upload the papers', 'Read the papers', 'Grade', 'Review', 'Export results'];
 
@@ -47,7 +65,7 @@ function buildShell() {
   const b = document.body;
   if (b.dataset.noshell !== undefined) {
     b.querySelectorAll('[data-i]').forEach((el) => { el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)); });
-    b.querySelectorAll('[data-mark]').forEach((el) => { el.innerHTML = MARK(Number(el.dataset.mark), el.classList.contains('dark')); });
+    b.querySelectorAll('[data-mark]').forEach((el) => { el.innerHTML = MARK(Number(el.dataset.mark), el.dataset.v || (el.classList.contains('dark') ? 'dark' : 'light')); });
     return;
   }
   const active = b.dataset.active || 'home';
@@ -63,7 +81,7 @@ function buildShell() {
   const job = run === 'running'
     ? `<span class="job">${icon('loader')}Grading · 70%</span>` : '';
   const top = `<header class="topbar">
-    <div class="brand">${MARK(30)}<span>Lantern <small>grading console</small></span></div>
+    <div class="brand">${MARK(30)}<span>${BRAND_NAME} <small>grading console</small></span></div>
     <nav class="crumbs" aria-label="Context">
       <span class="ctx"><span class="dot"></span><span class="k">Class</span><b>English 7 · Room 4</b>${icon('down')}</span>
       <span class="sep">›</span>

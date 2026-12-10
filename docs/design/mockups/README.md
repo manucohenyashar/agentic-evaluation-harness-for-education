@@ -17,7 +17,8 @@ screen, so the images can be read as one evening's work.
 
 | Image | Shows | Plan |
 |---|---|---|
-| [brand.png](brand.png) | Four name and logo options (Lantern recommended), palette, type scale, core components | B.2–B.4 · WP-01/02/03 |
+| [brand.png](brand.png) | The recommended brand, Daymark: logo and its meaning (clock ring, check as clock hands, amber AI node), sizes and variants, the five brand themes, voice, colour, how the brand shows in the product | B.2–B.4 · WP-01/02 |
+| [brand-names.png](brand-names.png) | Four name and logo options scored against education, trust, time, AI and modern tech, plus the naming rules | B.2 · WP-02 |
 | [home.png](home.png) | Dashboard: next-step hero, parked callout, the nine stages as a flow graph (class and test tracks meet at the upload), stat tiles, recent activity, what to reteach | B.5, B.6 · WP-04/05 |
 
 ## Prepare
@@ -67,7 +68,7 @@ screen, so the images can be read as one evening's work.
 | [help.png](help.png) | **Help with the agentic assistant:** a chat that shows what it checked (steps), answers with numbered sources, offers action buttons that only open the screen ("nothing happens until you confirm"), and says it can be wrong. Manuals beside it | WP-19 |
 | [mobile.png](mobile.png) | Phone (390 px): home with the next step first, one review answer per screen, the navigation drawer | WP-21 |
 
-The students, numbers and model names are invented. "Lantern" is a placeholder until a
+The students, numbers and model names are invented. "Daymark" is the working name until a
 name is chosen.
 
 ## Regenerate
