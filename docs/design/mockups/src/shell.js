@@ -64,11 +64,15 @@ const STAGES = ['Set up the class', 'Create the test', 'Mark examples', 'Approve
 // Confidence meter (plan B.4 ConfidenceMeter): a bar, the percentage and a word, never colour alone.
 // <span data-conf="88"></span>; data-word adds High/Medium/Low; data-lab adds a leading label.
 window.CONF = (v, word = false, lab = '') => {
-  const k = v >= 85 ? 'h' : v >= 60 ? 'm' : 'l';
+  const k = CONF_BAND(v);
   const w = { h: 'High', m: 'Medium', l: 'Low' }[k];
   return `<span class="conf ${k}" title="${w} confidence">${lab ? `<span class="cl">${lab}</span>` : ''}<span class="cbar"><i style="width:${v}%"></i></span><b>${v}%</b>${word ? `<span class="cw">${w}</span>` : ''}</span>`;
 };
-const fillConf = (b) => b.querySelectorAll('[data-conf]').forEach((el) => { el.outerHTML = CONF(Number(el.dataset.conf), el.dataset.word !== undefined, el.dataset.lab || ''); });
+window.CONF_BAND = (v) => (v >= 85 ? 'h' : v >= 60 ? 'm' : 'l');
+const fillConf = (b) => {
+  b.querySelectorAll('[data-conf]').forEach((el) => { el.outerHTML = CONF(Number(el.dataset.conf), el.dataset.word !== undefined, el.dataset.lab || ''); });
+  b.querySelectorAll('[data-conf-t]').forEach((el) => { const v = Number(el.dataset.confT); el.outerHTML = `<i class="conf-t ${CONF_BAND(v)}">${v}%</i>`; });
+};
 
 function buildShell() {
   const b = document.body;

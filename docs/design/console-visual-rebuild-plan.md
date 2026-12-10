@@ -449,6 +449,11 @@ These come from the existing tests and requirements. Breaking one turns the gate
   - **Grader confidence** is how sure each AI grader said it was: the judge's `self_confidence`. It is shown next to that grader's level, e.g. "G1 Partial 88%".
   - **Final confidence** is how sure Daymark is of the final grade. It is the aggregation module's confidence (`M-AGG`), computed from observable signals: grader agreement, quoted evidence, the handwriting read, integrity signals and the override history. Grader self-confidence is only one weighted input (FR-AGG-08). The final confidence carries a one-line "Based on: …" explanation, so a teacher can see why it is low ("graders agreed 2 of 3 (lowers it) · their own confidence 64–88% · evidence quoted ✓ · handwriting read 97%").
 - **Display:** the `ConfidenceMeter` (B.4) always shows a bar, a percentage and a word (High / Medium / Low), never colour alone. Bands start at High ≥ 85%, Medium 60–84%, Low < 60%. They are proposed values: they become knobs alongside the escalation thresholds, so the bands and the routing never disagree.
+- **Colour rule (enforced).** On every surface that shows a grade, teal, amber and red mean **confidence only**:
+  - **Confidence** draws only from the `conf*` tokens. It is drawn only by `ConfidenceMeter`, its text-only form `ConfidenceText` (for dense tables) and its aggregate forms `ConfidenceDistribution` and `ConfidenceSwatch` (legends, map squares). No screen sets a confidence colour itself, and the band thresholds live in one function shared with routing.
+  - **Levels and scores** use the indigo `lv*` scale, always with the level's name. The lowest level is neutral stone, not red, and the top level is darkest indigo, not teal. A score is never coloured by how good it is in confidence hues.
+  - **Grader disagreement** uses the `disagree` plum, never amber.
+  - **Other uses of these hues** keep a different shape so they can't be mistaken for a confidence reading. Status pills (Pass, Final, Parked) are pill + icon + word. Run progress stays teal because it is the brand ring, but it never appears inside a grade row. Teacher feedback and evidence quotes use indigo, not teal.
 - **Aggregates show the spread, not just an average:**
   - Results shows a "Confidence in the grades" tile (the median plus a high/medium/low bar) and a "Lowest confidence" column per student.
   - A question header shows the final confidence for that question.
@@ -513,7 +518,10 @@ Extend `ui/src/design/tokens.json` (it stays the single source; `tokens.ts` maps
 | Highlight | `highlight`, `highlightSubtle` | amber-500 `#f59e0b` (non-text only), `#fffbeb` | the lantern flame, "next step" marker, current node glow. **Never text on white.** |
 | Neutrals | `bg`, `surface`, `surfaceRaised`, `surfaceSunken`, `ink`, `inkSoft`, `muted`, `line`, `lineStrong` | warm paper `#faf9f7`, `#ffffff`, `#ffffff`, `#f4f2ee`, `#1c1917`, `#44403c`, `#57534e`, `#e7e5e4`, `#a8a29e` (≥3:1 for input borders) | 60% surfaces |
 | Semantic | keep `success/successBg`, `warning/warningBg`, `danger/dangerBg`, `info/infoBg`, `neutralBg` and the TC-UI-20 pairs; add `dangerHover` | as today, re-tuned for contrast | status only |
-| Data viz | `chart1..chart6`, `chartGrid` | an ordered, colour-blind-safe sequence starting indigo, teal, amber, plum, sky, slate | charts |
+| Data viz | `chart1..chart6`, `chartGrid` | an ordered, colour-blind-safe sequence starting indigo, teal, amber, plum, sky, slate | charts. On grade surfaces, charts skip teal and amber, which are reserved for confidence there |
+| Confidence (reserved) | `confHigh/confHighInk/confHighBg`, `confMed/…`, `confLow/…`, `confTrack` | teal-700 `#0f766e` / `#115e59` / `#ccfbf1`; amber-600 `#d97706` / `#92400e` / `#fef3c7`; red-600 `#dc2626` / `#b91c1c` / `#fee2e2`; `#e7e5e4` | **confidence only** (see the colour rule below) |
+| Rubric levels and scores | `lv0..lv3` × `Bg/Ink/Solid` | an indigo scale, light to dark: `#f4f2ee`/`#a8a29e` (lowest) → `#eef2ff`/`#a5b4fc` → `#e0e7ff`/`#6366f1` → `#c7d2fe`/`#312e81` (top) | level chips, grader-vote dots, score bars, per-question score cells, the grade distribution, the rubric matrix |
+| Disagreement | `disagree`, `disagreeBg` | plum `#a21caf`, `#fdf4ff` | "graders split" markers: disputed rows, map squares, the "Graders disagreed" view |
 | Keep | `accent`, `accentInk` | alias them to `brand` / `brandInk` | backward compatibility for tests and pairs |
 
 **Dark mode** (NFR, optional in phase 2): a second token set under `[data-theme=dark]` and `prefers-color-scheme`. The probe already compares against token values, so add the dark values as tokens.
@@ -1024,6 +1032,11 @@ Applies to WP-13 (student), WP-16 (AI logs), WP-17 (review queue; *not* the blin
 - CSV/Excel exports carry the final-confidence column and the per-grader confidence columns
 
 The paired test issue adds a census: no grade on these routes renders without a `ConfidenceMeter`.
+It also adds a **confidence-colour check**, so the colour rule cannot drift:
+
+1. **Static check.** The `conf*` token values appear in the stylesheet only inside the `ConfidenceMeter` / `ConfidenceText` / `ConfidenceDistribution` / `ConfidenceSwatch` rules, and no screen file references `conf*` tokens directly.
+2. **Runtime probe** on the grade routes: every element whose computed colour or background equals a `conf*` value must sit inside one of those components. Any element inside a level chip, vote dot or score bar must use an `lv*` value.
+3. **Unit test.** The band function returns the same band that routing uses for a sample of values at the thresholds (59/60, 84/85).
 
 ### B.7a Additions from the independent review (part of each WP's spec and its Closes list)
 

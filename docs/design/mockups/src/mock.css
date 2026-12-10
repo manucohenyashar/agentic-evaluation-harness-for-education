@@ -4,6 +4,18 @@
 @font-face { font-family: Inter; font-weight: 700; src: url(../../../../ui/src/fonts/inter-latin-700-normal.woff2) format("woff2"); }
 
 :root {
+  /* Confidence: reserved colours. On any surface that shows grades, these three mean confidence and nothing else. */
+  --conf-high: #0f766e; --conf-high-ink: #115e59; --conf-high-bg: #ccfbf1;
+  --conf-med: #d97706; --conf-med-ink: #92400e; --conf-med-bg: #fef3c7;
+  --conf-low: #dc2626; --conf-low-ink: #b91c1c; --conf-low-bg: #fee2e2;
+  --conf-track: #e7e5e4;
+  /* Grader disagreement: one plum, used for "graders split" markers and map squares. */
+  --disagree: #a21caf; --disagree-bg: #fdf4ff;
+  /* Rubric levels and scores: one indigo scale, light (lowest) to dark (top), always with the level's name. */
+  --lv0-bg: #f4f2ee; --lv0-ink: #57534e; --lv0-solid: #a8a29e;
+  --lv1-bg: #eef2ff; --lv1-ink: #3730a3; --lv1-solid: #a5b4fc;
+  --lv2-bg: #e0e7ff; --lv2-ink: #312e81; --lv2-solid: #6366f1;
+  --lv3-bg: #c7d2fe; --lv3-ink: #1e1b4b; --lv3-solid: #312e81;
   --brand: #3730a3; --brand-hover: #312e81; --brand-ink: #fff; --brand-subtle: #eef2ff;
   --secondary: #0f766e; --secondary-subtle: #f0fdfa;
   --highlight: #f59e0b; --highlight-subtle: #fffbeb;
@@ -110,7 +122,7 @@ td.r, th.r { text-align: right; }
 .who { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; flex: none; }
 .cell { display: inline-grid; place-items: center; width: 34px; height: 24px; border-radius: 6px; font-size: 12px; font-weight: 700; }
-.c3 { background: #ccfbf1; color: #115e59; } .c2 { background: #e0e7ff; color: #3730a3; } .c1 { background: #fef3c7; color: #92400e; } .c0 { background: #fee2e2; color: #991b1b; }
+.c3 { background: var(--lv3-bg); color: var(--lv3-ink); } .c2 { background: var(--lv2-bg); color: var(--lv2-ink); } .c1 { background: var(--lv1-bg); color: var(--lv1-ink); } .c0 { background: var(--lv0-bg); color: var(--lv0-ink); }
 .minibar { display: flex; align-items: center; gap: 10px; }
 .minibar .bar { width: 90px; margin: 0; }
 
@@ -195,10 +207,19 @@ td.r, th.r { text-align: right; }
 
 /* Confidence meter */
 .conf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; vertical-align: middle; }
-.conf .cbar { width: 34px; height: 6px; border-radius: 3px; background: #e7e5e4; overflow: hidden; display: inline-block; }
+.conf .cbar { width: 34px; height: 6px; border-radius: 3px; background: var(--conf-track); overflow: hidden; display: inline-block; }
 .conf .cbar i { display: block; height: 100%; border-radius: 3px; }
 .conf b { font-variant-numeric: tabular-nums; font-weight: 700; }
 .conf .cw, .conf .cl { color: var(--muted); font-weight: 400; }
-.conf.h .cbar i { background: #0f766e; } .conf.h b { color: #115e59; }
-.conf.m .cbar i { background: #d97706; } .conf.m b { color: #92400e; }
-.conf.l .cbar i { background: #dc2626; } .conf.l b { color: #b91c1c; }
+.conf.h .cbar i { background: var(--conf-high); } .conf.h b { color: var(--conf-high-ink); }
+.conf.m .cbar i { background: var(--conf-med); } .conf.m b { color: var(--conf-med-ink); }
+.conf.l .cbar i { background: var(--conf-low); } .conf.l b { color: var(--conf-low-ink); }
+/* Shared confidence pieces: text-only percentage, swatch, and distribution bar. Same tokens as the meter. */
+.conf-t { font-weight: 700; font-variant-numeric: tabular-nums; } .conf-t.h { color: var(--conf-high-ink); } .conf-t.m { color: var(--conf-med-ink); } .conf-t.l { color: var(--conf-low-ink); }
+.conf-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; } .conf-sw.h { background: var(--conf-high); } .conf-sw.m { background: var(--conf-med); } .conf-sw.l { background: var(--conf-low); }
+.conf-dist { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; } .conf-dist i { display: block; } .conf-dist .h { background: var(--conf-high); } .conf-dist .m { background: var(--conf-med); } .conf-dist .l { background: var(--conf-low); }
+/* Level chips and grader-vote dots: the indigo level scale */
+.lv0 { background: var(--lv0-bg); color: var(--lv0-ink); } .lv1 { background: var(--lv1-bg); color: var(--lv1-ink); } .lv2 { background: var(--lv2-bg); color: var(--lv2-ink); } .lv3 { background: var(--lv3-bg); color: var(--lv3-ink); }
+.vd.v0 { background: var(--lv0-solid); color: #fff; } .vd.v1 { background: var(--lv1-solid); color: var(--lv3-ink); } .vd.v2 { background: var(--lv2-solid); color: #fff; } .vd.v3 { background: var(--lv3-solid); color: #fff; }
+/* Scores on grade surfaces use the level scale, never the confidence colours */
+.minibar .bar i, .sc .bar i, .qt .bar i { background: var(--lv3-solid); }
