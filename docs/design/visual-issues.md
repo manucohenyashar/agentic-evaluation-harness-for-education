@@ -32,8 +32,8 @@ agents can execute through this repo's own pipeline.
 
 **User decisions (2026-12-09).**
 
-1. **Brand name:** the plan proposes candidate names and logo concepts. A placeholder wordmark
-   is used until the user picks one.
+1. **Brand name:** **Daymark** (chosen by the user on 2026-12-10, from the options in B.2).
+   It still needs a trademark and domain check in education software before public use.
 2. **Visual character:** *calm, trustworthy edtech*:
    - deep indigo primary with a teal secondary
    - warm neutrals

@@ -17,7 +17,7 @@ screen, so the images can be read as one evening's work.
 
 | Image | Shows | Plan |
 |---|---|---|
-| [brand.png](brand.png) | The recommended brand, Daymark, built on trust in the teacher's own test and rubric (the trust chain: you write it, Daymark applies it with evidence, you sign off): logo and its meaning (clock ring, check as clock hands, amber AI node), sizes and variants, the five brand themes, voice, colour, how the brand shows in the product | B.2–B.4 · WP-01/02 |
+| [brand.png](brand.png) | The brand, Daymark (chosen), built on trust in the teacher's own test and rubric (the trust chain: you write it, Daymark applies it with evidence, you sign off): logo and its meaning (clock ring, check as clock hands, amber AI node), sizes and variants, the five brand themes, voice, colour, how the brand shows in the product | B.2–B.4 · WP-01/02 |
 | [brand-names.png](brand-names.png) | Four name and logo options scored against the teacher's ownership, education, trust, time, AI and modern tech, plus the naming rules | B.2 · WP-02 |
 | [home.png](home.png) | Dashboard: next-step hero, parked callout, the nine stages as a flow graph (class and test tracks meet at the upload), stat tiles, recent activity, what to reteach | B.5, B.6 · WP-04/05 |
 
@@ -62,14 +62,15 @@ screen, so the images can be read as one evening's work.
 
 | Image | Shows | Plan |
 |---|---|---|
+| [ai-logs.png](ai-logs.png) | **AI logs**, the log view most teachers use, built for a very large dataset (thousands of AI decisions per run, tens of thousands per term). One unit, the *answer* (student × rubric part), not raw AI calls. Search in your own words, shown back as editable filter chips; scope switch (this run / test / term); one-click views with counts; a whole-run overview map, one square per answer, where search matches are outlined; results grouped by rubric part with evidence highlights and grader votes; a side panel telling how one grade was decided step by step, from reading the page to your sign-off, with the teacher's rubric level on top and the raw AI requests hidden behind a support disclosure | WP-16 |
 | [logs.png](logs.png) | **Jobs & logs** with structured search: query tokens (`student:`, `stage:`) with autocomplete, saved searches, facets with counts (level, stage, question, who), a time histogram with a selected range, highlighted matches, an expandable record (votes, why, cost, raw record) | WP-16 |
 | [status.png](status.png) | System status: readiness banner, health tiles, a checks list, console facts | WP-19 |
 | [settings.png](settings.png) | Settings: section nav; AI graders shown by role, with the model id as a copyable support line; grading rules with format lines and a changed marker; budget; a save bar that appears only when there are unsaved changes | WP-19 |
 | [help.png](help.png) | **Help with the agentic assistant:** a chat that shows what it checked (steps), answers with numbered sources, offers action buttons that only open the screen ("nothing happens until you confirm"), and says it can be wrong. Manuals beside it | WP-19 |
 | [mobile.png](mobile.png) | Phone (390 px): home with the next step first, one review answer per screen, the navigation drawer | WP-21 |
 
-The students, numbers and model names are invented. "Daymark" is the working name until a
-name is chosen.
+The students, numbers and model names are invented. "Daymark" is the chosen
+brand name (2026-12-10), pending a trademark and domain check.
 
 ## Regenerate
 

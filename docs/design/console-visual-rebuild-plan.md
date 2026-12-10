@@ -36,8 +36,8 @@ agents can execute through this repo's own pipeline.
 
 **User decisions (2026-12-09).**
 
-1. **Brand name:** the plan proposes candidate names and logo concepts. A placeholder wordmark
-   is used until the user picks one.
+1. **Brand name:** **Daymark** (chosen by the user on 2026-12-10, from the options in B.2).
+   It still needs a trademark and domain check in education software before public use.
 2. **Visual character:** *calm, trustworthy edtech*:
    - deep indigo primary with a teal secondary
    - warm neutrals
@@ -458,16 +458,16 @@ Attributes that follow:
 - no acronyms or codenames (AEH, Jev)
 - two syllables of plain English
 
-**Candidate names** (the user picks one; each needs a trademark and domain check in education software before adoption). Scores are a design judgement, 1–3 per column, across the teacher's ownership, education, trust, time, AI, modern and easy to say:
+**Name options considered** (the user chose **Daymark** on 2026-12-10; it needs a trademark and domain check in education software before public use). Scores are a design judgement, 1–3 per column, across the teacher's ownership, education, trust, time, AI, modern and easy to say:
 
 | Name | Story | Logo concept | Score /21 |
 |---|---|---|---|
-| **Daymark** *(recommended)* | A daymark is the beacon sailors check their course against by day. "Day" is the evening and morning handed back; "mark" is the teacher's craft and a reference point to trust. Promise: **"Your test. Your rubric. Every paper marked by morning."** Like the beacon, the teacher's rubric is the fixed point every grade is checked against. | An open teal clock ring (the overnight run) holding an indigo check whose two strokes are the clock hands (the teacher's verdict, time handed back). An amber node where the hand meets the ring stands for morning light and the AI's insight: small, in service. | 16 |
+| **Daymark** *(chosen)* | A daymark is the beacon sailors check their course against by day. "Day" is the evening and morning handed back; "mark" is the teacher's craft and a reference point to trust. Promise: **"Your test. Your rubric. Every paper marked by morning."** Like the beacon, the teacher's rubric is the fixed point every grade is checked against. | An open teal clock ring (the overnight run) holding an indigo check whose two strokes are the clock hands (the teacher's verdict, time handed back). An amber node where the hand meets the ring stands for morning light and the AI's insight: small, in service. | 16 |
 | **Markwise** | Wise marks: judgement plus the AI's insight. Risk: "wise" credits the system with the judgement. | An open book with a check on one page and an amber spark on the other. | 15 |
 | **Fairmark** | Fairness first: every grade can be questioned and answered with evidence. | A shield holding a check. | 14 |
 | **Lantern** | The earlier placeholder: a light that works offline, through the night. | A lantern whose flame is a check mark. | 12 |
 
-**Working name until chosen:** "Daymark", built as a swappable `<BrandMark/>` + `<Wordmark/>` pair. Changing the name is a single constant (`ui/src/brand.ts`) plus one SVG file. The mockups use it (`docs/design/mockups/brand.png`, `brand-names.png`).
+**Chosen name:** "Daymark", built as a swappable `<BrandMark/>` + `<Wordmark/>` pair. Changing the name is a single constant (`ui/src/brand.ts`) plus one SVG file. The mockups use it (`docs/design/mockups/brand.png`, `brand-names.png`).
 
 **Brand motif in the product:** the run-progress ring *is* the logo's ring filling up, with the amber node at the leading edge, so the brand shows where the product is working for the teacher. Evidence quotes carry a teal check ("Quoted from the student's paper"), which makes trust visible on every grade.
 
@@ -697,7 +697,7 @@ Format for each work package:
   - The fonts load same-origin.
 - **Test pair:** extend the TC-UI-20 pairs; add the boundary-contrast case.
 
-**WP-02 Brand: name placeholder, logo, favicon, illustrations**
+**WP-02 Brand: Daymark name, logo, favicon, illustrations**
 - **Goal:** the console shows a brand mark and wordmark in the top bar, a matching favicon and title, and 6 inline-SVG empty-state illustrations, all coloured by tokens and swappable from `ui/src/brand.ts`.
 - **Closes:** VI-001, 012, 018.
 - **Principles:** AEU (brand trust), JAKOB (recognisable identity in the top-left), N2 (a name and imagery from the teacher's world), N8 (empty-state quality). Pattern: brand mark + wordmark, illustrated empty states.
@@ -907,6 +907,14 @@ Format for each work package:
 - **Goal:**
   - Jobs is a `DataTable` with a progress-bar column, tabular numbers, no wrapping, and a row ⋯ menu (Details, Grade again).
   - Logs is a `Timeline` with type icons, a filter as a search field, and "Copy for support" as an icon button with a tooltip.
+  - **AI logs** (the teacher's main log view; mockup `ai-logs.png`), designed for a very large dataset:
+    - **The unit is the answer** (student × rubric part), not the raw AI call. Raw requests and replies sit behind a "for support" disclosure.
+    - **Search in your own words, with transparent interpretation.** The query is shown back as removable filter chips ("We searched for: Question Q3 · Graders disagreed"), with add-filter chips for the rest.
+    - **Scope:** this run / this test / whole term, with the dataset size always visible.
+    - **One-click views with counts:** Graders disagreed, Low confidence, Changed by you, No paper, All agreed, plus saved searches.
+    - **A whole-run overview map** (rubric parts × students) coloured by outcome, with search matches outlined, so the teacher sees where the problems cluster before reading any row.
+    - **Results grouped by rubric part**, each row showing the student, a highlighted evidence quote, the final level and the grader votes. Keyboard J/K moves through them, and the list is virtualised.
+    - **A decision panel** showing the teacher's rubric level on top, then the steps: read → each grader's level and reason → decision (and why it went to review) → the teacher's action. Actions: open the paper, change the grade.
   - Issues is a severity-striped list with filter chips.
 - **Closes:** VI-106, 107, 145, 224, 232.
 - **Principles:** DATA (tabular numbers, progress column, horizontal rules only), GRID + TYPO (no wrapping), N4 (consistent counts and timestamps). Patterns: data table with row actions, timeline, filter chips.
