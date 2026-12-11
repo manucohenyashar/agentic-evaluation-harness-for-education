@@ -1398,6 +1398,8 @@ textarea:focus-visible {
   border-top: 1px solid var(--color-line);
   margin-top: var(--space-md);
   padding-top: var(--space-xs);
+  /* A one-line record (R66), not running text: the paragraph measure does not apply. */
+  max-width: none;
 }
 
 /* FR-UI-52: the run's position under its stage. */
