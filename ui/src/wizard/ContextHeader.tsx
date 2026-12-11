@@ -13,6 +13,8 @@ import { runLabel } from "../screens/PastTests";
 import { ledgerEntries, newestRunFirst, type Selection } from "./derivation";
 import { EntityBadge } from "./StateBadge";
 import { packageLabel } from "./vocabulary";
+import { BRAND_NAME } from "../brand";
+import { Wordmark } from "../brand/Brand";
 
 export interface ContextHeaderProps {
   context: ContextDoc | null;
@@ -101,8 +103,8 @@ export function ContextHeader({ context, selection, onSelection, onHelp, helpOpe
 
   return (
     <header className="context-header">
-      <a className="context-home" href="#/" aria-label="Wizard home">
-        Console
+      <a className="context-home" href="#/" aria-label={`${BRAND_NAME} home`}>
+        <Wordmark />
       </a>
       <div className="switchers" role="group" aria-label="What the screen is reading">
         <Switcher
