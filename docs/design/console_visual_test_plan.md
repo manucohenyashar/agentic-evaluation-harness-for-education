@@ -1,6 +1,6 @@
 # Test Plan: Daymark — the rebuilt console, every button, every view, the whole walk
 
-**Design input:** `docs/design/console_visual_design_delta.md` v1.17-delta r1. It applies on top of
+**Design input:** `docs/design/console_visual_design_delta.md` v1.17-delta r2. It applies on top of
 `detailed-design.md` and every earlier delta, the console clarity delta (v1.15) above all.
 Code baseline: `console-visual-audit` @ `af211bd6`. **Status:** Draft, for review before
 `/plan-to-issues`.
@@ -1065,7 +1065,7 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     | atomic | 0.7999 | medium |
     | holistic | 0.90 | high |
     | holistic | 0.8999 | medium |
-    | holistic | 0.85 | **medium** (the case the mockup's fixed 85% got wrong) |
+    | holistic | 0.85 | **medium** (the case a fixed 85% cut-off would get wrong) |
     | Jev-final, gate 0.91 | 0.91 | high |
     | any | 0.60 | medium |
     | any | 0.5999 | low |
@@ -1411,9 +1411,8 @@ pinned byte for byte (TC-REG-32).
 - **Live stability.** TC-E2E-24 is one run. A new reply shape from a live model may render
   differently. Re-run it before the test day.
 - **Browsers other than Chromium, and dark mode** (§4.6).
-- **Open questions Q1–Q4** of the delta. TC-AGG-38 and TC-GRADE-28 are written to ADR-69 and
-  ADR-70. A different answer from the user changes those cases, and that change goes through
-  the design.
+- **Open questions Q2–Q4** of the delta. Q1 is decided (ADR-69, 2026-12-10), so TC-AGG-38 is
+  final. TC-GRADE-28 is written to ADR-70; a different answer to Q2 changes it, through the design.
 
 **The most likely way this ships broken despite a green suite** is a field the seeded VIS world
 never exercises. For example, a five-grader escalated cell: its fourth and fifth grader columns

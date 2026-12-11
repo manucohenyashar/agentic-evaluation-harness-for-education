@@ -68,7 +68,8 @@ window.CONF = (v, word = false, lab = '') => {
   const w = { h: 'High', m: 'Medium', l: 'Low' }[k];
   return `<span class="conf ${k}" title="${w} confidence">${lab ? `<span class="cl">${lab}</span>` : ''}<span class="cbar"><i style="width:${v}%"></i></span><b>${v}%</b>${word ? `<span class="cw">${w}</span>` : ''}</span>`;
 };
-window.CONF_BAND = (v) => (v >= 85 ? 'h' : v >= 60 ? 'm' : 'l');
+// High = met the auto-accept threshold (80% for point-by-point parts in these mockups); Low = under 60%.
+window.CONF_BAND = (v) => (v >= 80 ? 'h' : v >= 60 ? 'm' : 'l');
 const fillConf = (b) => {
   b.querySelectorAll('[data-conf]').forEach((el) => { el.outerHTML = CONF(Number(el.dataset.conf), el.dataset.word !== undefined, el.dataset.lab || ''); });
   b.querySelectorAll('[data-conf-t]').forEach((el) => { const v = Number(el.dataset.confT); el.outerHTML = `<i class="conf-t ${CONF_BAND(v)}">${v}%</i>`; });

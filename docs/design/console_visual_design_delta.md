@@ -20,13 +20,14 @@
   and the complete live teacher walk (§8).
 
 **Code baseline validated against:** `console-visual-audit` @ `af211bd6`, which merges `main` @ `cc24ecc2`.
-**Version:** 1.17-delta r1  **Date:** 2026-12-10  **Status:** Draft — design only. Nothing here is
+**Version:** 1.17-delta r2  **Date:** 2026-12-10  **Status:** Draft — design only. Nothing here is
 implemented.
 
 ## Revision history
 
 | Version | Date | Change | Author |
 |---|---|---|---|
+| 1.17-delta r2 | 2026-12-10 | User decision on Q1: High confidence means the grade met the auto-accept threshold that made it final (ADR-69 confirmed). The mockups and the rebuild plan no longer show a fixed 85%. | user |
 | 1.17-delta r1 | 2026-12-10 | Gaps found while writing the test plan: §5.3 names the action each button posts and the state it changes; mockup-only controls with no backend are dropped; FR-UI-101 / CT-UI-23 make the test hooks a requirement. | `/create-test-plan` findings |
 | 1.17-delta | 2026-12-10 | **Daymark visual rebuild.** Design tokens, brand and component kit (FR-UI-62…70). App shell (71…75). Home flow graph (76/77). One layout requirement per screen (78…92). Confidence on every grade, with the colour rule (93…97). Action inventory and kept names (98/99). Reflow (100). Test hooks (101). New reads: per-answer AI decisions, confidence explanation, teacher-confirmed state, grades by question (FR-CONSOLE-106…110). Confidence in the exports (FR-GRADE-26). Confidence bands tied to routing (FR-CONF-42). Two new routes. Amends FR-UI-02, 09, 10, 14, 24 and 36. ADR-68…74. **No store migration.** | `/detailed-design-generator`, from the rebuild plan |
 
@@ -373,7 +374,7 @@ them and the action census treats them as absent:
 - **ADR-69 — Bands follow routing.**
   - **Decision:** the rebuild plan proposed High ≥ 85%. Aggregation already auto-accepts at 0.80 (atomic) and 0.90 (holistic), and a Jev-final cell is accepted at its gate. "High" is defined as "met the threshold that made it final", so the meter and the route can never disagree.
   - **Consequence:** a High grade on a holistic line reads ≥ 90%, and on an atomic line ≥ 80%. "Low" (< 60%) is a new display knob.
-  - **Open question Q1** (§9) asks the user to confirm.
+  - **Confirmed by the user on 2026-12-10** (§9 Q1).
 - **ADR-70 — Confidence goes into a new export, not the marks file.**
   - **Decision:** the marks CSV is the school-facing mapping, pinned by TC-REG-03 including column order. Schools import it. Adding columns breaks importers, so confidence ships as a separate per-line CSV plus a workbook sheet.
   - **Open question Q2** (§9).
@@ -421,7 +422,7 @@ and 7. Steps 5 and 8 are the manual part.
 
 | # | Question | Default used until answered |
 |---|---|---|
-| Q1 | Bands: should High mean "met the auto-accept threshold" (0.80/0.90, ADR-69), or the fixed 85% the mockups show? | ADR-69 |
+| Q1 | Bands: should High mean "met the auto-accept threshold" (0.80/0.90, ADR-69), or a fixed 85%? | **Decided 2026-12-10: the auto-accept threshold** (ADR-69). |
 | Q2 | Confidence in exports: a separate CSV + workbook sheet (ADR-70), or append columns to the marks CSV (breaks school importers)? | ADR-70 |
 | Q3 | The blind sample hides the student's name (VI-218)? | Show it, as today; R21 copy unchanged |
 | Q4 | Dark mode in this delta or later? | Tokens only (scaffold), no dark theme shipped |
