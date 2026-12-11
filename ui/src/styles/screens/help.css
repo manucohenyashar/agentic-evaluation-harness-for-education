@@ -1,0 +1,120 @@
+/* help.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. */
+
+/* Moved from app.css's narrow-width block; it stays ahead of the panel's base rule. */
+@media (max-width: 40rem) {
+  /* The help panel covers the screen at phone width; a full column, not a strip. */
+  .help-panel {
+    position: fixed;
+    inset: 0;
+    max-width: none;
+    border-radius: 0;
+    border-left: none;
+  }
+}
+
+/* The help-everywhere panel (FR-UI-21): a column over the screen's right edge, closable,
+ * carrying the manuals index, the screen's own manual section and the Q&A box. */
+.help-button {
+  display: inline-flex;
+  align-items: center;
+  column-gap: var(--space-xs);
+  margin-left: auto;
+}
+
+.help-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(24rem, 100%);
+  background-color: var(--color-surface);
+  border-left: 1px solid var(--color-line);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-md);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.help-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-sm);
+}
+
+.help-panel-head h2 {
+  display: inline-flex;
+  align-items: center;
+  column-gap: var(--space-xs);
+  font-size: var(--font-size-xl);
+  margin: 0;
+}
+
+.help-panel-section {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.help-panel-manual-title {
+  color: var(--color-muted);
+}
+
+.help-panel-manuals h3 {
+  font-size: var(--font-size-md);
+  margin: 0 0 var(--space-xs);
+}
+
+.help-panel-manuals ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.help-panel-manuals li {
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.help-panel-manuals li:last-child {
+  border-bottom: none;
+}
+
+.help-panel .qa-panel {
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  max-width: none;
+}
+
+/* The help centre's manuals index (FR-UI-21). */
+.manuals-index {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-md);
+  max-width: 40rem;
+  margin: 0 0 var(--space-md);
+}
+
+.manuals-index h2 {
+  font-size: var(--font-size-xl);
+  margin: 0 0 var(--space-sm);
+}
+
+.manuals-index ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.manuals-index li {
+  padding: var(--space-xs) 0;
+}

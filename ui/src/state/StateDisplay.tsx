@@ -10,6 +10,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleCheck, CircleX, TriangleAlert, X } from "lucide-react";
 import { failureSentence, type StateMessage } from "./model";
+import { OutcomeText, type Outcome } from "../components/Outcome";
 import { TOAST_CLEAR, TOAST_DISMISS } from "../wizard/vocabulary";
 
 /** The toast's auto-dismiss (§3.3.8: five seconds). One named constant, one meaning. */
@@ -23,6 +24,9 @@ export interface Toast {
   kind: "success" | "failure";
   text: string;
   id?: string;
+  /** An action's outcome (FR-UI-24): the toast shows its whole sentence, and a refusal's
+   * toast stays until it is dismissed, so its why and next are never lost to the clock. */
+  outcome?: Outcome;
 }
 
 const ToastContext = createContext<(toast: Toast) => void>(() => undefined);
@@ -151,16 +155,17 @@ function ToastItem({ entry, paused, onDismiss, onDone }: {
   // Auto-dismiss while the focus is elsewhere; paused — with the timer dropped, not merely
   // held — while the teacher works inside the stack (§4.8.8). The callbacks are stable, so
   // an unrelated re-render neither restarts nor cancels the countdown.
+  const stays = toast.outcome?.refused === true;
   useEffect(() => {
-    if (paused) return;
+    if (paused || stays) return;
     const timer = window.setTimeout(() => onDone(key), TOAST_AUTO_DISMISS_MS);
     return () => window.clearTimeout(timer);
-  }, [paused, key, onDone]);
+  }, [paused, stays, key, onDone]);
   const Glyph = toast.kind === "success" ? CircleCheck : CircleX;
   return (
-    <div className={`toast toast-${toast.kind}`}>
+    <div className={`toast toast-${toast.kind}${toast.outcome ? " toast-outcome" : ""}`}>
       <Glyph size={16} aria-hidden="true" />
-      <span>{toast.text}</span>
+      {toast.outcome ? <OutcomeText outcome={toast.outcome} /> : <span>{toast.text}</span>}
       <button
         type="button"
         className="toast-dismiss"

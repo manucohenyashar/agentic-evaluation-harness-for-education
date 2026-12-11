@@ -37,6 +37,7 @@ import {
 import { useScreenRead } from "../useScreenRead";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useRunParams } from "../selection";
+import { plural } from "../components/ui/format";
 
 /**
  * The results overview (FR-UI-15, FR-UI-29..33): every student's grade read by question —
@@ -962,11 +963,11 @@ function ReviewWindow({ runId, onDone }: { runId: string; onDone: () => void }) 
             onClick={() =>
               action.open({
                 title: "Set the review window",
-                description: `The grades stay open for review for ${hours} hour(s) before they become final.`,
+                description: `The grades stay open for review for ${plural(Number(hours), "hour")} before they become final.`,
                 confirm: "Set it",
                 action: "set review window",
                 body: { run_id: runId, review_window_hours: Number(hours) },
-                said: `The grades stay open for review for ${hours} hour(s).`,
+                said: `The grades stay open for review for ${plural(Number(hours), "hour")}.`,
               })
             }
           >

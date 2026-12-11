@@ -1,74 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { performAction, type ActionResult } from "../api";
 import { BusyButton, outcomeOf, outcomeSentence, useOutcome, useSingleFlight } from "./Outcome";
-
-/** The control focused last outside any dialog: an opener that went disabled (and so lost
- * focus) while it priced its confirmation is still where focus goes back to. */
-let lastFocused: HTMLElement | null = null;
-if (typeof document !== "undefined") {
-  document.addEventListener("focusin", (event) => {
-    const target = event.target;
-    if (target instanceof HTMLElement && target.closest("[role=dialog]") === null) {
-      lastFocused = target;
-    }
-  });
-}
-
-/** Open dialogs, newest last: Esc closes only the newest one. */
-const openDialogs: symbol[] = [];
-
-/** Where focus goes when a dialog closes: its opener when it can still take focus, else the
- * screen's heading, so focus is never dropped on the page body. */
-function restoreFocus(opener: HTMLElement | null): void {
-  if (opener !== null && opener.isConnected && !opener.matches(":disabled")) {
-    opener.focus();
-    return;
-  }
-  const heading = document.querySelector<HTMLElement>("main h1, h1");
-  if (heading !== null) {
-    if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-    heading.focus();
-  }
-}
+import { Dialog, useModal } from "./ui/Dialog";
 
 /**
- * A confirmation's keyboard behaviour (NFR-UI-07, TC-LIVE-UI-01's open → Esc → confirm):
- * focus moves to the dialog's first enabled button when it opens, Esc closes it (only the
- * newest open dialog, and not while its action is in flight), and focus goes back to the
- * control that opened it when it closes. Returns the ref the dialog element carries.
+ * A confirmation's keyboard behaviour (NFR-UI-07/14, TC-LIVE-UI-01's open → Esc → confirm),
+ * for a screen that builds its own `<dialog>`: it opens modally, focus moves to its first
+ * enabled button, Esc closes it (not while its action is in flight), and focus goes back to
+ * the control that opened it. The returned ref goes on a `<dialog>` element (FR-UI-68).
  */
 export function useDialogKeys(onEscape: () => void, busy: boolean) {
-  const dialog = useRef<HTMLDivElement | null>(null);
-  const escape = useRef(onEscape);
-  escape.current = onEscape;
-  const blocked = useRef(busy);
-  blocked.current = busy;
-  useEffect(() => {
-    const active = document.activeElement;
-    const opener =
-      active instanceof HTMLElement && active !== document.body ? active : lastFocused;
-    const node = dialog.current;
-    const id = Symbol("dialog");
-    openDialogs.push(id);
-    node?.querySelector<HTMLElement>("button:not([disabled])")?.focus();
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || openDialogs[openDialogs.length - 1] !== id) return;
-      if (!blocked.current) {
-        event.preventDefault();
-        escape.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      openDialogs.splice(openDialogs.indexOf(id), 1);
-      const focused = document.activeElement;
-      const lost = focused === null || focused === document.body || node?.contains(focused);
-      if (lost) restoreFocus(opener);
-    };
-  }, []);
-  return dialog;
+  return useModal(onEscape, busy);
 }
+
+/** Confirm labels that name an action the teacher cannot simply take back: their dialog is
+ * the danger variant, its button red (FR-UI-67/68). */
+const DESTRUCTIVE = /^(delete|remove|take off|cancel the|stop the|close)\b/i;
 
 /**
  * The outcome's wording: a refused action is the console's own refusal, prefixed as
@@ -98,6 +45,10 @@ export interface PendingAction {
    * internal names (FR-UI-23) — or built from the result, to keep the server's own teacher
    * sentences that follow its internal opening. */
   said?: string | ((result: ActionResult) => string);
+  /** The danger variant: the confirm button is red and the description names the
+   * consequence. Defaults from the confirm label's verb (Delete, Remove, Take off, Cancel the,
+   * Stop the, Close). */
+  danger?: boolean;
 }
 
 /**
@@ -116,7 +67,6 @@ export function ConfirmDialog({
 }) {
   const { busy, start } = useSingleFlight();
   const { clear } = useOutcome();
-  const dialog = useDialogKeys(onClose, busy);
 
   // One confirmed action posts once (FR-UI-55): a second press, or Enter on the focused
   // button while the first is in flight, joins the pending one instead of posting again.
@@ -134,25 +84,30 @@ export function ConfirmDialog({
     });
   };
 
+  const danger = pending.danger ?? DESTRUCTIVE.test(pending.confirm);
   return (
-    <div
-      ref={dialog}
-      role="dialog"
-      aria-modal="true"
-      aria-label={pending.title}
-      className="dialog"
+    <Dialog
+      title={pending.title}
+      onCancel={onClose}
+      busy={busy}
+      variant={danger ? "danger" : "confirm"}
+      actions={
+        <>
+          <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <BusyButton
+            className={danger ? "button button-danger" : "button button-primary"}
+            onClick={run}
+            busy={busy}
+          >
+            {pending.confirm}
+          </BusyButton>
+        </>
+      }
     >
-      <h2>{pending.title}</h2>
       <p>{pending.description}</p>
-      <div className="dialog-actions">
-        <button type="button" className="button" onClick={onClose} disabled={busy}>
-          Cancel
-        </button>
-        <BusyButton className="button button-primary" onClick={run} busy={busy}>
-          {pending.confirm}
-        </BusyButton>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 

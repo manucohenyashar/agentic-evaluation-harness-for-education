@@ -23,6 +23,7 @@ import { useScreenRead } from "../useScreenRead";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useRunParams } from "../selection";
 import { checkField, type FieldSpec } from "../wizard/vocabulary";
+import "../styles/screens/review-queue.css";
 
 /**
  * The review queue (FR-UI-47, the HLD's S9): "I have [ 30 ] minutes" with **Go** rebuilds the

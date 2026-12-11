@@ -13,6 +13,7 @@ import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { useRunParams } from "../selection";
 import { FORMAT_CHOOSE_ONE } from "../wizard/vocabulary";
+import "../styles/screens/blind.css";
 
 /**
  * The blind sample (FR-UI-40/41, FR-CONSOLE-83): M-REVIEW's seats for the run, each with the

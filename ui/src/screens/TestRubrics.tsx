@@ -11,6 +11,7 @@ import {
   questionTypeLabel,
   scoreMethodLabel,
 } from "../wizard/vocabulary";
+import { plural } from "../components/ui/format";
 
 /**
  * The test and its rubrics (FR-CONSOLE-104, FR-UI-61): the test the console grades, as the
@@ -170,7 +171,7 @@ export function TestRubrics({ params }: { params?: URLSearchParams }) {
                       <ul className="outline-options">
                         {rubric.score_levels.map((level) => (
                           <li key={level.name}>
-                            {level.name} ({scoreText(level.points)} point(s))
+                            {level.name} ({plural(scoreText(level.points), "point")})
                             {level.descriptor !== "" ? ` — ${level.descriptor}` : ""}
                           </li>
                         ))}

@@ -9,6 +9,7 @@ import { useNavigate } from "../navigate";
 import { useRunParams } from "../selection";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useScreenRead } from "../useScreenRead";
+import "../styles/screens/whole-grade.css";
 
 /**
  * The whole-grade sample (FR-UI-49, the HLD's S10; FR-CONSOLE-93): a few students' grades

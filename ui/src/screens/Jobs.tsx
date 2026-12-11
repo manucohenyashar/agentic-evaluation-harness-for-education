@@ -8,6 +8,7 @@ import { ShortTimestamp } from "../components/ShortTimestamp";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { durationLabel, jobCostLabel, jobKindLabel, jobStateLabel, jobTone } from "../wizard/vocabulary";
+import "../styles/screens/jobs.css";
 
 function JobStateBadge({ state }: { state: string }) {
   const tone = jobTone(state);

@@ -14,6 +14,7 @@ import { useScreenRead } from "../useScreenRead";
 import { newestRunFirst, type Selection } from "../wizard/derivation";
 import { formatIdFor, FormatLine } from "../components/Field";
 import { entityStateLabel, versionName } from "../wizard/vocabulary";
+import { formatMoney, plural } from "../components/ui/format";
 
 /**
  * The run-start screen (FR-UI-03d): what would start — the class, the test version and the
@@ -33,7 +34,7 @@ function estimateSentence(estimate: string | null): string {
   const value = estimate === null ? NaN : Number(estimate);
   return Number.isNaN(value)
     ? "No cost estimate is available for these settings."
-    : `Estimated cost: about $${value.toFixed(2)}.`;
+    : `Estimated cost: about ${formatMoney(value)}.`;
 }
 
 /** The settings profile the preview priced the run under, read from the preview's own banner
@@ -270,7 +271,7 @@ export function RunStart({
                   </div>
                   {classRuns.length > 0 && (
                     <p className="step-note">
-                      This class already has {classRuns.length} grading run(s); a new one grades
+                      This class already has {plural(classRuns.length, "grading run")}; a new one grades
                       its papers again.
                     </p>
                   )}
