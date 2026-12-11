@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { BRAND_TITLE } from "./src/brand";
 
 /**
  * CT-UI-01 / RISK-108: the console serves schools with no internet, so no byte of the built
@@ -29,9 +30,22 @@ function noExternalOrigins(): Plugin {
   };
 }
 
+/**
+ * FR-UI-65: `index.html` is static, so its `<title>` takes the product name from `brand.ts`
+ * here rather than spelling it a second time.
+ */
+function brandTitle(): Plugin {
+  return {
+    name: "aeh-brand-title",
+    transformIndexHtml(html: string) {
+      return html.split("%BRAND_TITLE%").join(BRAND_TITLE);
+    },
+  };
+}
+
 export default defineConfig({
   base: "/",
-  plugins: [react(), noExternalOrigins()],
+  plugins: [react(), noExternalOrigins(), brandTitle()],
   build: {
     assetsDir: "assets",
     sourcemap: false,
