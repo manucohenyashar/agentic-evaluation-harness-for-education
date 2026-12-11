@@ -94,14 +94,14 @@ This test is the one that exercises **every way the system can compute a rubric 
 
 The rubric PDF (`03-rubric.pdf`) shows each line the way the teacher would write it: the checklist items for Q1, the band statements for Q2, and for Q3 the teacher's own paragraph followed by the bands derived from it. The package spec, [`config/eng7-read-01.package.toml`](config/eng7-read-01.package.toml), carries the same lines in the system's vocabulary (`score_method`, `component_of`, `derivation_description`) and is what `aeh package build` publishes.
 
-Grade policy: *total out of 8; 6 or more is a "pass", below 6 is "not yet a pass".*
+Grade policy: *total out of 8; 6 or more is a "pass", below 6 is a "fail".*
 
 | Sheet | Student | Story | C_Q1_aspect1 | C_Q1_aspect2 | **C_Q1** (sum) | C_Q2 | C_Q3 | Expected total | Intake (checked) |
 |---|---|---|---|---|---|---|---|---|---|
 | `E7-001-strong` | Ines Moreau | Names him, gives a reason with evidence (the small boat), clear change | present | present | **2** | Full | Evidenced | **8, pass** | admitted |
 | `E7-002-middle` | Jonas Berg | Right idea, no evidence | present | present | **2** | Adequate | Change | **6, pass** | admitted |
-| `E7-003-weak` | Keiko Tanaka | Retells, no reason, no change | absent | absent | **0** | Limited | Retell | **2, not yet a pass** | admitted |
-| `E7-004-mostly-blank` | Luis Ortega | Names "Tomas." and leaves Q2 and Q3 empty | present | absent | **1** | None | None | **1, not yet a pass** | admitted |
+| `E7-003-weak` | Keiko Tanaka | Retells, no reason, no change | absent | absent | **0** | Limited | Retell | **2, fail** | admitted |
+| `E7-004-mostly-blank` | Luis Ortega | Names "Tomas." and leaves Q2 and Q3 empty | present | absent | **1** | None | None | **1, fail** | admitted |
 
 Luis Ortega's sheet (`E7-004`) matters twice. A blank answer is **a real non-answer, scored as one**: never a scanning problem, never a reason to park the paper. And its C_Q1 is a **partial checklist** (one item of two), the case that shows the evidence sum adding up item by item rather than picking one band for the whole question.
 

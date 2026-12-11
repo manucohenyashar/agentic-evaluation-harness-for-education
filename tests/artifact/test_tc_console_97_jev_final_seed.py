@@ -131,7 +131,7 @@ def test_tc_console_97_seed_points_sum_to_the_expected_rollup(seeded, cohort) ->
         assert tuple(questions) == expected_questions, f"{CASE}: {student} {questions}"
         assert sum(q[1] for q in questions) == total
         assert sum(q[2] for q in questions) == ENG7_TOTAL_MAX
-        assert grade == ("pass" if total >= 6 else "not yet a pass")
+        assert grade == ("pass" if total >= 6 else "fail")
 
 
 @pytest.mark.parametrize("cohort", ["synthetic", "real"])

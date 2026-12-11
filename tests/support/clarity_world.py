@@ -104,7 +104,7 @@ SEED_BANDS: dict[str, dict[str, str]] = {
 #: student -> ([(question, points_awarded, points_max)], total_points, grade).
 EXPECTED_ROLLUP: dict[str, tuple[tuple[tuple[str, int, int], ...], int, str]] = {
     STUDENT_A: ((("Q1", 2, 2), ("Q2", 2, 3), ("Q3", 2, 3)), 6, "pass"),
-    STUDENT_B: ((("Q1", 1, 2), ("Q2", 1, 3), ("Q3", 1, 3)), 3, "not yet a pass"),
+    STUDENT_B: ((("Q1", 1, 2), ("Q2", 1, 3), ("Q3", 1, 3)), 3, "fail"),
 }
 
 #: The not-final reason each kind must carry once FR-AGG-20 lands (None: final, no code).

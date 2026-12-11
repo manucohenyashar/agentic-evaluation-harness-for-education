@@ -879,6 +879,11 @@ def _cell_flag(routing: str, state: str, escalated: bool) -> str | None:
     first: a second opinion (M-ORCH widened the panel), then a low-confidence verdict (the
     aggregation queued it for the teacher), then a not-final grade. `None` means the cell
     raises nothing."""
+    # A settled cell raises nothing, however many opinions produced it (owner report
+    # 2026-12-10): a widened panel whose judges then agreed at high confidence is final, and
+    # flagging it "Second opinion" sent the teacher to a line with nothing left to decide.
+    if state == "final" and routing != "queued":
+        return None
     if escalated:
         return "second_opinion"
     if routing == "queued":

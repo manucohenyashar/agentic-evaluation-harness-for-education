@@ -492,6 +492,11 @@ against the unfixed tree and planned here in the same PR as the fix.
   through `student_detail_read` and asserts the low-confidence flag and the same
   plain-language reason Results shows. Implemented in
   `tests/integration/console/test_tc_console_97_101_results_by_question.py`.
+- **TC-UI-15b** (FR-UI-15) — *a settled cell raises no flag.* Owner report (2026-12-10):
+  a grading point settled `final`/`auto` by three agreeing graders was badged "Second
+  opinion" merely because the panel had been widened. A flag names work still left with the
+  teacher; a settled cell raises none, while an unsettled escalated cell still reads
+  "Second opinion". Implemented beside TC-CONSOLE-97b in the same file.
 
 ### 3.6 Vocabulary and the acceptance journeys — E6
 
