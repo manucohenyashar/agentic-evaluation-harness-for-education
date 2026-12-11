@@ -286,8 +286,12 @@ _CONSOLE_BARE_MIGRATION_IMPORTS: frozenset[str] = frozenset(
 #:   M-CALIB's `examples` (the design's `M-CONSOLE` <- `M-CALIB` consumer edge, §4.7). Imported
 #:   inside each function, never at module scope, so the console runs whole with M-CALIB absent
 #:   (`CT-CALIB-01`).
+#: - `aeh.agg` — #1053, `FR-CONSOLE-110` / `CT-AGG-25` (design delta 1.17, consumers
+#:   `M-CONSOLE`). Every read that serves a confidence serves the band M-AGG's one
+#:   `confidence_band` gives it, with each line's threshold from `criterion_thresholds`; the
+#:   console holds no threshold and reads no scoring model. Imported inside the function.
 _CONSOLE_SYMBOL_IMPORT_MODULES: frozenset[str] = frozenset(
-    {"aeh.author", "aeh.author.errors", "aeh.author.extraction", "aeh.author.intake",
+    {"aeh.agg", "aeh.author", "aeh.author.errors", "aeh.author.extraction", "aeh.author.intake",
      "aeh.author.report", "aeh.author.validation", "aeh.calib",
      "aeh.conf", "aeh.conf.decision_engine", "aeh.conf.qa_model", "aeh.det", "aeh.grade",
      "aeh.grade.pdf", "aeh.help", "aeh.orch", "aeh.orch.run_control_types", "aeh.pipeline", "aeh.pipeline.cli",
