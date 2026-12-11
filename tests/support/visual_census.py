@@ -1,0 +1,693 @@
+"""The Daymark censuses' shared data and checks (`console_visual_test_plan.md` §2.7, story T1 /
+#1080): the route × width loop, the token table, the field inventory (design delta §4) with the
+`data-field` hook each row renders into (FR-UI-101), and the action inventory (delta §5.1,
+§5.3) the action census holds the live DOM to (FR-UI-98).
+
+Everything here is **data plus pure functions**. The browser cases collect what the page shows
+(`COLLECT_CONTROLS_JS`, `COLLECT_HOOKS_JS`) and hand it to `action_census` / `hook_census`,
+which decide; the artifact tier feeds the same functions hand-made inputs to prove each census
+can fail (`tests/artifact/ui/test_tc_ui_98_113_114_vis_inventories.py`).
+
+The inventories are **transcriptions** of the delta, and the artifact tier parses the delta to
+hold them to it: a §4 row or a §5.1 kept name with no entry here fails there, so the census can
+never silently cover less than the design names.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DELTA = REPO_ROOT / "docs" / "design" / "console_visual_design_delta.md"
+TOKENS_FILE = REPO_ROOT / "ui" / "src" / "design" / "tokens.json"
+
+# --- routes × widths ---------------------------------------------------------------------------
+
+#: The 24 SPA routes after ADR-68 (CT-UI-16): today's 22-route walk plus the two new views.
+ROUTES: tuple[str, ...] = (
+    "/", "/class", "/package", "/package/view", "/package/author", "/package/review",
+    "/package/edit", "/papers", "/run", "/monitor", "/review", "/results",
+    "/results/students/{submission_id}", "/issues", "/logs", "/parked", "/jobs", "/settings",
+    "/help", "/status", "/review/blind", "/package/examples",
+    # ADR-68: grades by question and past tests become routes of their own.
+    "/results/questions", "/past",
+)
+#: The widths every responsive census walks (FR-UI-100, NFR-UI-09's header budget at 1280).
+WIDTHS: tuple[int, ...] = (320, 390, 768, 1280, 1440)
+VIEWPORT_HEIGHT = 900
+
+
+def route_widths() -> list[tuple[str, int]]:
+    """Every (route, width) pair, routes outermost — the loop the censuses share."""
+    return [(route, width) for route in ROUTES for width in WIDTHS]
+
+
+def concrete(route: str, submission_id: str) -> str:
+    """A walk route with its one parameter filled."""
+    return route.format(submission_id=submission_id)
+
+
+# --- the token table ---------------------------------------------------------------------------
+
+def token_table(path: Path = TOKENS_FILE) -> dict[str, dict[str, str]]:
+    """`tokens.json` as category -> name -> value (the colour oracle's reference)."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return {category: {str(k): str(v) for k, v in values.items()}
+            for category, values in raw.items() if isinstance(values, dict)}
+
+
+def hex_to_rgb(value: str) -> tuple[int, int, int]:
+    """`#rrggbb` (or `#rgb`) as an RGB triple, the form `getComputedStyle` reports."""
+    text = value.strip().lstrip("#")
+    if len(text) == 3:
+        text = "".join(ch * 2 for ch in text)
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", text):
+        raise ValueError(f"not a hex colour: {value!r}")
+    return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
+
+
+def colour_tokens(table: dict[str, dict[str, str]] | None = None) -> dict[str, tuple[int, int, int]]:
+    """Every hex colour token as RGB, keyed by its token name."""
+    table = token_table() if table is None else table
+    out: dict[str, tuple[int, int, int]] = {}
+    for name, value in table.get("color", {}).items():
+        try:
+            out[name] = hex_to_rgb(value)
+        except ValueError:
+            continue  # an rgba() scrim or similar: not a solid colour
+    return out
+
+
+# --- the field inventory (delta §4) ------------------------------------------------------------
+
+@dataclass(frozen=True)
+class FieldRow:
+    """One row of delta §4: the view and value it names, the read it comes from, the hook
+    (`data-field`) its element carries, and the route the hook is found on."""
+
+    view: str
+    value: str
+    source: str
+    hook: str
+    route: str
+
+
+#: Delta §4, transcribed in table order. `view` and `value` are the delta's own cells verbatim
+#: (the artifact tier compares them with the parsed table); `hook` is `<view>.<field>`.
+FIELDS: tuple[FieldRow, ...] = (
+    FieldRow("Top bar", 'Class, test (+ Draft), run label "9 Dec · ENG7-READ-01", status pills',
+             "/api/v1/context", "topbar.context", "/"),
+    FieldRow("Top bar", "Running jobs count", "/api/v1/jobs (state running)",
+             "topbar.running_jobs", "/"),
+    FieldRow("Sidebar", "Stage states; Parked, Issues and Review counts",
+             "/api/v1/hub, /api/v1/parked, /api/v1/issues, /api/v1/review-queue",
+             "sidebar.counts", "/"),
+    FieldRow("Home", "Next step and action; impact text", "/api/v1/hub, /api/v1/impact",
+             "home.next_step", "/"),
+    FieldRow("Home", "Students, papers read, graded (provisional), needs you",
+             "/api/v1/hub, /api/v1/review-queue, /api/v1/parked", "home.tiles", "/"),
+    FieldRow("Home", "Recent activity (5)", "/api/v1/logs", "home.activity", "/"),
+    FieldRow("Class", "Students (full names), paper status, lowest confidence",
+             "class read; results read", "class.students", "/class"),
+    FieldRow("Package hub",
+             "Per test: name, version, questions, points, published date, quality",
+             "/api/v1/packages/record", "package.tests", "/package"),
+    FieldRow("Test & rubrics",
+             "Questions, criteria names, levels, descriptors, points, grade policy with "
+             "package grade names", "/api/v1/packages/test", "rubrics.questions",
+             "/package/view"),
+    FieldRow("Author",
+             "Per file: pages, words, questions found, warnings; drafting step + elapsed",
+             "/api/v1/authoring/preview", "author.files", "/package/author"),
+    FieldRow("Review draft",
+             "Open questions, answer kind/range, approver, passing score, questions + levels",
+             "/api/v1/authoring/draft", "draft.checklist", "/package/review"),
+    FieldRow("Papers", 'Test paper state, sheets, per-student status, reading progress "N of M"',
+             "papers read", "papers.students", "/papers"),
+    FieldRow("Parked", "Reason, student, scanned pages, note history", "/api/v1/parked",
+             "parked.items", "/parked"),
+    FieldRow("Start a run",
+             "Papers, questions, graders, estimated cost, settings in words",
+             "/api/v1/papers/estimate, /api/v1/config", "run.summary", "/run"),
+    FieldRow("Monitor",
+             "State, elapsed, cost so far, per-stage counts, per-criterion judges done/total",
+             "run read, /api/v1/jobs", "monitor.pipeline", "/monitor"),
+    FieldRow("Jobs", "Kind, state, progress, duration, cost", "/api/v1/jobs", "jobs.rows",
+             "/jobs"),
+    FieldRow("Logs · AI decisions",
+             "Rows, chips, lens counts, map, total, decision timeline",
+             "/api/v1/ai-decisions", "logs.ai_decisions", "/logs"),
+    FieldRow("Logs · Run log / AI calls", "Events; per-call request/response",
+             "/api/v1/logs, /api/v1/ai-calls", "logs.events", "/logs"),
+    FieldRow("Blind", '"k of N", answer text, page, rubric levels — **no AI fields**',
+             "/api/v1/blind-seats", "blind.seat", "/review/blind"),
+    FieldRow("Review queue",
+             "Student, question, rubric levels v, votes, per-grader level + confidence, final "
+             "confidence + basis, evidence", "/api/v1/review-queue", "review.item", "/review"),
+    FieldRow("Results · Overview",
+             "Average, pass rate, flagged, time, confidence median + distribution, reteach "
+             "bars, grade counts, agreement", "results read, /api/v1/results/validity",
+             "results.overview", "/results"),
+    FieldRow("Results · Students", "Total, grade, lowest confidence, Q cells, flags",
+             "results read", "results.students", "/results"),
+    FieldRow("Results · Questions", "Distribution, filter counts, rows",
+             "/api/v1/results/questions", "questions.rows", "/results/questions"),
+    FieldRow("Results · Downloads", "Files, marks versions", "export reads",
+             "results.downloads", "/results"),
+    FieldRow("Student",
+             "Total, grade, final/provisional, lowest confidence; per criterion: level, "
+             "descriptor, quote, graders' levels + confidence, final confidence + basis, "
+             "confirmed by you", "/api/v1/results/student-detail", "student.criteria",
+             "/results/students/{submission_id}"),
+    FieldRow("Footer (grade views)",
+             '"Graded on your rubric: <test> v<n>, approved by <name> on <date> · every grade '
+             'quotes the paper · <graders in words>"', "package record + config",
+             "footer.provenance", "/results"),
+    FieldRow("Settings", 'Each setting, its source ("from the config file") and format',
+             "/api/v1/config", "settings.fields", "/settings"),
+    FieldRow("Status", "Health checks, subtitle from context", "status read, /api/v1/context",
+             "status.checks", "/status"),
+    FieldRow("Past tests", "Runs per class/test: dates, state, students", "past read",
+             "past.runs", "/past"),
+)
+
+
+def _table_rows(section: str) -> list[list[str]]:
+    rows = []
+    for line in section.splitlines():
+        if not line.startswith("|") or re.match(r"^\|\s*-", line):
+            continue
+        cells = [c.strip().replace("\\|", "|")
+                 for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        rows.append(cells)
+    return rows[1:]  # drop the header row
+
+
+def _section(text: str, start: str, end: str) -> str:
+    begin = text.index(start)
+    return text[begin:text.index(end, begin + len(start))]
+
+
+def delta_field_rows(path: Path = DELTA) -> list[tuple[str, str]]:
+    """Delta §4's (view, visible value) pairs, in table order."""
+    section = _section(path.read_text(encoding="utf-8"), "## 4. Field inventory", "## 5.")
+    return [(cells[0], cells[1]) for cells in _table_rows(section)]
+
+
+# --- the action inventory (delta §5.1 / §5.3) --------------------------------------------------
+
+#: Roles a control may be collected under, by effect type: navigation is a link; dialogs and
+#: API actions are buttons (a menu item counts too); view state may be any of the toggles.
+LINK = frozenset({"link"})
+BUTTON = frozenset({"button", "menuitem"})
+VIEW = frozenset({"button", "tab", "option", "menuitem", "link", "checkbox", "radio",
+                  "combobox"})
+INPUT = frozenset({"textbox", "combobox", "searchbox", "spinbutton", "checkbox", "radio"})
+FILE = frozenset({"link", "button", "menuitem"})
+#: A level choice (RubricMatrix's selectable cells, FR-UI-89/90) and a listbox entry.
+LEVEL = frozenset({"radio"})
+OPTION = frozenset({"option"})
+#: A row or map square names its answer: "<student full name> · Q<n> …".
+ANSWER_NAME = r"[A-Z][a-z]+ [A-Z][a-z]+ · Q\d+.*"
+#: The home hero's primary names the next stage's action (a verb phrase).
+HERO_ACTION = (r"(Set up|Make|Load|Read|Start|Mark|Review|Export|See|Open|Approve|"
+               r"Check|Go to) .+")
+
+
+@dataclass(frozen=True)
+class Action:
+    """One inventory entry. `route` is a walk route or `*` (the shell, on every route);
+    `name` is a case-insensitive full-match pattern over the accessible name; `when` names the
+    world state that shows it (`None`: always shown on its route)."""
+
+    route: str
+    name: str
+    roles: frozenset[str]
+    effect: str
+    kept: bool = False
+    when: str | None = None
+
+    def matches(self, route: str, role: str, name: str) -> bool:
+        return (self.route in (route, "*") and role in self.roles
+                and re.fullmatch(self.name, name.strip(), re.IGNORECASE) is not None)
+
+
+def _a(route: str, name: str, roles: frozenset[str], effect: str, *, kept: bool = False,
+       when: str | None = None) -> Action:
+    return Action(route, name, roles, effect, kept, when)
+
+
+#: The world states an entry's `when` may name: the plain VIS world, a stopped / paused /
+#: running run, the PS9 parking world, an open draft, an authoring session with files chosen
+#: or drafting, an open dialog, a toast on screen, a running job, unsaved settings.
+STATES = frozenset({"vis", "stopped_run", "paused_run", "running_run", "ps9", "draft",
+                    "authoring_files", "drafting", "dialog", "toast", "running_job", "dirty"})
+
+#: Delta §5.1, transcribed route by route (data-dependent names as patterns).
+ACTIONS: tuple[Action, ...] = (
+    # Shell
+    _a("*", r"Daymark( home)?|Home", LINK, "N"),
+    _a("*", r"Class.*", VIEW | BUTTON, "D"),
+    _a("*", r"Test.*", VIEW | BUTTON, "D"),
+    _a("*", r"(Grading )?run.*", VIEW | BUTTON, "D"),
+    _a("*", r"\d+ jobs? running|Jobs running", LINK, "N", when="running_job"),
+    _a("*", r"Help", BUTTON, "D"),
+    _a("*", r"Close", BUTTON, "D", when="dialog"),  # shown only while a panel is open
+    _a("*", r"More( options)?|⋯", BUTTON, "D"),
+    _a("*", r"Settings|System status|Logs|About", LINK | BUTTON, "N"),
+    _a("*", r"Home|Set up a class|Set up a test package|Test & rubrics|Load (the )?papers|"
+            r"Start a run|Monitor|Review|Results|Past tests|Parked|Issues|Jobs|Logs|"
+            r"Manuals & help|Help|Settings|System status|Mark examples|Blind sample"
+            r"( \d+)?", LINK, "N"),
+    _a("*", r"Operations", VIEW | BUTTON, "V"),
+    _a("*", r"Dismiss notification", BUTTON, "V", kept=True, when="toast"),
+    _a("*", r"Clear notifications", BUTTON, "V", kept=True, when="toast"),
+    # /
+    _a("/", HERO_ACTION, LINK | BUTTON, "N"),  # the hero's primary: the next stage's action
+    _a("/", r"Stage \d: .+", LINK, "N"),
+    _a("/", r"Open parked", LINK, "N", when="ps9"),
+    _a("/", r"See all", LINK, "N"),
+    # /class
+    _a("/class", r"New class", BUTTON, "D"),
+    _a("/class", r"Make the class", BUTTON, "A", kept=True, when="dialog"),
+    _a("/class", r"Cancel", BUTTON, "D"),
+    _a("/class", r"Import a class list", BUTTON, "D"),
+    _a("/class", r"Add students", BUTTON, "A"),
+    _a("/class", r"Correct name|Take off list|Delete class", BUTTON, "D"),
+    _a("/class", r"Class name", INPUT, "input", kept=True, when="dialog"),
+    _a("/class", r"One student per line", INPUT, "input", kept=True, when="dialog"),
+    _a("/class", r".*made-up practice work.*", INPUT, "input", kept=True, when="dialog"),
+    _a("/class", r"(All|With paper|No paper|Low confidence)( \d+)?", VIEW, "V"),
+    # /package
+    _a("/package", r"New test", BUTTON, "D"),
+    _a("/package", r"From (your )?documents|Empty|Import (a )?file", BUTTON, "D"),
+    _a("/package", r"Import the test", BUTTON, "D", kept=True),
+    _a("/package", r"Import", BUTTON, "A", when="dialog"),
+    _a("/package", r"See the questions and rubrics", LINK, "N", kept=True),
+    _a("/package", r"Mark examples", LINK, "N", kept=True),
+    _a("/package", r"Export backup", FILE, "F"),
+    # /package/examples
+    _a("/package/examples", r"Upload the examples", BUTTON, "A"),
+    _a("/package/examples", r"Save my marks for this paper", BUTTON, "A"),
+    _a("/package/examples", r"Check my examples", BUTTON, "A"),
+    _a("/package/examples", r"Skip this step", BUTTON, "A", kept=True),
+    # /package/view
+    _a("/package/view", r"Questions & rubrics|Grade policy|Marked examples|Versions", VIEW,
+       "V"),
+    _a("/package/view", r"Export backup", FILE, "F"),
+    _a("/package/view", r"Print teacher guide", FILE, "F"),
+    # /package/author
+    _a("/package/author", r"From your documents.*|Start empty.*", VIEW, "V"),
+    _a("/package/author", r"Choose files to upload", INPUT | BUTTON, "A", kept=True),
+    _a("/package/author", r"Browse files", BUTTON, "A"),
+    _a("/package/author", r"Show what we understood", BUTTON, "A", kept=True,
+       when="authoring_files"),
+    _a("/package/author", r"Show all the text", VIEW, "V", when="authoring_files"),
+    _a("/package/author", r"Make the draft", BUTTON, "A", kept=True, when="authoring_files"),
+    _a("/package/author", r"Stop drafting", BUTTON, "D", when="drafting"),
+    # /package/review
+    _a("/package/review", r"Send the answer", BUTTON, "A", kept=True, when="draft"),
+    _a("/package/review", r".+", OPTION, "V", when="draft"),  # answer chips fill the field
+    _a("/package/review", r"Edit in detail", LINK, "N", when="draft"),
+    _a("/package/review", r"Approve the package", BUTTON, "D", kept=True, when="draft"),
+    _a("/package/review", r"Change the levels", LINK, "N", when="draft"),
+    _a("/package/review", r"Why this rubric\?", BUTTON, "D", when="draft"),
+    # /package/edit
+    _a("/package/edit", r".+", OPTION, "V", when="draft"),  # the item list (a listbox)
+    _a("/package/edit", r"Move (up|down)|↑|↓", BUTTON, "A", when="draft"),
+    _a("/package/edit", r"Drag to reorder.*", BUTTON, "A", when="draft"),
+    _a("/package/edit", r"Remove", BUTTON, "D", when="draft"),
+    _a("/package/edit", r"Add question|Add grading point", BUTTON, "A", when="draft"),
+    _a("/package/edit", r"Save change", BUTTON, "A", when="draft"),
+    _a("/package/edit", r"Review changes", LINK, "N", when="draft"),
+    # /papers
+    _a("/papers", r"Test version", INPUT, "V", kept=True),
+    _a("/papers", r"Test paper|Replace", INPUT | BUTTON, "A", kept=True),
+    _a("/papers", r"Answer sheets", INPUT | BUTTON, "A", kept=True),
+    _a("/papers", r"Browse files", BUTTON, "A"),
+    _a("/papers", r"Read the papers", BUTTON, "D", kept=True),
+    _a("/papers", r"Read them", BUTTON, "A", kept=True, when="dialog"),
+    _a("/papers", r"Give to another student|Remove paper", BUTTON, "D"),
+    _a("/papers", r"Assign it", LINK, "N", when="ps9"),
+    _a("/papers", r"Go to grading", LINK, "N"),
+    # /parked
+    _a("/parked", r"(Open|Zoom|Close)( the)?( scanned)? page.*|Zoom (in|out)", BUTTON, "D",
+       when="ps9"),
+    _a("/parked", r"Upload (a )?(page|replacement)", BUTTON, "A", when="ps9"),
+    _a("/parked", r"This paper belongs to", INPUT, "V", kept=True, when="ps9"),
+    _a("/parked", r"Give it to this student", BUTTON, "A", kept=True, when="ps9"),
+    _a("/parked", r"Your note \(optional\)", INPUT, "input", kept=True, when="ps9"),
+    _a("/parked", r"Release to scoring", BUTTON, "A", kept=True, when="ps9"),
+    _a("/parked", r"Close as unresolvable", BUTTON, "D", kept=True, when="ps9"),
+    # /run
+    _a("/run", r"Test version", INPUT, "V", kept=True),
+    _a("/run", r"Change in Settings", LINK, "N"),
+    _a("/run", r"Start a new grading run", BUTTON, "D", kept=True),
+    _a("/run", r"Start", BUTTON, "A", kept=True, when="dialog"),
+    _a("/run", r"Not now|Cancel", BUTTON, "D", when="dialog"),
+    # /monitor
+    _a("/monitor", r"Pause", BUTTON, "A", when="running_run"),
+    _a("/monitor", r"Resume", BUTTON, "A", kept=True, when="paused_run"),
+    _a("/monitor", r"Stop|Cancel", BUTTON, "D", when="running_run"),
+    _a("/monitor", r"Delete", BUTTON, "D", when="stopped_run"),
+    _a("/monitor", r"Mark the sample", LINK | BUTTON, "N", kept=True),
+    _a("/monitor", r"Skip and see results", LINK | BUTTON, "N", kept=True),
+    _a("/monitor", r"Home", LINK, "N"),
+    # /jobs
+    _a("/jobs", r"Details|Grade again", BUTTON | LINK, "D"),
+    # /logs
+    _a("/logs", r"AI decisions|Run log|AI calls", VIEW, "V"),
+    _a("/logs", r"This run|This test|This term", VIEW, "V"),
+    _a("/logs", r"Search.*", INPUT, "V"),
+    _a("/logs", r"Remove .+", BUTTON, "V"),  # a search chip's ✕
+    _a("/logs", r".+ \d+", VIEW, "V"),  # lenses carry their count
+    _a("/logs", ANSWER_NAME, VIEW, "V"),  # map squares and rows name their answer
+    _a("/logs", r"Open the paper", BUTTON, "D"),
+    _a("/logs", r"Change the grade", BUTTON, "D"),
+    _a("/logs", r"Copy for support", BUTTON, "A"),
+    _a("/logs", r"Copy JSON", BUTTON, "A", kept=True),
+    _a("/logs", r"Load more", BUTTON, "V"),
+    # /issues
+    _a("/issues", r"(All|Critical|Warning|Information)( \d+)?", VIEW, "V"),
+    _a("/issues", r".+", LINK, "N"),
+    # /review/blind
+    _a("/review/blind", r"View the page", BUTTON, "D"),
+    _a("/review/blind", r".+", LEVEL, "V"),  # the level cards
+    _a("/review/blind", r"Next answer", BUTTON, "V"),
+    _a("/review/blind", r"Finish", BUTTON, "A", kept=True),
+    _a("/review/blind", r"Skip and see results", BUTTON, "D", kept=True),
+    # /review
+    _a("/review", r"15 min|30 min|60 min|Custom|\d+ minutes?", VIEW, "V"),
+    _a("/review", r".+", LEVEL, "V"),  # level choice
+    _a("/review", r"Accept", BUTTON, "A", kept=True),
+    _a("/review", r"Change to .+|Change", BUTTON, "A"),
+    _a("/review", r"Skip for now", BUTTON, "V"),
+    _a("/review", r"Open (the )?paper", BUTTON, "D"),
+    # /results
+    _a("/results", r"Overview|Students|Questions|Downloads", VIEW, "V"),
+    _a("/results", r"Review \d+ answers?", LINK, "N"),
+    _a("/results", r"(All|Pass|Fail|Flagged|Low confidence)( \d+)?|Sort.*|Find a student",
+       VIEW | INPUT, "V"),
+    _a("/results", r"[A-Z][a-z]+ [A-Z][a-z]+", LINK, "N"),  # a student's full name
+    _a("/results", r"Change a final grade", BUTTON, "D"),
+    _a("/results", r"Download report", FILE, "F"),
+    _a("/results", r"Grading settings|Review window", BUTTON, "D"),
+    _a("/results", r"Finalize this batch", BUTTON, "D"),
+    _a("/results", r"Correct an answer key", BUTTON, "D"),
+    _a("/results", r"Marks file \(CSV\)", FILE, "F", kept=True),
+    _a("/results", r"Marks spreadsheet \(Excel\)", FILE, "F"),
+    _a("/results", r"Grades with confidence \(CSV\)", FILE, "F"),
+    _a("/results", r"Student report.*", FILE, "F"),
+    _a("/results", r"The test and its grading guide \(PDF\)", FILE, "F"),
+    _a("/results", r"Backup of the test", FILE, "F"),
+    _a("/results", r"Marks version", INPUT, "V"),
+    # /results/questions
+    _a("/results/questions", r"Q\d+.*", VIEW, "V"),
+    _a("/results/questions", r"(All|Disagreements|Low confidence|Changed by you|"
+                             r"Unreviewed)( \d+)?", VIEW, "V"),
+    _a("/results/questions", r"Show student names", VIEW, "V"),
+    _a("/results/questions", ANSWER_NAME, VIEW, "V"),  # rows name their answer
+    _a("/results/questions", r".+", LEVEL, "V"),  # level choices
+    _a("/results/questions", r"Accept|Change", BUTTON, "A"),
+    _a("/results/questions", r"Open rubric", LINK, "N"),
+    # /results/students/{submission_id}
+    _a("/results/students/{submission_id}", r"Results", LINK, "N"),
+    _a("/results/students/{submission_id}", r"Previous student|Next student|←|→", LINK, "N"),
+    _a("/results/students/{submission_id}", r"Report|Download report", FILE, "F"),
+    _a("/results/students/{submission_id}", r"How was this graded\?", LINK, "N", kept=True),
+    _a("/results/students/{submission_id}", r"Change the grade", BUTTON, "D"),
+    # /settings
+    _a("/settings", r"Models|Grading thresholds|Budget|Advanced", VIEW, "V"),
+    _a("/settings", r".+", INPUT, "input"),  # each setting's field
+    _a("/settings", r"Copy id", BUTTON, "A"),
+    _a("/settings", r"Save changes", BUTTON, "A", when="dirty"),
+    _a("/settings", r"Discard", BUTTON, "V", when="dirty"),
+    # /status
+    _a("/status", r"Check again", BUTTON, "A"),
+    _a("/status", r"Copy for support", BUTTON, "A"),
+    # /help
+    _a("/help", r".+", LINK, "N"),  # manual cards
+    _a("/help", r"Ask the assistant", BUTTON, "A", kept=True),
+    _a("/help", r".+\?", BUTTON, "V"),  # suggested questions
+    _a("/help", r"Your question|Ask.*", INPUT, "input"),
+    # /past
+    _a("/past", r"(All|Done|Running)( \d+)?", VIEW, "V"),
+    _a("/past", r"All classes", VIEW, "V"),
+    _a("/past", r"Open", LINK, "N"),
+)
+
+#: Delta §5.3: mockup controls no requirement backs. Present on screen = a failure.
+NOT_BUILT: tuple[str, ...] = (
+    r"Mark Q\d+ as checked",
+    r"\+? ?Save this search",
+    r"Export results",
+    r"Export summary( \(Excel\))?",
+    r"Edit as version 2",
+)
+
+
+@dataclass(frozen=True)
+class Control:
+    """One collected control: where it was, its role and its accessible name."""
+
+    route: str
+    role: str
+    name: str
+
+
+@dataclass
+class CensusReport:
+    unlisted: list[Control] = field(default_factory=list)
+    missing: list[Action] = field(default_factory=list)
+    not_built: list[Control] = field(default_factory=list)
+
+    @property
+    def clean(self) -> bool:
+        return not (self.unlisted or self.missing or self.not_built)
+
+    def describe(self) -> str:
+        lines = [f"unlisted: {c.route} {c.role} {c.name!r}" for c in self.unlisted]
+        lines += [f"missing: {a.route} {sorted(a.roles)} /{a.name}/" for a in self.missing]
+        lines += [f"not built but shown: {c.route} {c.name!r}" for c in self.not_built]
+        return "\n".join(lines)
+
+
+def action_census(found: Iterable[Control], walked: Iterable[str], *,
+                  states: Iterable[str] = ("vis",),
+                  inventory: tuple[Action, ...] = ACTIONS) -> CensusReport:
+    """Hold the collected controls to the inventory (FR-UI-98): every control must match an
+    entry for its route or the shell; every entry for a walked route whose `when` state was
+    shown must match some control; nothing in `NOT_BUILT` may appear."""
+    found = list(found)
+    walked = set(walked)
+    shown = set(states) | {None}
+    report = CensusReport()
+    hit: set[int] = set()
+    for control in found:
+        if any(re.fullmatch(p, control.name.strip(), re.IGNORECASE) for p in NOT_BUILT):
+            report.not_built.append(control)
+            continue
+        matched = [i for i, entry in enumerate(inventory)
+                   if entry.matches(control.route, control.role, control.name)]
+        if not matched:
+            report.unlisted.append(control)
+        hit.update(matched)
+    for i, entry in enumerate(inventory):
+        if i in hit or entry.when not in shown:
+            continue
+        if entry.route == "*" or entry.route in walked:
+            report.missing.append(entry)
+    return report
+
+
+def _route_cell(cell: str) -> str:
+    """A §5.1 route cell as a walk route (the delta writes the student route `{id}`)."""
+    route = cell.strip().strip("`")
+    return "*" if route == "Shell" else route.replace("{id}", "{submission_id}")
+
+
+def kept_names(path: Path = DELTA) -> list[tuple[str, str]]:
+    """Every **bold** kept name in delta §5.1, as (route, name)."""
+    section = _section(path.read_text(encoding="utf-8"), "### 5.1", "### 5.2")
+    out = []
+    for cells in _table_rows(section):
+        route = _route_cell(cells[0])
+        for name in re.findall(r"\*\*(.+?)\*\*", cells[1]):
+            out.append((route, name))
+    return out
+
+
+def delta_routes(path: Path = DELTA) -> list[str]:
+    """The routes delta §5.1 lists (the shell row as `*`)."""
+    section = _section(path.read_text(encoding="utf-8"), "### 5.1", "### 5.2")
+    return [_route_cell(c[0]) for c in _table_rows(section)]
+
+
+# --- the hook census (FR-UI-101) ---------------------------------------------------------------
+
+@dataclass(frozen=True)
+class HookSnapshot:
+    """What one route rendered: `data-field` names with their counts, the container's
+    `data-width`, the counts of `data-grader-level` (each with a `data-grader`) and
+    `data-final-level` elements."""
+
+    route: str
+    fields: dict[str, int]
+    width: str | None
+    grader_levels: int = 0
+    graders_numbered: int = 0
+    final_levels: int = 0
+
+
+WIDTH_VALUES = frozenset({"narrow", "default", "wide"})
+
+
+def hook_census(snapshots: Iterable[HookSnapshot], *,
+                expected_graders: dict[str, int] | None = None,
+                expected_finals: dict[str, int] | None = None,
+                rows: tuple[FieldRow, ...] = FIELDS) -> list[str]:
+    """FR-UI-101's census: every §4 row's hook resolves to exactly one element on its route,
+    every route declares a page width, and the grader / final level hooks equal the source
+    reads' counts. Returns the problems (empty = clean)."""
+    problems: list[str] = []
+    by_route = {snap.route: snap for snap in snapshots}
+    for row in rows:
+        snap = by_route.get(row.route)
+        if snap is None:
+            continue
+        count = snap.fields.get(row.hook, 0)
+        if count != 1:
+            problems.append(f"{row.route}: data-field={row.hook!r} found {count} times, "
+                            f"expected exactly 1 ({row.view} — {row.value})")
+    for snap in by_route.values():
+        if snap.width not in WIDTH_VALUES:
+            problems.append(f"{snap.route}: page container data-width={snap.width!r}, "
+                            f"expected one of {sorted(WIDTH_VALUES)}")
+        if snap.grader_levels != snap.graders_numbered:
+            problems.append(f"{snap.route}: {snap.grader_levels} grader levels but "
+                            f"{snap.graders_numbered} carry data-grader")
+        if expected_graders and snap.route in expected_graders \
+                and snap.grader_levels != expected_graders[snap.route]:
+            problems.append(f"{snap.route}: {snap.grader_levels} data-grader-level elements, "
+                            f"the source read has {expected_graders[snap.route]} verdicts")
+        if expected_finals and snap.route in expected_finals \
+                and snap.final_levels != expected_finals[snap.route]:
+            problems.append(f"{snap.route}: {snap.final_levels} data-final-level elements, "
+                            f"the source read has {expected_finals[snap.route]} cells")
+    return problems
+
+
+# --- what the browser collects ------------------------------------------------------------------
+
+#: The census selector (TC-UI-98's input).
+CONTROL_SELECTOR = ("button, a[href], [role=button], [role=menuitem], [role=tab], "
+                    "[role=option], input, select, textarea, summary")
+
+#: Returns `[{role, name}]` for every visible control, with a small accessible-name rule:
+#: aria-label, aria-labelledby, a <label for>, an enclosing label, the text, title, value.
+COLLECT_CONTROLS_JS = r"""
+(selector) => {
+  const implicit = (el) => {
+    const tag = el.tagName.toLowerCase();
+    if (el.getAttribute('role')) return el.getAttribute('role');
+    if (tag === 'a') return 'link';
+    if (tag === 'button' || tag === 'summary') return 'button';
+    if (tag === 'select') return 'combobox';
+    if (tag === 'textarea') return 'textbox';
+    if (tag === 'input') {
+      const t = (el.getAttribute('type') || 'text').toLowerCase();
+      if (t === 'checkbox' || t === 'radio') return t;
+      if (t === 'search') return 'searchbox';
+      if (t === 'number') return 'spinbutton';
+      if (t === 'button' || t === 'submit' || t === 'reset' || t === 'file') return 'button';
+      return 'textbox';
+    }
+    return tag;
+  };
+  const text = (el) => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+  const name = (el) => {
+    const aria = el.getAttribute('aria-label');
+    if (aria) return aria.trim();
+    const by = el.getAttribute('aria-labelledby');
+    if (by) return by.split(/\s+/).map((id) => {
+      const t = document.getElementById(id); return t ? text(t) : '';
+    }).join(' ').trim();
+    if (el.id) {
+      const label = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (label) return text(label);
+    }
+    const wrap = el.closest('label');
+    if (wrap && wrap !== el) return text(wrap);
+    return text(el) || (el.getAttribute('title') || '') || (el.value || '');
+  };
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    const fileInput = el.tagName === 'INPUT' && el.type === 'file';
+    return fileInput || (r.width > 0 && r.height > 0 && s.visibility !== 'hidden');
+  };
+  return Array.from(document.querySelectorAll(selector)).filter(visible)
+    .map((el) => ({ role: implicit(el), name: name(el) }));
+}
+"""
+
+#: Returns the hook snapshot of the current page (see `HookSnapshot`).
+COLLECT_HOOKS_JS = r"""
+() => {
+  const fields = {};
+  for (const el of document.querySelectorAll('[data-field]')) {
+    const k = el.getAttribute('data-field');
+    fields[k] = (fields[k] || 0) + 1;
+  }
+  const container = document.querySelector('main [data-width], [data-width]');
+  const graders = document.querySelectorAll('[data-grader-level]');
+  return {
+    fields,
+    width: container ? container.getAttribute('data-width') : null,
+    grader_levels: graders.length,
+    graders_numbered: Array.from(graders).filter((el) => el.hasAttribute('data-grader')).length,
+    final_levels: document.querySelectorAll('[data-final-level]').length,
+  };
+}
+"""
+
+#: Opens every collapsible region, ⋯ menu, tab and drawer once on the current route, so the
+#: action census sees what they hold. Returns how many it opened.
+EXPAND_ALL_JS = r"""
+() => {
+  let opened = 0;
+  for (const d of document.querySelectorAll('details:not([open])')) { d.open = true; opened++; }
+  return opened;
+}
+"""
+
+#: Strips every FR-UI-101 hook from the live DOM (TC-UI-114's "hooks are attributes only").
+STRIP_HOOKS_JS = r"""
+() => {
+  for (const a of ['data-field', 'data-grader-level', 'data-grader', 'data-final-level',
+                   'data-width']) {
+    for (const el of document.querySelectorAll(`[${a}]`)) el.removeAttribute(a);
+  }
+}
+"""
+
+
+def snapshot_from(route: str, raw: dict[str, Any]) -> HookSnapshot:
+    """`COLLECT_HOOKS_JS`'s answer as a `HookSnapshot`."""
+    return HookSnapshot(route=route, fields={str(k): int(v) for k, v in raw["fields"].items()},
+                        width=raw.get("width"), grader_levels=int(raw["grader_levels"]),
+                        graders_numbered=int(raw["graders_numbered"]),
+                        final_levels=int(raw["final_levels"]))
+
+
+__all__ = [
+    "ACTIONS", "Action", "CONTROL_SELECTOR", "COLLECT_CONTROLS_JS", "COLLECT_HOOKS_JS",
+    "CensusReport", "Control", "DELTA", "EXPAND_ALL_JS", "FIELDS", "FieldRow", "HookSnapshot",
+    "NOT_BUILT", "ROUTES", "STATES", "STRIP_HOOKS_JS", "TOKENS_FILE", "WIDTHS", "WIDTH_VALUES",
+    "action_census", "colour_tokens", "concrete", "delta_field_rows", "delta_routes",
+    "hex_to_rgb", "hook_census", "kept_names", "route_widths", "snapshot_from", "token_table",
+]
