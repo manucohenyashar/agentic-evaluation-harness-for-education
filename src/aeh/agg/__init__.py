@@ -78,6 +78,15 @@ from .metrics import (
     AggregationStageFigures,
     NO_CONFIDENCE_REASON,
 )
+from .bands import (
+    BAND_HIGH,
+    BAND_LOW,
+    BAND_MEDIUM,
+    CONFIDENCE_BANDS,
+    auto_threshold_for,
+    confidence_band,
+)
+from .settings import UI_CONFIDENCE_LOW_BELOW
 from .escalation import (
     CriterionEscalationRank,
     EscalationDecision,
@@ -87,6 +96,14 @@ from .escalation import (
 
 
 __all__ = [
+    # FR-CONF-42 / FR-CONSOLE-110 / CT-AGG-25: the one confidence band
+    "BAND_HIGH",
+    "BAND_LOW",
+    "BAND_MEDIUM",
+    "CONFIDENCE_BANDS",
+    "UI_CONFIDENCE_LOW_BELOW",
+    "auto_threshold_for",
+    "confidence_band",
     "AGG_AUTO_THRESHOLD_ATOMIC",
     "AGG_AUTO_THRESHOLD_HOLISTIC",
     "AGG_CAP_TABLE",

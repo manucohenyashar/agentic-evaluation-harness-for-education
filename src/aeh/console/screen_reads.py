@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from aeh.grade import (
     GRADE_STATEMENTS,
@@ -690,6 +690,70 @@ def _declared_scales(app: Any, run_row: Any) -> dict[str, list[tuple[str, Any]]]
     }
 
 
+def _band_context(app: Any, run_row: Any) -> Callable[[Any], str | None]:
+    """FR-CONSOLE-110 / CT-AGG-25: the one way a read names a cell's confidence band.
+
+    The thresholds are the ones the run aggregated with — its frozen `agg_knobs`, read back from
+    the run row (FR-AGG-21) — so the band agrees with the routing even after the knobs change. A
+    run recorded before the knobs were frozen bands with M-AGG's constants, which is what it
+    aggregated with. Each criterion's `scoring_model` comes from the run's package version. The
+    low-band floor is M-CONF's `ui_confidence_low_below` as configured now (a display knob, not
+    frozen). Every band is `aeh.agg.confidence_band`; this module computes none of its own."""
+    from aeh.agg import confidence_band
+    from aeh.conf import AggKnobs, effective_config, resolve_ui_confidence_low_below
+
+    knobs: Any = None
+    try:
+        # The console's run row carries no `provider_config`; the frozen record is read from
+        # the run's own ledger row, the one `rehydrate_run_config` reads (FR-AGG-21).
+        rows = list(app._store.cohort(str(run_row["cohort_id"])).query(
+            "SELECT provider_config FROM run WHERE run_id = :run_id",
+            run_id=str(run_row["run_id"])))
+        raw = rows[0]["provider_config"] if rows else None
+        recorded = json.loads(raw) if isinstance(raw, str) else (raw or {})
+        knobs = AggKnobs.from_record(recorded) if isinstance(recorded, dict) else None
+    except Exception:  # noqa: BLE001 — a run without the record bands with the constants
+        knobs = None
+    try:
+        low_below: float | None = resolve_ui_confidence_low_below(
+            effective_config(getattr(app, "file_config", None))).value
+    except Exception:  # noqa: BLE001 — an unresolvable knob is refused at start, not here
+        low_below = None
+    models: dict[str, str] = {}
+    try:
+        package = app._store.package(str(run_row["package_id"]))
+        for row in package.query(PKG_STATEMENTS["select_criteria"],
+                                 v=str(run_row["package_version_id"])):
+            models[str(row["criterion_id"])] = str(row["scoring_model"] or "atomic")
+    except Exception:  # noqa: BLE001 — an unreadable catalog reads every line as atomic
+        models = {}
+
+    def band(row: Any) -> str | None:
+        confidence = _field_of(row, "confidence")
+        if confidence is None:
+            return None
+        cell = {
+            "scoring_model": models.get(str(_field_of(row, "criterion_id")), "atomic"),
+            "judge_count": _field_of(row, "judge_count"),
+            "state": _field_of(row, "state"),
+            "routing": _field_of(row, "routing"),
+            "confidence": confidence,
+        }
+        try:
+            return confidence_band(float(confidence), cell, config=knobs, low_below=low_below)
+        except (TypeError, ValueError):
+            return None
+
+    return band
+
+
+def _field_of(row: Any, name: str) -> Any:
+    try:
+        return row[name]
+    except (KeyError, IndexError, TypeError):
+        return None
+
+
 def _answer_keys(app: Any, run_row: Any, labels: dict[str, str]) -> list[dict[str, Any]]:
     """The run's multiple-choice grading points with their options and current key — what
     the results screen's key correction offers (FR-CONSOLE-30: a key found wrong after a run
@@ -1128,6 +1192,7 @@ def _roll_cells(
     amendments: dict[str, list[dict[str, Any]]],
     scales: dict[str, list[tuple[str, Any]]],
     submission_id: str | None = None,
+    band: Callable[[Any], str | None] | None = None,
 ) -> dict[str, dict[str, dict[str, Any]]]:
     """FR-CONSOLE-76: the cell rows as the by-question roll-up reads them — per student,
     per criterion, the points (the amended figure when one was recorded; `None` for a
@@ -1161,6 +1226,8 @@ def _roll_cells(
             "score_kind": str(row["score_kind"] or "band"),
             # The aggregate's confidence in this line, when one was recorded.
             "confidence": None if row["confidence"] is None else float(row["confidence"]),
+            # FR-CONSOLE-110: the band M-AGG gives that confidence (CT-AGG-25).
+            "confidence_band": None if band is None else band(row),
             "state": str(row["state"] or ""),
             "routing": routing,
             "not_final_reason": cell_not_final_reason(
@@ -1251,7 +1318,7 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 — a cohort ledger without the rows answers grades alone
         cells = ()
     # FR-CONSOLE-76: each student's cells as the by-question roll-up reads them.
-    roll_cells = _roll_cells(cells, amendments, scales)
+    roll_cells = _roll_cells(cells, amendments, scales, band=_band_context(app, run_row))
     for row in cells:
         student = by_submission.get(str(row["submission_id"]))
         if student is None:
@@ -1278,6 +1345,7 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                 state_reason, routing=str(row["routing"] or ""),
                 state=str(row["state"] or "")),
             "confidence": cell.get("confidence"),
+            "confidence_band": cell.get("confidence_band"),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
                                (str(row["submission_id"]), criterion_id) in escalated),
         })
@@ -1508,7 +1576,8 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     try:
         detail_roll = _roll_cells(
             handle.query(_CELL_ROWS_SQL, run_id=run_id, cohort_id=cohort_id),
-            amendments_all, scales, submission_id=submission_id)
+            amendments_all, scales, submission_id=submission_id,
+            band=_band_context(app, run_row))
     except Exception:  # noqa: BLE001 — a ledger without the rows answers grades alone
         detail_roll = {}
     grade_state = None if record is None else str(record["state"] or "")
