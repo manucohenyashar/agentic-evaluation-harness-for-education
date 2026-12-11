@@ -92,6 +92,8 @@ from .vocabulary import (
     CALIBRATION_EXAMPLES_READ,
     CALIBRATION_QUESTIONS_READ,
     AI_CALLS_READ,
+    AI_DECISIONS_READ,
+    QUESTION_RESULTS_READ,
     AUTHORING_DRAFT_READ,
     AUTHORING_PREVIEW_PAGE_READ,
     AUTHORING_PREVIEW_READ,
@@ -239,6 +241,10 @@ _READS = {
         "questions_read", console, app, query),
     RESULTS_SCREEN_READ: lambda console, app, _params, query: results_screen_read(console, app, query),
     STUDENT_DETAIL_READ: lambda console, app, _params, query: student_detail_read(console, app, query),
+    AI_DECISIONS_READ: lambda console, app, _params, query: _confidence_read(
+        "ai_decisions_read", console, app, query),
+    QUESTION_RESULTS_READ: lambda console, app, _params, query: _confidence_read(
+        "question_results_read", console, app, query),
     SYSTEM_STATUS_READ: lambda _console, app, _params, query: system_status_read(_console, app, query),
     # #881 (FR-CONSOLE-80/84): the agreement shown, from figures M-STATS stored.
     VALIDITY_READ: lambda console, app, _params, query: validity_read(console, app, query),
@@ -281,6 +287,12 @@ _READS = {
 
 
 
+def _confidence_read(name: str, console: Any, app: Any, query: Any) -> Any:
+    from . import confidence_reads
+
+    return getattr(confidence_reads, name)(console, app, query)
+
+
 def _whole_grade_read(console: Any, app: Any, query: Any) -> Any:
     from .whole_grade import whole_grade_read
 
@@ -303,6 +315,9 @@ HELD_BACK_READS: dict[str, bool] = {
     RESULTS_STUDENT_READ: False,
     RESULTS_SCREEN_READ: False,
     STUDENT_DETAIL_READ: False,
+    # #1054: a drawn answer's row is kept (the counts stay whole) with its line held back.
+    AI_DECISIONS_READ: False,
+    QUESTION_RESULTS_READ: False,
     PAST_TESTS_READ: False,
     LOGS_READ: False,
     ISSUES_READ: False,

@@ -289,6 +289,16 @@ def built_queue_document(app: Any, run_row: Any, run_id: str, service: Any,
         else _item_entry(context, service, entry)
         for entry in built.shown
     ]
+    # FR-CONSOLE-107/110: each answer carries its confidence, band and basis — the same
+    # figures every other grade read serves for it (one builder, `cell_facts`).
+    from .confidence_reads import cell_facts, with_facts
+
+    facts = cell_facts(app, run_row)
+    for entry in entries:
+        for item in [entry] if entry["kind"] == "item" else entry["sample"]:
+            fact = facts.get((item["submission_id"], item["criterion_id"]))
+            item["confidence"] = None if fact is None else fact["confidence"]
+            with_facts(item, fact)
     return {
         "budget_minutes": int(built.budget_minutes),
         "default_budget_minutes": int(REVIEW_DEFAULT_BUDGET_MINUTES),

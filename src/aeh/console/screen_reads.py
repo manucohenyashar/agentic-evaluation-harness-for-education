@@ -1320,6 +1320,10 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         cells = ()
     # FR-CONSOLE-76: each student's cells as the by-question roll-up reads them.
     roll_cells = _roll_cells(cells, amendments, scales, band=_band_context(app, run_row))
+    # FR-CONSOLE-107/108: the basis and the teacher's decision, from the one builder.
+    from .confidence_reads import cell_facts, with_facts
+
+    facts = cell_facts(app, run_row)
     for row in cells:
         student = by_submission.get(str(row["submission_id"]))
         if student is None:
@@ -1350,6 +1354,8 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
                                (str(row["submission_id"]), criterion_id) in escalated),
         })
+        with_facts(student["criteria"][-1], facts.get(
+            (str(row["submission_id"]), criterion_id)))
     try:
         refs = {
             str(row["submission_id"]): str(row["student_ref"])
@@ -1508,6 +1514,9 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         )
     except Exception:  # noqa: BLE001 — a ledger without the scores answers the grade alone
         cells = ()
+    from .confidence_reads import cell_facts, with_facts
+
+    facts = cell_facts(app, run_row)
     grader_registry = _grader_labels()
     for row in cells:
         criterion_id = str(row["criterion_id"])
@@ -1554,6 +1563,7 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "levels": [] if blank else [name for name, _points in scale],
             "graders": graders,
         })
+        with_facts(criteria[-1], facts.get((submission_id, criterion_id)))
     # The current revision's amendment entries, rendered with the level each moved the
     # grade from (the aggregation's stored level — M-GRADE never writes criterion scores)
     # and to (the declared level the amended points name). The pair is what the teacher
