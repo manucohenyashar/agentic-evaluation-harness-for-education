@@ -6,6 +6,8 @@ import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
 import { sharedNames, studentLabel, studentName } from "../studentNames";
 import { useScreenRead } from "../useScreenRead";
+import { formatDate } from "../components/ui/format";
+import "../styles/screens/parked.css";
 
 /**
  * The parked page (FR-UI-19, live-test blocker B8): every parked paper with its reason in the
@@ -183,7 +185,7 @@ function ParkedCard({
               )}
               {decision.note !== null && <span className="step-note">“{decision.note}”</span>}
               <span className="step-state">
-                {decision.actor}, {new Date(decision.decided_at).toLocaleString()}
+                {decision.actor}, {formatDate(decision.decided_at)}
               </span>
             </li>
           ))}

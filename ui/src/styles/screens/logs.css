@@ -1,0 +1,96 @@
+/* logs.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. */
+
+/* Moved from app.css's shared block, ahead of the logs page's own rule as before. */
+.log-detail {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0 0 var(--space-xs) var(--space-lg);
+}
+
+/* The logs page: the run's records, stage first, time beside it (FR-UI-18). */
+.logs-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+}
+
+.logs-filter label {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.logs-filter input {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.logs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.log-row {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-sm) var(--space-md);
+  margin: 0 0 var(--space-sm);
+}
+
+.log-problem {
+  border-left: var(--space-sm) solid var(--color-danger);
+}
+
+.log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-sm);
+}
+
+.log-stage {
+  font-weight: 700;
+}
+
+.log-at {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.log-text {
+  margin: var(--space-xs) 0 0;
+}
+
+.log-detail {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-size-sm);
+}
+
+.log-detail summary {
+  cursor: pointer;
+}
+
+.log-detail p {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-muted);
+  white-space: pre-wrap;
+}
+
+.logs-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-sm);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}

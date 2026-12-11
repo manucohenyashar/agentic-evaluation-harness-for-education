@@ -28,6 +28,7 @@ import { useNavigate } from "../navigate";
 import { useSelection } from "../selection";
 import { useScreenRead } from "../useScreenRead";
 import { FORMAT_CHOOSE_ONE, FORMAT_FREE_TEXT, packageName } from "../wizard/vocabulary";
+import "../styles/screens/marked-examples.css";
 
 /**
  * The marked examples step of package setup (FR-UI-44, FR-UI-45; FR-CONSOLE-87's reads and

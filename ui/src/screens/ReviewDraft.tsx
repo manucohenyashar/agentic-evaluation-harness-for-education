@@ -32,6 +32,7 @@ import {
   questionLabel,
   questionTypeLabel,
 } from "../wizard/vocabulary";
+import { plural } from "../components/ui/format";
 
 /**
  * The review screen (FR-UI-12, FR-AUTHOR-31): the draft as the teacher reads it — the
@@ -194,7 +195,7 @@ function DraftOutline({
           </p>
           <p className="outline-meta">
             {questionTypeLabel(question.type)}
-            {question.points !== null ? `, ${question.points} point(s)` : ""}
+            {question.points !== null ? `, ${plural(question.points, "point")}` : ""}
           </p>
           {question.options.length > 0 && (
             <ul className="outline-options">
@@ -227,7 +228,7 @@ function DraftOutline({
           <h3>{criterionLabel(criterion.id)}</h3>
           <p className="outline-meta">
             Grades {criterion.question === "" ? "no question yet" : questionLabel(criterion.question)}
-            {criterion.points !== null ? `, ${criterion.points} point(s)` : ""}
+            {criterion.points !== null ? `, ${plural(criterion.points, "point")}` : ""}
           </p>
           <ScoringModelLine
             criterion={criterion}
@@ -243,7 +244,7 @@ function DraftOutline({
             <ul className="outline-options">
               {criterion.score_levels.map((band) => (
                 <li key={band.name}>
-                  {band.name} ({band.points} point(s)){band.descriptor !== "" ? ` — ${band.descriptor}` : ""}
+                  {band.name} ({plural(band.points, "point")}){band.descriptor !== "" ? ` — ${band.descriptor}` : ""}
                   {band.note !== undefined && band.note !== null && band.note !== "" && (
                     <p className="descriptor-note">
                       <span className="placeholder-chip">Note</span> {band.note}
@@ -460,7 +461,7 @@ function PackageSummaryView({ summary }: { summary: PackageSummary }) {
             <li key={question.number}>
               {question.number}. <SummaryValue piece={question.text} /> —{" "}
               <SummaryValue piece={question.points} />
-              {question.points.answered ? " point(s)" : ""},{" "}
+              {question.points.answered ? (Number(question.points.value) === 1 ? " point" : " points") : ""},{" "}
               <SummaryValue piece={question.type} />
               {question.correct_option !== undefined && question.correct_option.answered && (
                 <>

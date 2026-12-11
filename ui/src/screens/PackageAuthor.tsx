@@ -19,6 +19,7 @@ import { FormatLine, formatIdFor } from "../components/Field";
 import { Screen } from "../components/Screen";
 import { useNavigate } from "../navigate";
 import { durationLabel, missingPiecesLabel, placeholderLocationLabel } from "../wizard/vocabulary";
+import { plural } from "../components/ui/format";
 
 /**
  * The authoring screen (FR-UI-11): the teacher's documents go in here, the preview says
@@ -523,7 +524,7 @@ function PreviewOutline(
     <div className="preview-file">
       <h3>{doc.name}</h3>
       <p className="preview-counts">
-        {doc.stats?.page_count ?? 0} page(s), {doc.stats?.block_count ?? 0} text blocks,{" "}
+        {plural(doc.stats?.page_count ?? 0, "page")}, {plural(doc.stats?.block_count ?? 0, "text block")},{" "}
         {doc.stats?.word_count ?? 0} words, {doc.stats?.table_count ?? 0} tables,{" "}
         {doc.stats?.image_count ?? 0} pictures.
       </p>
@@ -639,7 +640,7 @@ function ReportView({
       )}
       <h3>What the draft carries</h3>
       <p>
-        {draft.items.length} question(s) and {draft.criteria.length} grading point(s)
+        {plural(draft.items.length, "question")} and {plural(draft.criteria.length, "grading point")}
         {typeof draft.grades === "object" && draft.grades !== null
           ? ", and the grade table"
           : "" /* a placeholder stands where the table would be — not claimed as a table */}.
@@ -930,7 +931,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     action.open({
       title: replace ? "Make the draft again" : "Make the draft",
       description:
-        `The console will read your ${ready.length} file(s) and write a first draft of ` +
+        `The console will read your ${plural(ready.length, "file")} and write a first draft of ` +
         "the test package. This can take a few minutes; you can stop it while it runs." +
         (replace
           ? " Your files are read again and the draft is written from the start; " +
@@ -1162,7 +1163,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
             <section aria-label="What we understood" className="preview-section">
               <h2>What we understood</h2>
               <p>
-                {preview.filter((doc) => doc.accepted).length} file(s) read,{" "}
+                {plural(preview.filter((doc) => doc.accepted).length, "file")} read,{" "}
                 {preview.filter((doc) => !doc.accepted).length} refused.
               </p>
               {preview.filter((doc) => doc.accepted).map((doc) => (

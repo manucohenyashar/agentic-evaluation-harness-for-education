@@ -6,7 +6,7 @@ import {
   type DraftQuestion,
   type ImpactDoc,
 } from "../api";
-import { ConfirmDialog, useActionState } from "../components/Confirm";
+import { ConfirmDialog, useActionState, useDialogKeys } from "../components/Confirm";
 import { BusyButton, DisabledReason, textOutcome, useOutcome } from "../components/Outcome";
 import {
   describedBy,
@@ -37,6 +37,7 @@ import {
   questionLabel,
   questionTypeLabel,
 } from "../wizard/vocabulary";
+import { plural } from "../components/ui/format";
 
 /**
  * The editor (FR-UI-13): forms over the draft's structure, working against the
@@ -490,7 +491,7 @@ function CriterionCard({
         <div className="editor-options">
           <h4>The answer key</h4>
           <p className="editor-card-note">
-            Choose the option(s) the correct answer is. Setting a key replaces the score
+            Choose the option, or options, that make the correct answer. Setting a key replaces the score
             levels; a graded point's score levels replace the key.
           </p>
           {chosenKey.length > 0 && (
@@ -524,7 +525,7 @@ function CriterionCard({
         <ul>
           {criterion.score_levels.map((band) => (
             <li key={band.name}>
-              {band.name} — {band.points} point(s)
+              {band.name} — {plural(band.points, "point")}
               {band.descriptor !== "" ? ` — ${band.descriptor}` : ""}
             </li>
           ))}
@@ -899,8 +900,9 @@ function SaveConfirmDialog({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const dialog = useDialogKeys(onClose, false);
   return (
-    <div role="dialog" aria-modal="true" aria-label="Save your changes" className="dialog">
+    <dialog ref={dialog} role="dialog" aria-modal="true" aria-label="Save your changes" className="dialog">
       <h2>Save your changes</h2>
       <p>
         The console will apply these changes to the draft, in the order listed. The
@@ -920,7 +922,7 @@ function SaveConfirmDialog({
           Save the changes
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -1083,8 +1085,8 @@ export function DraftEditor({
               <div role="alert" className="impact-banner">
                 {impact.data !== null ? (
                   <p>
-                    This package version is published: {impact.data.runs} grading run(s)
-                    have used it and {impact.data.students} students were graded under
+                    This package version is published: {plural(impact.data.runs, "grading run")}
+                    have used it and {plural(impact.data.students, "student")} were graded under
                     it. {impact.data.regrading.detail}
                   </p>
                 ) : impact.error !== null ? (

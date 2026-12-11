@@ -7,6 +7,7 @@ import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { entityStateLabel, versionName } from "../wizard/vocabulary";
 import { sharedNames, studentLabel } from "../studentNames";
+import { formatDate, plural } from "../components/ui/format";
 
 /**
  * Past tests (FR-CONSOLE-70): every grading run the console holds, newest first — its class,
@@ -21,7 +22,7 @@ export function shortDate(at: string | null | undefined): string {
   if (!at) return "—";
   const when = new Date(at);
   if (Number.isNaN(when.getTime())) return at;
-  return when.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return formatDate(when, { dateOnly: true });
 }
 
 /** One run in words: "7b-english · physics-v2 · 14 Mar 2026". */
@@ -190,7 +191,7 @@ function PastTestsBody({
       ))}
       {doc.unreadable_runs > 0 && (
         <p className="step-note">
-          The grades of {doc.unreadable_runs} run(s) could not be read; they are listed without
+          The grades of {plural(doc.unreadable_runs, "run")} could not be read; they are listed without
           their students.
         </p>
       )}

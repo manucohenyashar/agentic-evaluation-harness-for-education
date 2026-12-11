@@ -3,6 +3,7 @@ import { BookOpen, CircleHelp } from "lucide-react";
 import { fetchManual, fetchManuals, type ManualsIndexDoc } from "../api";
 import { QaPanel } from "../screens/Help";
 import type { HelpContext } from "../api";
+import "../styles/screens/help.css";
 
 /**
  * The help-everywhere side panel (FR-UI-21, design delta §3.3.11): it opens over any

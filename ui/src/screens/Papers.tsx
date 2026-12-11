@@ -26,6 +26,7 @@ import {
   useSingleFlight,
 } from "../components/Outcome";
 import { FORMAT_PDF_PER_STUDENT, OUTCOME_FALLBACK_WHAT, versionName } from "../wizard/vocabulary";
+import { plainMoney, plural } from "../components/ui/format";
 
 /**
  * The papers screen (FR-UI-03c, live-test blocker B4): the selected class's students, what
@@ -397,7 +398,7 @@ export function Papers({
       if (!current()) return;
       setEstimate({
         state: "priced",
-        text: priced.estimate === null ? priced.text : `About ${pages} page(s). ${priced.text}`,
+        text: priced.estimate === null ? plainMoney(priced.text) : `About ${plural(pages, "page")}. ${plainMoney(priced.text)}`,
       });
     } catch (failure: unknown) {
       if (!current()) return;
@@ -886,11 +887,11 @@ function ReadConfirmation({
   const sheetCount = owed.filter((chosen) => chosen.kind === "sheet").length;
   const alreadySent = snapshot.files.length - owed.length;
   return (
-    <div ref={dialog} role="dialog" aria-modal="true" aria-label="Read these papers" className="dialog">
+    <dialog ref={dialog} role="dialog" aria-modal="true" aria-label="Read these papers" className="dialog">
       <h2>Read these papers</h2>
       <p>
         {withTestPaper ? "The test paper and " : ""}
-        {sheetCount} answer sheet(s) will be sent to the page reader set in this console's
+        {plural(sheetCount, "answer sheet")} will be sent to the page reader set in this console's
         settings and checked against the test {testName} for class {snapshot.classId}. A paper
         that fails a check is parked
         for you to look at; a paper already read is skipped.
@@ -923,7 +924,7 @@ function ReadConfirmation({
           Read them
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }
 

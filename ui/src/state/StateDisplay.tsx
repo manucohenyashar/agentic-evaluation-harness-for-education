@@ -10,6 +10,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleCheck, CircleX, TriangleAlert, X } from "lucide-react";
 import { failureSentence, type StateMessage } from "./model";
+import { OutcomeText, type Outcome } from "../components/Outcome";
 import { TOAST_CLEAR, TOAST_DISMISS } from "../wizard/vocabulary";
 
 /** The toast's auto-dismiss (§3.3.8: five seconds). One named constant, one meaning. */
@@ -23,6 +24,9 @@ export interface Toast {
   kind: "success" | "failure";
   text: string;
   id?: string;
+  /** An action's outcome (FR-UI-24): the toast shows its whole sentence — what happened,
+   * why (for a refusal) and what to do next. */
+  outcome?: Outcome;
 }
 
 const ToastContext = createContext<(toast: Toast) => void>(() => undefined);
@@ -60,11 +64,12 @@ export function ToastHost({ children }: { children: ReactNode }) {
     if (toast.id !== undefined && dismissedIds.current.has(toast.id)) return;
     const key = nextKey.current;
     nextKey.current += 1;
-    setToasts((current) =>
-      toast.id !== undefined && current.some((entry) => entry.toast.id === toast.id)
-        ? current
-        : [...current, { key, toast }],
-    );
+    setToasts((current) => {
+      if (toast.id !== undefined && current.some((entry) => entry.toast.id === toast.id)) {
+        return current;
+      }
+      return [...current, { key, toast }];
+    });
   }, []);
 
   const remove = useCallback((key: number) => {
@@ -122,7 +127,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
           }
         }}
       >
-        {toasts.map((entry) => (
+        {/* Newest on top: the latest answer is the first thing in the stack. */}
+        {[...toasts].reverse().map((entry) => (
           <ToastItem
             key={entry.key}
             entry={entry}
@@ -158,9 +164,9 @@ function ToastItem({ entry, paused, onDismiss, onDone }: {
   }, [paused, key, onDone]);
   const Glyph = toast.kind === "success" ? CircleCheck : CircleX;
   return (
-    <div className={`toast toast-${toast.kind}`}>
+    <div className={`toast toast-${toast.kind}${toast.outcome ? " toast-outcome" : ""}`}>
       <Glyph size={16} aria-hidden="true" />
-      <span>{toast.text}</span>
+      {toast.outcome ? <OutcomeText outcome={toast.outcome} /> : <span>{toast.text}</span>}
       <button
         type="button"
         className="toast-dismiss"
