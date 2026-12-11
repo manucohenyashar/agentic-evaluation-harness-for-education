@@ -49,7 +49,7 @@ export function Card({
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   return (
-    <section className={`card${className ? ` ${className}` : ""}`} {...rest}>
+    <section className={`kit-card${className ? ` ${className}` : ""}`} {...rest}>
       {(title !== undefined || actions !== undefined) && (
         <div className="card-head">
           {title !== undefined && <h2 className="card-title">{title}</h2>}

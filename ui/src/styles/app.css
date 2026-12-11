@@ -60,7 +60,76 @@ body {
   color: var(--color-ink);
   font-family: var(--font-family-body);
   font-size: var(--font-size-md);
-  line-height: 1.5;
+}
+
+/*
+ * FR-UI-62: every line height is a `lineHeight` token (16…40 px, in 4 px steps). Each element
+ * takes 1.5× its own size snapped to the nearest step (14 px text → 20 px, 16 → 24, 20 → 32,
+ * 24 → 36), so no text lands between tokens (a plain `1.5` gives 21 px and 30 px).
+ */
+* {
+  line-height: round(nearest, 1.5em, var(--space-1));
+}
+
+h3 {
+  font-size: var(--font-size-lg);
+}
+
+/*
+ * Form controls (FR-UI-62, B.4): the user agent's control font (13.33 px), black text and
+ * grey border are values no token sets. Every control takes the page's face and ink; a select
+ * gets the field box; a radio and a checkbox are drawn from tokens — the round radio is
+ * `radius.full`, not the user agent's 50 %.
+ */
+input,
+select,
+textarea {
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--font-size-md);
+}
+
+select {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  appearance: none;
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-block;
+  flex-shrink: 0;
+  height: var(--space-4);
+  margin: 0 var(--space-xs) 0 0;
+  vertical-align: -3px;
+  width: var(--space-4);
+}
+
+input[type="radio"] {
+  border-radius: var(--radius-full);
+}
+
+input[type="radio"]:checked {
+  background-color: var(--color-surface);
+  background-image: radial-gradient(circle, var(--color-brand) 45%, transparent 50%);
+  border-color: var(--color-brand);
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--color-brand);
+  border-color: var(--color-brand);
+}
+
+input[type="radio"]:disabled,
+input[type="checkbox"]:disabled {
+  border-color: var(--color-line);
+  cursor: not-allowed;
 }
 
 /*
@@ -610,7 +679,7 @@ textarea:focus-visible {
 
 .switcher {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
   font-family: var(--font-family-body);

@@ -56,9 +56,9 @@ export function FileDropzone({
   const input = useRef<HTMLInputElement | null>(null);
   const [over, setOver] = useState(false);
   return (
-    <div className="dropzone-field">
+    <div className="kit-dropzone-field">
       <div
-        className={`dropzone${over ? " dropzone-over" : ""}${disabled ? " dropzone-disabled" : ""}`}
+        className={`kit-dropzone${over ? " kit-dropzone-over" : ""}${disabled ? " kit-dropzone-disabled" : ""}`}
         onDragOver={(event) => {
           if (disabled) return;
           event.preventDefault();
@@ -72,9 +72,9 @@ export function FileDropzone({
         }}
       >
         <Upload size={24} aria-hidden="true" />
-        <span className="dropzone-title">{title}</span>
+        <span className="kit-dropzone-title">{title}</span>
         {types !== undefined && types.length > 0 && (
-          <span className="dropzone-types">
+          <span className="kit-dropzone-types">
             {types.map((type) => (
               <span key={type} className="chip">
                 {type}

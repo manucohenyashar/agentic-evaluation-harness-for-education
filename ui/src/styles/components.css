@@ -385,7 +385,7 @@ dialog.drawer[open] {
   margin: 0 0 var(--space-xs);
 }
 
-.card {
+.kit-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
@@ -892,7 +892,7 @@ dialog.drawer[open] {
 
 /* --- Inputs ------------------------------------------------------------------------- */
 
-.dropzone {
+.kit-dropzone {
   align-items: center;
   background-color: var(--color-surface-sunken);
   border: 2px dashed var(--color-line-strong);
@@ -904,20 +904,20 @@ dialog.drawer[open] {
   text-align: center;
 }
 
-.dropzone-over {
+.kit-dropzone-over {
   background-color: var(--color-brand-subtle);
   border-color: var(--color-brand);
 }
 
-.dropzone-disabled {
+.kit-dropzone-disabled {
   opacity: 0.6;
 }
 
-.dropzone-title {
+.kit-dropzone-title {
   font-weight: var(--font-weight-semibold);
 }
 
-.dropzone-types {
+.kit-dropzone-types {
   column-gap: var(--space-xs);
   display: flex;
 }
