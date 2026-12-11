@@ -52,7 +52,7 @@ import pytest
 from tests.support.agg_vocabulary import agg_config, band, criterion, signals
 from tests.support.impl import AGG_MODULE, require
 
-pytestmark = [pytest.mark.contract, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.contract]
 
 _ISSUE = "#1053"
 
