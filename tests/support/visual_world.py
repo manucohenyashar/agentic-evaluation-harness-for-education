@@ -468,11 +468,13 @@ __all__ = [
 # --- the served world -------------------------------------------------------------------------
 
 @contextmanager
-def serve_vis_world(root: Any, *, teacher_actions: bool = True) -> Iterator[dict[str, Any]]:
+def serve_vis_world(root: Any, *, teacher_actions: bool = True,
+                    spa_dir: Any = None) -> Iterator[dict[str, Any]]:
     """The VIS world on a real store behind one loopback console serving rA2, with the
     teacher's accept and change applied through the console's own action. Yields
     `{"origin", "port", "store", "world"}`. Zero egress: the provider seam is the recorded
-    fixture provider, as in every browser world here."""
+    fixture provider, as in every browser world here. `spa_dir` serves another built bundle
+    (TC-UI-59's metamorphic build); the default is the committed one."""
     from aeh.console import serve_console
     from aeh.store import open_store
     from tests.support import console_redesign_world as crw
@@ -484,7 +486,7 @@ def serve_vis_world(root: Any, *, teacher_actions: bool = True) -> Iterator[dict
     set_world_env("HARNESS_FIXTURE_DIR", str(crw.RECORDINGS))
     try:
         server = serve_console(store=store, run_id=world.run_new,
-                               cfg=crw.recorded_authoring_config())
+                               cfg=crw.recorded_authoring_config(), spa_dir=spa_dir)
     except BaseException:
         restore_world_env()
         store.close()
