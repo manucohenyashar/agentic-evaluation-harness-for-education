@@ -2406,6 +2406,54 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
          "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
     ),
+    # --- Daymark rebuild T3 (#1082): clause suite CS-CONSOLE-VIS -----------------------------
+    #
+    # TC-CONSOLE-126/129/130/131/132 wait on S2 (#1054): the two new reads
+    # (`/api/v1/ai-decisions`, `/api/v1/results/questions`) and the confidence fields on every
+    # grade read. S2 depends on S1 (#1053, `aeh.agg.confidence_band`), so the probe asks for
+    # all of it: both routes in the route table, the band function in M-AGG, and the basis and
+    # confirmed-by-you fields in the console's reads. Names alone, because the suite's own
+    # oracles decide the behaviour once they exist.
+    "#1054 S2 — CS-CONSOLE-VIS (TC-CONSOLE-126, 129…132)": (
+        "command",
+        "python -c \"import pathlib, sys; "
+        "c = ''.join(p.read_text(encoding='utf-8') "
+        "for p in pathlib.Path('src/aeh/console').rglob('*.py')); "
+        "a = ''.join(p.read_text(encoding='utf-8') "
+        "for p in pathlib.Path('src/aeh/agg').rglob('*.py')); "
+        "sys.exit(0 if '/ai-decisions' in c and '/results/questions' in c "
+        "and 'confidence_basis' in c and 'confidence_before_review' in c "
+        "and 'def confidence_band' in a else 1)\"",
+        ("tests/contract/console/test_cs_console_vis.py",),
+    ),
+    # --- Daymark T4 (#1083), CS-GRADE-CONF -------------------------------------------------
+    #
+    # TC-GRADE-28 waits on S3 (#1055), the "Grades with confidence (CSV)" download served as
+    # `results/export?format=confidence_csv` (delta §5.3), which itself needs S2's (#1054)
+    # `confidence_band`, `teacher_action` and `confidence_before_review` on the student read.
+    # The probe resolves once any console module names the `confidence_csv` format; the
+    # case's own oracle then decides. TC-REG-32 is not here: it guards existing code and runs
+    # in the gate.
+    "#1055 S3 — the confidence CSV export (TC-GRADE-28)": (
+        "command",
+        "python -c \"import pathlib, sys; "
+        "text = ''.join(p.read_text(encoding='utf-8') "
+        "for p in pathlib.Path('src/aeh/console').rglob('*.py')); "
+        "sys.exit(0 if 'confidence_csv' in text else 1)\"",
+        ("tests/integration/grade/test_tc_grade_28_confidence_csv.py",),
+    ),
+    # --- T2 (#1081), the CS-AGG-BAND clause suite (Daymark visual rebuild) ------------------
+    #
+    # TC-AGG-38/39 pin CT-AGG-25: the one band function in M-AGG, high iff the cell met the
+    # auto threshold aggregate applied to it. `aeh.agg` exists, so the key is the symbol S1
+    # (#1053) adds. The whole file is written ahead; it was checked green against a reference
+    # band and red against five wrong ones (fixed 85%, atomic-only, Jev-blind, literal
+    # cut-off, configuration-blind) before it was marked.
+    "#1053 confidence_band (CS-AGG-BAND)": (
+        "symbol",
+        "aeh.agg:confidence_band",
+        ("tests/contract/agg/test_ct_agg_c25_confidence_band.py",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:

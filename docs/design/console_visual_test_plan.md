@@ -1073,7 +1073,11 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     | any | null | null |
     | any | 1.0 | high |
 
-  - **Negative:** a confidence of −0.1 or 1.1 raises `ValueError` (never silently banded).
+  - **Negative:** a confidence of 1.1 raises `ValueError` (never silently banded).
+  - **Boundary:** a confidence of −0.1 or −0.2 bands **low** and does not raise. `aggregate`
+    stores Krippendorff's α, which goes below zero on an ordinary 2-to-1 split (ordinals
+    [3, 3, 0] on five bands store −0.2). A raise would crash the reads on real cells, and
+    FR-CONF-42's rule is "low ⇔ confidence < the cut-off". (Corrected while writing T2, #1081.)
 - **TC-AGG-39: high ⇔ met the auto threshold, for every cell** (CT-AGG-25).
   - **Level / priority:** property, rung 2, **P0 (RK-1)** (written ahead).
   - **Expected:** over 500 verdict sets aggregated by the real `aggregate()` under three
