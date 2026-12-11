@@ -64,11 +64,20 @@ body {
 
 /*
  * FR-UI-62: every line height is a `lineHeight` token (16…40 px, in 4 px steps). Each element
- * takes 1.5× its own size snapped to the nearest step (14 px text → 20 px, 16 → 24, 20 → 32,
+ * takes 1.5× its own size snapped down to a step (14 px text → 20 px, 16 → 24, 20 → 28,
  * 24 → 36), so no text lands between tokens (a plain `1.5` gives 21 px and 30 px).
  */
 * {
-  line-height: round(nearest, 1.5em, var(--space-1));
+  line-height: round(down, 1.5em, var(--space-1));
+}
+
+/* Controls keep the user agent's `normal` line height, as before: their boxes are sized by
+ * padding, and a taller line would grow every button on every screen. */
+button,
+input,
+select,
+textarea {
+  line-height: normal;
 }
 
 h3 {
