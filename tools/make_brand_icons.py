@@ -32,6 +32,15 @@ APP_COLOURS = {
 SIZES = {"favicon-16.png": 16, "favicon-32.png": 32, "apple-touch-icon.png": 180}
 
 
+def brand_name() -> str:
+    """The product name, read from `ui/src/brand.ts` so it is never spelled a second time."""
+    text = (REPO / "ui" / "src" / "brand.ts").read_text(encoding="utf-8")
+    found = re.search(r'export const BRAND_NAME = "([^"]+)"', text)
+    if found is None:
+        raise SystemExit("ui/src/brand.ts has no BRAND_NAME constant")
+    return found.group(1)
+
+
 def app_icon_svg(mark: str) -> str:
     """The mark's paths, recoloured with fixed colours and scaled onto a rounded tile."""
     inner = re.search(r"<svg[^>]*>(.*)</svg>", mark, re.S)
@@ -45,7 +54,7 @@ def app_icon_svg(mark: str) -> str:
     # The heavier strokes keep the mark legible at 16 px.
     body = body.replace('stroke-width="2.6"', 'stroke-width="3"').replace('stroke-width="3.4"', 'stroke-width="3.9"')
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Daymark">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="{brand_name()}">'
         f'<rect width="32" height="32" rx="8" fill="{TILE}"/>'
         f'<g transform="translate(4.2 4.2) scale(.74)">{body}</g></svg>\n'
     )
