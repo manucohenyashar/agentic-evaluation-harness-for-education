@@ -2406,6 +2406,21 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
          "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
     ),
+    # --- Daymark T1 (#1080): TC-UI-98/113/114 on the VIS world ------------------------------
+    #
+    # Keyed on the final screen stories: the hooks (FR-UI-101) land with WP-16b/18b and the
+    # last pass with WP-20 (#1077). The probe resolves once the shipped bundle carries every
+    # hook attribute, both new routes, the AI decisions read and the confidence CSV.
+    "#1077 Daymark screens — TC-UI-98/113/114 hooks, routes and controls": (
+        "command",
+        "python -c \"import pathlib, sys; "
+        "b = ''.join(p.read_text(encoding='utf-8', errors='ignore') "
+        "for p in pathlib.Path('src/aeh/console_assets/spa').rglob('*.js')); "
+        "need = ['data-field', 'data-grader-level', 'data-final-level', 'data-width', "
+        "'results/questions', 'ai-decisions', 'Grades with confidence']; "
+        "sys.exit(0 if all(n in b for n in need) else 1)\"",
+        ("tests/browser/spa/test_tc_ui_98_113_114_vis_censuses.py",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
