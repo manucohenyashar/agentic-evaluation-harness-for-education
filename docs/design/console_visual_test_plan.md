@@ -1,6 +1,6 @@
 # Test Plan: Daymark — the rebuilt console, every button, every view, the whole walk
 
-**Design input:** `docs/design/console_visual_design_delta.md` v1.17-delta. It applies on top of
+**Design input:** `docs/design/console_visual_design_delta.md` v1.17-delta r1. It applies on top of
 `detailed-design.md` and every earlier delta, the console clarity delta (v1.15) above all.
 Code baseline: `console-visual-audit` @ `af211bd6`. **Status:** Draft, for review before
 `/plan-to-issues`.
@@ -30,7 +30,7 @@ This plan claims: **if every test in here passes, then the following hold.**
    clause in delta §6 has a case that goes red if it is broken.
 
 **New requirement surface:**
-- FR-UI-62…100
+- FR-UI-62…101
 - NFR-UI-09…14
 - FR-CONSOLE-106…110
 - FR-CONF-42
@@ -40,7 +40,7 @@ This plan claims: **if every test in here passes, then the following hold.**
 **Amended requirements:** FR-UI-02, FR-UI-09, FR-UI-10, FR-UI-14, FR-UI-24, FR-UI-36.
 
 **Contract surface:**
-- CT-UI-16…22
+- CT-UI-16…23
 - CT-CONSOLE-67…69
 - CT-AGG-25
 - CT-CONF-28
@@ -637,9 +637,9 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
       `confidence`, `confidence_band`, `confidence_basis` and `votes`).
     - Skip is on the left and states its cost (R62); **Finish** is the primary, on the right.
     - "Page 1 of 1" is outside the `blockquote`.
-  - **Adversarial:** the test imports the shared grade-row component, renders it inside the
-    blind route with a seat, and asserts that the census above fails. This proves the census
-    can see a leak.
+  - **Adversarial:** a test-only fixture route (as for TC-UI-56's negative case) mounts the
+    shared grade-row component on the blind page with one seat. The census above must fail
+    there. This proves the census can see a leak.
 - **TC-UI-86: the review queue** (FR-UI-90).
   - **Level / priority:** browser, P0.
   - **Expected:**
@@ -786,7 +786,7 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - Removing the "Graders disagreed" chip re-queries and shows every Q3 answer.
     - For every lens, the badge number equals the row count the lens shows when clicked.
     - The disagreed rows for Q3 equal TC-UI-97's Disputed rows.
-    - "+ Save this search" adds a saved search that survives reload.
+    - No "Save this search" or "Export results" control exists (delta §5.3: not built).
 - **TC-UI-97: Grades by question** (FR-UI-97, CT-CONSOLE-69).
   - **Level / priority:** browser, P0.
   - **Expected:**
@@ -798,7 +798,7 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - With "Show student names" off, no roster name is in the DOM. With it on, the names
       equal the read.
     - "Your rubric" side panel equals `/api/v1/packages/test`'s levels.
-    - "Mark Q3 as checked" calls its action and shows its outcome (FR-UI-24).
+    - Accept and Change on a row post `review action` and show their outcome (FR-UI-24).
     - `#/results/questions?question=Q3` deep-links to Q3.
 
 ### 3.7 Every button, every kept name (M-UI)
@@ -825,8 +825,8 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     |---|---|
     | **N** | After the click, `location.hash` equals the target route, and the target's `main h1` is visible. |
     | **D** | `dialog[open]`, `[role=menu]`, a drawer or a popover becomes visible and holds focus. Esc closes it. |
-    | **A** | The request named in the entry is sent (checked on the network log); a toast is inside the viewport (FR-UI-24); the named state change is visible on a re-read of the source API; the control shows its 2 s success state. |
-    | **F** | A download event fires, with the named suffix (`.csv`, `.xlsx`, `.pdf`, `.aehpkg`) and a body longer than 0 bytes. |
+    | **A** | The action delta §5.3 names for the control is posted (checked on the network log, by action path); a toast is inside the viewport (FR-UI-24); §5.3's state re-read shows its named change; the control shows its 2 s success state. |
+    | **F** | A download event fires from the export read §5.3 names, with the named suffix (`.csv`, `.xlsx`, `.pdf`, `.aehpkg`) and a body longer than 0 bytes. |
     | **V** | The URL query or the visible row/tab set changes as named, and the change reverts when the control is used again (for toggles). |
     | Clipboard | The clipboard text equals the expected payload. |
 
@@ -850,6 +850,17 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - Each renders a `main h1`.
     - The manuals' screen map lists all 24.
   - **Amends:** TC-CONSOLE-74's count (22 → 24) and TC-HELP-09, in the same story.
+
+- **TC-UI-114: the test hooks exist** (FR-UI-101, CT-UI-23).
+  - **Level / priority:** browser census, P0 (written ahead; T1).
+  - **Expected:**
+    - On the VIS world, every row of delta §4 resolves to exactly one element with its
+      `data-field` on its view.
+    - Every rendered grader level carries `data-grader-level` and `data-grader`, and every
+      final level `data-final-level`. Their counts equal the source reads' verdicts and cells.
+    - Every route's container carries `data-width`.
+    - Removing the attributes (a build with hooks stripped) changes no rendered text: the
+      text of `main` is identical.
 
 ### 3.8 Responsive (M-UI)
 
@@ -1178,6 +1189,7 @@ Each of these is a separate permanent case, so the defect cannot return unseen.
 | CT-UI-20 | data | TC-UI-93, TC-UI-94 | any non-confidence element used a `conf*` colour |
 | CT-UI-21 | behaviour | TC-UI-92 | the UI computed a band (the intercepted mismatch exposes it) |
 | CT-UI-22 | perf | TC-UI-65, TC-UI-101, TC-UI-103 | the header wrapped or any route scrolled sideways |
+| CT-UI-23 | surface | TC-UI-114 | a §4 value or a grader/final level lost its hook |
 | CT-CONSOLE-67 | data | TC-CONSOLE-126, TC-UI-96 | a lens count diverged from its rows |
 | CT-CONSOLE-68 | data | TC-CONSOLE-129, TC-CONSOLE-130, TC-UI-113 | basis, band or pre-review confidence were missing or rewritten |
 | CT-CONSOLE-69 | data | TC-CONSOLE-131, TC-UI-97 | the questions read disagreed with Results |
@@ -1185,12 +1197,12 @@ Each of these is a separate permanent case, so the defect cannot return unseen.
 | CT-CONF-28 | config | TC-CONF-49, TC-CONF-50 | the knob's precedence or reporting changed |
 | CT-GRADE-25 | data | TC-GRADE-28, TC-REG-32 | the confidence CSV changed shape, or the marks CSV changed at all |
 
-**Clause suites** (the 13 clauses run in these suites):
+**Clause suites** (the 14 clauses run in these suites):
 - CS-AGG-BAND = TC-AGG-38, TC-AGG-39
 - CS-CONSOLE-VIS = TC-CONSOLE-126, TC-CONSOLE-129, TC-CONSOLE-130, TC-CONSOLE-131,
   TC-CONSOLE-132
 - CS-GRADE-CONF = TC-GRADE-28, TC-REG-32
-- CS-UI-VIS = TC-UI-62, TC-UI-63, TC-UI-92, TC-UI-93, TC-UI-94, TC-UI-100, TC-UI-109
+- CS-UI-VIS = TC-UI-62, TC-UI-63, TC-UI-92, TC-UI-93, TC-UI-94, TC-UI-100, TC-UI-109, TC-UI-114
 
 **Non-promise:** CT-UI-21 ("the UI holds no threshold") is tested by TC-UI-92's intercepted
 mismatch. That case proves no screen depends on a band it computes itself.
@@ -1292,6 +1304,7 @@ latency are unchanged by this delta and are not re-tested.
 | FR-UI-98 | TC-UI-98, TC-UI-99, TC-E2E-23 |
 | FR-UI-99 | TC-UI-100, TC-E2E-23, TC-E2E-24 |
 | FR-UI-100 | TC-UI-101, TC-UI-102, TC-LIVE-UI-04 |
+| FR-UI-101 | TC-UI-114 |
 | NFR-UI-09 | TC-UI-103 |
 | NFR-UI-10 | TC-UI-104 |
 | NFR-UI-11 | TC-UI-105 |
@@ -1313,7 +1326,7 @@ latency are unchanged by this delta and are not re-tested.
 | FR-UI-24 (amended) | TC-UI-110 |
 | FR-UI-36 (amended) | TC-UI-111 |
 
-The contract matrix is §4.1. **All 13 clauses have a verifying case, and every `Requires` edge
+The contract matrix is §4.1. **All 14 clauses have a verifying case, and every `Requires` edge
 has a rung-2+ pair case (§2.8).**
 
 ---
@@ -1330,7 +1343,7 @@ stories are the rebuild plan's WP-01…22, plus three server stories from the de
 
 | Story | Title | Covers | Level | Depends on | Ahead |
 |---|---|---|---|---|---|
-| T1 | VIS world and visual census helpers (routes × widths, ACTIONS from delta §5, token table) | TC-UI-113 (fixture half), TC-UI-98 (inventory data) | artifact | — | **yes** |
+| T1 | VIS world, visual census helpers (routes × widths, ACTIONS from delta §5.1/§5.3, token table) and the hook census | TC-UI-114, TC-UI-113 (fixture half), TC-UI-98 (inventory data) | artifact + browser | — | **yes** |
 | T2 | Clause suite CS-AGG-BAND | TC-AGG-38, TC-AGG-39 | contract | — | **yes** |
 | T3 | Clause suite CS-CONSOLE-VIS | TC-CONSOLE-126, TC-CONSOLE-129, TC-CONSOLE-130, TC-CONSOLE-131, TC-CONSOLE-132 | contract | — | **yes** |
 | T4 | Clause suite CS-GRADE-CONF and the marks baseline | TC-GRADE-28, TC-REG-32 | contract + regression | — | **yes** |
@@ -1382,7 +1395,7 @@ S1–S3 have no UI dependency and can start at once. S2 needs S1.
 - **The whole teacher walk.** It works with no network (TC-E2E-23) and once against real
   OpenRouter (TC-E2E-24).
 
-**Contract half:** all 13 new clauses have a verifying case. Every `Requires` edge has a
+**Contract half:** all 14 new clauses have a verifying case. Every `Requires` edge has a
 rung-2+ pair. CT-UI-21's non-promise is proved by an adversarial double. The marks CSV is
 pinned byte for byte (TC-REG-32).
 
@@ -1446,4 +1459,4 @@ accepted.
 
 | Version | Date | Change | Author |
 |---|---|---|---|
-| 1.17-plan-delta | 2026-12-10 | First plan for the Daymark visual rebuild: 58 new cases, 5 amended suites, 22 test stories. | `/create-test-plan` |
+| 1.17-plan-delta | 2026-12-10 | First plan for the Daymark visual rebuild: 83 new cases (TC-UI-56…114, TC-CONSOLE-126…132, TC-AGG-38/39, TC-CONF-49/50, TC-GRADE-28/29, TC-REG-32…37, TC-HELP-10, TC-E2E-23…25, TC-LIVE-UI-04), 5 amended suites, 22 test stories. Button effects trace to delta §5.3; hooks to FR-UI-101. | `/create-test-plan` |

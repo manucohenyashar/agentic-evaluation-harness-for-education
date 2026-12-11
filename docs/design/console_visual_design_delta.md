@@ -20,14 +20,15 @@
   and the complete live teacher walk (§8).
 
 **Code baseline validated against:** `console-visual-audit` @ `af211bd6`, which merges `main` @ `cc24ecc2`.
-**Version:** 1.17-delta  **Date:** 2026-12-10  **Status:** Draft — design only. Nothing here is
+**Version:** 1.17-delta r1  **Date:** 2026-12-10  **Status:** Draft — design only. Nothing here is
 implemented.
 
 ## Revision history
 
 | Version | Date | Change | Author |
 |---|---|---|---|
-| 1.17-delta | 2026-12-10 | **Daymark visual rebuild.** Design tokens, brand and component kit (FR-UI-62…70). App shell (71…75). Home flow graph (76/77). One layout requirement per screen (78…92). Confidence on every grade, with the colour rule (93…97). Action inventory and kept names (98/99). Reflow (100). New reads: per-answer AI decisions, confidence explanation, teacher-confirmed state, grades by question (FR-CONSOLE-106…110). Confidence in the exports (FR-GRADE-26). Confidence bands tied to routing (FR-CONF-42). Two new routes. Amends FR-UI-02, 09, 10, 14, 24 and 36. ADR-68…74. **No store migration.** | `/detailed-design-generator`, from the rebuild plan |
+| 1.17-delta r1 | 2026-12-10 | Gaps found while writing the test plan: §5.3 names the action each button posts and the state it changes; mockup-only controls with no backend are dropped; FR-UI-101 / CT-UI-23 make the test hooks a requirement. | `/create-test-plan` findings |
+| 1.17-delta | 2026-12-10 | **Daymark visual rebuild.** Design tokens, brand and component kit (FR-UI-62…70). App shell (71…75). Home flow graph (76/77). One layout requirement per screen (78…92). Confidence on every grade, with the colour rule (93…97). Action inventory and kept names (98/99). Reflow (100). Test hooks (101). New reads: per-answer AI decisions, confidence explanation, teacher-confirmed state, grades by question (FR-CONSOLE-106…110). Confidence in the exports (FR-GRADE-26). Confidence bands tied to routing (FR-CONF-42). Two new routes. Amends FR-UI-02, 09, 10, 14, 24 and 36. ADR-68…74. **No store migration.** | `/detailed-design-generator`, from the rebuild plan |
 
 ---
 
@@ -143,13 +144,13 @@ controls in §5. Fold, page-height and button budgets are measured at 1440×900 
 | FR-UI-94 | **The meter.** `ConfidenceMeter` shows a bar, an integer percentage and a word (High/Medium/Low). Its band comes from the cell's `confidence_band` (FR-CONSOLE-110); the UI never computes a band from thresholds of its own. A final confidence has a "Based on: …" line built from FR-CONSOLE-107's signals, shown inline in detail views and as a tooltip in tables. |
 | FR-UI-95 | **Colour rule.** On grade routes, `conf*` colours are rendered only inside `ConfidenceMeter`, `ConfidenceText`, `ConfidenceDistribution` and `ConfidenceSwatch`. Level chips, vote dots, score bars and Q cells use `lv*` colours only. Grader disagreement uses `disagree` only. No screen stylesheet references a `conf*` token. |
 | FR-UI-96 | **AI decisions view** (in `/logs`, the default tab, WP-16). The unit is the answer (student × rubric part), from FR-CONSOLE-106. Parts: **scope** (this run / this test / whole term) with the dataset size always shown; **search** whose interpretation comes back as removable chips; **lenses** with server counts (Graders disagreed, Low confidence, Changed by you, No paper, All agreed); an **overview map** (rubric parts × students) coloured by outcome, with matches outlined; **result rows** grouped by rubric part (student, highlighted quote, final level, each grader's level + confidence, final confidence), virtualised, with J/K moving through rows; a **decision panel** (your rubric level, then read → each grader → decision → your action, each with its confidence; Open the paper; Change the grade). Raw requests and replies sit behind "For support". The view stays responsive at 10,000 answers (NFR-UI-12). |
-| FR-UI-97 | **Grades by question** (`/results/questions`). Question tabs showing answers and disputed/low counts; the level distribution with the package's level names; filter chips with counts (All, Disputed, Low confidence, Hard to read, Changed by you, Level); one row per answer (student — hidden behind "Show student names" when that setting is on — quoted evidence, final level, VoteDots, each grader's confidence via `ConfidenceText`, final ConfidenceMeter, status); a "Your rubric" side panel; "Mark Q<n> as checked". Data from FR-CONSOLE-109. |
+| FR-UI-97 | **Grades by question** (`/results/questions`). Question tabs showing answers and disputed/low counts; the level distribution with the package's level names; filter chips with counts (All, Disputed, Low confidence, Hard to read, Changed by you, Level); one row per answer (student — hidden behind "Show student names" when that setting is on — quoted evidence, final level, VoteDots, each grader's confidence via `ConfidenceText`, final ConfidenceMeter, status); a "Your rubric" side panel. Data from FR-CONSOLE-109. |
 
 ### 3.7 Actions and kept names
 
 | ID | Requirement |
 |---|---|
-| FR-UI-98 | **Every action does what it says.** Every control in §5 has exactly one declared effect type: navigate, open dialog/drawer/menu/popover, call an API action, download, or change view state (tab, filter, sort, select). Its effect is observable: for navigate, the route; for dialog, an open `dialog[open]`; for an API action, the request, the FR-UI-24 outcome within the viewport and the state change it names; for download, a response with the named file type; for view state, the URL or the visible set. No control is a dead link or a no-op. A disabled control shows its reason. |
+| FR-UI-98 | **Every action does what it says.** Every control in §5.1 has exactly one declared effect type: navigate, open dialog/drawer/menu/popover, call an API action, download, or change view state (tab, filter, sort, select). Its effect is observable: for navigate, the route; for dialog, an open `dialog[open]`; for an API action, the request §5.3 names, the FR-UI-24 outcome within the viewport and the state change it names; for download, a response with the named file type; for view state, the URL or the visible set. No control is a dead link or a no-op. A disabled control shows its reason. |
 | FR-UI-99 | **Kept names win.** The accessible names and ids in rebuild plan B.10, plus every locator in `tests/browser/spa/test_live_teacher_walk.py`, keep their exact text. Where a mockup labels the same control differently, the kept name is used (ADR-71, §5.2). |
 
 ### 3.8 Responsive
@@ -247,7 +248,7 @@ and fails on any control missing from this table (FR-UI-98).
 | `/class` | New class (D); **Make the class** (A); Cancel (D close); Import a class list (D file); Add students (A); class row (V select); ⋯ More → Correct name (D→A), Take off list (D→A), Delete class (D danger→A); filter chips (V); **Class name**, **One student per line**, **made-up practice work** (inputs) |
 | `/package` | New test ▾ (D menu → N author / A empty / D import); **Import the test** → Import (D→A); **See the questions and rubrics** (N); **Mark examples** (N); ⋯ Export backup (F) |
 | `/package/examples` | Upload the examples (A); Save my marks for this paper (A); Check my examples (A); **Skip this step** (A, cost stated) |
-| `/package/view` | Tabs Questions & rubrics / Grade policy / Marked examples / Versions (V); Export backup (F); Print teacher guide (F); Edit as version 2 (A→N) |
+| `/package/view` | Tabs Questions & rubrics / Grade policy / Marked examples / Versions (V); Export backup (F); Print teacher guide (F) |
 | `/package/author` | Route cards (V); Browse files (input **Choose files to upload**); **Show what we understood** (A); Show all the text (V); **Make the draft** (A); Stop drafting (D→A) |
 | `/package/review` | **Send the answer** (A); answer chips (V fill); Edit in detail (N /package/edit); **Approve the package** (D→A); Change the levels (N); Why this rubric? (D InfoTip) |
 | `/package/edit` | List item (V select); ↑/↓ (A); drag handle (A); ⋯ Remove (D danger→A); Add question / Add grading point (A); Save change (A); Review changes (N /package/review) |
@@ -256,17 +257,17 @@ and fails on any control missing from this table (FR-UI-98).
 | `/run` | **Test version** select (V); Change in Settings (N); **Start a new grading run** → **Start** (D→A, then N /monitor); Not now / Cancel (D close) |
 | `/monitor` | Pause / **Resume** (A); ⋯ Stop, Cancel (D→A), Delete (D danger→A, stopped only); **Mark the sample** (N /review/blind); **Skip and see results** (N /results); Home (N) |
 | `/jobs` | Row ⋯ Details (D), Grade again (N /run) |
-| `/logs` | Tabs AI decisions / Run log / AI calls (V); scope (V); search box + chips ✕ (V, re-query); lenses (V); + Save this search (A); map square (V select); row (V select, J/K); Open the paper (D lightbox); Change the grade (D→A); Export results (F); Copy for support (A clipboard); **Copy JSON** (A clipboard); Load more (V) |
+| `/logs` | Tabs AI decisions / Run log / AI calls (V); scope (V); search box + chips ✕ (V, re-query); lenses (V); map square (V select); row (V select, J/K); Open the paper (D lightbox); Change the grade (D→A); Copy for support (A clipboard); **Copy JSON** (A clipboard); Load more (V) |
 | `/issues` | Filter chips (V); issue link (N) |
 | `/review/blind` | View the page (D lightbox); level cards (V select); Next answer (V); **Finish** (A, then N); **Skip and see results** (D→A, cost stated) |
 | `/review` | Time budget 15/30/60/custom (V); level choice (V); **Accept** (A); Change to another level (A); Skip for now (V); Open paper (D) |
 | `/results` | Tabs (V); Review n answers (N /review); filter chips, sort, search (V); student name (N student); row ⋯ Change a final grade (D→A), Download report (F); Grading settings ⋯ → Review window (D→A); Finalize this batch (D→A); Correct an answer key (D→A); **Marks file (CSV)** (F); Marks spreadsheet (Excel) (F); Grades with confidence (CSV) (F); student report (F); The test and its grading guide (PDF) (F); Backup of the test (F); `#export-revision` (V) |
-| `/results/questions` | Question tabs (V); filter chips (V); Show student names (V); row (V select, J/K); level choice + Accept/Change (A); Mark Q<n> as checked (A); Open rubric (N /package/view) |
+| `/results/questions` | Question tabs (V); filter chips (V); Show student names (V); row (V select, J/K); level choice + Accept/Change (A); Open rubric (N /package/view) |
 | `/results/students/{id}` | Results breadcrumb (N); ← / → (N); Report (F); **How was this graded?** (N /logs AI decisions, filtered); Change the grade (D→A) |
 | `/settings` | Section tabs (V); fields; Copy id (A clipboard); Save changes (A); Discard (V) |
 | `/status` | Check again (A); Copy for support (A clipboard) |
 | `/help` | Manual cards (N/F); **Ask the assistant** (A); suggested questions (V fill) |
-| `/past` | Filter chips (V); All classes (V); Open (N results of that run); Export summary (Excel) (F) |
+| `/past` | Filter chips (V); All classes (V); Open (N results of that run) |
 
 ### 5.2 Mockup labels replaced by kept names (ADR-71)
 
@@ -280,6 +281,70 @@ and fails on any control missing from this table (FR-UI-98).
 | Download (split button) | Each file keeps its own link name (**Marks file (CSV)** …) inside the menu | live walk |
 | "Not yet" / "Not yet a pass" | The package's own grade names (ENG7: "pass", "fail") | `cc24ecc2` |
 
+### 5.3 What each A and F control calls, and the state it changes
+
+Every A control posts exactly one action from `controls_payload()`. Every F control fetches
+one export read. "State re-read" is the read whose change proves the effect. A test sees the
+request on the network log, then re-reads that source. Actions are named as
+`controls_payload()` names them.
+
+| Control (route) | Request | State re-read: what changes |
+|---|---|---|
+| **Make the class** (`/class`) | `create class` | `/api/v1/context`: class exists with n students |
+| Import a class list (`/class`) | `roster preview`, then `import roster file` | class roster equals the file's rows |
+| Add students (`/class`) | `add students` | roster length + n |
+| Correct name (`/class` ⋯) | `rename student` | roster name changed |
+| Take off list (`/class` ⋯) | `remove student` | roster length − 1 |
+| Delete class (`/class` ⋯) | `purge cohort` | class absent from `/api/v1/context` |
+| **Import the test** → Import (`/package`) | `export/import package` | `/api/v1/packages/record`: new published version |
+| New test ▾ → Empty (`/package`) | `draft package from scratch` | `/api/v1/authoring/draft` exists |
+| Export backup (`/package`, `/package/view`, Downloads) | GET `/api/v1/packages/readable?format=aehpkg` | — (F: `.aehpkg` file) |
+| Print teacher guide / The test and its grading guide (PDF) | GET `/api/v1/packages/readable` | — (F: `.pdf`) |
+| Upload the examples / Save my marks / Check my examples / **Skip this step** (`/package/examples`) | `examples upload` / `examples mark` / `examples grade` / `examples skip` | `/api/v1/calibration/examples`: uploaded, marked, differences, skipped |
+| **Show what we understood** (`/package/author`) | `authoring preview` | preview read per file |
+| **Make the draft** (`/package/author`) | `draft package from documents` | a job in `/api/v1/jobs`, then the draft |
+| Stop drafting (`/package/author`) | `cancel job` | job state cancelled |
+| **Send the answer** (`/package/review`) | `answer authoring review` | open-question count − 1 |
+| **Approve the package** (`/package/review`) | `approve draft package` | published version in `/api/v1/packages/record` |
+| ↑/↓, drag, Remove, Add, Save change (`/package/edit`) | `edit draft package` | draft questions/order changed |
+| Test paper / Replace (`/papers`) | `upload scans` / `replace test paper` | "Already in" state |
+| **Read the papers** → **Read them** (`/papers`) | `upload scans` | a reading job; then per-student status Read/Parked |
+| Give to another student / Remove paper (`/papers` ⋯) | `move paper to student` / `remove paper` | per-student paper status |
+| **Give it to this student** / **Release to scoring** / **Close as unresolvable** / Upload page (`/parked`) | `resolve quarantine item` (one per resolution kind) / `upload scans` | `/api/v1/parked` length − 1; the note recorded |
+| **Start a new grading run** → **Start** (`/run`) | `start run` | a run in `/api/v1/context`, then N `/monitor` |
+| Pause / **Resume** / Stop / Cancel / Delete (`/monitor`, Jobs) | `pause run` / `resume run` / `stop run` / `cancel run` / `delete run` | run state |
+| Grade again (Jobs ⋯) | — (N `/run` for the same class) | — |
+| **Finish** / **Skip and see results** (`/review/blind`) | `blind-sample finish` / `blind-sample skip` | blind labels written / skip recorded |
+| Level card choice (`/review/blind`) | `blind-sample draft` | the draft saved |
+| **Accept** / Change to another level (`/review`, `/results/questions`) | `review action` | `teacher_action` on the cell (FR-CONSOLE-108); queue length − 1 |
+| Finalize this batch (`/results`) | `finalize batch` | grades final |
+| Change a final grade / Change the grade (`/results`, student, `/logs`) | `amend a finalized grade` | amendment recorded; Marks version + 1 |
+| Review window (`/results` ⋯) | `set review window` | the window's hours |
+| Correct an answer key (`/results`) | `correct an answer key after a run` | that question's marks re-worked |
+| **Marks file (CSV)** / Marks spreadsheet (Excel) / student report | GET `/api/v1/results/export?format=csv\|xlsx\|pdf` | — (F) |
+| Grades with confidence (CSV) | GET `/api/v1/results/export?format=confidence_csv` (FR-GRADE-26) | — (F) |
+| Save changes (`/settings`) | `update configuration` | `/api/v1/config` value + source |
+| Check again (`/status`) | GET `/api/v1/system-status` (V, a re-read) | — |
+| **Ask the assistant** (`/help`) | the existing help question action | an answer is shown |
+| Copy for support / **Copy JSON** / Copy id | none (clipboard) | — |
+
+**Mockup controls not built in this delta.** No requirement backs them, so the screens omit
+them and the action census treats them as absent:
+
+- "Mark Q<n> as checked"
+- "+ Save this search" (saved searches)
+- AI decisions "Export results"
+- Past tests "Export summary (Excel)"
+- "Edit as version 2"
+
+"Show student names" is view state only: it is not persisted and resets on reload.
+
+### 5.4 Test hooks
+
+| ID | Requirement |
+|---|---|
+| FR-UI-101 | **Hooks for the field and confidence censuses.** Every value listed in §4 is rendered inside an element carrying `data-field="<view>.<field>"`. Every rendered grader level carries `data-grader-level` and `data-grader="<n>"`. Every final level carries `data-final-level`. Every page container carries `data-width`. The hooks are attributes only: they never change text or layout. |
+
 ## 6. Contract changes
 
 | Clause | Change | Class | Consumers to re-verify |
@@ -291,6 +356,7 @@ and fails on any control missing from this table (FR-UI-98).
 | CT-UI-20 (new) | `data` · `conf*` colours appear only inside the four confidence components; `lv*` only in level/score encodings; `disagree` only in disagreement markers (FR-UI-95). | New | design system tests |
 | CT-UI-21 (new) | `behaviour` · The band shown equals the cell's `confidence_band` from the read; the UI holds no threshold. | New | `M-CONSOLE` |
 | CT-UI-22 (new) | `perf` · Header ≤ 64 px at 1280 px; no horizontal scroll at 320–1440 px on any route; NFR-UI-09 budgets. | New | WP-22 census |
+| CT-UI-23 (new) | `surface` · The FR-UI-101 hooks exist: every §4 value has its `data-field`, every grader and final level its attribute, every route container its `data-width`. | New | the field and confidence censuses |
 | CT-CONSOLE-67 (new) | `data` · `/api/v1/ai-decisions` returns the FR-CONSOLE-106 shape; `lens_counts` equal the number of rows each lens returns; `total` equals the scope's answer count. | New | `M-UI` |
 | CT-CONSOLE-68 (new) | `data` · Every graded cell in the five grade reads carries `confidence`, `confidence_band` and `confidence_basis`; a confirmed cell carries `teacher_action` and `confidence_before_review` equal to the stored AI confidence. | Additive | `M-UI`, exports |
 | CT-CONSOLE-69 (new) | `data` · `/api/v1/results/questions` rows for a question equal the results read's cells for that question (same level, confidence, state). | New | `M-UI` |
