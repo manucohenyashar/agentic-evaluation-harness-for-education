@@ -48,6 +48,7 @@ LINE_KEYS: frozenset[str] = frozenset({
     "awaiting_more_judges",
     # #1054 (FR-CONSOLE-106…110): the confidence and how it was reached, and the votes.
     "confidence_band", "confidence_basis", "confidence_before_review", "votes", "flags",
+    "outcome_code",
 })
 
 #: A student's figures that *total − visible lines* would reveal a drawn line through.

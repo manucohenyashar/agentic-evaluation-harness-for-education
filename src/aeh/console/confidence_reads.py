@@ -290,6 +290,13 @@ def _answer_rows(app: Any, run_row: Any) -> list[dict[str, Any]]:
     refs = {str(r["submission_id"]): str(r["student_ref"])
             for r in _query(handle, "SELECT submission_id, student_ref FROM submission")}
     papers = {str(r["submission_id"]) for r in _query(handle, _PAPERS_SQL)}
+    # FR-CONSOLE-89: while the blind draw is open, a drawn answer stays in the rows (the counts
+    # stay whole) but matches no lens or filter — membership would give its level away — and
+    # its line fields are held back by the read's held-back pass.
+    from .held_back import drawn_lines
+
+    drawn = drawn_lines(app, run_id)
+    drawn_cells = drawn.cells if drawn is not None else frozenset()
     rows: list[dict[str, Any]] = []
     for score in scores:
         key = (str(score["submission_id"]), str(score["criterion_id"]))
@@ -329,6 +336,10 @@ def _answer_rows(app: Any, run_row: Any) -> list[dict[str, Any]]:
         row["_hard_to_read"] = fact["hard_to_read"] or (
             fact["confidence_basis"]["reading_confidence"] is not None
             and fact["confidence_basis"]["reading_confidence"] < 0.6)
+        row["_drawn"] = key in drawn_cells
+        if row["_drawn"]:
+            row["_lenses"] = {name: False for name in row["_lenses"]}
+            row["_hard_to_read"] = False
         rows.append(row)
     return rows
 
@@ -375,9 +386,6 @@ def parse_query(q: str, *, questions: list[str], students: list[str], levels: li
         if phrase in rest:
             take("lens", {"no paper": "no_paper", "low confidence": "low",
                           "all agreed": "agreed"}[phrase], re.escape(phrase))
-    for name in sorted(criteria, key=len, reverse=True):
-        if name and re.search(rf"\b{re.escape(name.lower())}\b", rest):
-            take("criterion", name, rf"\b{re.escape(name.lower())}\b")
     for question in questions:
         take("question", question, rf"\b{re.escape(question.lower())}\b")
     for student in students:
@@ -388,6 +396,9 @@ def parse_query(q: str, *, questions: list[str], students: list[str], levels: li
                 break
     for level in sorted(levels, key=len, reverse=True):
         take("level", level, rf"\b{re.escape(level.lower())}\b")
+    for name in sorted(criteria, key=len, reverse=True):
+        if name and re.search(rf"\b{re.escape(name.lower())}\b", rest):
+            take("criterion", name, rf"\b{re.escape(name.lower())}\b")
     for word, lens in LENS_WORDS.items():
         take("lens", lens, rf"\b{re.escape(word)}\b")
     left = [word for word in re.findall(r"[\w'-]+", rest) if word not in _STOPWORDS]
@@ -415,6 +426,8 @@ def _matches(row: dict[str, Any], chip: dict[str, str]) -> bool:
 
 
 def _outcome(row: dict[str, Any]) -> str:
+    if row["_drawn"]:
+        return "hidden"
     if row["teacher_action"]:
         return str(row["teacher_action"])
     if row["_lenses"]["disagreed"]:
@@ -496,7 +509,7 @@ def ai_decisions_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         "interpretation": chips,
         "lens_counts": lens_counts,
         "map": [{"run_id": r["run_id"], "submission_id": r["submission_id"],
-                 "criterion_id": r["criterion_id"], "code": _outcome(r),
+                 "criterion_id": r["criterion_id"], "outcome_code": _outcome(r),
                  "match": (r["run_id"], r["submission_id"], r["criterion_id"]) in matched}
                 for r in rows],
     }
@@ -505,6 +518,8 @@ def ai_decisions_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
 def _filter_test(name: str, row: dict[str, Any]) -> bool:
     if name == "all":
         return True
+    if row["_drawn"] and name in QUESTION_FILTERS or (row["_drawn"] and name.startswith("level:")):
+        return False
     if name == "disputed":
         return row["_lenses"]["disagreed"]
     if name == "low":

@@ -167,8 +167,9 @@ settled in `tests/support/console_vocabulary.py` and
    declared knobs, plus `HARNESS_CONSOLE_UPLOAD_PROBE_BYTES` (test vocabulary),
    `HARNESS_CONSOLE_UPLOAD_CHUNK_BYTES` (this module) for the upload walk,
    `HARNESS_CONSOLE_BLIND_RESERVE_MINUTES` for the queue's blind reservation and
-   `HARNESS_CONSOLE_HEADLESS_BATCH` for the headless driver's batch size — all read at
-   call time.
+   `HARNESS_CONSOLE_HEADLESS_BATCH` for the headless driver's batch size, and
+   `HARNESS_UI_PAGE_SIZE` (default 100) for the pages of `/ai-decisions` and
+   `/results/questions` (`confidence_reads.py`, #1054) — all read at call time.
 4. **Stage-level observability** — `telemetry()` carries the four declared metrics;
    `RenderedPage.queries` records what each render read; outcomes carry per-stage detail.
 
