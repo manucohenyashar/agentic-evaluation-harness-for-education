@@ -2406,6 +2406,22 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
          "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
     ),
+    # --- Daymark T4 (#1083), CS-GRADE-CONF -------------------------------------------------
+    #
+    # TC-GRADE-28 waits on S3 (#1055), the "Grades with confidence (CSV)" download served as
+    # `results/export?format=confidence_csv` (delta §5.3), which itself needs S2's (#1054)
+    # `confidence_band`, `teacher_action` and `confidence_before_review` on the student read.
+    # The probe resolves once any console module names the `confidence_csv` format; the
+    # case's own oracle then decides. TC-REG-32 is not here: it guards existing code and runs
+    # in the gate.
+    "#1055 S3 — the confidence CSV export (TC-GRADE-28)": (
+        "command",
+        "python -c \"import pathlib, sys; "
+        "text = ''.join(p.read_text(encoding='utf-8') "
+        "for p in pathlib.Path('src/aeh/console').rglob('*.py')); "
+        "sys.exit(0 if 'confidence_csv' in text else 1)\"",
+        ("tests/integration/grade/test_tc_grade_28_confidence_csv.py",),
+    ),
     # --- T2 (#1081), the CS-AGG-BAND clause suite (Daymark visual rebuild) ------------------
     #
     # TC-AGG-38/39 pin CT-AGG-25: the one band function in M-AGG, high iff the cell met the
