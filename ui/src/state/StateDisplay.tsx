@@ -24,8 +24,8 @@ export interface Toast {
   kind: "success" | "failure";
   text: string;
   id?: string;
-  /** An action's outcome (FR-UI-24): the toast shows its whole sentence, and a refusal's
-   * toast stays until it is dismissed, so its why and next are never lost to the clock. */
+  /** An action's outcome (FR-UI-24): the toast shows its whole sentence — what happened,
+   * why (for a refusal) and what to do next. */
   outcome?: Outcome;
 }
 
@@ -64,11 +64,12 @@ export function ToastHost({ children }: { children: ReactNode }) {
     if (toast.id !== undefined && dismissedIds.current.has(toast.id)) return;
     const key = nextKey.current;
     nextKey.current += 1;
-    setToasts((current) =>
-      toast.id !== undefined && current.some((entry) => entry.toast.id === toast.id)
-        ? current
-        : [...current, { key, toast }],
-    );
+    setToasts((current) => {
+      if (toast.id !== undefined && current.some((entry) => entry.toast.id === toast.id)) {
+        return current;
+      }
+      return [...current, { key, toast }];
+    });
   }, []);
 
   const remove = useCallback((key: number) => {
@@ -126,7 +127,8 @@ export function ToastHost({ children }: { children: ReactNode }) {
           }
         }}
       >
-        {toasts.map((entry) => (
+        {/* Newest on top: the latest answer is the first thing in the stack. */}
+        {[...toasts].reverse().map((entry) => (
           <ToastItem
             key={entry.key}
             entry={entry}
@@ -155,12 +157,11 @@ function ToastItem({ entry, paused, onDismiss, onDone }: {
   // Auto-dismiss while the focus is elsewhere; paused — with the timer dropped, not merely
   // held — while the teacher works inside the stack (§4.8.8). The callbacks are stable, so
   // an unrelated re-render neither restarts nor cancels the countdown.
-  const stays = toast.outcome?.refused === true;
   useEffect(() => {
-    if (paused || stays) return;
+    if (paused) return;
     const timer = window.setTimeout(() => onDone(key), TOAST_AUTO_DISMISS_MS);
     return () => window.clearTimeout(timer);
-  }, [paused, stays, key, onDone]);
+  }, [paused, key, onDone]);
   const Glyph = toast.kind === "success" ? CircleCheck : CircleX;
   return (
     <div className={`toast toast-${toast.kind}${toast.outcome ? " toast-outcome" : ""}`}>

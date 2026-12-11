@@ -1,8 +1,8 @@
 /**
  * Where every action's outcome shows (FR-UI-14/24/25): one message tier per event. An
  * action's outcome is a toast — fixed top-right, so it is inside the viewport whatever the
- * scroll position the click was made from — carrying the whole sentence; a refusal's toast
- * stays until dismissed. The control that triggered the action changes state in place for
+ * scroll position the click was made from — carrying the whole sentence, newest on top. The
+ * control that triggered the action changes state in place for
  * two seconds (`data-outcome="done" | "refused"`). The pressed control shows a spinner and
  * stays disabled while its request is in flight (`BusyButton`). `.outcome-banner` is kept
  * for persistent conditions only (the results banner, the marking-finished banner) — never

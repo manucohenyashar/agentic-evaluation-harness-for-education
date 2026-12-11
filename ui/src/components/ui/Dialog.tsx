@@ -1,8 +1,10 @@
 /**
- * Dialog (FR-UI-68, B.4): every confirmation is a native `<dialog>` opened with
- * `showModal()`. The browser centres it over a `scrim` backdrop and makes the page behind it
- * inert — so Enter or a click on the page behind an open "Delete this class" dialog does
- * nothing (VI-170). Esc cancels (not while the action is in flight). Focus moves to the
+ * Dialog (FR-UI-68, B.4): every confirmation is a native `<dialog>`, modal: centred over a
+ * `scrim`, with the page behind it made `inert` — so Enter or a click on the page behind an
+ * open "Delete this class" dialog does nothing (VI-170). The one region left live is the
+ * notification stack (FR-UI-57): a toast raised while a dialog is open can still be read,
+ * dismissed and cleared. (`showModal()` would make the stack inert too, so the modality is
+ * the `inert` attribute on everything else, restored when the dialog closes.) Esc cancels (not while the action is in flight). Focus moves to the
  * dialog's first enabled button when it opens and returns to the control that opened it
  * when it closes, or to the screen's heading when that control is gone.
  *
@@ -48,8 +50,37 @@ export function currentOpener(): HTMLElement | null {
   return active instanceof HTMLElement && active !== document.body ? active : lastFocused;
 }
 
+/** The regions that stay live behind a modal dialog: the notification stack. */
+const LIVE_BEHIND = ".toast-host";
+
 /**
- * The modal behaviour, for any `<dialog>` element: opens it with `showModal()` on mount,
+ * Makes everything in the document inert except `keep` and the live regions; returns the
+ * undo. Only elements this call made inert are restored, so stacked dialogs unwind cleanly.
+ */
+function inertAllBut(keep: HTMLElement): () => void {
+  const keepers = [keep, ...Array.from(document.querySelectorAll<HTMLElement>(LIVE_BEHIND))];
+  const marked: HTMLElement[] = [];
+  const visit = (parent: Element): void => {
+    for (const child of Array.from(parent.children)) {
+      if (!(child instanceof HTMLElement)) continue;
+      if (keepers.includes(child)) continue;
+      if (keepers.some((keeper) => child.contains(keeper))) {
+        visit(child);
+      } else if (!child.inert && child.tagName !== "SCRIPT" && child.tagName !== "STYLE") {
+        child.inert = true;
+        marked.push(child);
+      }
+    }
+  };
+  visit(document.body);
+  return () => {
+    for (const element of marked) element.inert = false;
+  };
+}
+
+/**
+ * The modal behaviour, for any `<dialog>` element: opens it on mount with the page behind
+ * inert,
  * routes Esc to `onCancel` (ignored while `busy`), focuses the first enabled button, and on
  * unmount closes it and returns focus to the opener. Returns the ref the element carries.
  */
@@ -65,9 +96,10 @@ export function useModal(onCancel: () => void, busy: boolean, side?: boolean) {
     if (node === null) return;
     const opener = currentOpener();
     if (!node.open) {
-      if (typeof node.showModal === "function") node.showModal();
+      if (typeof node.show === "function") node.show();
       else node.setAttribute("open", "");
     }
+    const release = inertAllBut(node);
     const first = node.querySelector<HTMLElement>(
       side ? "button:not([disabled]), a[href], input, select, textarea" : "button:not([disabled])",
     );
@@ -79,6 +111,7 @@ export function useModal(onCancel: () => void, busy: boolean, side?: boolean) {
     };
     node.addEventListener("cancel", onNativeCancel);
     return () => {
+      release();
       node.removeEventListener("cancel", onNativeCancel);
       const focused = document.activeElement;
       const lost = focused === null || focused === document.body || node.contains(focused);
@@ -89,8 +122,7 @@ export function useModal(onCancel: () => void, busy: boolean, side?: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A browser without a native Esc on `<dialog>` (or a dialog shown without showModal)
-  // still closes on Esc: only the newest open dialog answers.
+  // Esc closes the newest open dialog only (a non-modal `<dialog>` has no native Esc).
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== "Escape" || event.defaultPrevented) return;

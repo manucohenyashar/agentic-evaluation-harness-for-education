@@ -7,14 +7,12 @@
 
 /* --- Button ------------------------------------------------------------------------- */
 
+/* Every button: the pointer and the colour transition. The kit's sized buttons
+ * (`button-sm|md|lg`, from `<Button>`) also take the fixed heights; the screens' existing
+ * buttons keep their own box until each screen moves onto the kit (WP-04+), so this change
+ * shifts no layout. */
 .button {
-  align-items: center;
-  column-gap: var(--space-xs);
   cursor: pointer;
-  display: inline-flex;
-  font-weight: var(--font-weight-medium);
-  justify-content: center;
-  min-height: var(--space-10);
   transition: background-color var(--duration-fast) var(--easing-standard),
     border-color var(--duration-fast) var(--easing-standard);
 }
@@ -27,6 +25,17 @@
 .rubric-cell.selectable:focus-within {
   box-shadow: var(--shadow-focus);
   outline: none;
+}
+
+.button.button-sm,
+.button.button-md,
+.button.button-lg {
+  align-items: center;
+  column-gap: var(--space-xs);
+  display: inline-flex;
+  font-weight: var(--font-weight-medium);
+  justify-content: center;
+  min-height: var(--space-10);
 }
 
 .button.button-sm {
@@ -167,8 +176,9 @@ a[data-outcome="refused"] {
 
 /* Below md every interactive target is at least 44 px (A11Y 2.5.8). */
 @media (max-width: 48rem) {
-  .button,
   .button.button-sm,
+  .button.button-md,
+  .button.button-lg,
   .icon-button {
     min-height: calc(var(--space-10) + var(--space-xs));
   }
@@ -231,9 +241,16 @@ a[data-outcome="refused"] {
 
 /* --- Dialog and Drawer -------------------------------------------------------------- */
 
+/* Modal over the scrim (the spread shadow), centred, under the notification stack
+ * (z-index 20), which stays live while a dialog is open. */
 dialog.dialog {
   border: 1px solid var(--color-line);
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 0 0 100vmax var(--color-scrim), var(--shadow-lg);
+  height: fit-content;
+  inset: 0;
+  margin: auto;
+  position: fixed;
+  z-index: 19;
   max-height: calc(100vh - 2 * var(--space-xl));
   max-width: min(32rem, calc(100vw - 2 * var(--space-md)));
   overflow-y: auto;
@@ -263,6 +280,7 @@ dialog.drawer {
   border: 0;
   box-shadow: var(--shadow-lg);
   color: var(--color-ink);
+  box-shadow: 0 0 0 100vmax var(--color-scrim), var(--shadow-lg);
   height: 100vh;
   margin: 0;
   max-height: none;
@@ -271,6 +289,7 @@ dialog.drawer {
   position: fixed;
   top: 0;
   width: 100%;
+  z-index: 19;
 }
 
 dialog.drawer-right {

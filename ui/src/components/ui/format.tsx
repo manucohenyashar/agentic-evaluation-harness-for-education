@@ -24,13 +24,14 @@ export function formatMoney(amount: number | string | null | undefined): string 
 }
 
 /**
- * A server sentence's money in the console's one format: "0.020000 USD" and "USD 0.02"
- * become "$0.02". The server prices in its own notation; the teacher reads dollars.
+ * A server sentence's money in the console's one format: "0.020000 USD", "USD 0.02" and
+ * "$0.0042" become "$0.02", "$0.02" and "< $0.01". The server prices in its own notation; the teacher reads dollars.
  */
 export function plainMoney(text: string): string {
   return text
     .replace(/\bUSD\s*(\d+(?:\.\d+)?)/g, (_all, figure: string) => formatMoney(Number(figure)))
-    .replace(/\$?(\d+(?:\.\d+)?)\s*USD\b/g, (_all, figure: string) => formatMoney(Number(figure)));
+    .replace(/\$?(\d+(?:\.\d+)?)\s*USD\b/g, (_all, figure: string) => formatMoney(Number(figure)))
+    .replace(/\$(\d+\.\d{3,})/g, (_all, figure: string) => formatMoney(Number(figure)));
 }
 
 /** Stored timestamps without an offset are UTC, as on the server. */
