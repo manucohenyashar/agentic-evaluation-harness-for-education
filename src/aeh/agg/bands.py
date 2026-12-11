@@ -46,14 +46,21 @@ def _field(cell: Any, name: str, default: Any = None) -> Any:
         return getattr(cell, name, default)
 
 
-def _unit_interval(value: Any, what: str) -> float:
-    """A number in [0, 1], or `ValueError`: an out-of-range figure is never silently banded."""
+def _unit_interval(value: Any, what: str, *, lowest: float = 0.0) -> float:
+    """A number in [lowest, 1], or `ValueError`: an out-of-range figure is never silently
+    banded."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{what} must be a number in [0, 1], got {value!r}.")
+        raise ValueError(f"{what} must be a number in [{lowest:g}, 1], got {value!r}.")
     number = float(value)
-    if math.isnan(number) or number < 0.0 or number > 1.0:
-        raise ValueError(f"{what} must be a number in [0, 1], got {value!r}.")
+    if math.isnan(number) or number < lowest or number > 1.0:
+        raise ValueError(f"{what} must be a number in [{lowest:g}, 1], got {value!r}.")
     return number
+
+
+#: The lowest confidence `aggregate` can store. The base is Krippendorff's ordinal alpha, which
+#: is negative when a panel disagrees more than chance (ordinals [3, 3, 0] on five bands store
+#: -0.2); a negative figure is a real, very low confidence and bands `low`, never an error.
+LOWEST_CONFIDENCE = -1.0
 
 
 def is_decision_final(cell: Any) -> bool:
@@ -78,13 +85,17 @@ def auto_threshold_for(cell: Any, config: Any = None) -> float:
     For a decision-final cell that is the engine's gate: the cell's `gate_confidence` when it
     carries one, else its confidence, which FR-AGG-20 sets to the gate. Otherwise the run's
     atomic or holistic threshold by the criterion's `scoring_model` (atomic when undeclared, as
-    `aggregate` reads it)."""
+    `aggregate` reads it). A cell that already carries its `auto_threshold` (from
+    `criterion_thresholds`) uses that figure."""
     if is_decision_final(cell):
         gate = _field(cell, "gate_confidence")
         if gate is None:
             gate = _field(cell, "confidence")
         if gate is not None:
-            return _unit_interval(gate, "the decision gate")
+            return _unit_interval(gate, "the decision gate", lowest=LOWEST_CONFIDENCE)
+    given = _field(cell, "auto_threshold")
+    if given is not None:
+        return _unit_interval(given, "auto_threshold")
     if config is not None:
         atomic = getattr(config, "auto_threshold_atomic", AGG_AUTO_THRESHOLD_ATOMIC)
         holistic = getattr(config, "auto_threshold_holistic", AGG_AUTO_THRESHOLD_HOLISTIC)
@@ -101,10 +112,11 @@ def confidence_band(
 
     `cell` supplies what decides the threshold (`scoring_model`, and the decision-final shape or
     `settled_by`); `config` the run's thresholds; `low_below` the resolved low-band knob (default
-    `UI_CONFIDENCE_LOW_BELOW`). A confidence outside [0, 1] raises `ValueError`."""
+    `UI_CONFIDENCE_LOW_BELOW`). A confidence above 1, below -1 or not a number raises
+    `ValueError`; a negative one (panel disagreement beyond chance) bands `low`."""
     if confidence is None:
         return None
-    value = _unit_interval(confidence, "confidence")
+    value = _unit_interval(confidence, "confidence", lowest=LOWEST_CONFIDENCE)
     floor = UI_CONFIDENCE_LOW_BELOW if low_below is None else _unit_interval(
         low_below, "low_below")
     if value >= auto_threshold_for(cell, config):
@@ -112,3 +124,20 @@ def confidence_band(
     if value < floor:
         return BAND_LOW
     return BAND_MEDIUM
+
+
+def criterion_thresholds(criteria: Any, config: Any = None) -> dict[str, float]:
+    """Each criterion's auto-accept threshold under `config`, keyed by `criterion_id`.
+
+    The scoring model stays M-AGG's to read (CT-AGG-09: a consumer never branches on it): a read
+    that bands many cells takes this map once, from the run's package criteria, and hands each
+    cell its figure as `auto_threshold`. `criteria` is any iterable of rows carrying
+    `criterion_id` and the criterion's scoring model."""
+    thresholds: dict[str, float] = {}
+    for row in criteria or ():
+        criterion_id = _field(row, "criterion_id")
+        if criterion_id is None:
+            continue
+        thresholds[str(criterion_id)] = auto_threshold_for(
+            {"scoring_model": _field(row, "scoring_model") or "atomic"}, config)
+    return thresholds

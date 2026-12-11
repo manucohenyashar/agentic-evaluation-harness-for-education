@@ -85,6 +85,7 @@ from .bands import (
     CONFIDENCE_BANDS,
     auto_threshold_for,
     confidence_band,
+    criterion_thresholds,
 )
 from .settings import UI_CONFIDENCE_LOW_BELOW
 from .escalation import (
@@ -104,6 +105,7 @@ __all__ = [
     "UI_CONFIDENCE_LOW_BELOW",
     "auto_threshold_for",
     "confidence_band",
+    "criterion_thresholds",
     "AGG_AUTO_THRESHOLD_ATOMIC",
     "AGG_AUTO_THRESHOLD_HOLISTIC",
     "AGG_CAP_TABLE",

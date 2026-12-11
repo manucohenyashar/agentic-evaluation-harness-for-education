@@ -696,10 +696,11 @@ def _band_context(app: Any, run_row: Any) -> Callable[[Any], str | None]:
     The thresholds are the ones the run aggregated with — its frozen `agg_knobs`, read back from
     the run row (FR-AGG-21) — so the band agrees with the routing even after the knobs change. A
     run recorded before the knobs were frozen bands with M-AGG's constants, which is what it
-    aggregated with. Each criterion's `scoring_model` comes from the run's package version. The
-    low-band floor is M-CONF's `ui_confidence_low_below` as configured now (a display knob, not
-    frozen). Every band is `aeh.agg.confidence_band`; this module computes none of its own."""
-    from aeh.agg import confidence_band
+    aggregated with. Each line's threshold is M-AGG's `criterion_thresholds` over the run's
+    package criteria — the console never reads which kind of criterion a line is (CT-AGG-09).
+    The low-band floor is M-CONF's `ui_confidence_low_below` as configured now (a display knob,
+    not frozen). Every band is `aeh.agg.confidence_band`; this module computes none of its own."""
+    from aeh.agg import confidence_band, criterion_thresholds
     from aeh.conf import AggKnobs, effective_config, resolve_ui_confidence_low_below
 
     knobs: Any = None
@@ -719,21 +720,21 @@ def _band_context(app: Any, run_row: Any) -> Callable[[Any], str | None]:
             effective_config(getattr(app, "file_config", None))).value
     except Exception:  # noqa: BLE001 — an unresolvable knob is refused at start, not here
         low_below = None
-    models: dict[str, str] = {}
+    thresholds: dict[str, float] = {}
     try:
         package = app._store.package(str(run_row["package_id"]))
-        for row in package.query(PKG_STATEMENTS["select_criteria"],
-                                 v=str(run_row["package_version_id"])):
-            models[str(row["criterion_id"])] = str(row["scoring_model"] or "atomic")
-    except Exception:  # noqa: BLE001 — an unreadable catalog reads every line as atomic
-        models = {}
+        thresholds = criterion_thresholds(
+            package.query(PKG_STATEMENTS["select_criteria"],
+                          v=str(run_row["package_version_id"])), config=knobs)
+    except Exception:  # noqa: BLE001 — an unreadable catalog bands with M-AGG's default
+        thresholds = {}
 
     def band(row: Any) -> str | None:
         confidence = _field_of(row, "confidence")
         if confidence is None:
             return None
         cell = {
-            "scoring_model": models.get(str(_field_of(row, "criterion_id")), "atomic"),
+            "auto_threshold": thresholds.get(str(_field_of(row, "criterion_id"))),
             "judge_count": _field_of(row, "judge_count"),
             "state": _field_of(row, "state"),
             "routing": _field_of(row, "routing"),
