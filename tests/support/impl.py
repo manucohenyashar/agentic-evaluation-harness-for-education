@@ -2426,6 +2426,18 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "and 'def confidence_band' in a else 1)\"",
         ("tests/contract/console/test_cs_console_vis.py",),
     ),
+    # --- T2 (#1081), the CS-AGG-BAND clause suite (Daymark visual rebuild) ------------------
+    #
+    # TC-AGG-38/39 pin CT-AGG-25: the one band function in M-AGG, high iff the cell met the
+    # auto threshold aggregate applied to it. `aeh.agg` exists, so the key is the symbol S1
+    # (#1053) adds. The whole file is written ahead; it was checked green against a reference
+    # band and red against five wrong ones (fixed 85%, atomic-only, Jev-blind, literal
+    # cut-off, configuration-blind) before it was marked.
+    "#1053 confidence_band (CS-AGG-BAND)": (
+        "symbol",
+        "aeh.agg:confidence_band",
+        ("tests/contract/agg/test_ct_agg_c25_confidence_band.py",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
