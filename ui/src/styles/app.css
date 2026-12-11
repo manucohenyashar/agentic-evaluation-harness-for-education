@@ -16,6 +16,22 @@
 
 @font-face {
   font-family: "Inter";
+  src: url("../fonts/inter-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/inter-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
   src: url("../fonts/inter-latin-700-normal.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
@@ -26,11 +42,23 @@
   box-sizing: border-box;
 }
 
+/*
+ * FR-UI-64: numbers in tables line up (tabular figures), and running text keeps a readable
+ * measure (at most 72 characters a line, the `layout.measure` token).
+ */
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+p {
+  max-width: var(--layout-measure);
+}
+
 body {
   margin: 0;
   background-color: var(--color-bg);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   line-height: 1.5;
 }
@@ -68,7 +96,7 @@ a {
 }
 
 h1 {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-2xl);
   font-weight: 700;
   margin: 0 0 var(--space-md);
 }
@@ -98,7 +126,7 @@ h1 {
 }
 
 .card h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: 700;
   margin: 0 0 var(--space-xs);
 }
@@ -143,7 +171,7 @@ textarea:focus-visible {
 }
 
 .panel h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: 700;
   margin: 0 0 var(--space-sm);
 }
@@ -229,7 +257,7 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   padding: var(--space-sm) var(--space-md);
 }
@@ -375,7 +403,7 @@ textarea:focus-visible {
 }
 
 .dialog h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: 700;
   margin: 0 0 var(--space-sm);
 }
@@ -419,10 +447,10 @@ textarea:focus-visible {
 
 .band-list select {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -459,7 +487,7 @@ textarea:focus-visible {
 
 .qa-form textarea {
   width: 100%;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   font: inherit;
   padding: var(--space-xs) var(--space-sm);
@@ -550,7 +578,7 @@ textarea:focus-visible {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -805,7 +833,7 @@ textarea:focus-visible {
   box-shadow: var(--shadow-card);
   color: var(--color-ink);
   cursor: pointer;
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -954,10 +982,10 @@ textarea:focus-visible {
 .results-filters input,
 .results-filters select {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -1029,10 +1057,10 @@ textarea:focus-visible {
 .override-field select,
 .override-field textarea {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -1246,10 +1274,10 @@ textarea:focus-visible {
 
 .logs-filter input {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -1461,7 +1489,7 @@ textarea:focus-visible {
 }
 
 .settings-form legend {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: 700;
   padding: 0 var(--space-xs);
 }
@@ -1488,10 +1516,10 @@ textarea:focus-visible {
 .settings-row input,
 .settings-row select {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   padding: var(--space-xs) var(--space-sm);
   min-width: 18rem;
@@ -1523,10 +1551,10 @@ textarea:focus-visible {
 
 .settings-row textarea {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   padding: var(--space-xs) var(--space-sm);
   min-width: 18rem;
@@ -1561,7 +1589,7 @@ textarea:focus-visible {
 }
 
 .settings-fixed h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   margin: 0 0 var(--space-sm);
 }
 
@@ -1618,7 +1646,7 @@ textarea:focus-visible {
   display: inline-flex;
   align-items: center;
   column-gap: var(--space-xs);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   margin: 0;
 }
 
@@ -1674,7 +1702,7 @@ textarea:focus-visible {
 }
 
 .manuals-index h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   margin: 0 0 var(--space-sm);
 }
 
@@ -2028,10 +2056,10 @@ textarea:focus-visible {
 .answer-form textarea,
 .scratch-section input[type="text"] {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   padding: var(--space-xs) var(--space-sm);
   max-width: 100%;
@@ -2070,7 +2098,7 @@ textarea:focus-visible {
 /* The teacher's corrections beside a row (FR-CONSOLE-64..67): small, secondary to the name. */
 .button-small {
   padding: 2px 8px;
-  font-size: 0.85em;
+  font-size: var(--font-size-sm);
   margin-left: 6px;
 }
 
@@ -2438,10 +2466,10 @@ textarea:focus-visible {
 
 .review-budget input {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
   width: 5rem;
