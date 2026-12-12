@@ -910,6 +910,15 @@ html {
   font-weight: 600;
 }
 
+/* On an Operations route with the group closed, the toggle is the you-are-here mark. */
+.side-group-toggle.has-active {
+  color: var(--color-brand);
+}
+
+.side-group-current {
+  text-transform: none;
+}
+
 .side-link-label,
 .strip-label {
   flex: 1;
@@ -962,6 +971,14 @@ html {
   position: fixed;
   inset: 0;
   z-index: 18;
+}
+
+/* The drawer sits above its scrim, so its own controls take the clicks. */
+.help-panel {
+  z-index: 19;
+}
+
+.help-scrim {
   background-color: var(--color-scrim);
 }
 
@@ -1000,6 +1017,8 @@ html {
   .screen-narrow,
   .screen-wide {
     padding: var(--space-4);
+    /* The h1 starts within 72 px of the top under the 64 px bar (TC-UI-70). */
+    padding-top: var(--space-2);
   }
 }
 
