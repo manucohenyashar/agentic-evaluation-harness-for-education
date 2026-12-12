@@ -4,7 +4,7 @@
  * bars for progress, a matrix for a rubric, a rail for a log.
  */
 
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { CircleCheck, CircleX, Clock, LoaderCircle, TriangleAlert, type LucideIcon } from "lucide-react";
 
 // --- DataTable --------------------------------------------------------------------------
@@ -30,19 +30,30 @@ export function DataTable<Row>({
   rows,
   rowKey,
   caption,
+  captionClass,
   actions,
   empty,
   loading = false,
   rowClass,
+  tableClass,
+  rowDetail,
+  rowHeader,
 }: {
   columns: Column<Row>[];
   rows: Row[];
   rowKey: (row: Row) => string;
   caption?: string;
+  captionClass?: string;
   actions?: (row: Row) => ReactNode;
   empty?: ReactNode;
   loading?: boolean;
   rowClass?: string;
+  /** Extra classes on the `<table>` — the semantic class a screen's tests read. */
+  tableClass?: string;
+  /** A full-width row rendered under its data row, for the row's on-demand details. */
+  rowDetail?: (row: Row) => ReactNode | null;
+  /** The key of the column rendered as the row's `<th scope="row">` — the row's name. */
+  rowHeader?: string;
 }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const column = sort === null ? undefined : columns.find((col) => col.key === sort.key);
@@ -54,10 +65,11 @@ export function DataTable<Row>({
           const y = column.sortValue!(b);
           return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
         });
+  const span = columns.length + (actions ? 1 : 0);
   return (
     <div className="data-table-wrap">
-      <table className="data-table">
-        {caption !== undefined && <caption>{caption}</caption>}
+      <table className={`data-table${tableClass ? ` ${tableClass}` : ""}`}>
+        {caption !== undefined && <caption className={captionClass}>{caption}</caption>}
         <thead>
           <tr>
             {columns.map((col) => {
@@ -93,32 +105,56 @@ export function DataTable<Row>({
         <tbody>
           {loading ? (
             <tr>
-              <td colSpan={columns.length + (actions ? 1 : 0)}>
+              <td colSpan={span}>
                 <span className="skeleton-line" aria-label="Reading." />
               </td>
             </tr>
           ) : sorted.length === 0 ? (
             <tr>
-              <td colSpan={columns.length + (actions ? 1 : 0)} className="data-table-empty">
+              <td colSpan={span} className="data-table-empty">
                 {empty ?? "Nothing here yet."}
               </td>
             </tr>
           ) : (
-            sorted.map((row) => (
-              <tr key={rowKey(row)} className={rowClass}>
-                {columns.map((col) => (
-                  <td
-                    key={col.key}
-                    className={col.numeric ? "numeric" : undefined}
-                    data-label={col.header}
-                    data-field={col.field}
-                  >
-                    {col.cell(row)}
-                  </td>
-                ))}
-                {actions !== undefined && <td className="actions-col">{actions(row)}</td>}
-              </tr>
-            ))
+            sorted.map((row) => {
+              const detail = rowDetail?.(row) ?? null;
+              return (
+                <Fragment key={rowKey(row)}>
+                  <tr className={rowClass}>
+                    {columns.map((col) => {
+                      const body = col.cell(row);
+                      const className = col.numeric ? "numeric" : undefined;
+                      return col.key === rowHeader ? (
+                        <th
+                          key={col.key}
+                          scope="row"
+                          className={className}
+                          data-label={col.header}
+                          data-field={col.field}
+                        >
+                          {body}
+                        </th>
+                      ) : (
+                        <td
+                          key={col.key}
+                          className={className}
+                          data-label={col.header}
+                          data-field={col.field}
+                        >
+                          {body}
+                        </td>
+                      );
+                    })}
+                    {actions !== undefined && <td className="actions-col">{actions(row)}</td>}
+                  </tr>
+                  {detail !== null && (
+                    <tr className="data-table-detail-row">
+                      <td colSpan={span}>{detail}</td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })
           )}
         </tbody>
       </table>
@@ -134,14 +170,18 @@ export function ProgressBar({
   total,
   label,
   unit = "done",
+  zeroIsKnown = false,
 }: {
   done: number | null;
   total: number | null;
   label: string;
   unit?: string;
+  /** A 0-of-0 count is a real reading for this caller ("0 of 0 grading steps"), not
+   * "nothing yet" — show the count instead of the label. */
+  zeroIsKnown?: boolean;
 }) {
-  const known = done !== null && total !== null && total > 0;
-  const width = known ? Math.min(100, Math.round((done! / total!) * 100)) : 0;
+  const known = done !== null && total !== null && (total > 0 || zeroIsKnown);
+  const width = known && total! > 0 ? Math.min(100, Math.round((done! / total!) * 100)) : 0;
   return (
     <div className="progress-bar">
       <div

@@ -8,7 +8,17 @@
  * (TC-UI-25, B.1-6) still counts it.
  */
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
 
 export interface MenuItem {
@@ -34,6 +44,9 @@ export function Menu({
   onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpenState] = useState(false);
+  /** The fixed position of the list, once its size is known. It opens in a portal so a
+   * table's `overflow-x` scroll container cannot clip the last row's menu. */
+  const [placed, setPlaced] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const menuId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -48,6 +61,28 @@ export function Menu({
   const entries = (): HTMLButtonElement[] =>
     Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)") ?? []);
 
+  // Measure before paint: the list is in the DOM (in a portal) but hidden until placed.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPlaced(null);
+      return;
+    }
+    const trigger = triggerRef.current;
+    const list = listRef.current;
+    if (trigger === null || list === null) return;
+    const rect = trigger.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    const gap = 4;
+    const margin = 8;
+    const left = Math.max(margin, Math.min(rect.right - box.width, window.innerWidth - box.width - margin));
+    const below = window.innerHeight - rect.bottom;
+    if (below < box.height + gap && rect.top > box.height + gap) {
+      setPlaced({ bottom: window.innerHeight - rect.top + gap, left });
+    } else {
+      setPlaced({ top: rect.bottom + gap, left });
+    }
+  }, [open, items.length]);
+
   useEffect(() => {
     if (!open) return;
     entries()[0]?.focus();
@@ -55,8 +90,16 @@ export function Menu({
       const target = event.target as Node;
       if (!listRef.current?.contains(target) && !triggerRef.current?.contains(target)) setOpen(false);
     };
+    // A fixed-position list would drift from its trigger, so a viewport change closes it.
+    const onViewport = (): void => setOpen(false);
     document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
+    window.addEventListener("resize", onViewport);
+    document.addEventListener("scroll", onViewport, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("resize", onViewport);
+      document.removeEventListener("scroll", onViewport, true);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -102,8 +145,16 @@ export function Menu({
       >
         {trigger ?? <MoreHorizontal size={18} aria-hidden="true" />}
       </button>
-      {open && (
-        <div ref={listRef} id={menuId} role="menu" aria-label={label} className="menu-list" onKeyDown={onKey}>
+      {open && createPortal(
+        <div
+          ref={listRef}
+          id={menuId}
+          role="menu"
+          aria-label={label}
+          className="menu-list"
+          style={menuStyle(placed)}
+          onKeyDown={onKey}
+        >
           {ordered.map((item, index) => (
             <span key={item.label} className="menu-entry">
               {index === firstDanger && firstDanger > 0 && <hr className="menu-divider" aria-hidden="true" />}
@@ -122,8 +173,21 @@ export function Menu({
               </button>
             </span>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </span>
   );
+}
+
+/** The portal list's fixed position; it stays hidden for the single pre-measure paint. */
+function menuStyle(placed: { top?: number; bottom?: number; left: number } | null): CSSProperties {
+  return {
+    position: "fixed",
+    left: placed?.left ?? 0,
+    top: placed?.top ?? "auto",
+    bottom: placed?.bottom ?? "auto",
+    right: "auto",
+    visibility: placed === null ? "hidden" : "visible",
+  };
 }

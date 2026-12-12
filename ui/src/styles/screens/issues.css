@@ -1,29 +1,75 @@
-/* issues.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
- * of the sheet; imported by the screen that renders it. */
+/* issues.css — the Issues list (FR-UI-88, WP-16). Token-only, like the rest of the
+ * sheet; imported by the screen that renders it.
+ *
+ * DATA: an issue is a row in a severity-ordered list. The severity is a stripe on the
+ * leading edge plus the badge's icon + word + colour (CT-UI-10), and the filter chips
+ * count each severity. */
 
-/* The issues page: one card per issue, severity first (FR-UI-18). */
+.issue-filters {
+  align-items: center;
+  column-gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-md);
+}
+
+.issue-filter {
+  align-items: center;
+  column-gap: var(--space-xs);
+  display: inline-flex;
+}
+
+.issue-filter-on {
+  background-color: var(--color-brand-subtle);
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+
+.issue-filter-count {
+  background-color: var(--color-neutral-bg);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  padding: 0 var(--space-xs);
+}
+
+/* The list: one card per issue, severity first (FR-UI-18). */
 .issues-list {
+  display: grid;
+  gap: var(--space-sm);
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--space-sm);
 }
 
 .issue-card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-line);
+  /* The severity stripe (TC-UI-84); the tone class below recolours it. */
+  border-left: var(--space-xs) solid var(--color-line-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   padding: var(--space-md);
   margin: 0;
 }
 
+.issue-card-info {
+  border-left-color: var(--color-info);
+}
+
+.issue-card-warning {
+  border-left-color: var(--color-warning);
+}
+
+.issue-card-danger {
+  border-left-color: var(--color-danger);
+}
+
 .issue-head {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
   margin: 0 0 var(--space-xs);
 }
 
@@ -33,7 +79,7 @@
 }
 
 .issue-what {
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   margin: 0 0 var(--space-xs);
 }
 
@@ -42,6 +88,18 @@
 }
 
 .issue-next {
-  margin: 0 0 var(--space-sm);
   font-size: var(--font-size-sm);
+  margin: 0 0 var(--space-sm);
+}
+
+/* The row's next-step action: a link with the control's look (FR-UI-98). */
+.issue-next-link {
+  align-items: center;
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.issue-next-link:hover,
+.issue-next-link:focus-visible {
+  text-decoration: underline;
 }
