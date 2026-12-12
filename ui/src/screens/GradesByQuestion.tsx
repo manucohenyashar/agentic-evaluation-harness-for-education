@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { TestRubricsDoc } from "../api";
 import { GradeFooter } from "../components/GradeFooter";
 import { ReadScreen } from "../components/ReadScreen";
-import { Card, StatusPill, Tabs, VoteDots, type Tone } from "../components/ui";
+import { Card, ConfidenceMeter, ConfidenceText, StatusPill, Tabs, VoteDots, type Tone } from "../components/ui";
 import { useNavigate } from "../navigate";
 import { useRunParams, useSelection } from "../selection";
 import { studentName } from "../studentNames";
@@ -76,45 +76,6 @@ const FILTERS: Array<{ id: string; label: string }> = [
   { id: "hard_to_read", label: "Hard to read" },
   { id: "changed", label: "Changed by you" },
 ];
-
-const BAND_LABEL: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
-
-function percent(value: number | null | undefined): string | null {
-  return value == null ? null : `${Math.round(value * 100)}%`;
-}
-
-/** A grader's or the final confidence as words and a band colour (`ConfidenceText`). */
-function ConfidenceText({ value, band, field }: { value: number | null; band?: string | null; field: string }) {
-  const text = percent(value);
-  if (text === null) return <span className="q-muted" data-field={field}>No confidence recorded</span>;
-  return (
-    <span className={`conf-chip conf-chip-${band ?? "medium"}`} data-field={field} data-band={band ?? ""}>
-      {text}
-    </span>
-  );
-}
-
-/** The final confidence as a short meter, its band in words beside it (`ConfidenceMeter`). */
-function ConfidenceMeter({ value, band }: { value: number | null; band: string | null }) {
-  const text = percent(value);
-  if (text === null) return <span className="q-muted" data-field="questions.final_confidence">No confidence recorded</span>;
-  const name = BAND_LABEL[band ?? ""] ?? "";
-  return (
-    <span className="conf-meter" data-field="questions.final_confidence" data-band={band ?? ""}>
-      <span
-        className="conf-meter-track"
-        role="meter"
-        aria-label={`Final confidence ${text}${name === "" ? "" : `, ${name}`}`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round((value ?? 0) * 100)}
-      >
-        <span className={`conf-meter-fill conf-meter-${band ?? "medium"}`} style={{ width: text }} />
-      </span>
-      <span>{text}{name === "" ? "" : ` · ${name}`}</span>
-    </span>
-  );
-}
 
 function statusOf(row: AnswerRow): { tone: Tone; label: string } {
   if (row.teacher_action === "changed") return { tone: "success", label: "Changed by you" };
@@ -269,7 +230,8 @@ export function GradesByQuestion() {
                                         </li>
                                       ))}
                                     </ul>
-                                    <ConfidenceMeter value={row.confidence} band={row.confidence_band} />
+                                    <ConfidenceMeter value={row.confidence} band={row.confidence_band}
+                                      field="questions.final_confidence" label="Final confidence" />
                                     <span data-field="questions.status"><StatusPill tone={status.tone} label={status.label} size="sm" /></span>
                                   </div>
                                 </>

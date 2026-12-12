@@ -44,7 +44,7 @@
 }
 
 .level-dist-bar {
-  background-color: var(--color-conf-track);
+  background-color: var(--color-surface-sunken);
   border-radius: var(--radius-sm);
   display: inline-block;
   height: 0.5rem;
@@ -117,38 +117,6 @@
   margin: 0;
   padding: 0;
 }
-
-.answer-row .conf-chip,
-.questions-main .conf-chip {
-  align-items: center;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  padding: var(--space-0_5) var(--space-2);
-}
-
-.questions-main .conf-chip-high { background-color: var(--color-conf-high-bg); color: var(--color-conf-high-ink); }
-.questions-main .conf-chip-medium { background-color: var(--color-conf-med-bg); color: var(--color-conf-med-ink); }
-.questions-main .conf-chip-low { background-color: var(--color-conf-low-bg); color: var(--color-conf-low-ink); }
-
-.conf-meter {
-  align-items: center;
-  display: inline-flex;
-  column-gap: var(--space-2);
-}
-
-.conf-meter-track {
-  background-color: var(--color-conf-track);
-  border-radius: var(--radius-sm);
-  display: inline-block;
-  height: 0.5rem;
-  overflow: hidden;
-  width: 4rem;
-}
-
-.conf-meter-fill { display: block; height: 100%; }
-.conf-meter-high { background-color: var(--color-conf-high); }
-.conf-meter-medium { background-color: var(--color-conf-med); }
-.conf-meter-low { background-color: var(--color-conf-low); }
 
 .questions-rubric ul {
   margin: 0;

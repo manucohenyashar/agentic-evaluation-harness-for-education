@@ -91,12 +91,15 @@
 
 .conf-dist-track,
 .grade-dist-track {
-  background-color: var(--color-conf-track);
   border-radius: var(--radius-sm);
   display: flex;
   height: 0.5rem;
   overflow: hidden;
   width: 100%;
+}
+
+.grade-dist-track {
+  background-color: var(--color-surface-sunken);
 }
 
 .grade-dist-track {
@@ -110,9 +113,6 @@
   height: 100%;
 }
 
-.conf-dist-high { background-color: var(--color-conf-high); }
-.conf-dist-medium { background-color: var(--color-conf-med); }
-.conf-dist-low { background-color: var(--color-conf-low); }
 
 .conf-dist-legend {
   color: var(--color-ink-soft);
@@ -149,7 +149,7 @@
 }
 
 .total-bar {
-  background-color: var(--color-conf-track);
+  background-color: var(--color-surface-sunken);
   border-radius: var(--radius-sm);
   display: inline-block;
   height: 0.5rem;
@@ -173,18 +173,6 @@
 .lv-cell-1 { background-color: var(--color-lv1-bg); color: var(--color-lv1-ink); }
 .lv-cell-2 { background-color: var(--color-lv2-bg); color: var(--color-lv2-ink); }
 .lv-cell-3 { background-color: var(--color-lv3-bg); color: var(--color-lv3-ink); }
-
-.conf-chip {
-  align-items: center;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  column-gap: var(--space-1);
-  padding: var(--space-0_5) var(--space-2);
-}
-
-.conf-chip-high { background-color: var(--color-conf-high-bg); color: var(--color-conf-high-ink); }
-.conf-chip-medium { background-color: var(--color-conf-med-bg); color: var(--color-conf-med-ink); }
-.conf-chip-low { background-color: var(--color-conf-low-bg); color: var(--color-conf-low-ink); }
 
 .flag-cell {
   display: inline-flex;

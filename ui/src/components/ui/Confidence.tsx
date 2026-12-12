@@ -59,9 +59,9 @@ export function confidenceBasisSentence(basis: ConfidenceBasis): string {
 
 /** The "--" a null confidence renders, with the sentence that explains it. The component's
  * class is kept so a census can still see a ConfidenceMeter/ConfidenceText here. */
-function NotRecorded({ component }: { component: "conf" | "conf-t" }) {
+function NotRecorded({ component, field }: { component: "conf" | "conf-t"; field?: string }) {
   return (
-    <span className={`${component} conf-none`}
+    <span className={`${component} conf-none`} data-field={field}
       title="Not recorded" aria-label="Not recorded">
       —
     </span>
@@ -70,16 +70,19 @@ function NotRecorded({ component }: { component: "conf" | "conf-t" }) {
 
 /** A grader's or a final confidence as text plus its band word (`ConfidenceText`, FR-UI-93).
  * With no band served (a grader's own self-confidence carries none) it stays neutral. */
-export function ConfidenceText({ value, band, className }: {
+export function ConfidenceText({ value, band, className, field }: {
   value: number | null | undefined;
   band?: ConfidenceBand;
   className?: string;
+  /** The FR-UI-101 hook this value answers for, when the caller has one. */
+  field?: string;
 }) {
   const text = confidencePercent(value);
-  if (text === null) return <NotRecorded component="conf-t" />;
+  if (text === null) return <NotRecorded component="conf-t" field={field} />;
   const word = confidenceWord(band);
   return (
-    <span className={`conf-t${band === null || band === undefined ? "" : ` conf-t-${band}`}${className === undefined ? "" : ` ${className}`}`}>
+    <span className={`conf-t${band === null || band === undefined ? "" : ` conf-t-${band}`}${className === undefined ? "" : ` ${className}`}`}
+      data-field={field} data-band={band ?? ""}>
       {text}
       {word !== "" && <span className="conf-t-word"> · {word}</span>}
     </span>
@@ -91,20 +94,22 @@ export function ConfidenceText({ value, band, className }: {
  * (`role=meter` names the value for a screen reader). Callers place it inside the element that
  * carries `data-final-level` so the FR-UI-101 census can pair the two.
  */
-export function ConfidenceMeter({ value, band, label = "Confidence", className }: {
+export function ConfidenceMeter({ value, band, label = "Confidence", className, field }: {
   value: number | null | undefined;
   band: ConfidenceBand;
   /** The accessible name's subject: "Final confidence", "Question confidence", … */
   label?: string;
   className?: string;
+  /** The FR-UI-101 hook this value answers for, when the caller has one. */
+  field?: string;
 }) {
   const text = confidencePercent(value);
-  if (text === null) return <NotRecorded component="conf" />;
+  if (text === null) return <NotRecorded component="conf" field={field} />;
   const word = confidenceWord(band);
   const tone = band === null || band === undefined ? "" : ` conf-${band}`;
   return (
     <span className={`conf${tone}${className === undefined ? "" : ` ${className}`}`}
-      data-band={band ?? ""}>
+      data-field={field} data-band={band ?? ""}>
       <span
         className="conf-track"
         role="meter"
