@@ -406,7 +406,6 @@ def test_tc_ui_100_kept_names_resolve_on_their_screens_and_no_mockup_label_ships
 # --- TC-UI-109 ---------------------------------------------------------------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_ui_109_the_walk_is_the_24_routes_each_renders_and_the_manuals_list_them(
         tmp_data_dir, network_guard, monkeypatch):
     """`TC-UI-109` (P0) — `SPA_WALK_ROUTES` is exactly ADR-68's 24 routes, each renders a

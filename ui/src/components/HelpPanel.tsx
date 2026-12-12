@@ -138,14 +138,28 @@ export function HelpPanel({
     // `route` is the dependency: the section follows the screen the panel sits over.
   }, [route]);
 
+  // FR-UI-75: Esc closes the drawer, unless a dialog above it takes the key first.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("dialog[open]") !== null) return;
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
+    <>
+    {/* The scrim: a click outside the drawer closes it (FR-UI-75). */}
+    <div className="help-scrim" aria-hidden="true" onClick={onClose} />
     <aside className="help-panel" aria-label="Help">
       <div className="help-panel-head">
         <h2>
           <CircleHelp size={18} aria-hidden="true" /> Help
         </h2>
-        <button type="button" className="button" onClick={onClose}>
-          Close
+        <button type="button" className="icon-button" aria-label="Close" title="Close" onClick={onClose}>
+          <span aria-hidden="true">✕</span>
         </button>
       </div>
       {section !== null && (
@@ -179,5 +193,6 @@ export function HelpPanel({
       </nav>
       <QaPanel context={context} compact />
     </aside>
+    </>
   );
 }

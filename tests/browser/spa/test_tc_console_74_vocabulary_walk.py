@@ -285,7 +285,7 @@ def test_tc_console_74_every_teacher_screen_scans_clean_against_the_forbidden_te
         # The enumeration mechanism, asserted rather than assumed: every template filled —
         # a route silently left carrying its placeholder would render a not-found screen,
         # which scans clean and proves nothing.
-        assert len(spa_routes) == len(rv.SPA_WALK_ROUTES) == 22, (
+        assert len(spa_routes) == len(rv.SPA_WALK_ROUTES) == 24, (
             f"the SPA walk enumerates {len(spa_routes)} of {len(rv.SPA_WALK_ROUTES)} routes — "
             "a placeholder went unfilled, and the census cannot skip a screen silently")
         assert len(server_routes) == len(rv.SERVER_WALK_SCREENS) == 11, (

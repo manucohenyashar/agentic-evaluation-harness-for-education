@@ -132,7 +132,6 @@ def test_tc_ui_100_teacher_title_check_refuses_addresses_and_ids():
 # --- TC-HELP-10 --------------------------------------------------------------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_help_10_the_screen_map_lists_the_new_routes_with_teacher_titles():
     """`TC-HELP-10` (FR-HELP-10) — the operating tutorial's screen map holds `/results/questions`
     and `/past`, each under a teacher-facing title, lists every one of the rebuilt walk's 24
