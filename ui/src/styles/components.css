@@ -467,6 +467,7 @@ dialog.drawer[open] {
 .stat-value {
   font-family: var(--font-family-display);
   font-size: var(--font-size-3xl);
+  line-height: var(--line-height-3xl);
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-semibold);
 }

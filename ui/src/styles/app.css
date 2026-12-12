@@ -1012,67 +1012,16 @@ html {
   margin-right: var(--space-xs);
 }
 
-.stage {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  margin: 0 0 var(--space-sm);
-}
-
-.stage-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-sm);
-  row-gap: var(--space-xs);
-  color: var(--color-ink);
-  text-decoration: none;
-  padding: var(--space-sm) var(--space-md);
-}
-
-.stage-row:hover {
-  background-color: var(--color-neutral-bg);
-}
-
 .stage-num {
   color: var(--color-muted);
   font-weight: 700;
   min-width: var(--space-lg);
 }
 
-.stage-label {
-  font-weight: 700;
-}
-
-.stage-detail {
-  color: var(--color-muted);
-  flex-basis: 100%;
-  font-size: var(--font-size-sm);
-  margin: 0;
-}
-
 .stage-action {
   color: var(--color-accent);
   font-weight: 700;
   margin-left: auto;
-}
-
-/* The state tints, from the tokens the palette gained for them (CT-UI-10). */
-.stage-done .stage-row {
-  background-color: var(--color-success-bg);
-}
-
-.stage-in_progress .stage-row {
-  background-color: var(--color-info-bg);
-}
-
-.stage-needs_attention .stage-row {
-  background-color: var(--color-warning-bg);
-}
-
-.stage-failed .stage-row {
-  background-color: var(--color-danger-bg);
 }
 
 .badge {

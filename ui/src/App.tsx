@@ -250,6 +250,8 @@ export function App() {
         stageHref={stageHref}
         failed={readsFailed}
         retry={retryAll}
+        papers={reads.papers.data}
+        parked={reads.parked.data}
       />
     );
   } else if (address.path === "/package") {

@@ -160,6 +160,9 @@ export function Sidebar({ rows, route, stageHref, counts = {} }: SidebarProps) {
         <span className="side-link-label">Home</span>
       </a>
 
+      {/* ADR-72: the home's old "Go to" card is gone; its "Destinations" landmark is this
+       * group, whose nine stage links reach every lifecycle screen. */}
+      <nav className="side-destinations" aria-label="Destinations">
       <p className="side-group" id="side-grading-day">Grading day</p>
       <ol className="strip" aria-label="The nine stages">
         {STAGE_ROUTES.map((stageRoute, offset) => {
@@ -186,6 +189,7 @@ export function Sidebar({ rows, route, stageHref, counts = {} }: SidebarProps) {
           );
         })}
       </ol>
+      </nav>
 
       <p className="side-group">Records</p>
       <ul className="side-links" aria-label="Screens">
