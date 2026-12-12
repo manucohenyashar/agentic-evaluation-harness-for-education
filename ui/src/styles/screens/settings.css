@@ -184,3 +184,31 @@
     position: static;
   }
 }
+
+/* FR-UI-100: a phone's settings controls are 44 px targets, and a field fills the line it
+ * sits on rather than holding its desktop min width. */
+@media (max-width: 47.99rem) {
+  .settings-tab {
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+
+  .settings-row input,
+  .settings-row select,
+  .settings-row label,
+  .settings-row dt {
+    min-width: 0;
+  }
+
+  .settings-row input,
+  .settings-row select {
+    flex-basis: 100%;
+  }
+
+  /* The consent cards (the marked examples step's own ChoiceCards, the class screen's) take
+   * a line of their own: as a flex item they size to max-content, which is two 14 rem
+   * columns — wider than a phone. */
+  .settings-row .choice-cards {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}

@@ -264,9 +264,11 @@
   }
 }
 
-/* Below 1024 px the graph turns top-to-bottom: the two Prepare lanes side by side, the rest
- * stacked under the join. */
-@media (max-width: 63.99rem) {
+/* At and below 1024 px the graph turns top-to-bottom: the two Prepare lanes side by side,
+ * the rest stacked under the join. The breakpoint includes 1024 itself (FR-UI-100: at that
+ * width eight side-by-side lanes leave each stage ~60 px, narrower than its status flag,
+ * which then runs past the viewport). */
+@media (max-width: 64rem) {
   .flow-phases {
     display: none;
   }

@@ -150,6 +150,7 @@ export function PastTests({ classId }: { classId: string | null }) {
                 empty={empty}
                 actions={(run) => (
                   <a
+                    className="past-open"
                     href="#/results"
                     onClick={(event) => {
                       event.preventDefault();

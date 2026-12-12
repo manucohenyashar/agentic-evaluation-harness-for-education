@@ -69,6 +69,15 @@
   justify-content: flex-end;
 }
 
+/* FR-UI-100: under `md` a stacked row puts its actions at the row's start, where a thumb
+ * reaches them; the desktop right end is the row's own far edge. */
+@media (max-width: 47.99rem) {
+  .job-row-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
 .data-table-detail-row > td {
   background-color: var(--color-bg);
   padding: var(--space-sm) var(--space-md);

@@ -1022,6 +1022,77 @@ html {
   }
 }
 
+/*
+ * FR-UI-100 / A11Y-2.5.8: below `md` (768 px) every pointer target is at least 44 x 44 px.
+ * 44 = `space-10` + `space-1`, the `--space` scale's own steps (the kit's `.button-md` does
+ * the same), so no literal size enters the sheet. The rule covers the controls the base
+ * sheet draws; the kit's own controls (`button-sm`, `icon-button`, `segment-option`, tabs)
+ * take their size in `components.css` and each screen's control in its own sheet, because
+ * those load after this file (index.html links it) and win a tie at equal specificity.
+ *
+ * Links set inside running text (a sentence, a caption) keep their natural box: WCAG 2.5.8's
+ * inline exception, and a 44 px inline link would break the line and the reflow it protects.
+ * Standalone links — the breadcrumb, a row's one action, the sidebar — are targets here.
+ */
+@media (max-width: 47.99rem) {
+  /* `inline-flex`: an `a.button` is inline by default, and an inline box ignores a
+   * min-height — the link's own box is the target, so it takes the block layout here. */
+  .button {
+    align-items: center;
+    display: inline-flex;
+    justify-content: center;
+    min-height: calc(var(--space-10) + var(--space-1));
+    min-width: calc(var(--space-10) + var(--space-1));
+  }
+
+  /* The student page's one action under each question card. */
+  .question-foot .tertiary-link {
+    align-items: center;
+    display: inline-flex;
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+
+  select,
+  textarea,
+  input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="hidden"]),
+  /* A native file input that is the visible control; one clipped inside a dropzone
+   * (`.visually-hidden`) stays the 1 px element its styled replacement targets. */
+  input[type="file"]:not(.visually-hidden) {
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+
+  /* A disclosure keeps its native `list-item` display, so its open/closed marker stays;
+   * only the box grows to a thumb target. */
+  summary {
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+
+  .side-link,
+  .strip-row,
+  .context-home,
+  .crumb-button,
+  .breadcrumbs a,
+  .home-activity-head a,
+  .home-needs a,
+  .past-open,
+  .review-blind-link a {
+    align-items: center;
+    display: inline-flex;
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+
+  .context-home,
+  .past-open {
+    justify-content: center;
+    min-width: calc(var(--space-10) + var(--space-1));
+  }
+
+  /* The help screen's submit control is a bare button inside `.qa-form`. */
+  .qa-form button {
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+}
+
 .wizard-line {
   margin: 0 0 var(--space-sm);
 }
