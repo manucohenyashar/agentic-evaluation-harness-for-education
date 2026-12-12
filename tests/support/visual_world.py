@@ -461,20 +461,40 @@ __all__ = [
     "EXPECTED_TOTALS_BEFORE_REVIEW", "GRADE_NAMES", "INES", "JONAS", "KEIKO", "LUIS", "NO_PAPER",
     "PAPERED", "POINTS", "PROVISIONAL_CELL", "ROSTER", "RUN_NEW", "RUN_OLD", "SCORING_MODEL",
     "TEACHER_ACTIONS", "UNRESOLVED_QUOTE", "VisWorld", "apply_teacher_actions",
-    "expected_points", "score_rows", "seed_vis_world", "serve_vis_world", "NO_RANGE",
+    "expected_points", "projectable_config", "score_rows", "seed_vis_world",
+    "serve_vis_world", "NO_RANGE",
 ]
 
 
 # --- the served world -------------------------------------------------------------------------
 
+def projectable_config() -> dict[str, Any]:
+    """The configuration the VIS world is served with when a case reads Settings (TC-UI-90).
+
+    The recorded-authoring world's own configuration is a dev-ci profile of model tables only;
+    the Settings read projects a *run* configuration (FR-CONF-35), and dev-ci requires the
+    cost keys (`FR-CONF-07`), so `/api/v1/config` would refuse on it. This one is the edge
+    configuration under the dev-ci profile the world's environment selects, with the cost
+    ceiling and currency that profile demands — every setting row projects, so the Settings
+    screen renders its four sections. Nothing here reaches a provider: the cases read and
+    edit the form, they never start a run."""
+    from tests.support.conf_builders import edge_cfg
+
+    return edge_cfg(HARNESS_PROFILE="dev-ci", HARNESS_COST_CEILING="12.50",
+                    HARNESS_COST_CURRENCY="USD")
+
+
 @contextmanager
 def serve_vis_world(root: Any, *, teacher_actions: bool = True,
-                    spa_dir: Any = None) -> Iterator[dict[str, Any]]:
+                    spa_dir: Any = None, cfg: dict[str, Any] | None = None,
+                    ) -> Iterator[dict[str, Any]]:
     """The VIS world on a real store behind one loopback console serving rA2, with the
     teacher's accept and change applied through the console's own action. Yields
     `{"origin", "port", "store", "world"}`. Zero egress: the provider seam is the recorded
     fixture provider, as in every browser world here. `spa_dir` serves another built bundle
-    (TC-UI-59's metamorphic build); the default is the committed one."""
+    (TC-UI-59's metamorphic build); the default is the committed one. `cfg` names the
+    configuration the console projects (`projectable_config()` when a case reads Settings);
+    the default is the recorded-authoring one every read but Settings tolerates."""
     from aeh.console import serve_console
     from aeh.store import open_store
     from tests.support import console_redesign_world as crw
@@ -486,7 +506,8 @@ def serve_vis_world(root: Any, *, teacher_actions: bool = True,
     set_world_env("HARNESS_FIXTURE_DIR", str(crw.RECORDINGS))
     try:
         server = serve_console(store=store, run_id=world.run_new,
-                               cfg=crw.recorded_authoring_config(), spa_dir=spa_dir)
+                               cfg=cfg if cfg is not None else crw.recorded_authoring_config(),
+                               spa_dir=spa_dir)
     except BaseException:
         restore_world_env()
         store.close()

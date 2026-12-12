@@ -88,7 +88,9 @@ NARRATIVE_ROUTES: tuple[tuple[str, str], ...] = (
 #: the census iterates this table. The Past-tests run view is Results opened from `/past`,
 #: checked separately below.
 FOOTER_ROUTES: tuple[tuple[str, str], ...] = (
-    ("/results", "ul.result-list"),
+    # Re-anchored to the rebuilt Results (WP-18, #1074): the screen is the tabbed
+    # `.results-tabs` now, not a `ul.result-list` of rows.
+    ("/results", ".results-tabs"),
     ("/results/students/{submission}", "section.drilldown"),
     ("/results/whole-grade", "ul.whole-grade-list"),
     ("/review", "ul.review-items"),
@@ -657,10 +659,12 @@ def test_tc_ui_50_the_footer_census(tmp_path, monkeypatch):
         # (The ENG7 world holds one run, so this asserts the footer on the run Past tests
         # opens; the older-run distinction needs a second run and is not exercised here.)
         world.open(page, "/past")
-        page.locator("ul[aria-label='Every grading run, newest first'] a").first.click()
+        # The rebuilt Past tests is a DataTable inside the labelled region (WP-19).
+        page.get_by_role("region", name="Every grading run, newest first").get_by_role(
+            "link", name="Open").first.click()
         assert spa.wait_for_screen(page) == "Results"
-        page.locator("ul.result-list").first.wait_for()
-        _assert_footer(page, run, "ul.result-list")
+        page.locator(".results-tabs").first.wait_for()
+        _assert_footer(page, run, ".results-tabs")
         assert_clean(page, log)
 
 

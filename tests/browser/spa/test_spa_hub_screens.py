@@ -904,12 +904,12 @@ def test_tc_ui_c05_bands_are_editable_band_controls_and_no_screen_takes_a_numeri
             # The results screen's rows (and their band controls) render when the read's
             # first response lands; a content() taken before that sees the filters'
             # level options — band-looking text with no control beside it yet. Wait for
-            # the store's own rows, bounded, before judging (this module has no
+            # the read's own tabs and tiles, bounded, before judging (this module has no
             # `_wait_for` — a bounded poll inline, recording, not hanging).
-            if destination == "results" and not page.locator(".result-row").count():
+            if destination == "results" and not page.locator(".results-tabs").count():
                 deadline = time.monotonic() + 10.0
                 while time.monotonic() < deadline and \
-                        not page.locator(".result-row").count():
+                        not page.locator(".results-tabs").count():
                     page.wait_for_timeout(250)
             html = page.content()
             problems += [f"{destination}: numeric score entry {f!r}"
