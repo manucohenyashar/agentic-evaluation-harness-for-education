@@ -118,3 +118,79 @@
 .manuals-index li {
   padding: var(--space-xs) 0;
 }
+
+/* --- WP-19: the help page as cards ------------------------------------------------ */
+
+.help-layout {
+  align-items: start;
+  display: grid;
+  gap: var(--space-lg);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.help-main {
+  min-width: 0;
+}
+
+.manuals-index {
+  max-width: none;
+}
+
+.manual-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.manual-cards li {
+  padding: 0;
+}
+
+.manual-card {
+  align-items: flex-start;
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  column-gap: var(--space-3);
+  display: flex;
+  padding: var(--space-3);
+  text-decoration: none;
+}
+
+.manual-card:hover {
+  background-color: var(--color-surface-sunken);
+}
+
+.manual-icon {
+  color: var(--color-brand);
+  display: inline-flex;
+  flex: none;
+  padding-top: var(--space-0_5);
+}
+
+.manual-text {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-1);
+}
+
+.manual-title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.manual-line {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.qa-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-sm);
+}
+
+@media (max-width: 60rem) {
+  .help-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
