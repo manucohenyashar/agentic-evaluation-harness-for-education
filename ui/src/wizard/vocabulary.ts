@@ -649,3 +649,10 @@ export const QUESTION_POINTS: FieldSpec = {
   format: "A number of points, 0 or more, for example 2 or 2.5",
   min: 0,
 };
+
+// --- Marked examples (WP-07, FR-UI-80) ---------------------------------------------------
+
+/** The R62 cost of skipping the marked examples step, said beside **Skip this step**. */
+export const SKIP_EXAMPLES_COST =
+  "Skipping costs a check: the AI graders mark with your rubric as written, without first " +
+  "checking that they read it the way you do.";

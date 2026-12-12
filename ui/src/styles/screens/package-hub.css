@@ -1,0 +1,83 @@
+/* package-hub.css: the test package hub (FR-UI-79, WP-07). Token-only, like the rest of the
+ * sheet; imported by the screen that renders it. */
+
+.package-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+  justify-content: space-between;
+  margin: 0 0 var(--space-lg);
+}
+
+.package-toolbar .page-subtitle {
+  margin: 0;
+}
+
+.package-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.new-test-trigger {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-xs);
+}
+
+.package-cards {
+  margin: 0 0 var(--space-lg);
+}
+
+.package-cards .section-title {
+  margin: 0 0 var(--space-sm);
+}
+
+.package-card-grid {
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+}
+
+.package-card {
+  margin: 0;
+}
+
+.package-version {
+  color: var(--color-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.package-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+  margin: 0 0 var(--space-sm);
+}
+
+.package-facts dt {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+}
+
+.package-facts dd {
+  margin: 0;
+}
+
+.package-quality {
+  align-items: center;
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.package-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.package-draft {
+  margin: 0 0 var(--space-lg);
+}
