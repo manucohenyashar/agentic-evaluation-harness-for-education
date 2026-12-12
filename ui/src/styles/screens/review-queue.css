@@ -9,9 +9,19 @@
 .review-budget {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   column-gap: var(--space-xs);
   margin: 0 0 var(--space-sm);
+}
+
+/* FR-UI-90: the 15/30/60/custom segmented control sits on the budget line; the custom field
+ * and Go stay beside it, so the header and first group keep the fold (TC-UI-46). */
+.review-budget-label {
+  font-weight: 600;
+}
+
+.review-budget .segmented-control {
+  margin-right: var(--space-xs);
 }
 
 .review-budget input {
@@ -109,6 +119,65 @@
 .review-feedback {
   margin: 0 0 var(--space-xs);
   padding: 0;
+}
+
+/* FR-UI-90/93/94: the vote dots, each grader's level with its own confidence, then the final
+ * level with the aggregate's meter and its "Based on" line. */
+.review-grades {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-xs) 0;
+}
+
+.review-grades-compact {
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-2);
+}
+
+.review-grader-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.review-grader {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.review-grader-name {
+  color: var(--color-ink-soft);
+}
+
+.review-grader-level {
+  font-weight: 600;
+}
+
+.review-final {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.review-final-label {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.review-final-level {
+  font-weight: 700;
+}
+
+.review-basis {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
 }
 
 .review-actions {

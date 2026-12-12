@@ -43,7 +43,7 @@ GROUP_SAMPLE_SIZE = 3
 
 #: One cell's grader verdicts, in M-JUDGE's `work_id` order (the student detail's statement).
 _CELL_VERDICTS_SQL = (
-    "SELECT v.work_id, v.judge_id, v.band, v.cited_spans FROM verdict v "
+    "SELECT v.work_id, v.judge_id, v.band, v.self_confidence, v.cited_spans FROM verdict v "
     "JOIN work_unit w ON w.work_id = v.work_id "
     "WHERE w.run_id = :run_id AND w.submission_id = :submission_id "
     "AND w.criterion_id = :criterion_id ORDER BY v.work_id"
@@ -125,6 +125,7 @@ class _RunContext:
         self.names: dict[str, str | None] = {}
         self.refs: dict[str, str] = {}
         self.question_of: dict[str, str] = {}
+        self.parts: dict[str, str] = {}
         self.scales: dict[str, list[tuple[str, Any]]] = {}
         self.narratives: dict[tuple[str, str], str] = {}
         self.graders: dict[str, str] = {}
@@ -139,6 +140,15 @@ class _RunContext:
         except Exception:  # noqa: BLE001 — an entry then names its paper alone
             self.refs = {}
         self.question_of = _grading_point_labels(app, run_row)
+        # FR-UI-90: a question with more than one scored part needs its parts told apart
+        # without an internal id, so each carries "part i of n" (Q1 has two aspects).
+        by_question: dict[str, list[str]] = {}
+        for criterion_id, question in self.question_of.items():
+            by_question.setdefault(question, []).append(criterion_id)
+        for criteria in by_question.values():
+            if len(criteria) > 1:
+                for index, criterion_id in enumerate(sorted(criteria), start=1):
+                    self.parts[criterion_id] = f"part {index} of {len(criteria)}"
         self.scales = _declared_scales(app, run_row)
         try:
             for row in self.handle.query(_LINE_NARRATIVES_SQL, run_id=run_id):
@@ -186,7 +196,15 @@ class _RunContext:
         except Exception:  # noqa: BLE001 — a cell without verdicts shows the proposal alone
             return panel, quotes
         for row in rows:
-            panel.append({"grader": self.grader(str(row["judge_id"])), "band": str(row["band"])})
+            # FR-UI-93: each grader's level travels with that grader's own self-confidence,
+            # which is a different figure from the aggregate's (FR-AGG-08).
+            raw_confidence = row["self_confidence"]
+            confidence = None if raw_confidence is None else float(raw_confidence)
+            panel.append({
+                "grader": self.grader(str(row["judge_id"])),
+                "band": str(row["band"]),
+                "confidence": confidence,
+            })
             try:
                 spans = json.loads(str(row["cited_spans"] or "[]"))
             except ValueError:
@@ -215,6 +233,7 @@ def _item_entry(context: _RunContext, service: Any, item: Any) -> dict[str, Any]
         "full_name": context.full_name(submission_id),
         "question_label": question,
         "criterion_label": criterion_id,
+        "criterion_part": context.parts.get(criterion_id, ""),
         "proposed_band": item.proposed_band,
         "panel": panel,
         "why_flagged": [WHY_FLAGGED_WORDS[code] for code in service.flag_reasons(item)],
@@ -260,7 +279,10 @@ def _group_entry(context: _RunContext, service: Any, group: Any) -> dict[str, An
         "size": len(members),
         "criterion_id": criterion_id,
         "question_label": question,
-        "criterion_label": criterion_id,
+        # FR-UI-90: the group's own line label is the teacher's question name, never the
+        # internal criterion id (a codename the review queue must not show).
+        "criterion_label": question if question != criterion_id else "",
+        "criterion_part": context.parts.get(criterion_id, ""),
         "proposed_band": group.proposed_band,
         "pattern": _pattern_sentence(group, len(members)),
         "sample": [_item_entry(context, service, member)

@@ -305,16 +305,20 @@ export function Timeline({ events, label }: { events: TimelineEvent[]; label: st
 
 /**
  * Per level, one dot per grader that chose it; the majority's level highlighted. Each dot
- * carries `data-grader` and `data-grader-level` (FR-UI-101).
+ * carries `data-grader` and `data-grader-level` (FR-UI-101) unless the caller places those
+ * hooks on its own grader rows (the review queue pairs each level with its confidence there).
  */
 export function VoteDots({
   levels,
   votes,
+  hooks = true,
 }: {
   /** The rubric's levels, low → high. */
   levels: string[];
   /** One entry per grader: which level it chose. */
   votes: Array<{ grader: string; level: string }>;
+  /** Whether each dot carries the FR-UI-101 grader hooks. */
+  hooks?: boolean;
 }) {
   const counts = levels.map((level) => votes.filter((vote) => vote.level === level).length);
   const top = Math.max(0, ...counts);
@@ -326,7 +330,9 @@ export function VoteDots({
           {votes
             .filter((vote) => vote.level === level)
             .map((vote) => (
-              <span key={vote.grader} className="vote-dot" data-grader={vote.grader} data-grader-level={vote.level} />
+              <span key={vote.grader} className="vote-dot"
+                data-grader={hooks ? vote.grader : undefined}
+                data-grader-level={hooks ? vote.level : undefined} />
             ))}
         </span>
       ))}

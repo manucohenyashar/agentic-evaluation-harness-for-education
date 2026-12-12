@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useContext, useRef, useState } from "react";
 import {
   performAction,
   type ActionResult,
+  type ConfidenceBasis,
+  type PanelChoice,
   type QueueGroup,
   type QueueItem,
   type ReviewQueue as ReviewQueueDoc,
 } from "../api";
 import { FieldError, FormatLine, useFieldIds } from "../components/Field";
-import { GradeFooter } from "../components/GradeFooter";
+import { ContextDocContext, GradeFooter } from "../components/GradeFooter";
 import {
   BusyButton,
   DisabledReason,
@@ -18,6 +20,12 @@ import {
   useSingleFlight,
 } from "../components/Outcome";
 import { ReadScreen } from "../components/ReadScreen";
+import {
+  ConfidenceMeter,
+  SegmentedControl,
+  VoteDots,
+  confidenceBasisSentence,
+} from "../components/ui";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { sharedNames, studentLabel } from "../studentNames";
@@ -26,17 +34,22 @@ import { checkField, type FieldSpec } from "../wizard/vocabulary";
 import "../styles/screens/review-queue.css";
 
 /**
- * The review queue (FR-UI-47, the HLD's S9): "I have [ 30 ] minutes" with **Go** rebuilds the
+ * The review queue (FR-UI-90, the HLD's S9): "I have [ 30 ] minutes" with **Go** rebuilds the
  * queue for that budget through `GET /api/v1/review-queue` (FR-CONSOLE-91 — M-REVIEW ranks and
- * groups; this screen never re-sorts). The header states the four numbers in the HLD's words;
- * groups render above items, each group with three of its papers side by side, the level
- * choices with the current one marked, **Apply to all <n>** (one `review group action`,
- * FR-CONSOLE-92) and **Review one by one**. Each item renders feedback first, then "What the
- * paper shows", then the level choices (the package's own levels, the panel's choices marked),
- * then **Accept / Change / Skip** (`review action`), then "Flagged because: …" (FR-UI-48's
- * order: the words before the mark). No numeric input anywhere (CT-UI-12): the budget is a
- * text field checked against its stated range. The blind sample is never listed here; it is
- * its own screen one click away (inv. 15).
+ * groups; this screen never re-sorts), and a 15/30/60/custom `SegmentedControl` sets the same
+ * budget in one click. The header states the four numbers in the HLD's words; groups render
+ * above items, each group with three of its papers side by side, the level choices with the
+ * current one marked, **Apply to all <n>** (one `review group action`, FR-CONSOLE-92) and
+ * **Review one by one**.
+ *
+ * Each answer shows, in the order FR-UI-90 and FR-UI-48 set: the student and the question by
+ * the teacher's name, the feedback sentence, the evidence, the vote dots and each grader's
+ * level with that grader's own confidence, the final level with the aggregate's
+ * `ConfidenceMeter` and its "Based on" line, then the level choices ("Levels from your rubric
+ * · v<n>") and **Accept / Change / Skip** (`review action`), then "Flagged because: …".
+ * No numeric input anywhere (CT-UI-12): the budget is a text field checked against its stated
+ * range, and the levels are radios. The blind sample is never listed here; it is its own
+ * screen one click away (inv. 15).
  */
 
 /** The budget field's spec, from the range the read serves (FR-CONSOLE-91: 1…480). */
@@ -58,18 +71,10 @@ export function queueHeader(doc: ReviewQueueDoc): string {
   );
 }
 
-/** The rubric line's slot in a heading: its own name in the package, said once and only when
- * it is not the question's label already. */
-function lineName(entry: { question_label: string; criterion_label: string }): string | null {
-  return entry.criterion_label !== "" && entry.criterion_label !== entry.question_label
-    ? `line ${entry.criterion_label}`
-    : null;
-}
-
-/** "Q1 · line C1a" — the question, then the rubric line when it says more. */
-function whereText(entry: { question_label: string; criterion_label: string }): string {
-  const line = lineName(entry);
-  return line === null ? entry.question_label : `${entry.question_label} · ${line}`;
+/** "Levels from your rubric · v<n>" (FR-UI-90), from the run's own package version label. */
+function levelsFromLabel(versionLabel: string | undefined): string {
+  const version = (versionLabel ?? "").trim();
+  return version === "" ? "Levels from your rubric" : `Levels from your rubric · v${version}`;
 }
 
 /**
@@ -110,6 +115,7 @@ function useQueueAction(onLanded: () => void) {
 
 export function Review() {
   const runParams = useRunParams();
+  const context = useContext(ContextDocContext);
   const [budget, setBudget] = useState<number | null>(null);
   const read = useScreenRead<ReviewQueueDoc>(
     "/api/v1/review-queue",
@@ -122,6 +128,8 @@ export function Review() {
         const entries = data.entries ?? [];
         const groups = entries.filter((entry): entry is QueueGroup => entry.kind === "group");
         const items = entries.filter((entry): entry is QueueItem => entry.kind === "item");
+        const run = context?.runs.find((entry) => entry.run_id === data.run_id);
+        const levelsFrom = levelsFromLabel(run?.provenance?.version_label);
         // One student appears once per flagged line, so names are told apart across distinct
         // students only — the same student twice is not two people sharing a name.
         const students = new Map<string, QueueItem>();
@@ -153,31 +161,35 @@ export function Review() {
               </a>{" "}
               <span className="step-note">— it has its own screen and is never listed here.</span>
             </p>
-            {entries.length === 0 && (
-              <p className="panel">
-                {data.flagged_total === 0
-                  ? "Nothing is flagged for review."
-                  : "No answer fits in this time. Give the queue more minutes and press Go."}
-              </p>
-            )}
-            {groups.length > 0 && (
-              <ul className="review-groups">
-                {groups.map((group) => (
-                  <li key={group.group_signature}>
-                    <GroupCard group={group} runId={data.run_id} shared={shared} onLanded={read.retry} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {items.length > 0 && (
-              <ul className="review-items">
-                {items.map((item) => (
-                  <li key={`${item.submission_id}-${item.criterion_id}`}>
-                    <ItemCard item={item} runId={data.run_id} shared={shared} onLanded={read.retry} />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className="review-body" data-field="review.item">
+              {entries.length === 0 && (
+                <p className="panel">
+                  {data.flagged_total === 0
+                    ? "Nothing is flagged for review."
+                    : "No answer fits in this time. Give the queue more minutes and press Go."}
+                </p>
+              )}
+              {groups.length > 0 && (
+                <ul className="review-groups">
+                  {groups.map((group) => (
+                    <li key={group.group_signature}>
+                      <GroupCard group={group} runId={data.run_id} shared={shared}
+                        levelsFrom={levelsFrom} onLanded={read.retry} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {items.length > 0 && (
+                <ul className="review-items">
+                  {items.map((item) => (
+                    <li key={`${item.submission_id}-${item.criterion_id}`}>
+                      <ItemCard item={item} runId={data.run_id} shared={shared}
+                        levelsFrom={levelsFrom} onLanded={read.retry} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             {/* FR-UI-51: the items' levels name what produced them. */}
             <GradeFooter runId={data.run_id} />
           </>
@@ -187,8 +199,9 @@ export function Review() {
   );
 }
 
-/** "I have [ 30 ] minutes" **Go** — a text field checked against the stated range (no numeric
- * input, CT-UI-12); Go rebuilds the queue for the typed budget. */
+/** "Time you have [15 min][30 min][60 min][Custom]", then the custom field and **Go** — a
+ * text field checked against the stated range (no numeric input, CT-UI-12). The segmented
+ * choice rebuilds the queue in one click; Custom puts the caret in the field. */
 function BudgetForm({
   current,
   range,
@@ -200,6 +213,7 @@ function BudgetForm({
 }) {
   const [value, setValue] = useState(String(current));
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
   const ids = useFieldIds(error);
   const spec = budgetSpec(range);
   const go = (): void => {
@@ -210,6 +224,18 @@ function BudgetForm({
       onGo(Number(said));
     }
   };
+  const quick = (choice: string): void => {
+    if (choice === "custom") {
+      input.current?.focus();
+      return;
+    }
+    setValue(choice);
+    setError(null);
+    onGo(Number(choice));
+  };
+  // The segment reports the budget the queue is actually built for (the read's own), never
+  // what is merely typed: a custom value becomes "Custom" when Go applies it.
+  const selected = ["15", "30", "60"].includes(String(current)) ? String(current) : "custom";
   return (
     <form
       className="review-budget"
@@ -218,9 +244,22 @@ function BudgetForm({
         go();
       }}
     >
+      <span className="review-budget-label">Time you have</span>
+      <SegmentedControl
+        label="Time you have"
+        options={[
+          { value: "15", label: "15 min" },
+          { value: "30", label: "30 min" },
+          { value: "60", label: "60 min" },
+          { value: "custom", label: "Custom" },
+        ]}
+        value={selected}
+        onChange={quick}
+      />
       <label htmlFor={ids.id}>I have</label>{" "}
       <input
         {...ids.control}
+        ref={input}
         type="text"
         name="budget-minutes"
         size={4}
@@ -254,7 +293,7 @@ function LevelChoices({
   levels: string[];
   proposed: string;
   chosen: string;
-  panel: { grader: string; band: string }[];
+  panel: PanelChoice[];
   busy: boolean;
   onChoose: (band: string) => void;
 }) {
@@ -291,17 +330,75 @@ function LevelChoices({
   );
 }
 
-/** One answer (FR-UI-47/48): feedback, quotes, level choices, Accept / Change / Skip, then why
- * it is flagged — in that DOM order. */
+/** One grader's level with that grader's own confidence, and the final level with the
+ * aggregate's meter and basis (FR-UI-90/93/94). */
+function GradesBlock({
+  levels,
+  panel,
+  confidence,
+  band,
+  finalLevel,
+  basis,
+  compact = false,
+}: {
+  levels: string[];
+  panel: PanelChoice[];
+  confidence: number | null | undefined;
+  band: "high" | "medium" | "low" | null | undefined;
+  finalLevel: string;
+  basis: ConfidenceBasis | null | undefined;
+  /** The group's sample papers: one line per paper, no heading. */
+  compact?: boolean;
+}) {
+  const sentence = confidence != null && basis != null ? confidenceBasisSentence(basis) : "";
+  return (
+    <div className={`review-grades${compact ? " review-grades-compact" : ""}`}>
+      <VoteDots levels={levels} hooks={false} votes={panel.map((choice) => ({
+        grader: choice.grader,
+        level: choice.band,
+      }))} />
+      <ul className="review-grader-list" aria-label="Each grader">
+        {panel.map((choice, index) => (
+          <li key={`${choice.grader}-${index}`} className="review-grader"
+            data-grader={choice.grader} data-grader-level={choice.band}>
+            <strong className="review-grader-name">{choice.grader}</strong>{" "}
+            <span className="review-grader-level">{choice.band}</span>{" "}
+            <ConfidenceMeter
+              value={choice.confidence ?? null}
+              band={null}
+              label={`${choice.grader} confidence`}
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="review-final" data-final-level={finalLevel}
+        title={compact && sentence !== "" ? `Based on: ${sentence}` : undefined}>
+        <span className="review-final-label">Final</span>{" "}
+        <strong className="review-final-level">{finalLevel}</strong>{" "}
+        <ConfidenceMeter value={confidence ?? null} band={band ?? null}
+          label="Final confidence" />
+      </div>
+      {/* The full "Based on" line is the single item's; a group's three papers carry their
+          meters without three long sentences, so the group keeps the fold (TC-UI-46). */}
+      {sentence !== "" && !compact && <p className="review-basis">Based on: {sentence}</p>}
+    </div>
+  );
+}
+
+/** One answer (FR-UI-90/48): the student and question, feedback, evidence, the graders'
+ * votes and confidences, the final confidence, the level choices, Accept / Change / Skip,
+ * then why it is flagged — in that DOM order. */
 function ItemCard({
   item,
   runId,
   shared,
+  levelsFrom,
   onLanded,
 }: {
   item: QueueItem;
   runId: string;
   shared: Set<string>;
+  levelsFrom: string;
   onLanded: () => void;
 }) {
   const [chosen, setChosen] = useState(item.proposed_band);
@@ -323,7 +420,11 @@ function ItemCard({
   return (
     <article className="criterion-card review-item" data-component="review-item">
       <h2 className="review-item-head">
-        {name} <span className="step-note">· {whereText(item)}</span>
+        {name}{" "}
+        <span className="step-note">
+          · {item.question_label}
+          {item.criterion_part ? ` · ${item.criterion_part}` : ""}
+        </span>
       </h2>
       <p className="narrative-text review-feedback">
         {item.narrative !== null && item.narrative.trim() !== ""
@@ -331,9 +432,17 @@ function ItemCard({
           : "No feedback was written for this answer."}
       </p>
       <Quotes quotes={item.quotes} />
+      <GradesBlock
+        levels={item.levels}
+        panel={item.panel}
+        confidence={item.confidence}
+        band={item.confidence_band}
+        finalLevel={item.proposed_band}
+        basis={item.confidence_basis}
+      />
       <LevelChoices
         name={`level-${item.submission_id}-${item.criterion_id}`}
-        legend="The level"
+        legend={levelsFrom}
         levels={item.levels}
         proposed={item.proposed_band}
         chosen={chosen}
@@ -410,18 +519,21 @@ function Quotes({ quotes, limit = 4 }: { quotes: string[]; limit?: number }) {
   );
 }
 
-/** One group (FR-UI-47): the pattern, three papers side by side, the level choices with the
- * current one marked, **Apply to all <n>** (one `review group action`) and **Review one by
- * one** (the members, each to its own student page). */
+/** One group (FR-UI-47/90): the pattern, three papers side by side — each with its student,
+ * votes, graders' levels and confidence, final confidence and evidence — the level choices
+ * with the current one marked, **Apply to all <n>** (one `review group action`) and **Review
+ * one by one** (the members, each to its own student page). */
 function GroupCard({
   group,
   runId,
   shared,
+  levelsFrom,
   onLanded,
 }: {
   group: QueueGroup;
   runId: string;
   shared: Set<string>;
+  levelsFrom: string;
   onLanded: () => void;
 }) {
   const navigate = useNavigate();
@@ -432,8 +544,7 @@ function GroupCard({
   return (
     <article className="criterion-card review-group" data-component="review-group">
       <h2 className="review-item-head">
-        {group.size} students · {group.question_label}
-        {lineName(group) !== null && ` · ${lineName(group)}`} — all show the same pattern
+        {group.size} students · {group.question_label} — all show the same pattern
       </h2>
       <p className="review-pattern">{group.pattern}</p>
       <ul className="review-sample">
@@ -445,12 +556,21 @@ function GroupCard({
             ) : (
               <p className="step-note">No words quoted from this paper.</p>
             )}
+            <GradesBlock
+              levels={member.levels}
+              panel={member.panel}
+              confidence={member.confidence}
+              band={member.confidence_band}
+              finalLevel={member.proposed_band}
+              basis={member.confidence_basis}
+              compact
+            />
           </li>
         ))}
       </ul>
       <LevelChoices
         name={`group-level-${group.group_signature}`}
-        legend={`The level for all ${group.size}`}
+        legend={`${levelsFrom} · for all ${group.size}`}
         levels={group.levels}
         proposed={group.proposed_band}
         chosen={chosen}

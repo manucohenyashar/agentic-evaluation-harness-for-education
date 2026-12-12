@@ -1,7 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type {
-  ConfidenceBasis,
   CriterionDetail,
   ResultsScreen,
   StudentDetail as DetailDoc,
@@ -18,6 +17,7 @@ import {
   ConfidenceMeter,
   ConfidenceText,
   StatusPill,
+  confidenceBasisSentence,
 } from "../components/ui";
 import { useToast } from "../state/StateDisplay";
 import { NOT_FINAL_REASON_TEXT } from "../wizard/vocabulary";
@@ -81,29 +81,8 @@ function levelIndex(criterion: CriterionDetail, line: TestRubric | undefined): n
 /**
  * "Based on: …" (FR-UI-94), built from FR-CONSOLE-107's served signals in the order the
  * design words them. The screen formats these fields; it never recomputes a confidence and
- * never holds a band threshold.
+ * never holds a band threshold. Shared with the review queue (`confidenceBasisSentence`).
  */
-function basisSentence(basis: ConfidenceBasis): string {
-  const parts: string[] = [];
-  if (basis.graders_total > 0) {
-    parts.push(`graders agreed ${basis.graders_agreed} of ${basis.graders_total}`);
-  }
-  const low = basis.grader_confidence_min;
-  const high = basis.grader_confidence_max;
-  if (low != null && high != null) {
-    const lowPct = Math.round(low * 100);
-    const highPct = Math.round(high * 100);
-    parts.push(lowPct === highPct
-      ? `their own confidence ${highPct}%`
-      : `their own confidence ${lowPct}–${highPct}%`);
-  }
-  parts.push(basis.evidence_quoted ? "evidence quoted" : "no evidence quoted");
-  if (basis.reading_confidence != null) {
-    parts.push(`handwriting read ${Math.round(basis.reading_confidence * 100)}%`);
-  }
-  for (const cap of basis.caps_fired ?? []) parts.push(cap);
-  return parts.join(" · ");
-}
 
 /** The quote's reader markup as an "unclear word" token — a dotted word with a tooltip, never
  * the raw `<unresolved>` tag (VI-131, N9). */
@@ -204,7 +183,7 @@ function CriterionCard({ criterion, final, line, submissionId, runId, afterOverr
     .filter((quote, index, all) => all.indexOf(quote) === index)
     .slice(0, 4);
   const basis = criterion.confidence != null && criterion.confidence_basis != null
-    ? basisSentence(criterion.confidence_basis)
+    ? confidenceBasisSentence(criterion.confidence_basis)
     : "";
   return (
     <li className="criterion-card">

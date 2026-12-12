@@ -245,10 +245,13 @@ export interface ReviewItem {
   label?: string;
 }
 
-/** One grader's level for a queued answer, by the grader's teacher name (FR-CONSOLE-91). */
+/** One grader's level for a queued answer, by the grader's teacher name (FR-CONSOLE-91), with
+ * that grader's own confidence (`self_confidence`, FR-UI-93). */
 export interface PanelChoice {
   grader: string;
   band: string;
+  /** The grader's own figure (0–1), or null when the record stored none. */
+  confidence?: number | null;
 }
 
 /** One answer of the built queue (FR-CONSOLE-91): what the teacher decides it with. */
@@ -261,8 +264,16 @@ export interface QueueItem {
   question_label: string;
   /** The rubric line's own name in the package (e.g. "C1a"). */
   criterion_label: string;
+  /** "part 1 of 2" when the question has more than one scored part (FR-UI-90's no-codename
+   * way to tell two cards for the same student and question apart). */
+  criterion_part?: string;
   proposed_band: string;
   panel: PanelChoice[];
+  /** The aggregate's confidence in this answer, its band and the signals behind it
+   * (FR-CONSOLE-107/110; FR-UI-90's final ConfidenceMeter and "Based on" line). */
+  confidence?: number | null;
+  confidence_band?: "high" | "medium" | "low" | null;
+  confidence_basis?: ConfidenceBasis | null;
   /** FR-REVIEW-03's ranking inputs, in the teacher's words. */
   why_flagged: string[];
   /** The line's feedback sentence (M-SYNTH), or null when none is shown. */
@@ -284,6 +295,7 @@ export interface QueueGroup {
   criterion_id: string;
   question_label: string;
   criterion_label: string;
+  criterion_part?: string;
   proposed_band: string;
   pattern: string;
   /** Three members shown side by side. */

@@ -1,5 +1,7 @@
-/* blind.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
- * of the sheet; imported by the screen that renders it. */
+/* blind.css: the blind sample's visual layer (rebuild plan WP-17). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. The semantic classes the existing
+ * cases read (`blind-progress`, `blind-seat`, `blind-levels`, `blind-answer`, …) stay; the
+ * new classes are the visual layer beside them. */
 
 /* Blind first (FR-UI-39): the completion banner sits in the flow, not sticky, so it never
  * covers the shell's outcome banner; its sentence and two buttons wrap inside 1280×720. */
@@ -14,8 +16,8 @@
   gap: var(--space-sm);
 }
 
-/* The blind screen (FR-UI-40/41): the progress line, one card per seat with the answer and
- * the levels as choices, and the comparison after Finish. */
+/* The blind screen (FR-UI-89): a "1 of N" progress bar, one card per seat with the answer on
+ * a paper surface and the levels as large cards, then the comparison after Finish. */
 .blind-progress {
   font-weight: 700;
   margin: 0 0 var(--space-xs);
@@ -28,10 +30,12 @@
 }
 
 .blind-seat {
+  background-color: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
   margin: 0 0 var(--space-md);
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-4);
 }
 
 .blind-seat-head {
@@ -39,26 +43,130 @@
   margin: 0 0 var(--space-xs);
 }
 
-.blind-answer {
-  border-left: 3px solid var(--color-line);
+/* The answer reads as the paper it was read from: a warm raised surface, not a quote rule. */
+.blind-paper {
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
   margin: var(--space-xs) 0;
-  padding-left: var(--space-sm);
+  padding: var(--space-3) var(--space-4);
+}
+
+.blind-answer {
+  border: 0;
+  margin: 0;
+  padding: 0;
   white-space: pre-wrap;
 }
 
+/* VI-218: the page note sits outside the quote, so it never reads as the student's words. */
+.blind-page-note {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  margin: var(--space-2) 0 0;
+}
+
+.blind-pages {
+  margin: var(--space-xs) 0;
+}
+
+/* FITTS (FR-UI-89): the levels are large selectable cards, low → high left to right. */
 .blind-levels {
   border: 0;
-  margin: var(--space-xs) 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--layout-card-min), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+}
+
+.blind-levels-legend {
+  font-weight: 700;
+  grid-column: 1 / -1;
+  margin: 0 0 var(--space-1);
   padding: 0;
 }
 
 .blind-level {
+  margin: 0;
+}
+
+.blind-level-card {
+  align-items: flex-start;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: flex;
+  gap: var(--space-2);
+  min-height: var(--space-16);
+  padding: var(--space-3);
+}
+
+.blind-level-card:hover {
+  border-color: var(--color-brand);
+}
+
+.blind-level-card:has(input:checked) {
+  background-color: var(--color-brand-subtle);
+  border-color: var(--color-brand);
+  box-shadow: var(--shadow-focus);
+}
+
+.blind-level-card input {
+  margin-top: var(--space-0_5);
+}
+
+.blind-level-text {
   display: block;
-  margin: 0 0 var(--space-xs);
+}
+
+.blind-level-name {
+  font-size: var(--font-size-md);
 }
 
 .blind-descriptor {
   color: var(--color-muted);
+  display: inline;
+  font-size: var(--font-size-sm);
+}
+
+/* Below the shell's mobile breakpoint the level cards stack, one per row (FR-UI-100). */
+@media (max-width: 767px) {
+  .blind-levels {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* FR-UI-89 + R62: Skip on the left with its cost in the same view; Finish the one primary
+ * on the right. */
+.blind-footer {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+  margin: var(--space-sm) 0 var(--space-4);
+}
+
+.blind-skip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: var(--layout-measure);
+}
+
+.blind-skip-cost {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+.blind-finish {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .blind-compared {

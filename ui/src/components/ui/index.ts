@@ -46,6 +46,7 @@ export {
   ConfidenceText,
   confidencePercent,
   confidenceWord,
+  confidenceBasisSentence,
   type ConfidenceBand,
 } from "./Confidence";
 export { Banner, InlineNote as InlineMessage, Skeleton, useToast, type Toast } from "../../state/StateDisplay";
