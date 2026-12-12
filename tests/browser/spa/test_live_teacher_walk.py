@@ -181,7 +181,12 @@ def _drive(page, origin: str, console: Console, log) -> dict:
     page.locator('input[name="consent"][value="synthetic"]').check()
     page.get_by_label("One student per line").fill("\n".join(STUDENTS))
     page.get_by_role("button", name="Make the class").click()
-    _wait(lambda: "eng7-class is ready" in spa.main_text(page), "the class to be ready")
+    # The rebuilt console announces success in a toast outside `main` (FR-UI-14's one message
+    # tier), so the console's own context read is the authoritative "the class exists" signal —
+    # and a stronger one than the sentence was.
+    _wait(lambda: any(item.get("cohort_id") == "eng7-class"
+                      for item in _get(console.port, "/api/v1/context").get("classes", [])),
+          "the class to be ready")
 
     # Route A: the test's own documents.
     page.goto(origin + "/#/package/author")
