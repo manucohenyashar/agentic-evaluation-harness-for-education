@@ -1257,7 +1257,8 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
                 f"{label}: the draft's first item is {items[:1]!r}, not the question "
                 f"phase A edited ({qid!r})")
             page.locator("#q-text-0").fill(new_text)
-            page.get_by_role("button", name="Stage the changes to this question").click()
+            page.locator('[data-field="editor-question"]') \
+                .get_by_role("button", name="Save change").click()
             staged = page.locator("section[aria-label='Your changes'] ul.change-list li")
             _wait_for(page, lambda: staged.count() == 1, "the staged text edit to appear")
             page.get_by_role("button", name=re.compile(r"Review changes \(1\)")).click()

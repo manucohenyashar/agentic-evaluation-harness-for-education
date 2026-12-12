@@ -113,6 +113,18 @@ def _hits(text: str) -> list[str]:
     return found
 
 
+def _visually_hidden(field: Any) -> bool:
+    """A control the stylesheet hides from sight (`.visually-hidden`'s 1×1 clipped box).
+
+    Playwright calls a 1×1 element visible, so `is_visible()` alone would census the
+    package hub's script-only `#import-backup` file input — the pinned locator the
+    import dialog reuses (#1066), with no visible label because the teacher never sees
+    it. A control that cannot be seen is not a control the visible-label rule covers."""
+    return bool(field.evaluate(
+        "el => { const box = el.getBoundingClientRect();"
+        " return box.width <= 1 && box.height <= 1; }"))
+
+
 def _fail_with(problems: list[str]) -> None:
     """The arm pattern's tail: fail naming every problem, or stay quiet."""
     if problems:
@@ -491,7 +503,7 @@ def test_tc_ui_27_every_input_has_label_format_line_and_matching_check(
                 seen: set[tuple[str, str]] = set()
                 for index in range(fields.count()):
                     field = fields.nth(index)
-                    if not field.is_visible():
+                    if not field.is_visible() or _visually_hidden(field):
                         continue
                     field_id = field.get_attribute("id") or ""
                     kind = field.get_attribute("type") or field.evaluate(

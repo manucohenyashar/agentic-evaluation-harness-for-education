@@ -469,12 +469,23 @@ __all__ = [
 
 @contextmanager
 def serve_vis_world(root: Any, *, teacher_actions: bool = True,
-                    spa_dir: Any = None) -> Iterator[dict[str, Any]]:
+                    spa_dir: Any = None, draft: bool = False,
+                    draft_package: str = TEST_NAME,
+                    extra_classes: tuple[str, ...] = ()) -> Iterator[dict[str, Any]]:
     """The VIS world on a real store behind one loopback console serving rA2, with the
     teacher's accept and change applied through the console's own action. Yields
     `{"origin", "port", "store", "world"}`. Zero egress: the provider seam is the recorded
     fixture provider, as in every browser world here. `spa_dir` serves another built bundle
-    (TC-UI-59's metamorphic build); the default is the committed one."""
+    (TC-UI-59's metamorphic build); the default is the committed one.
+
+    `draft` writes the shipped ENG7 draft into the console's authoring folder before the
+    first request, so the setup-screen cases that read a draft (TC-UI-78/79) address one
+    without running a draft job. `draft_package` names the package the draft stands for: the
+    default is the world's own published ENG7 test, and a different id writes a draft-only
+    package's ledger row too (the editor's impact banner arm is only for a published test,
+    so the layout budgets address an unpublished draft). `extra_classes` seeds further
+    classes (one placeholder student each, the store refuses a nameless roster), so a case
+    can measure a screen that must stay short with two classes (TC-UI-73's budget)."""
     from aeh.console import serve_console
     from aeh.store import open_store
     from tests.support import console_redesign_world as crw
@@ -482,6 +493,27 @@ def serve_vis_world(root: Any, *, teacher_actions: bool = True,
 
     store = open_store(root / "data")
     world = seed_vis_world(store)
+    if draft:
+        path = clarity_world.write_eng7_draft(root / "data" / "authoring", {})
+        if draft_package != TEST_NAME:
+            from tests.support.clarity_browser import ensure_draft_ledger
+
+            text = path.read_text(encoding="utf-8").replace(
+                f'package = "{TEST_NAME}"', f'package = "{draft_package}"')
+            path.unlink()
+            (path.parent / f"{draft_package}.package.draft.toml").write_text(
+                text, encoding="utf-8")
+            ensure_draft_ledger(store, draft_package)
+    if extra_classes:
+        from aeh.orch.cohorts import RosterEntry, create_cohort
+
+        for index, class_id in enumerate(extra_classes):
+            create_cohort(
+                store, class_id, CONSENT_CLASS,
+                [RosterEntry(full_name=f"Extra Student {index + 1}",
+                             student_ref=ref_of(f"Extra Student {index + 1}"))],
+                created_at=clarity_world.STAMP,
+            )
     set_world_env("HARNESS_PROFILE", "dev-ci")
     set_world_env("HARNESS_FIXTURE_DIR", str(crw.RECORDINGS))
     try:

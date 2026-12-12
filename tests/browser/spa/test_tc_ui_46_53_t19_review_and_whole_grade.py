@@ -12,7 +12,7 @@ Browser tier (E6), 1280x720.
 | TC-UI-50 | Every route showing a band or a total (Results, student page, whole-grade sample, Review, Past tests' run view) carries one footer line below the content with the test name, version label, profile and grader names from the context read. |
 | TC-UI-51 | The Monitor reads "Marking · question Q1 line 2 of 4 · grader 1 of 3" and carries no per-student element (`data-student` absent). |
 | TC-UI-52 | Parked shows the crop image ("The mark as scanned") before the note field for S9-004, and no image element for S9-006. |
-| TC-UI-53 | Beside C_Q1_aspect1's "(chosen automatically)", **Change** offers the two choices with their sentences; choosing the other and approving records `teacher` for C_Q1_aspect1 and `default` for C_Q2 (package read). With seven defaulted lines, six are asked and the seventh is listed. |
+| TC-UI-53 | Beside Question 1, part 1's "(chosen automatically)", **Change** offers the two choices with their sentences; choosing the other and approving records `teacher` for C_Q1_aspect1 and `default` for C_Q2 (package read). With seven defaulted lines, six are asked and the seventh is listed. |
 
 **Worlds.** ENG7 graded by the console's own start run (`tests/support/eng7_browser.py`), the
 queue shaped by `console_r2_world.shape_queue` (TC-UI-46/47/50); the same world with its
@@ -835,14 +835,17 @@ def _eng7_draft_text(package_id: str) -> str:
 
 
 def _entry(page: Any, heading: str) -> Any:
-    return page.locator(".outline-entry").filter(
+    # A criterion entry, not the question group that contains it: both carry
+    # `.outline-entry`, so a position name ("Question 1, part 1") would match the
+    # group as well.
+    return page.locator(".review-point").filter(
         has=page.get_by_role("heading", level=3, name=heading, exact=True))
 
 
 def test_tc_ui_53_a_the_scoring_model_change_is_recorded(tmp_path, monkeypatch):
-    """TC-UI-53 (a): beside C_Q1_aspect1's "(chosen automatically)" Change offers the two choices with
-    their sentences; choosing the other and approving records `teacher` for C_Q1_aspect1 and `default`
-    for C_Q2."""
+    """TC-UI-53 (a): beside Question 1, part 1's "(chosen automatically)" Change offers the two
+    choices with their sentences; choosing the other and approving records `teacher` for the line
+    and `default` for Question 2."""
     from tests.support import rubric_methods as rm
 
     package = "eng7-draft"
@@ -854,12 +857,12 @@ def test_tc_ui_53_a_the_scoring_model_change_is_recorded(tmp_path, monkeypatch):
             page.goto(f"{origin}/#/package/review?package={package}")
             assert spa.wait_for_screen(page) == "Review the draft"
             page.locator(".scoring-model").first.wait_for()
-            entry = _entry(page, "C_Q1_aspect1")
-            assert entry.count() == 1, "no single outline entry headed C_Q1_aspect1"
+            entry = _entry(page, "Question 1, part 1")
+            assert entry.count() == 1, "no single outline entry headed Question 1, part 1"
             assert entry.locator(".scoring-model").inner_text() == (
                 "Marked as a simple check (chosen automatically)")
             change = entry.locator(".scoring-change").get_by_role("button", name="Change")
-            assert change.count() == 1, "no Change control beside C_Q1_aspect1"
+            assert change.count() == 1, "no Change control beside Question 1, part 1"
             change.click()
             choices = entry.locator(".scoring-change label").all_inner_texts()
             assert choices == [
@@ -945,7 +948,7 @@ def test_tc_ui_53_b_the_seventh_defaulted_line_is_listed(tmp_path, monkeypatch):
             assert sentence.count() == 1
             assert sentence.inner_text() == (
                 "One more grading point's marking was chosen automatically and stays as "
-                "shown: C_Q7 (marked as an overall judgement)."), sentence.inner_text()
+                "shown: Question 7 (marked as an overall judgement)."), sentence.inner_text()
             assert_clean(page, log)
 
         approved = _action(port, "approve draft package", {
