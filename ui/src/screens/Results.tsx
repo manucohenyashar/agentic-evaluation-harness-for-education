@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { ResultCriterion, ResultsScreen as ResultsDoc, ResultStudent } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { ElapsedClock } from "../components/Elapsed";
 import { GradeFooter } from "../components/GradeFooter";
-import { percentText, rangeText, uncheckedCount } from "../gradeRange";
+import { percentText, provisionalRangeText, scoreText } from "../gradeRange";
 import {
   describedBy,
   errorIdFor,
@@ -15,7 +15,6 @@ import {
 import { DisabledReason } from "../components/Outcome";
 import {
   NOT_FINAL_REASON_TEXT,
-  averageLabel,
   checkField,
   durationLabel,
   fixFieldFirst,
@@ -38,23 +37,31 @@ import { useScreenRead } from "../useScreenRead";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useRunParams } from "../selection";
 import { plural } from "../components/ui/format";
+import { Avatar, Card, DataTable, Menu, StatTile, StatusPill, Tabs, type Column } from "../components/ui";
+import "../styles/screens/results.css";
 
 /**
- * The results overview (FR-UI-15, FR-UI-29..33): every student's grade read by question —
- * one cell per question ("Q1 · 2 / 2") and a "Total grade" column — with a bar per
- * question showing the class's average and a grade-count chart, the run's "Time taken"
- * rows, and the not-final banner that explains each reason and approves them all. Every
- * count, mean and timing comes from the rows the read served (`CT-UI-08`): the screen
- * formats, it never invents. Search, sort and filter by student, score level and flag
- * ride the same served rows.
+ * Results (FR-UI-91, rebuild plan WP-18): four tabs — **Overview** (the grades' state, five
+ * tiles including "Confidence in the grades", "What to reteach", the grade distribution and
+ * the agreement block), **Students** (a sortable table: name, total, grade, lowest confidence,
+ * one cell per question coloured by level, flags, and a row ⋯ menu), **Questions** (the
+ * `/results/questions` route, ADR-68) and **Downloads** (grouped by Marks, Confidence,
+ * Reports, Test and Backup). The Review window and the key correction sit behind the ⋯
+ * "Grading settings" menu. Every count, mean and band comes from the rows the read served
+ * (`CT-UI-08`): the screen formats and counts served rows, it never invents a figure.
  *
- * Each student's grade shows beside an editable band control (`FR-CONSOLE-20` invariant
- * 16): the "Change a final grade" disclosure opens the override — band selection plus a
- * required reason — riding the console's existing actions.
+ * Each student's grade still shows beside an editable band control (`FR-CONSOLE-20`
+ * invariant 16): the row's "Change a final grade" opens that student's lines and the
+ * override — band selection plus a required reason.
  */
 
 /** FR-UI-39's addition to the "Approve all grades" confirmation while the draw is open. */
 const BLIND_STILL_OPEN = "This does not finish your blind sample; you can still mark it.";
+
+/** The flag filter's FR-UI-50 choice: "Could move a grade". */
+const COULD_MOVE = "could_move_grade";
+/** The flag filter's "any flag" choice (the Overview's Flagged tile opens it). */
+const ANY_FLAG = "any";
 
 function matchesFilters(student: ResultStudent, search: string, level: string, flag: string): boolean {
   if (search !== "") {
@@ -71,23 +78,60 @@ function matchesFilters(student: ResultStudent, search: string, level: string, f
     // student's risk is not served, so they never match).
     return Boolean(student.boundary_at_risk) && student.hidden_until_blind !== true;
   }
+  if (flag === ANY_FLAG) {
+    return student.criteria.some((criterion) => criterion.flag !== null);
+  }
   if (flag !== "" && !student.criteria.some((criterion) => criterion.flag === flag)) {
     return false;
   }
   return true;
 }
 
-/** The flag filter's FR-UI-50 choice: "Could move a grade". */
-const COULD_MOVE = "could_move_grade";
-
 /** The whole-grade sample's screen (FR-UI-49), offered from Results. */
 const WHOLE_GRADE_ROUTE = "/results/whole-grade";
 
-/** One bar in a stat chart, as the served stats name it: a filled share of the row, the
- * label beside it. A chart that is a table with bars, not a pooled histogram. */
 /** The element holding one student's change form on this screen. */
 function overrideAnchor(submissionId: string): string {
   return `override-${submissionId}`;
+}
+
+/** The tabs (FR-UI-91). "questions" is a route of its own (ADR-68). */
+type ResultsTab = "overview" | "students" | "questions" | "downloads";
+
+function initialTab(): ResultsTab {
+  const query = window.location.hash.split("?")[1] ?? "";
+  const asked = new URLSearchParams(query).get("tab");
+  return asked === "students" || asked === "downloads" ? asked : "overview";
+}
+
+/** A confidence as the teacher reads it: a whole percentage. */
+function confidenceText(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+/** The confidences a reader may see: every line not held back by the blind sample. */
+function visibleLines(students: ResultStudent[]): ResultCriterion[] {
+  return students
+    .filter((student) => student.hidden_until_blind !== true)
+    .flatMap((student) => student.criteria.filter((line) => line.hidden_until_blind !== true));
+}
+
+/** The student's lowest final confidence, or null when none was recorded or it is held back. */
+function lowestConfidence(student: ResultStudent): ResultCriterion | null {
+  if (student.hidden_until_blind === true) return null;
+  let lowest: ResultCriterion | null = null;
+  for (const line of student.criteria) {
+    if (line.hidden_until_blind === true || line.confidence == null) continue;
+    if (lowest === null || line.confidence < (lowest.confidence ?? 1)) lowest = line;
+  }
+  return lowest;
+}
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
 /**
@@ -126,10 +170,15 @@ function LineBand({ band, submissionId, criterionId, amendedFrom }: {
   );
 }
 
-function StatBar({ caption, share, label }: { caption: string; share: number; label: string }) {
+function StatBar({ caption, share, label, field }: {
+  caption: string;
+  share: number;
+  label: string;
+  field?: string;
+}) {
   const width = `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%`;
   return (
-    <li className="stat-bar-row">
+    <li className="stat-bar-row" data-field={field}>
       <span className="stat-bar-caption">{caption}</span>
       <span className="stat-bar-track" aria-hidden="true">
         <span className="stat-bar-fill" style={{ width }} />
@@ -139,66 +188,306 @@ function StatBar({ caption, share, label }: { caption: string; share: number; la
   );
 }
 
-/** A question's class stats (FR-UI-31): one bar per question — the class's average as a
- * share of the question's points, labelled with the design's own line — with full-marks
- * and no-marks counts beneath, from the served stats. */
-function QuestionBars({ stats }: { stats: NonNullable<ResultsDoc["question_stats"]> }) {
+/**
+ * The "Confidence in the grades" distribution (FR-UI-91, B.7b): one segment per band whose
+ * width is its share of the served `confidence_band` counts, with the counts in words.
+ */
+function ConfidenceDistribution({ lines }: { lines: ResultCriterion[] }) {
+  const counts = { high: 0, medium: 0, low: 0 };
+  for (const line of lines) {
+    if (line.confidence_band === "high" || line.confidence_band === "medium"
+        || line.confidence_band === "low") {
+      counts[line.confidence_band] += 1;
+    }
+  }
+  const total = counts.high + counts.medium + counts.low;
+  if (total === 0) return null;
+  const bands = [
+    { band: "high", label: "High", count: counts.high },
+    { band: "medium", label: "Medium", count: counts.medium },
+    { band: "low", label: "Low", count: counts.low },
+  ];
   return (
-    <figure className="question-bars">
-      <figcaption className="step-note">
-        One bar per question: the class's average against the question's points.
-      </figcaption>
-      <ul>
-        {stats.map((stat) => (
-          <li key={stat.question_id} className="question-stat">
-            <StatBar
-              caption={`${stat.label} — ${averageLabel(stat.mean_points, stat.points_max)}`}
-              share={stat.mean_points === null ? 0 : stat.mean_points / stat.points_max}
-              label=""
-            />
-            <p className="stat-note">
-              full marks: {stat.full_marks} of {stat.graded}{" "}
-              {stat.graded === 1 ? "student" : "students"}; no marks: {stat.zero_marks}
-            </p>
-          </li>
+    <span className="conf-dist" data-field="results.confidence_distribution">
+      <span className="conf-dist-track" aria-hidden="true">
+        {bands.filter((entry) => entry.count > 0).map((entry) => (
+          <span
+            key={entry.band}
+            className={`conf-dist-seg conf-dist-${entry.band}`}
+            data-band={entry.band}
+            data-count={entry.count}
+            style={{ width: `${(entry.count / total) * 100}%` }}
+          />
         ))}
-      </ul>
+      </span>
+      <span className="conf-dist-legend">
+        {bands.map((entry) => `${entry.label} ${entry.count}`).join(" · ")}
+      </span>
+    </span>
+  );
+}
+
+/** The grade names in order from the lowest mean percentage to the highest. */
+function gradesByMean(students: ResultStudent[]): string[] {
+  const sums = new Map<string, { total: number; n: number }>();
+  for (const student of students) {
+    const grade = student.grade ?? "";
+    if (grade === "" || student.hidden_until_blind === true) continue;
+    const share = student.total_points != null && student.total_max
+      ? student.total_points / student.total_max : 0;
+    const entry = sums.get(grade) ?? { total: 0, n: 0 };
+    entry.total += share;
+    entry.n += 1;
+    sums.set(grade, entry);
+  }
+  return [...sums.entries()]
+    .sort((a, b) => a[1].total / a[1].n - b[1].total / b[1].n)
+    .map(([name]) => name);
+}
+
+/**
+ * How many students got each grade (FR-UI-91): one stacked bar in the package's own grade
+ * names, the lowest grade amber and the others teal, with the counts in words.
+ */
+function GradeDistribution({ students }: { students: ResultStudent[] }) {
+  const counts = new Map<string, number>();
+  for (const student of students) {
+    const grade = student.grade ?? "";
+    if (grade !== "" && student.hidden_until_blind !== true) {
+      counts.set(grade, (counts.get(grade) ?? 0) + 1);
+    }
+  }
+  const order = gradesByMean(students);
+  if (order.length === 0) {
+    return <p className="step-note">No grade is given yet.</p>;
+  }
+  const total = order.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0);
+  const lowest = order.length > 1 ? order[0] : undefined;
+  const shown = [...order].reverse();
+  const summary = shown.map((name) => `${name}: ${counts.get(name) ?? 0}`).join(", ");
+  return (
+    <figure className="grade-dist" data-field="results.grade_distribution">
+      <span className="grade-dist-track" aria-hidden="true">
+        {shown.map((name) => (
+          <span
+            key={name}
+            className={`grade-dist-seg${name === lowest ? " grade-dist-low" : ""}`}
+            data-grade={name}
+            style={{ width: `${((counts.get(name) ?? 0) / Math.max(1, total)) * 100}%` }}
+          />
+        ))}
+      </span>
+      <figcaption className="step-note">Students per grade. {summary}</figcaption>
     </figure>
   );
 }
 
-/** How many students got each grade (FR-UI-31's second chart): one bar per grade name
- * the run's ledger served, counted from the students' own grades. */
-function GradeCounts({ students }: { students: ResultStudent[] }) {
-  const counts = new Map<string, number>();
-  for (const student of students) {
-    const grade = student.grade ?? "";
-    if (grade !== "") {
-      counts.set(grade, (counts.get(grade) ?? 0) + 1);
+/**
+ * "What to reteach" (FR-UI-91): one bar per grading point, the share of students whose line
+ * sits at the scale's lowest level, sorted by that share, highest first.
+ */
+function ReteachBars({ doc }: { doc: ResultsDoc }) {
+  const rows = doc.scales.map((scale) => {
+    const lowest = scale.levels[0];
+    let graded = 0;
+    let missed = 0;
+    for (const student of doc.students) {
+      if (student.hidden_until_blind === true) continue;
+      const line = student.criteria.find((entry) => entry.criterion_id === scale.criterion_id);
+      if (line === undefined || line.hidden_until_blind === true) continue;
+      graded += 1;
+      if (lowest !== undefined && line.criterion_band === lowest) missed += 1;
     }
+    return { id: scale.criterion_id, label: scale.label, graded, missed };
+  }).filter((row) => row.graded > 0)
+    .sort((a, b) => b.missed / b.graded - a.missed / a.graded);
+  if (rows.length === 0) {
+    return <p className="step-note">Nothing to reteach yet.</p>;
   }
-  const names = [...counts.keys()];
-  if (names.length === 0) {
-    return null;
-  }
-  const summary = names.map((name) => `${name}: ${counts.get(name) ?? 0}`).join(", ");
   return (
-    <figure className="question-bars">
-      <figcaption className="step-note">
-        Students per grade. {summary}
-      </figcaption>
-      <ul>
-        {names.map((name) => (
-          <StatBar
-            key={name}
-            caption={name}
-            share={(counts.get(name) ?? 0) / Math.max(1, students.length)}
-            label={`${counts.get(name) ?? 0}`}
-          />
-        ))}
-      </ul>
-    </figure>
+    <ul className="reteach-bars" data-field="results.reteach">
+      {rows.map((row) => (
+        <StatBar
+          key={row.id}
+          caption={row.label}
+          share={row.missed / row.graded}
+          label={`${row.missed} of ${row.graded} missed`}
+          field="results.reteach.row"
+        />
+      ))}
+    </ul>
   );
+}
+
+/** The class's mean total as a percentage of the maximum, over the students with a total. */
+function classAverage(students: ResultStudent[]): string {
+  const shares = students
+    .filter((s) => s.hidden_until_blind !== true && s.total_points != null && s.total_max)
+    .map((s) => (s.total_points as number) / (s.total_max as number));
+  if (shares.length === 0) return "—";
+  return percentText(shares.reduce((a, b) => a + b, 0), shares.length);
+}
+
+/** The share of graded students above the lowest grade (with one grade name, all of them). */
+function passRate(students: ResultStudent[]): string {
+  const order = gradesByMean(students);
+  const graded = students.filter((s) => s.hidden_until_blind !== true && (s.grade ?? "") !== "");
+  if (graded.length === 0) return "—";
+  const lowest = order.length > 1 ? order[0] : undefined;
+  const passed = graded.filter((s) => s.grade !== lowest).length;
+  return percentText(passed, graded.length);
+}
+
+/** One student's total as the table shows it: held back, provisional with its range, or the
+ * points and percentage. A final grade never shows a range (VI-123). */
+function TotalCell({ student }: { student: ResultStudent }) {
+  if (student.hidden_until_blind === true) {
+    return <span className="total-grade">Total grade: <HeldBack link={false} /></span>;
+  }
+  const range = provisionalRangeText(student, student.state);
+  if (student.total_points == null || student.total_max == null) {
+    return <span className="total-grade">{student.total ?? "—"}</span>;
+  }
+  const share = student.total_max ? student.total_points / student.total_max : 0;
+  return (
+    <span className="total-cell">
+      <span className="total-bar" aria-hidden="true">
+        <span className="total-bar-fill" style={{ width: `${Math.round(share * 100)}%` }} />
+      </span>
+      <span className="total-grade" data-field="results.student.total">
+        {scoreText(student.total_points)} / {scoreText(student.total_max)}
+      </span>
+      {range !== null && (
+        <span className="grade-range step-note" data-grade-range="">{range}</span>
+      )}
+    </span>
+  );
+}
+
+/** A question's cell, coloured by its share of the question's points (`lv0`..`lv3`). */
+function QuestionCell({ question }: { question: NonNullable<ResultStudent["questions"]>[number] }) {
+  if (question.hidden_until_blind === true) {
+    return <span className="question-cell"><HeldBack link={false} /></span>;
+  }
+  const awarded = question.points_awarded;
+  const share = awarded == null || !question.points_max ? 0 : awarded / question.points_max;
+  const level = awarded == null ? 0 : Math.max(0, Math.min(3, Math.round(share * 3)));
+  return (
+    <span className={`question-cell lv-cell lv-cell-${level}`} data-level={level}>
+      {awarded == null ? "—" : scoreText(awarded)} / {scoreText(question.points_max)}
+      {question.state === "not_final" && question.not_final_reason !== null && (
+        <span
+          className="badge badge-warning check-badge"
+          title={NOT_FINAL_REASON_TEXT[question.not_final_reason] ?? "Please check this answer."}
+        >
+          <TriangleAlert size={12} aria-hidden="true" />
+          <span> Check</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** One student's lines by question — the band controls, the approve action and the override
+ * (the row ⋯ "Change a final grade" opens it). */
+function StudentLines({ doc, student, shared, onApprove, onOverride, onClose }: {
+  doc: ResultsDoc;
+  student: ResultStudent;
+  shared: Set<string>;
+  onApprove: (student: ResultStudent, criterion: ResultCriterion) => void;
+  onOverride: (text: string, changes: OverrideChange[], final: boolean) => void;
+  onClose: () => void;
+}) {
+  const levelsFor = (criterionId: string): string[] =>
+    doc.scales.find((scale) => scale.criterion_id === criterionId)?.levels ?? [];
+  const groups = (student.questions ?? []).length > 0
+    ? (student.questions ?? []).map((question) => ({
+        id: question.question_id,
+        label: question.label,
+        lines: student.criteria.filter((line) => line.question_id === question.question_id),
+        reason: question.state === "not_final" ? question.not_final_reason : null,
+      }))
+    : [{ id: "all", label: "Every line", lines: student.criteria, reason: null }];
+  return (
+    <Card
+      title={`${studentLabel(student, shared)} — each line`}
+      className="result-row result-lines"
+      actions={<button type="button" className="button" onClick={onClose}>Close</button>}
+    >
+      <span>{student.state === "" ? "—" : scoreStateLabel(student.state)}</span>
+      {groups.map((group) => (
+        <details key={group.id} className="question-detail" open>
+          <summary>How each line was scored — {group.label}</summary>
+          <ul className="band-list">
+            {group.lines.map((criterion) => (
+              <li key={criterion.criterion_id}>
+                <span className="step-note">{lineLabel(criterion)}</span>{" "}
+                {criterion.hidden_until_blind === true ? (
+                  <HeldBack link={false} />
+                ) : (
+                  <LineBand
+                    band={criterion.criterion_band}
+                    submissionId={student.submission_id}
+                    criterionId={criterion.criterion_id}
+                    amendedFrom={criterion.stored_band}
+                  />
+                )}
+                {criterion.hidden_until_blind !== true && criterion.confidence != null && (
+                  <span className="step-note"> · confidence {confidenceText(criterion.confidence)}</span>
+                )}
+                {criterion.hidden_until_blind !== true &&
+                  (criterion.state !== "final" || criterion.routing === "queued") && (
+                  <button type="button" className="button" onClick={() => onApprove(student, criterion)}>
+                    Approve as graded
+                  </button>
+                )}
+                {group.reason !== null && (
+                  <p className="band-note check-reason">
+                    {NOT_FINAL_REASON_TEXT[group.reason] ?? "Please check this answer."}
+                  </p>
+                )}
+                {criterion.flag !== null && (
+                  <StatusPill tone={flagTone(criterion.flag) as never} label={flagLabel(criterion.flag)} size="sm" />
+                )}
+                {criterion.state_reason !== "" && (
+                  <p className="band-note check-reason">{criterion.state_reason}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      <div id={overrideAnchor(student.submission_id)}>
+        <OverrideForm
+          criteria={student.criteria
+            // A held-back line has no level to change until the sample closes.
+            .filter((criterion) => criterion.hidden_until_blind !== true)
+            .map((criterion) => ({
+              criterion_id: criterion.criterion_id,
+              label: criterion.label,
+              criterion_band: criterion.criterion_band,
+              levels: levelsFor(criterion.criterion_id).length > 0
+                ? levelsFor(criterion.criterion_id)
+                : [criterion.criterion_band],
+            }))}
+          final={student.state === "final"}
+          submissionId={student.submission_id}
+          runId={doc.run_id}
+          onDone={onOverride}
+        />
+      </div>
+    </Card>
+  );
+}
+
+/** Start a same-origin download from a menu item (a menu item is a button, not a link). */
+function startDownload(href: string, name: string): void {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 export function Results() {
@@ -208,29 +497,19 @@ export function Results() {
   const approve = useActionState(read.retry);
   const raiseToast = useToast();
   const [remount, setRemount] = useState(0);
+  const [tab, setTab] = useState<ResultsTab>(initialTab);
   const [search, setSearch] = useState("");
   const [levelFilter, setLevelFilter] = useState("");
   const [flagFilter, setFlagFilter] = useState("");
-  const [sort, setSort] = useState("az");
+  const [openStudent, setOpenStudent] = useState<string | null>(null);
+  const [settings, setSettings] = useState<"window" | "key" | null>(null);
+  const [revision, setRevision] = useState("1");
 
   const data = read.data;
 
-  const flagged = useMemo(() => {
-    if (data === null) return [];
-    const items: { student: ResultStudent; criterionId: string; label: string; flag: string }[] = [];
-    for (const student of data.students) {
-      for (const criterion of student.criteria) {
-        if (criterion.flag !== null) {
-          items.push({
-            student,
-            criterionId: criterion.criterion_id,
-            label: criterion.label,
-            flag: criterion.flag,
-          });
-        }
-      }
-    }
-    return items;
+  const flaggedCount = useMemo(() => {
+    if (data === null) return 0;
+    return visibleLines(data.students).filter((line) => line.flag !== null).length;
   }, [data]);
 
   const afterOverride = (_text: string, changes: OverrideChange[], final: boolean): void => {
@@ -299,24 +578,144 @@ export function Results() {
     });
   };
 
+  const chooseTab = (next: string): void => {
+    if (next === "questions") {
+      navigate("/results/questions");
+      return;
+    }
+    setTab(next as ResultsTab);
+  };
+
   return (
     <ReadScreen title="Results" read={read}>
       {(doc) => {
         const shared = sharedNames(doc.students);
         const incomplete = doc.students.some((paper) => paper.result_status === "incomplete" || paper.state === "incomplete");
+        const lines = visibleLines(doc.students);
+        const confidences = lines
+          .map((line) => line.confidence)
+          .filter((value): value is number => value != null);
+        const middle = median(confidences);
         const shown = doc.students
           .filter((student) => matchesFilters(student, search, levelFilter, flagFilter))
-          .sort((a, b) => {
-            const compared = studentLabel(a, shared).localeCompare(
-              studentLabel(b, shared), undefined, { sensitivity: "base" });
-            return sort === "za" ? -compared : compared;
-          });
-        const levelsFor = (criterionId: string): string[] =>
-          doc.scales.find((scale) => scale.criterion_id === criterionId)?.levels ?? [];
+          .sort((a, b) => studentLabel(a, shared).localeCompare(
+            studentLabel(b, shared), undefined, { sensitivity: "base" }));
+        const questions = doc.students.find((s) => (s.questions ?? []).length > 0)?.questions ?? [];
+        const opened = doc.students.find((s) => s.submission_id === openStudent) ?? null;
+        const marks = doc.run_id !== null && doc.students.length > 0 ? (
+          <MarksQuick doc={doc} revision={revision} onRevision={setRevision} />
+        ) : null;
+        const bannerShown = (!doc.award_warning && !incomplete) || (doc.not_final_questions ?? 0) > 0;
+        const settingsMenu = doc.run_id !== null ? (
+                      <Menu
+                        label="Grading settings"
+                        items={[
+                          { label: "Review window", onSelect: () => setSettings("window") },
+                          ...((doc.answer_keys ?? []).length > 0
+                            ? [{ label: "Correct an answer key", onSelect: () => setSettings("key") as void }]
+                            : []),
+                        ]}
+                      />
+                    ) : null;
+        const columns: Column<ResultStudent>[] = [
+          {
+            key: "student",
+            header: "Student",
+            field: "results.student.name",
+            sortValue: (s) => studentLabel(s, shared).toLowerCase(),
+            cell: (s) => (
+              <span className="student-cell">
+                <Avatar name={studentLabel(s, shared)} size="sm" />
+                <a
+                  href={`#/results/students/${s.submission_id}`}
+                  onClick={() => navigate(`/results/students/${s.submission_id}`)}
+                >
+                  {studentLabel(s, shared)}
+                </a>
+              </span>
+            ),
+          },
+          {
+            key: "total",
+            header: "Total",
+            numeric: true,
+            sortValue: (s) => s.hidden_until_blind === true || s.total_points == null
+              ? -1 : s.total_points,
+            cell: (s) => <TotalCell student={s} />,
+          },
+          {
+            key: "grade",
+            header: "Grade",
+            field: "results.student.grade",
+            sortValue: (s) => (s.hidden_until_blind === true ? "" : s.grade ?? ""),
+            cell: (s) => s.hidden_until_blind === true || !s.grade ? "—" : (
+              <span className="grade-cell">
+                <StatusPill
+                  tone={s.grade === gradesByMean(doc.students)[0] && gradesByMean(doc.students).length > 1
+                    ? "warning" : "success"}
+                  label={s.grade}
+                  size="sm"
+                />
+                {s.state !== "final" && s.state !== "" && (
+                  <span className="step-note"> {scoreStateLabel(s.state)}</span>
+                )}
+              </span>
+            ),
+          },
+          {
+            key: "lowest",
+            header: "Lowest confidence",
+            numeric: true,
+            field: "results.student.lowest_confidence",
+            sortValue: (s) => lowestConfidence(s)?.confidence ?? 2,
+            cell: (s) => {
+              const lowest = lowestConfidence(s);
+              if (lowest === null || lowest.confidence == null) return "—";
+              return (
+                <span className={`conf-chip conf-chip-${lowest.confidence_band ?? "none"}`}
+                  data-band={lowest.confidence_band ?? ""}>
+                  {lowest.confidence_band === "low" && <TriangleAlert size={12} aria-hidden="true" />}
+                  {confidenceText(lowest.confidence)}
+                </span>
+              );
+            },
+          },
+          ...questions.map((question): Column<ResultStudent> => ({
+            key: `q-${question.question_id}`,
+            header: question.label,
+            numeric: true,
+            sortValue: (s) => {
+              const own = (s.questions ?? []).find((q) => q.question_id === question.question_id);
+              return own?.hidden_until_blind === true ? -1 : own?.points_awarded ?? -1;
+            },
+            cell: (s) => {
+              const own = (s.questions ?? []).find((q) => q.question_id === question.question_id);
+              return own === undefined ? "—" : <QuestionCell question={own} />;
+            },
+          })),
+          {
+            key: "flags",
+            header: "Flags",
+            field: "results.student.flags",
+            cell: (s) => {
+              const kinds = [...new Set(s.criteria
+                .filter((line) => line.hidden_until_blind !== true && line.flag !== null)
+                .map((line) => line.flag as NonNullable<ResultCriterion["flag"]>))];
+              if (kinds.length === 0) return "";
+              return (
+                <span className="flag-cell">
+                  {kinds.map((kind) => (
+                    <StatusPill key={kind} tone={flagTone(kind) as never} label={flagLabel(kind)} size="sm" />
+                  ))}
+                </span>
+              );
+            },
+          },
+        ];
         return (
           <>
             {incomplete && (
-              <section className="panel" aria-label="Check incomplete marks">
+              <section className="panel results-notice" aria-label="Check incomplete marks">
                 <p role="status">Some papers are missing marks. An unmarked answer is not zero.</p>
                 <button type="button" className="button" onClick={() => navigate("/issues", {
                   class: doc.cohort_id, run: doc.run_id,
@@ -324,7 +723,7 @@ export function Results() {
               </section>
             )}
             {doc.award_warning && (
-              <section className="panel" aria-label="Double-check the grading results">
+              <section className="panel results-notice" aria-label="Double-check the grading results">
                 <p role="status">{doc.award_warning}</p>
                 <button type="button" className="button" onClick={() => navigate("/parked", {
                   class: doc.cohort_id, run: doc.run_id,
@@ -335,278 +734,151 @@ export function Results() {
               !doc.award_warning && <p className="panel">The run holds no computed grades.</p>
             ) : (
               <>
-                {((!doc.award_warning && !incomplete) || (doc.not_final_questions ?? 0) > 0) && (
-                  <FinalGradesBanner doc={doc} onApproveAll={() => openFinalize(doc)} />
+                {bannerShown && (
+                  <FinalGradesBanner
+                    doc={doc}
+                    onApproveAll={() => openFinalize(doc)}
+                    settings={settingsMenu}
+                  />
                 )}
-                {doc.run_id !== null && <AgreementBlock runId={doc.run_id} />}
-                <section className="results-overview">
-                  <h2>The run</h2>
-                  <p className="run-clock">
-                    <ElapsedClock
-                      startedAt={doc.run?.started_at ?? null}
-                      endedAt={doc.run?.ended_at ?? null}
-                      state={doc.run?.state ?? null}
-                    />
-                  </p>
-                  <h2>Average by question</h2>
-                  {doc.question_stats !== undefined && doc.question_stats.length > 0 && (
-                    <QuestionBars stats={doc.question_stats} />
-                  )}
-                  <h2>Grades</h2>
-                  <GradeCounts students={doc.students} />
-                  <h2>Time taken</h2>
-                  <ul className="time-taken">
-                    {(doc.stage_timings ?? []).map((timing) => (
-                      <li key={timing.stage}>
-                        {timing.label}: {durationLabel(timing.seconds)}
-                      </li>
-                    ))}
-                  </ul>
-                  <h2>Flagged</h2>
-                  {flagged.length === 0 ? (
-                    <p>No grading point is flagged.</p>
-                  ) : (
-                    <ul className="flagged-list">
-                      {flagged.map((item) => (
-                        <li key={`${item.student.submission_id}-${item.criterionId}`}>
-                          <a
-                            href={`#/results/students/${item.student.submission_id}`}
-                            onClick={() =>
-                              navigate(`/results/students/${item.student.submission_id}`)}
-                          >
-                            {studentLabel(item.student, shared)}
-                          </a>{" "}
-                          — {item.label}: {flagLabel(item.flag)}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-                <section className="results-filters">
-                  <label>
-                    Find a student{" "}
-                    <input
-                      type="search"
-                      name="student-search"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Score level{" "}
-                    <select
-                      name="level-filter"
-                      aria-describedby={formatIdFor("level-filter")}
-                      value={levelFilter}
-                      onChange={(event) => setLevelFilter(event.target.value)}
-                    >
-                      <option value="">All levels</option>
-                      {doc.score_levels.map((level) => (
-                        <option key={level} value={level}>
-                          {level}
-                        </option>
-                      ))}
-                    </select>
-                    <FormatLine id={formatIdFor("level-filter")} spec="Show only the students at this score level" />
-                  </label>
-                  <label>
-                    Flag{" "}
-                    <select
-                      name="flag-filter"
-                      aria-describedby={formatIdFor("flag-filter")}
-                      value={flagFilter}
-                      onChange={(event) => setFlagFilter(event.target.value)}
-                    >
-                      <option value="">All</option>
-                      <option value="second_opinion">Second opinion</option>
-                      <option value="low_confidence">Low confidence</option>
-                      <option value="not_final">Not final yet</option>
-                      <option value={COULD_MOVE}>Could move a grade</option>
-                    </select>
-                    <FormatLine id={formatIdFor("flag-filter")} spec="Show only the students with this flag" />
-                  </label>
-                  <label>
-                    Sort students{" "}
-                    <select
-                      name="student-sort"
-                      aria-describedby={formatIdFor("student-sort")}
-                      value={sort}
-                      onChange={(event) => setSort(event.target.value)}
-                    >
-                      <option value="az">A to Z</option>
-                      <option value="za">Z to A</option>
-                    </select>
-                    <FormatLine id={formatIdFor("student-sort")} spec="The order the students are listed in" />
-                  </label>
-                </section>
-                <ul className="result-list" key={remount}>
-                  {shown.map((student) => (
-                    <li key={student.submission_id} className="result-row">
-                      <div className="result-head">
-                        <a
-                          href={`#/results/students/${student.submission_id}`}
-                          onClick={() => navigate(`/results/students/${student.submission_id}`)}
-                        >
-                          {studentLabel(student, shared)}
-                        </a>
-                        {student.hidden_until_blind === true ? (
-                          <span className="total-grade">
-                            Total grade: <HeldBack link={false} />
-                          </span>
-                        ) : rangeText(student, uncheckedCount(student.criteria), student.total_max) !== null ? (
-                          <span className="total-grade grade-range" data-grade-range="">
-                            Total grade: {rangeText(student, uncheckedCount(student.criteria), student.total_max)}
-                          </span>
-                        ) : student.total_points != null && student.total_max != null ? (
-                          <span className="total-grade">
-                            Total grade: {student.total_points} / {student.total_max}
-                            {student.total_max ? ` (${percentText(student.total_points, student.total_max)})` : ""}
-                            {student.grade ? ` — ${student.grade}` : ""}
-                          </span>
-                        ) : (
-                          <span>Total: {student.total ?? "—"}</span>
-                        )}
-                        <span>{student.state === "" ? "—" : scoreStateLabel(student.state)}</span>
+                {settings !== null && doc.run_id !== null && (
+                  <Card
+                    title="Grading settings"
+                    className="results-settings"
+                    actions={<button type="button" className="button" onClick={() => setSettings(null)}>Close</button>}
+                  >
+                    {settings === "window"
+                      ? <ReviewWindow key={`window-${doc.run_id}`} runId={doc.run_id} onDone={read.retry} />
+                      : <KeyCorrection key={`key-${doc.run_id}`} doc={doc} onDone={read.retry} />}
+                  </Card>
+                )}
+                <div className="results-tabs">
+                <div className="results-toolbar">
+                  {tab !== "downloads" && marks}
+                  {!bannerShown && settingsMenu}
+                </div>
+                <Tabs
+                  label="Results sections"
+                  active={tab}
+                  onChange={chooseTab}
+                  tabs={[
+                    { id: "overview", label: "Overview" },
+                    { id: "students", label: "Students", count: doc.students.length },
+                    { id: "questions", label: "Questions", count: questions.length },
+                    { id: "downloads", label: "Downloads" },
+                  ]}
+                >
+                  {tab === "overview" && (
+                    <div className="results-overview" data-width="wide">
+                      {doc.run_id !== null && <AgreementBlock runId={doc.run_id} />}
+                      <div className="results-tiles">
+                        <StatTile label="Class average" value={classAverage(doc.students)} field="results.class_average" />
+                        <StatTile label="Pass rate" value={passRate(doc.students)} field="results.pass_rate" />
+                        <StatTile
+                          label="Flagged"
+                          value={flaggedCount}
+                          field="results.flagged"
+                          sub={flaggedCount > 0 ? (
+                            <button type="button" className="button button-small" onClick={() => {
+                              setFlagFilter(ANY_FLAG);
+                              setTab("students");
+                            }}>Show them</button>
+                          ) : "Nothing flagged"}
+                        />
+                        <StatTile
+                          label="Time"
+                          field="results.time"
+                          value={
+                            <span className="run-clock">
+                              <ElapsedClock
+                                startedAt={doc.run?.started_at ?? null}
+                                endedAt={doc.run?.ended_at ?? null}
+                                state={doc.run?.state ?? null}
+                              />
+                            </span>
+                          }
+                          sub={(doc.stage_timings ?? []).length > 0 ? (
+                            <ul className="time-taken">
+                              {(doc.stage_timings ?? []).map((timing) => (
+                                <li key={timing.stage}>
+                                  {timing.label}: {durationLabel(timing.seconds)}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : undefined}
+                        />
+                        <StatTile
+                          label="Confidence in the grades"
+                          field="results.confidence_median"
+                          value={middle === null ? "—" : confidenceText(middle)}
+                          sub={<ConfidenceDistribution lines={lines} />}
+                        />
                       </div>
-                      <ul className="question-cells">
-                        {(student.questions ?? []).map((question) => (
-                          <li key={question.question_id} className="question-cell">
-                            {question.hidden_until_blind === true ? (
-                              <span>
-                                {question.label} · <HeldBack />
-                              </span>
-                            ) : (
-                              <span>
-                                {question.label} · {question.points_awarded ?? "—"} /{" "}
-                                {question.points_max}
-                                {question.confidence != null && (
-                                  <span className="step-note">
-                                    {" "}· confidence {Math.round(question.confidence * 100)}%
-                                  </span>
-                                )}
-                              </span>
-                            )}
-                            {question.state === "not_final" && question.not_final_reason !== null && (
-                              <span
-                                className="badge badge-warning check-badge"
-                                title={NOT_FINAL_REASON_TEXT[question.not_final_reason] ??
-                                  "Please check this answer."}
-                              >
-                                <TriangleAlert size={12} aria-hidden="true" />
-                                <span> Check</span>
-                              </span>
-                            )}
-                            <details className="question-detail">
-                              <summary>How each line was scored</summary>
-                              <ul className="band-list">
-                                {student.criteria
-                                  .filter((criterion) =>
-                                    criterion.question_id === question.question_id)
-                                  .map((criterion) => (
-                                    <li key={criterion.criterion_id}>
-                                      <span className="step-note">{lineLabel(criterion)}</span>{" "}
-                                      {criterion.hidden_until_blind === true ? (
-                                        <HeldBack link={false} />
-                                      ) : (
-                                        <LineBand
-                                          band={criterion.criterion_band}
-                                          submissionId={student.submission_id}
-                                          criterionId={criterion.criterion_id}
-                                          amendedFrom={criterion.stored_band}
-                                        />
-                                      )}
-                                      {criterion.confidence != null && (
-                                        <span className="step-note">
-                                          {" "}· confidence {Math.round(criterion.confidence * 100)}%
-                                        </span>
-                                      )}
-                                      {criterion.hidden_until_blind !== true &&
-                                        (criterion.state !== "final" ||
-                                          criterion.routing === "queued") && (
-                                        <button
-                                          type="button"
-                                          className="button"
-                                          onClick={() => openApprove(student, criterion)}
-                                        >
-                                          Approve as graded
-                                        </button>
-                                      )}
-                                      {question.state === "not_final" &&
-                                        question.not_final_reason !== null && (
-                                        <p className="band-note check-reason">
-                                          {NOT_FINAL_REASON_TEXT[question.not_final_reason] ??
-                                            "Please check this answer."}
-                                        </p>
-                                      )}
-                                      {criterion.flag !== null && (
-                                        <span className={`badge badge-${flagTone(criterion.flag)}`}>
-                                          <TriangleAlert size={12} aria-hidden="true" />
-                                          <span> {flagLabel(criterion.flag)}</span>
-                                        </span>
-                                      )}
-                                      {criterion.state_reason !== "" && (
-                                        <p className="band-note check-reason">
-                                          {criterion.state_reason}
-                                        </p>
-                                      )}
-                                    </li>
-                                  ))}
-                              </ul>
-                            </details>
-                          </li>
-                        ))}
-                      </ul>
-                      {/* An unreadable catalog answers no questions: the roll-up is empty,
-                          so the served lines still show — the old flat list, degraded but
-                          never vanished (FR-CONSOLE-76's contract: the rows are the truth). */}
-                      {student.questions !== undefined && student.questions.length > 0 ? null : (
-                        <ul className="band-list">
-                          {student.criteria.map((criterion) => (
-                            <li key={criterion.criterion_id}>
-                              <span className="step-note">{lineLabel(criterion)}</span>{" "}
-                              {criterion.hidden_until_blind === true ? (
-                                <HeldBack />
-                              ) : (
-                                <LineBand
-                                  band={criterion.criterion_band}
-                                  submissionId={student.submission_id}
-                                  criterionId={criterion.criterion_id}
-                                  amendedFrom={criterion.stored_band}
-                                />
-                              )}
-                              {criterion.flag !== null && (
-                                <span className={`badge badge-${flagTone(criterion.flag)}`}>
-                                  <TriangleAlert size={12} aria-hidden="true" />
-                                  <span> {flagLabel(criterion.flag)}</span>
-                                </span>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <div id={overrideAnchor(student.submission_id)}>
-                      <OverrideForm
-                        criteria={student.criteria
-                          // A held-back line has no level to change until the sample closes.
-                          .filter((criterion) => criterion.hidden_until_blind !== true)
-                          .map((criterion) => ({
-                          criterion_id: criterion.criterion_id,
-                          label: criterion.label,
-                          criterion_band: criterion.criterion_band,
-                          levels: levelsFor(criterion.criterion_id).length > 0
-                            ? levelsFor(criterion.criterion_id)
-                            : [criterion.criterion_band],
-                        }))}
-                        final={student.state === "final"}
-                        submissionId={student.submission_id}
-                        runId={doc.run_id}
-                        onDone={afterOverride}
+                      <div className="results-charts">
+                        <Card title="What to reteach">
+                          <ReteachBars doc={doc} />
+                        </Card>
+                        <Card title="Grades">
+                          <GradeDistribution students={doc.students} />
+                        </Card>
+                      </div>
+                    </div>
+                  )}
+                  {tab === "students" && (
+                    <div className="results-students" data-width="wide">
+                      <StudentFilters
+                        doc={doc}
+                        search={search}
+                        onSearch={setSearch}
+                        level={levelFilter}
+                        onLevel={setLevelFilter}
+                        flag={flagFilter}
+                        onFlag={setFlagFilter}
                       />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {shown.length === 0 && <p>No student matches the search or filters.</p>}
+                      <DataTable
+                        key={remount}
+                        caption="Every student's grade"
+                        columns={columns}
+                        rows={shown}
+                        rowKey={(s) => s.submission_id}
+                        rowClass="result-student"
+                        empty="No student matches the search or filters."
+                        actions={(s) => (
+                          <Menu
+                            label={`More actions for ${studentLabel(s, shared)}`}
+                            items={[
+                              { label: "Change a final grade", onSelect: () => setOpenStudent(s.submission_id) },
+                              ...(s.student_ref !== null && doc.run_id !== null ? [{
+                                label: "Download report",
+                                onSelect: () => startDownload(
+                                  exportHref("/api/v1/results/export", {
+                                    run_id: doc.run_id ?? "", revision: "1", format: "pdf",
+                                    student_ref: s.student_ref ?? "",
+                                  }),
+                                  `report-${s.student_ref ?? ""}-v1.pdf`),
+                              }] : []),
+                            ]}
+                          />
+                        )}
+                      />
+                      {opened !== null && (
+                        <StudentLines
+                          key={`${opened.submission_id}-${remount}`}
+                          doc={doc}
+                          student={opened}
+                          shared={shared}
+                          onApprove={openApprove}
+                          onOverride={afterOverride}
+                          onClose={() => setOpenStudent(null)}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {tab === "downloads" && doc.run_id !== null && (
+                    <Downloads key={doc.run_id} doc={doc} revision={revision} onRevision={setRevision} />
+                  )}
+                </Tabs>
+                </div>
               </>
             )}
             {finalize.pending !== null && (
@@ -623,9 +895,6 @@ export function Results() {
                 onDone={approve.finish}
               />
             )}
-            {doc.run_id !== null && doc.students.length > 0 && <Downloads key={doc.run_id} doc={doc} />}
-            {doc.run_id !== null && <KeyCorrection key={`key-${doc.run_id}`} doc={doc} onDone={read.retry} />}
-            {doc.run_id !== null && <ReviewWindow key={`window-${doc.run_id}`} runId={doc.run_id} onDone={read.retry} />}
             {/* FR-UI-51: one line below the content naming what produced these grades. */}
             <GradeFooter runId={doc.run_id} />
           </>
@@ -635,13 +904,74 @@ export function Results() {
   );
 }
 
-/** The not-final banner (FR-UI-33): the answers that need a check, named in one sentence
+/** The Students tab's filters, in one toolbar row (FR-UI-91). */
+function StudentFilters({ doc, search, onSearch, level, onLevel, flag, onFlag }: {
+  doc: ResultsDoc;
+  search: string;
+  onSearch: (value: string) => void;
+  level: string;
+  onLevel: (value: string) => void;
+  flag: string;
+  onFlag: (value: string) => void;
+}) {
+  return (
+    <section className="results-filters" aria-label="Filter the students">
+      <label>
+        Find a student{" "}
+        <input
+          type="search"
+          name="student-search"
+          aria-describedby={formatIdFor("student-search")}
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+        />
+        <FormatLine id={formatIdFor("student-search")} spec="Part of a student's name" />
+      </label>
+      <label>
+        Score level{" "}
+        <select
+          name="level-filter"
+          aria-describedby={formatIdFor("level-filter")}
+          value={level}
+          onChange={(event) => onLevel(event.target.value)}
+        >
+          <option value="">All levels</option>
+          {doc.score_levels.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <FormatLine id={formatIdFor("level-filter")} spec="Show only the students at this score level" />
+      </label>
+      <label>
+        Flag{" "}
+        <select
+          name="flag-filter"
+          aria-describedby={formatIdFor("flag-filter")}
+          value={flag}
+          onChange={(event) => onFlag(event.target.value)}
+        >
+          <option value="">All</option>
+          <option value={ANY_FLAG}>Any flag</option>
+          <option value="second_opinion">Second opinion</option>
+          <option value="low_confidence">Low confidence</option>
+          <option value="not_final">Not final yet</option>
+          <option value={COULD_MOVE}>Could move a grade</option>
+        </select>
+        <FormatLine id={formatIdFor("flag-filter")} spec="Show only the students with this flag" />
+      </label>
+    </section>
+  );
+}
+
+/** The grades' state (FR-UI-33): the answers that need a check, named in one sentence
  * with the two ways forward — the review filtered to this run, and approving them all —
  * or the state once every grade is final, including the open review window's automatic
  * date. The served count names the answers; the screen never recounts. */
-function FinalGradesBanner({ doc, onApproveAll }: {
+function FinalGradesBanner({ doc, onApproveAll, settings }: {
   doc: ResultsDoc;
   onApproveAll: () => void;
+  /** The ⋯ "Grading settings" menu (the Review window, the key correction). */
+  settings: ReactNode;
 }) {
   const navigate = useNavigate();
   const not_final = doc.not_final_questions ?? 0;
@@ -680,7 +1010,8 @@ function FinalGradesBanner({ doc, onApproveAll }: {
         {/* FR-UI-49: a few whole grades read end to end, offered here as from Monitor. */}
         <button type="button" className="button" onClick={() => navigate(WHOLE_GRADE_ROUTE)}>
           Whole-grade sample
-        </button>
+        </button>{" "}
+        {settings}
       </p>
     </div>
   );
@@ -693,19 +1024,65 @@ function exportHref(path: string, params: Record<string, string>): string {
 }
 
 /**
- * The exports (design delta §3.2: CSV/PDF existing, workbook and readable test new): the
- * marks as a spreadsheet or a CSV file, one student's report as a PDF, and the test itself
- * as a readable PDF and as a backup file. "Version 1" is every student's marks as first
- * given; a later version holds only the students whose final mark was changed that many
- * times (the export reads one revision, `export_grade_artifacts`).
+ * The marks version and the CSV link (FR-UI-91, kept names): `#export-revision` is a select of
+ * the versions the read serves; 1 is every student's marks as first given, a later version
+ * holds only the students whose final mark was changed that many times. The pair shows in the
+ * toolbar on every tab, and inside the Downloads tab's Marks group on that tab — one place at
+ * a time, so the id and the link stay unique.
  */
-/** The marks version an export reads: 1 is the marks as first given. */
-const MARKS_VERSION: FieldSpec = { kind: "whole_number", min: 1, max: 99 };
+function MarksQuick({ doc, revision, onRevision, children }: {
+  doc: ResultsDoc;
+  revision: string;
+  onRevision: (value: string) => void;
+  children?: ReactNode;
+}) {
+  const runId = doc.run_id ?? "";
+  const versions = doc.export_revisions && doc.export_revisions.length > 0 ? doc.export_revisions : [1];
+  const rev = versions.map(String).includes(revision) ? revision : String(versions[0]);
+  return (
+    <div className="marks-quick">
+      <label className="marks-version">
+        Marks version{" "}
+        <select
+          id="export-revision"
+          aria-describedby={formatIdFor("export-revision")}
+          value={rev}
+          onChange={(event) => onRevision(event.target.value)}
+        >
+          {versions.map((version) => (
+            <option key={version} value={String(version)}>
+              {version === 1 ? "1 — as first given" : `${version} — change ${version - 1}`}
+            </option>
+          ))}
+        </select>
+        <FormatLine id={formatIdFor("export-revision")} spec={FORMAT_CHOOSE_ONE} />
+      </label>
+      {children}
+      <a
+        className="button button-primary"
+        href={exportHref("/api/v1/results/export", {
+          run_id: runId, revision: rev, format: "csv",
+        })}
+        download={`marks-${runId}-v${rev}.csv`}
+      >
+        Marks file (CSV)
+      </a>
+    </div>
+  );
+}
 
-function Downloads({ doc }: { doc: ResultsDoc }) {
+/**
+ * The Downloads tab (FR-UI-91): grouped by Marks (Excel, CSV), Confidence (CSV), Reports (one
+ * student's report), Test (the test on screen and as a PDF) and Backup. The marks version is
+ * `#export-revision`, a select of the versions the read serves.
+ */
+function Downloads({ doc, revision, onRevision }: {
+  doc: ResultsDoc;
+  revision: string;
+  onRevision: (value: string) => void;
+}) {
   const runId = doc.run_id ?? "";
   const navigate = useNavigate();
-  const [revision, setRevision] = useState("1");
   const shared = sharedNames(doc.students);
   const named = doc.students
     .filter((s) => s.student_ref !== null)
@@ -714,31 +1091,35 @@ function Downloads({ doc }: { doc: ResultsDoc }) {
     }));
   const firstRef = named[0]?.student_ref ?? "";
   const [student, setStudent] = useState(firstRef);
-  const revisionError = checkField(MARKS_VERSION, revision);
-  const rev = revisionError === null && revision.trim() !== "" ? revision.trim() : "1";
+  const versions = doc.export_revisions && doc.export_revisions.length > 0 ? doc.export_revisions : [1];
+  const rev = versions.map(String).includes(revision) ? revision : String(versions[0]);
   const version = doc.package_version_id ?? "";
   return (
-    <section className="panel" aria-label="Download the results">
-      <h2>Download the results</h2>
-      <div className="settings-form">
-        <div className="settings-row">
-          <label htmlFor="export-revision">Marks version</label>
-          <input
-            id="export-revision"
-            aria-describedby={describedBy("export-revision", revisionError)}
-            aria-invalid={revisionError !== null || undefined}
-            placeholder="e.g. 1"
-            value={revision}
-            onChange={(event) => setRevision(event.target.value)}
-          />
-          <FormatLine id={formatIdFor("export-revision")} spec={MARKS_VERSION} />
-          <FieldError id={errorIdFor("export-revision")} error={revisionError} />
-          <p className="step-note">
-            1 is every student's marks as first given. 2 lists only the students whose final
-            mark was changed, with the changed mark (3 the next change, and so on).
-          </p>
-        </div>
-        <div className="settings-row">
+    <section className="downloads" aria-label="Download the results" data-width="default">
+      <h2 className="visually-hidden">Download the results</h2>
+      <Card title="Marks">
+        <MarksQuick doc={doc} revision={revision} onRevision={onRevision}>
+          <a
+            className="button"
+            href={exportHref("/api/v1/results/workbook", { run_id: runId, revision: rev })}
+            download={`marks-${runId}-v${rev}.xlsx`}
+          >
+            Marks spreadsheet (Excel)
+          </a>
+        </MarksQuick>
+      </Card>
+      <Card title="Confidence">
+        {/* FR-GRADE-26: one row per student and grading point, with each confidence. */}
+        <a
+          className="button"
+          href={exportHref("/api/v1/results/export", { run_id: runId, format: "confidence_csv" })}
+          download={`grades-with-confidence-${runId}.csv`}
+        >
+          Grades with confidence (CSV)
+        </a>
+      </Card>
+      <Card title="Reports">
+        <div className="download-row">
           <label htmlFor="export-student">Student for the report</label>
           <select
             id="export-student"
@@ -752,49 +1133,7 @@ function Downloads({ doc }: { doc: ResultsDoc }) {
               </option>
             ))}
           </select>
-          <FormatLine
-            id={formatIdFor("export-student")}
-            spec="Choose the student whose report to download"
-          />
-        </div>
-      </div>
-      {revisionError !== null ? (
-        <DisabledReason reason={fixFieldFirst("Marks version")} />
-      ) : (
-      <ul className="rows-list">
-        <li>
-          <a
-            className="button"
-            href={exportHref("/api/v1/results/workbook", { run_id: runId, revision: rev })}
-            download={`marks-${runId}-v${rev}.xlsx`}
-          >
-            Marks spreadsheet (Excel)
-          </a>
-        </li>
-        <li>
-          <a
-            className="button"
-            href={exportHref("/api/v1/results/export", {
-              run_id: runId, revision: rev, format: "csv",
-            })}
-            download={`marks-${runId}-v${rev}.csv`}
-          >
-            Marks file (CSV)
-          </a>
-        </li>
-        <li>
-          {/* FR-GRADE-26: one row per student and grading point, with each confidence. */}
-          <a
-            className="button"
-            href={exportHref("/api/v1/results/export", {
-              run_id: runId, format: "confidence_csv",
-            })}
-            download={`grades-with-confidence-${runId}.csv`}
-          >
-            Grades with confidence (CSV)
-          </a>
-        </li>
-        <li>
+          <FormatLine id={formatIdFor("export-student")} spec="Choose the student whose report to download" />
           <a
             className="button"
             href={exportHref("/api/v1/results/export", {
@@ -804,45 +1143,42 @@ function Downloads({ doc }: { doc: ResultsDoc }) {
           >
             The chosen student&apos;s report (PDF)
           </a>
-        </li>
-        {version !== "" && (
-          <>
-            <li>
-              {/* FR-UI-61: the same test, readable on screen, before or after a download. */}
-              <a
-                className="button"
-                href={`#/package/view?package_version=${encodeURIComponent(version)}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate(`/package/view?package_version=${encodeURIComponent(version)}`);
-                }}
-              >
-                The test and its rubrics
-              </a>
-            </li>
-            <li>
-              <a
-                className="button"
-                href={exportHref("/api/v1/packages/readable", { package_version: version })}
-                download={`test-${version}.pdf`}
-              >
-                The test and its grading guide (PDF)
-              </a>
-            </li>
-            <li>
-              <a
-                className="button"
-                href={exportHref("/api/v1/packages/readable", {
-                  package_version: version, format: "aehpkg",
-                })}
-                download={`test-${version}.aehpkg`}
-              >
-                Backup of the test
-              </a>
-            </li>
-          </>
-        )}
-      </ul>
+        </div>
+      </Card>
+      {version !== "" && (
+        <>
+          <Card title="Test">
+            {/* FR-UI-61: the same test, readable on screen, before or after a download. */}
+            <a
+              className="button"
+              href={`#/package/view?package_version=${encodeURIComponent(version)}`}
+              onClick={(event) => {
+                event.preventDefault();
+                navigate(`/package/view?package_version=${encodeURIComponent(version)}`);
+              }}
+            >
+              The test and its rubrics
+            </a>{" "}
+            <a
+              className="button"
+              href={exportHref("/api/v1/packages/readable", { package_version: version })}
+              download={`test-${version}.pdf`}
+            >
+              The test and its grading guide (PDF)
+            </a>
+          </Card>
+          <Card title="Backup">
+            <a
+              className="button"
+              href={exportHref("/api/v1/packages/readable", {
+                package_version: version, format: "aehpkg",
+              })}
+              download={`test-${version}.aehpkg`}
+            >
+              Backup of the test
+            </a>
+          </Card>
+        </>
       )}
     </section>
   );
