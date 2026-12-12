@@ -74,3 +74,12 @@
 .conf-t-high { background-color: var(--color-conf-high-bg); color: var(--color-conf-high-ink); }
 .conf-t-medium { background-color: var(--color-conf-med-bg); color: var(--color-conf-med-ink); }
 .conf-t-low { background-color: var(--color-conf-low-bg); color: var(--color-conf-low-ink); }
+
+/* The aggregate component (`ConfidenceDistribution`): its own track and segments. */
+.conf-dist-track {
+  background-color: var(--color-conf-track);
+}
+
+.conf-dist-high { background-color: var(--color-conf-high); }
+.conf-dist-medium { background-color: var(--color-conf-med); }
+.conf-dist-low { background-color: var(--color-conf-low); }

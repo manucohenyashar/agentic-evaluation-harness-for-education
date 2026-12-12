@@ -37,7 +37,7 @@ import { useScreenRead } from "../useScreenRead";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useRunParams } from "../selection";
 import { plural } from "../components/ui/format";
-import { Avatar, Card, DataTable, Menu, StatTile, StatusPill, Tabs, type Column } from "../components/ui";
+import { Avatar, Card, ConfidenceText, DataTable, Menu, StatTile, StatusPill, Tabs, type Column } from "../components/ui";
 import "../styles/screens/results.css";
 
 /**
@@ -672,10 +672,9 @@ export function Results() {
               const lowest = lowestConfidence(s);
               if (lowest === null || lowest.confidence == null) return "—";
               return (
-                <span className={`conf-chip conf-chip-${lowest.confidence_band ?? "none"}`}
-                  data-band={lowest.confidence_band ?? ""}>
+                <span className="lowest-confidence" data-band={lowest.confidence_band ?? ""}>
                   {lowest.confidence_band === "low" && <TriangleAlert size={12} aria-hidden="true" />}
-                  {confidenceText(lowest.confidence)}
+                  <ConfidenceText value={lowest.confidence} band={lowest.confidence_band} />
                 </span>
               );
             },
