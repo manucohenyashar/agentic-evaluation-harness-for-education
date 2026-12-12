@@ -37,11 +37,20 @@ def _esbuild() -> str | None:
     return None
 
 
-def call(module: str, calls: list[tuple[str, list[Any]]]) -> list[Any]:
+def call(module: str, calls: list[tuple[str, list[Any]]],
+         env: dict[str, str] | None = None, render: bool = False) -> list[Any]:
     """Bundle `ui/src/<module>` and run each `(export, args)` in order, in one Node process.
 
     Each call also reports whether it mutated its arguments: the result list holds
-    `{"value": <json>, "mutated": bool}` per call, so a purity property can be asserted."""
+    `{"value": <json>, "mutated": bool}` per call, so a purity property can be asserted.
+
+    `env` sets process environment values *before* the module is imported, so a module that
+    creates its formatter at load time sees them. Node reads `TZ` then, not from the
+    subprocess environment on Windows — the seam `formatDate`'s time-zone cases need.
+
+    `render` renders each call's React element to static HTML (`react-dom/server`) and
+    returns the markup as `value`, so a `<MoneyText>`/`<DateText>`/`<Plural>` case tests the
+    component the plan names, not only the helper it wraps."""
     esbuild = _esbuild()
     node = shutil.which("node")
     if esbuild is None or node is None:
@@ -51,24 +60,32 @@ def call(module: str, calls: list[tuple[str, list[Any]]]) -> list[Any]:
         bundle = Path(scratch) / "module.mjs"
         # Resolve the module's own imports (react, lucide-react) from the node_modules the
         # esbuild came from, so a checkout without its own install still bundles.
-        env = dict(os.environ)
+        process_env = dict(os.environ)
         modules = Path(esbuild).resolve().parent.parent
         if modules.name == "node_modules":
-            env["NODE_PATH"] = str(modules)
+            process_env["NODE_PATH"] = str(modules)
         build = subprocess.run(
             [esbuild, str(UI / "src" / module), "--bundle", "--format=esm",
              "--platform=node", f"--outfile={bundle}", "--log-level=error"],
-            capture_output=True, text=True, timeout=120, env=env)
+            capture_output=True, text=True, timeout=120, env=process_env)
         assert build.returncode == 0, f"esbuild failed on {module}: {build.stderr}"
         runner = Path(scratch) / "run.mjs"
+        prelude = "".join(f"process.env[{json.dumps(key)}] = {json.dumps(value)};\n"
+                          for key, value in (env or {}).items())
+        render_import = ("import { renderToStaticMarkup } from 'react-dom/server';\n"
+                         if render else "")
+        render_call = ("renderToStaticMarkup(value)" if render else "value")
         runner.write_text(
-            "import * as m from './module.mjs';\n"
-            "import { readFileSync } from 'node:fs';\n"
+            prelude
+            + "const m = await import('./module.mjs');\n"
+            + render_import
+            + "import { readFileSync } from 'node:fs';\n"
             "const calls = JSON.parse(readFileSync(process.argv[2], 'utf8'));\n"
             "const out = calls.map(([name, args]) => {\n"
             "  const before = JSON.stringify(args);\n"
             "  const value = m[name](...args);\n"
-            "  return { value: value === undefined ? null : value,"
+            f"  const shown = value === undefined ? null : {render_call};\n"
+            "  return { value: shown,"
             " mutated: JSON.stringify(args) !== before };\n"
             "});\n"
             "process.stdout.write(JSON.stringify(out));\n",

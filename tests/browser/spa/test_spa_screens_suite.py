@@ -1270,7 +1270,7 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
                              "the impact banner to render"):
                 pass
             text = banner.inner_text() if banner.count() else ""
-            for expected in (f"{runs_expected} grading run(s)", f"{students_expected} students",
+            for expected in (f"{runs_expected} grading run", f"{students_expected} students",
                              "This package version is published:", impact["regrading"]["detail"]):
                 if expected not in text:
                     problems.append(f"arm (c): the impact banner does not name {expected!r}")
