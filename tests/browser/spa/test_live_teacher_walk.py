@@ -132,11 +132,20 @@ def _action(port: int, slug: str, body: dict) -> dict:
 
 def _wait(predicate, what: str, *, timeout: float = 120.0) -> None:
     deadline = time.monotonic() + timeout
+    last: BaseException | None = None
     while time.monotonic() < deadline:
-        if predicate():
-            return
+        try:
+            if predicate():
+                return
+        except (OSError, json.JSONDecodeError) as error:
+            # A poll may race the console's own writes (the shell polls `/api/v1/context`
+            # while an action commits): a transient socket/HTTP/JSON error is retried, and a
+            # persistent one still fails the case when the deadline passes. An `AssertionError`
+            # from a predicate is a real failure and is not caught.
+            last = error
         time.sleep(1.0)
-    raise AssertionError(f"Timed out after {timeout:.0f}s waiting for {what}")
+    naming = f" (last transient error: {last!r})" if last is not None else ""
+    raise AssertionError(f"Timed out after {timeout:.0f}s waiting for {what}{naming}")
 
 
 def _draft(port: int) -> dict:
