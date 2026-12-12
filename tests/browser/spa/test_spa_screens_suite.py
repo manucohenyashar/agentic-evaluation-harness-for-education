@@ -622,6 +622,20 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
 # --- TC-UI-09 — the context header ----------------------------------------------------------------------
 
 
+def _choose_switcher(page: Any, segment: str, value: str) -> None:
+    """Pick a header switcher's value: the select lives in its breadcrumb segment's popover
+    (FR-UI-71), so the segment opens first."""
+    page.locator(f'.crumb[data-field="header.{segment}"] .crumb-button').click()
+    page.select_option(f"#switcher-{segment}", value)
+
+
+def _newest_run(runs: list[dict[str, Any]], cohort: str) -> str:
+    """The class's newest run as the context read orders runs (FR-UI-72's oracle)."""
+    own = [r for r in runs if str(r.get("cohort_id") or "") == cohort]
+    own.sort(key=lambda r: (str(r.get("started_at") or ""), str(r["run_id"])), reverse=True)
+    return str(own[0]["run_id"]) if own else ""
+
+
 def test_tc_ui_09_switching_the_header_rederives_every_wizard_row_without_a_post(
         tmp_data_dir, network_guard, monkeypatch):
     """`TC-UI-09` / FR-UI-10 (P0) — the class and run switchers re-derive every wizard row from
@@ -629,8 +643,10 @@ def test_tc_ui_09_switching_the_header_rederives_every_wizard_row_without_a_post
     only its own key, and an explicit hash ref keeps naming its entity — so the case walks the
     precedence the header ships: start on the finished pair (stage 7 done), switch the run to
     the mid-run one (stage 7 re-derives in progress with the jobs read's own counts), then
-    switch the class under that kept run (the run survives the class change — explicit refs
-    win) and back; the fragment's query carries the selection, and the whole switching session
+    switch the class — amended by FR-UI-72 (#1059, TC-UI-67): choosing a class re-resolves the
+    run to *that class's newest*, so a class change never keeps another selection's run. Each
+    switcher now lives in its breadcrumb segment's popover (FR-UI-71), opened before it is
+    chosen. The fragment's query carries the selection, and the whole switching session
     posts nothing (`SpaLog` records URLs, not methods, so the no-POST oracle is the absence of
     `/api/v1/actions/` URLs — the module docstring's rule)."""
     _require_bundle()
@@ -663,28 +679,36 @@ def test_tc_ui_09_switching_the_header_rederives_every_wizard_row_without_a_post
                                 f"{_stage(page, 7).locator('span.badge').inner_text()!r}, "
                                 f"not Done")
 
-            page.select_option("#switcher-run", running_run)
-            _wait_for(problems, "switcher-run -> mid-run", page,
-                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
-                      == midrun_detail,
-                      f"stage 7 to re-derive in progress with the mid-run's own counts "
-                      f"({midrun_detail!r})")
+            # The run switcher lists only the selected class's runs (FR-UI-72), so the mid-run
+            # is reached through its own class when the two runs belong to different classes.
+            if running_class == finished_class:
+                _choose_switcher(page, "run", running_run)
+                _wait_for(problems, "switcher-run -> mid-run", page,
+                          lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
+                          == midrun_detail,
+                          f"stage 7 to re-derive in progress with the mid-run's own counts "
+                          f"({midrun_detail!r})")
 
-            page.select_option("#switcher-class", running_class)
-            _wait_for(problems, "switcher-class under the kept run", page,
-                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
-                      == midrun_detail,
-                      "stage 7 to stay in progress — the run ref survives the class change")
-            page.select_option("#switcher-class", finished_class)
-            _wait_for(problems, "switcher-class back", page,
-                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
-                      == midrun_detail,
-                      "stage 7 to stay in progress under the original class too")
+            # FR-UI-72: each class choice focuses that class's newest run (the context read's
+            # own order: started_at descending, the run id breaking ties).
+            for chosen in (running_class, finished_class):
+                newest = _newest_run(runs, chosen)
+                _choose_switcher(page, "class", chosen)
+                want_done = states.get(newest) == "complete"
+                _wait_for(problems, f"switcher-class -> {chosen}", page,
+                          lambda: (f"run={newest}" in page.url) and (
+                              _stage(page, 7).locator("span.badge").inner_text() == "Done"
+                              if want_done else
+                              _stage(page, 7).locator("span.stage-detail").inner_text()
+                              == midrun_detail),
+                          f"the run to re-resolve to {chosen}'s newest ({newest}) and stage 7 "
+                          f"to re-derive from it")
+            newest_final = _newest_run(runs, finished_class)
 
             url = page.url
-            if f"run={running_run}" not in url or f"class={finished_class}" not in url:
+            if f"run={newest_final}" not in url or f"class={finished_class}" not in url:
                 problems.append(f"the fragment does not carry the last selections (class "
-                                f"{finished_class!r}, run {running_run!r}): {url!r}")
+                                f"{finished_class!r}, run {newest_final!r}): {url!r}")
             problems += _health(page, log, "switching")
             problems += _no_action_problems(log, "switching")
             problems += _egress_problems(log, "switching")

@@ -290,6 +290,7 @@ The routes are the 24 routes of CT-UI-16. Widths are 1440×900 unless stated oth
       no 13.6 px.
     - Table cells holding numbers use `font-variant-numeric: tabular-nums`.
     - No paragraph is wider than 72ch, measured as width ÷ the width of "0".
+      `.grade-footer` (R66) is exempt: a one-line record, user decision 2026-12-11.
 - **TC-UI-59: brand** (FR-UI-65).
   - **Level / priority:** static and browser, P2.
   - **Expected:**

@@ -189,7 +189,7 @@ BOUNDARY_PROBE_JS = """([surface, minimum]) => {
 }"""
 
 #: FR-UI-64 on the page: sizes on the scale, tabular figures in numeric cells, measure.
-TYPE_PROBE_JS = """([scale, measureCh]) => {
+TYPE_PROBE_JS = """([scale, measureCh, measureExempt]) => {
   const out = [];
   const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
                             return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden'; };
@@ -212,6 +212,7 @@ TYPE_PROBE_JS = """([scale, measureCh]) => {
   }
   for (const p of document.querySelectorAll('main p')) {
     if (!visible(p) || !p.textContent.trim()) continue;
+    if ((measureExempt || []).some(sel => p.closest(sel))) continue;
     const cs = getComputedStyle(p);
     const zero = document.createElement('span');
     zero.textContent = '0'; zero.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';

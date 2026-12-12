@@ -40,6 +40,9 @@ from tests.support.impl import require_path
 pytestmark = [pytest.mark.browser, pytest.mark.integration]
 
 VIEWPORT = {"width": 1280, "height": vc.VIEWPORT_HEIGHT}
+#: Containers the 72ch measure check skips. `.grade-footer` (R66) is a one-line record, user
+#: decision 2026-12-11: it stays on one line, so its width is not a paragraph measure.
+MEASURE_EXEMPT = [".grade-footer"]
 #: The metamorphic rebuild's budget, env-gated like `test_spa_rebuild.py`'s.
 REBUILD_TIMEOUT_S = int(os.environ.get("HARNESS_UI_REBUILD_TIMEOUT_S", "600"))
 
@@ -95,7 +98,7 @@ def _style_problems(page: Any, where: str) -> list[str]:
 
 def _type_problems(page: Any, where: str) -> list[str]:
     return [f"{where}: {p}" for p in
-            page.evaluate(vs.TYPE_PROBE_JS, [list(vs.FONT_SCALE_PX), vs.MEASURE_CH])]
+            page.evaluate(vs.TYPE_PROBE_JS, [list(vs.FONT_SCALE_PX), vs.MEASURE_CH, MEASURE_EXEMPT])]
 
 
 def _font_problems(page: Any, origin: str, where: str) -> list[str]:
@@ -237,7 +240,7 @@ def test_tc_ui_58_negative_a_wide_paragraph_and_a_13_6px_size_are_reported(serve
         page.evaluate("""() => { const p = document.createElement('p');
             p.textContent = 'x'.repeat(400); p.style.cssText = 'width: 1100px; max-width: none; font-size: 13.6px';
             document.querySelector('main').appendChild(p); }""")
-        problems = page.evaluate(vs.TYPE_PROBE_JS, [list(vs.FONT_SCALE_PX), vs.MEASURE_CH])
+        problems = page.evaluate(vs.TYPE_PROBE_JS, [list(vs.FONT_SCALE_PX), vs.MEASURE_CH, MEASURE_EXEMPT])
     assert any("13.6px" in p for p in problems), problems
     assert any("ch wide" in p for p in problems), problems
 
