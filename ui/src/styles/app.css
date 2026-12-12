@@ -1061,7 +1061,12 @@ html {
     min-height: calc(var(--space-10) + var(--space-1));
   }
 
-  summary,
+  /* A disclosure keeps its native `list-item` display, so its open/closed marker stays;
+   * only the box grows to a thumb target. */
+  summary {
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+
   .side-link,
   .strip-row,
   .context-home,

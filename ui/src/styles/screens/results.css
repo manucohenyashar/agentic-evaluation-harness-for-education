@@ -231,9 +231,18 @@
 
   .reteach-bars .stat-bar-caption {
     grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  /* The bar keeps the flexible column and the count the narrow one, both on row 2: without
+   * the explicit columns the count would take the flexible column and squeeze the bar. */
+  .reteach-bars .stat-bar-track {
+    grid-column: 1;
+    grid-row: 2;
   }
 
   .reteach-bars .stat-bar-label {
+    grid-column: 2;
     grid-row: 2;
   }
 

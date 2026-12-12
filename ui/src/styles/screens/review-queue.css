@@ -204,17 +204,21 @@
 }
 
 /*
- * FR-UI-100 / FR-UI-93: the review queue on a phone, as `docs/design/mockups/mobile.png`
- * lays it out — one answer to a screen. The order the DOM already carries is kept (student
- * and question, feedback, quote, each grader, the final level, the level choices, the
- * actions); only the widths and the stacking change.
+ * FR-UI-100 / FR-UI-93: the review queue on a phone, after `docs/design/mockups/mobile.png`'s
+ * answer layout. The order the DOM already carries is kept (student and question, feedback,
+ * quote, each grader, the final level, the level choices, the actions); only the widths and
+ * the stacking change.
  *
- * - each grader's level with its own confidence takes its own line, and the line does not
- *   wrap inside itself, so "G1 Partial 88% Low" reads as one unit;
+ * - each grader's level with its own confidence takes its own line, kept on one row ("G1
+ *   Partial 88% Low" one unit); only a level name longer than the card can hold wraps
+ *   inside its own line, never across graders;
  * - the final level with its ConfidenceMeter sits on one row above them;
- * - each level is a full-width choice row of at least 44 px, the current one marked by a
- *   brand ring as well as its radio (colour is never the only signal);
+ * - each level is a full-width choice row of at least 44 px, the current one marked by its
+ *   radio and a brand border as well as the tint (a shape and a word, never colour alone);
  * - Accept is the full-width primary, with Change and Skip beneath it.
+ *
+ * Every answer the budget selected stays on the one page: what changes on a phone is each
+ * answer's own stacking, not how many the queue shows.
  */
 @media (max-width: 47.99rem) {
   .review-grader-list {
