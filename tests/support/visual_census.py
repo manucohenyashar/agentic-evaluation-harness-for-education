@@ -1,7 +1,8 @@
 """The Daymark censuses' shared data and checks (`console_visual_test_plan.md` §2.7, story T1 /
 #1080): the route × width loop, the token table, the field inventory (design delta §4) with the
-`data-field` hook each row renders into (FR-UI-101), and the action inventory (delta §5.1,
-§5.3) the action census holds the live DOM to (FR-UI-98).
+`data-field` hook each row renders into (FR-UI-101), the action inventory (delta §5.1, §5.3)
+the action census holds the live DOM to (FR-UI-98), and the blind sample's absence census
+(TC-UI-85, FR-UI-89, ADR-74).
 
 Everything here is **data plus pure functions**. The browser cases collect what the page shows
 (`COLLECT_CONTROLS_JS`, `COLLECT_HOOKS_JS`) and hand it to `action_census` / `hook_census`,
@@ -684,10 +685,242 @@ def snapshot_from(route: str, raw: dict[str, Any]) -> HookSnapshot:
                         final_levels=int(raw["final_levels"]))
 
 
+# --- the blind sample's absence census (TC-UI-85, FR-UI-89, ADR-74) ---------------------------
+#
+# The blind screen must show nothing the system decided. The live-screen arms read CSS
+# classes and FR-UI-101 hooks (a `ConfidenceMeter` / `VoteDots` / grade row mounted where it
+# must never be), the confidence and disagreement colours (a bar or chip painted with the
+# tokens), and the words the AI's judgement is written in — visible text and accessible names
+# alike, because a screen reader reads what a class census cannot see — plus any level marked
+# selected or proposed. A separate pure function holds `/api/v1/blind-seats` to its allowlist.
+#
+# `confTrack` is deliberately absent from the colour names below: its value is `line`'s
+# (#e7e5e4), and the blind cards border in `line`, so a colour-*value* census cannot tell a
+# meter's track from an ordinary rule. The meter that would carry it also carries `conf`,
+# which the class arm reads.
+
+#: The confidence/disagreement token names, from `tokens.json`'s `color` category. Two
+#: values also name another token (`confLowInk` = `danger`, `confHigh` = `secondary`); the
+#: blind screen's `main` uses neither tone, and the class arm identifies the meter that would
+#: carry one, so the collision costs the census no leak.
+BLIND_CONF_TOKEN_NAMES: tuple[str, ...] = (
+    "confHigh", "confHighInk", "confHighBg",
+    "confMed", "confMedInk", "confMedBg",
+    "confLow", "confLowInk", "confLowBg",
+    "disagree", "disagreeBg",
+)
+
+#: The class names the shared confidence / vote / grade-row components emit. The design
+#: names `conf*`, `vd` and `lv-vote`; `vote-*`, `review-*` and `band-*` are those components'
+#: shipped names (`ConfidenceMeter`/`ConfidenceText`, `VoteDots`, the review queue's
+#: `GradesBlock` and `LevelChoices`), so the census keeps seeing a leak after a rename.
+BLIND_FORBIDDEN_CLASSES: tuple[str, ...] = (
+    "vd", "lv-vote",
+    "vote-dots", "vote-dot", "vote-level", "vote-level-name",
+    "review-grades", "review-grader", "review-grader-list", "review-grader-name",
+    "review-grader-level", "review-final", "review-final-label", "review-final-level",
+    "review-basis", "review-levels", "review-level",
+    "band-value", "band-note",
+)
+
+#: The words FR-UI-89 forbids on the blind screen, matched case-insensitively as whole words.
+BLIND_FORBIDDEN_WORDS: tuple[str, ...] = ("Grader", "confidence", "AI")
+
+
+def blind_colour_values(path: Path = TOKENS_FILE) -> dict[str, str]:
+    """Every confidence/disagreement token as the `rgb(r, g, b)` string `getComputedStyle`
+    reports, mapped to its token name (the colour arm's oracle)."""
+    colours = colour_tokens(token_table(path))
+    missing = [name for name in BLIND_CONF_TOKEN_NAMES if name not in colours]
+    if missing:
+        raise AssertionError(f"tokens.json no longer defines {missing}")
+    return {f"rgb({colours[name][0]}, {colours[name][1]}, {colours[name][2]})": name
+            for name in BLIND_CONF_TOKEN_NAMES}
+
+
+#: The census over the current screen (`main`, where a seat's grade row would render). Returns
+#: `{class_hits, hook_hits, colour_hits, word_hits, selected, seats}`; the caller hands it to
+#: `blind_census_problems`. `suggested` values are reported through the class and hook arms
+#: (`.band-value`, `.band-note`, `[data-band-control]`), and the words come from the screen's
+#: visible text *and* its accessible names, so a leak behind `aria-label` is seen. It reads
+#: `main`, not the whole document: the shell cannot render a seat's grade, and two token
+#: values collide with ordinary ones (`confLowInk` = `danger`, `confTrack` = `line`), so a
+#: document-wide *value* sweep would report the shell's own tones instead of a leak.
+BLIND_CENSUS_JS = r"""
+({classes, colours, words}) => {
+  const describe = (el) => {
+    const tag = el.tagName.toLowerCase();
+    const id = el.id ? '#' + el.id : '';
+    const cls = (typeof el.className === 'string' && el.className.trim())
+      ? '.' + el.className.trim().split(/\s+/).join('.') : '';
+    return tag + id + cls;
+  };
+  const main = document.querySelector('main') || document.body;
+  const out = {class_hits: [], hook_hits: [], colour_hits: [], word_hits: [],
+               selected: [], seats: 0};
+  const classSet = new Set(classes);
+  for (const el of main.querySelectorAll('*')) {
+    for (const cls of Array.from(el.classList)) {
+      if (classSet.has(cls) || /^conf/.test(cls)) {
+        out.class_hits.push({element: describe(el), class: cls});
+        break;
+      }
+    }
+  }
+  for (const [selector, hook] of [
+    ['[data-grader-level]', 'data-grader-level'],
+    ['[data-grader]', 'data-grader'],
+    ['[data-final-level]', 'data-final-level'],
+    ['[data-band-control]', 'data-band-control'],
+  ]) {
+    for (const el of main.querySelectorAll(selector)) {
+      out.hook_hits.push({element: describe(el), hook: hook});
+    }
+  }
+  for (const el of main.querySelectorAll('[role=meter]')) {
+    if (/confidence/i.test(el.getAttribute('aria-label') || '')) {
+      out.hook_hits.push({element: describe(el), hook: 'ConfidenceMeter'});
+    }
+  }
+  for (const el of main.querySelectorAll('*')) {
+    const s = getComputedStyle(el);
+    for (const [property, value] of [
+      ['color', s.color], ['background-color', s.backgroundColor],
+      ['border-top-color', s.borderTopColor], ['border-right-color', s.borderRightColor],
+      ['border-bottom-color', s.borderBottomColor], ['border-left-color', s.borderLeftColor],
+      ['outline-color', s.outlineColor], ['fill', s.fill], ['stroke', s.stroke],
+    ]) {
+      const rgb = (value || '').replace(/\s+/g, ' ');
+      if (colours[rgb]) {
+        out.colour_hits.push({element: describe(el), property: property, rgb: rgb,
+                              token: colours[rgb]});
+      }
+    }
+  }
+  const texts = [main.innerText || ''];
+  for (const el of main.querySelectorAll(
+      '[aria-label], [aria-description], [title], [alt], [placeholder], [aria-valuetext]')) {
+    for (const attr of ['aria-label', 'aria-description', 'title', 'alt', 'placeholder',
+                        'aria-valuetext']) {
+      const value = el.getAttribute(attr);
+      if (value) texts.push(value);
+    }
+  }
+  const haystack = texts.join('\n');
+  for (const word of words) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp('\\b' + escaped + '\\b', 'gi');
+    let match;
+    while ((match = pattern.exec(haystack)) !== null) {
+      out.word_hits.push({
+        word: match[0],
+        context: haystack.slice(Math.max(0, match.index - 40),
+                                match.index + match[0].length + 40)
+          .replace(/\s+/g, ' ').trim(),
+      });
+    }
+  }
+  for (const el of main.querySelectorAll('input:checked, [aria-checked=true], option[selected]')) {
+    out.selected.push({element: describe(el),
+                       value: el.value || el.getAttribute('aria-label') || ''});
+  }
+  out.seats = main.querySelectorAll('article.blind-seat').length;
+  return out;
+}
+"""
+
+
+def blind_census_problems(raw: dict[str, Any]) -> list[str]:
+    """`BLIND_CENSUS_JS`'s answer as one line per leak (empty = the screen is blind)."""
+    problems = [f"a confidence/vote class: {hit['element']} has class {hit['class']!r}"
+                for hit in raw["class_hits"]]
+    problems += [f"an AI field hook: {hit['element']} carries {hit['hook']!r}"
+                 for hit in raw["hook_hits"]]
+    problems += [f"a {hit['token']} colour: {hit['element']} {hit['property']} is {hit['rgb']}"
+                 for hit in raw["colour_hits"]]
+    problems += [f"the forbidden word {hit['word']!r}: ...{hit['context']}..."
+                 for hit in raw["word_hits"]]
+    problems += [f"a selected AI value: {hit['element']} = {hit['value']!r}"
+                 for hit in raw["selected"]]
+    return problems
+
+
+def blind_census_args() -> dict[str, Any]:
+    """The argument `BLIND_CENSUS_JS` takes, built from the token table and the constants."""
+    return {"classes": list(BLIND_FORBIDDEN_CLASSES), "colours": blind_colour_values(),
+            "words": list(BLIND_FORBIDDEN_WORDS)}
+
+
+#: The top-level keys `/api/v1/blind-seats` may carry (FR-CONSOLE-83). A seat carries exactly
+#: TC-REVIEW-106's allowlist, which `blind_response_problems` is handed as `seat_keys`.
+BLIND_SEATS_FIELDS: frozenset[str] = frozenset({"run_id", "state", "seats", "progress"})
+#: Keys whose presence anywhere in the read would be an AI field on the blind screen. The
+#: plan extends TC-UI-45's api arm to the four named ones and every other derived field.
+BLIND_FORBIDDEN_FIELDS: frozenset[str] = frozenset({
+    "confidence", "confidence_band", "confidence_basis", "votes", "vote",
+    "system_band", "proposed_band", "final_band", "panel", "panel_choice", "graders",
+    "grader", "scoring_engine", "routing", "agreement", "level", "band",
+})
+#: The same names with punctuation and case removed, so a camelCase key (`confidenceBand`)
+#: is caught by the same rule as its snake_case spelling.
+_BLIND_FORBIDDEN_SQUASHED: frozenset[str] = frozenset(
+    re.sub(r"[^a-z0-9]", "", key.lower()) for key in BLIND_FORBIDDEN_FIELDS)
+#: Fragments no blind-seats key may contain under any spelling.
+_BLIND_FORBIDDEN_PARTS: tuple[str, ...] = (
+    "confidence", "vote", "grader", "panel", "agreement", "routing")
+
+
+def blind_response_problems(body: Any, *, seat_keys: tuple[str, ...]) -> list[str]:
+    """The `/api/v1/blind-seats` field census (FR-UI-89, TC-UI-45 extended): exactly the
+    allowed top-level keys and progress shape, every seat exactly `seat_keys`, and no
+    forbidden AI key anywhere in the response."""
+    problems: list[str] = []
+    if not isinstance(body, dict):
+        return [f"the blind-seats read is {type(body).__name__}, not an object"]
+    extra = set(body) - BLIND_SEATS_FIELDS
+    missing = BLIND_SEATS_FIELDS - set(body)
+    problems += [f"top-level field {key!r} is not in {sorted(BLIND_SEATS_FIELDS)}"
+                 for key in sorted(extra)]
+    problems += [f"top-level field {key!r} is missing" for key in sorted(missing)]
+    progress = body.get("progress")
+    if not isinstance(progress, dict) or set(progress) != {"marked", "total"}:
+        problems.append(f"progress is {progress!r}, not {{marked, total}}")
+    seats = body.get("seats")
+    if not isinstance(seats, list):
+        return problems + [f"seats is {type(seats).__name__}, not a list"]
+    for index, seat in enumerate(seats):
+        if not isinstance(seat, dict):
+            problems.append(f"seat {index} is {type(seat).__name__}, not an object")
+            continue
+        stray = set(seat) - set(seat_keys)
+        absent = set(seat_keys) - set(seat)
+        problems += [f"seat {index} carries {key!r}, not TC-REVIEW-106's allowlist"
+                     for key in sorted(stray)]
+        problems += [f"seat {index} is missing {key!r}" for key in sorted(absent)]
+
+    def walk(value: Any, path: str) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                squashed = re.sub(r"[^a-z0-9]", "", str(key).lower())
+                if squashed in _BLIND_FORBIDDEN_SQUASHED or any(
+                        part in squashed for part in _BLIND_FORBIDDEN_PARTS):
+                    problems.append(f"{path}.{key} is an AI field")
+                walk(item, f"{path}.{key}")
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, f"{path}[{index}]")
+
+    walk(body, "blind-seats")
+    return problems
+
+
 __all__ = [
-    "ACTIONS", "Action", "CONTROL_SELECTOR", "COLLECT_CONTROLS_JS", "COLLECT_HOOKS_JS",
-    "CensusReport", "Control", "DELTA", "EXPAND_ALL_JS", "FIELDS", "FieldRow", "HookSnapshot",
-    "NOT_BUILT", "ROUTES", "STATES", "STRIP_HOOKS_JS", "TOKENS_FILE", "WIDTHS", "WIDTH_VALUES",
-    "action_census", "colour_tokens", "concrete", "delta_field_rows", "delta_routes",
+    "ACTIONS", "Action", "BLIND_CENSUS_JS", "BLIND_CONF_TOKEN_NAMES", "BLIND_FORBIDDEN_CLASSES",
+    "BLIND_FORBIDDEN_FIELDS", "BLIND_FORBIDDEN_WORDS", "BLIND_SEATS_FIELDS",
+    "CONTROL_SELECTOR", "COLLECT_CONTROLS_JS", "COLLECT_HOOKS_JS", "CensusReport", "Control",
+    "DELTA", "EXPAND_ALL_JS", "FIELDS", "FieldRow", "HookSnapshot", "NOT_BUILT", "ROUTES",
+    "STATES", "STRIP_HOOKS_JS", "TOKENS_FILE", "WIDTHS", "WIDTH_VALUES", "action_census",
+    "blind_census_args", "blind_census_problems", "blind_colour_values",
+    "blind_response_problems", "colour_tokens", "concrete", "delta_field_rows", "delta_routes",
     "hex_to_rgb", "hook_census", "kept_names", "route_widths", "snapshot_from", "token_table",
 ]
