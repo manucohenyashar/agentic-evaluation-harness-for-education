@@ -13,6 +13,7 @@ bundle against a real console so the rendered row is the one the teacher sees.
 
 from __future__ import annotations
 
+import re
 from typing import Iterator
 
 import pytest
@@ -57,6 +58,12 @@ def test_tc_conf_50_settings_shows_the_knob_with_its_value_and_source(origin):
         page.goto(f"{origin}/#/settings", wait_until="networkidle")
         assert "Settings" in spa.wait_for_screen(page)
         main = page.locator("main")
+        # The rebuilt Settings screen groups the knob under Grading thresholds; the earlier
+        # single-page Settings showed it directly. Open the tab when the screen has one.
+        tab = main.get_by_role("tab", name=re.compile(r"Grading thresholds", re.IGNORECASE))
+        if tab.count() > 0:
+            tab.first.click()
+            main.get_by_text("Low confidence below").first.wait_for(state="visible")
         row = main.locator(".settings-row").filter(has_text="Low confidence below")
         assert row.count() == 1, main.inner_text()[:1200]
         text = row.first.inner_text()
