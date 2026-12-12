@@ -336,3 +336,10 @@
   color: var(--color-muted);
   margin: 0;
 }
+
+/* WP-05 / VI-209: a Done node's check is the brand's teal on its tinted surface, not the
+   generic success green; the node's current state outranks it via `.stage.is-current`. */
+.flow-nodes .stage-done .badge {
+  background-color: var(--color-secondary-subtle);
+  color: var(--color-secondary);
+}
