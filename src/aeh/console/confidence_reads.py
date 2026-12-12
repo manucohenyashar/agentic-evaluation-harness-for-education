@@ -272,6 +272,7 @@ def _answer_rows(app: Any, run_row: Any) -> list[dict[str, Any]]:
         _question_shape,
         _roll_cells,
         _roster_names,
+        run_grade_records,
     )
 
     facts = cell_facts(app, run_row)
@@ -297,6 +298,13 @@ def _answer_rows(app: Any, run_row: Any) -> list[dict[str, Any]]:
 
     drawn = drawn_lines(app, run_id)
     drawn_cells = drawn.cells if drawn is not None else frozenset()
+    # The submission's grade state (what "finalized" means for the Change-the-grade control);
+    # a cell's own `state` is only its criterion's. An unreadable ledger answers none.
+    try:
+        grade_states = {str(r["submission_id"]): str(r["state"] or "")
+                        for r in run_grade_records(app._store, run_id)}
+    except Exception:  # noqa: BLE001 — an unreadable grade ledger is not the cells'
+        grade_states = {}
     rows: list[dict[str, Any]] = []
     for score in scores:
         key = (str(score["submission_id"]), str(score["criterion_id"]))
@@ -309,8 +317,10 @@ def _answer_rows(app: Any, run_row: Any) -> list[dict[str, Any]]:
         bands = {g["band"] for g in graders if g["band"] is not None}
         row = {
             "run_id": run_id,
+            "package_version_id": str(run_row["package_version_id"]),
             "submission_id": key[0],
             "criterion_id": key[1],
+            "grade_state": grade_states.get(key[0]),
             "student_ref": ref,
             "full_name": names.get(ref) if ref is not None else None,
             "question_id": line_question.get(key[1]),
@@ -425,6 +435,11 @@ def parse_query(q: str, *, questions: list[str], students: list[str], levels: li
 
 
 def _matches(row: dict[str, Any], chip: dict[str, str]) -> bool:
+    # FR-CONSOLE-89: a drawn line matches no search. Its blanked fields are exactly what a
+    # level or free-text chip would read (and what the map's match outline would reveal), so
+    # it is excluded here even though it stays in the rows and the totals.
+    if row.get("_drawn"):
+        return False
     kind, value = chip["kind"], chip["value"]
     if kind == "question":
         return row["question_id"] == value or row["question_label"] == value
@@ -504,7 +519,10 @@ def ai_decisions_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         str(query.get("q") or ""),
         questions=sorted({str(r["question_id"]) for r in rows if r["question_id"]}),
         students=sorted({str(r["full_name"]) for r in rows if r["full_name"]}),
-        levels=sorted({str(r["criterion_band"]) for r in rows}),
+        # FR-CONSOLE-89: a drawn line's level is not in the parser's vocabulary either. If it
+        # were, naming that level would produce a level chip — revealing that some held-back
+        # answer holds it, even though no row matches.
+        levels=sorted({str(r["criterion_band"]) for r in rows if not r["_drawn"]}),
         criteria=[])
     criterion = str(query.get("criterion") or "")
     searched = [r for r in rows if all(_matches(r, chip) for chip in chips)
@@ -515,6 +533,7 @@ def ai_decisions_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     page, next_cursor = _page(matching, query)
     return {
         "run_id": str(run_row["run_id"]),
+        "package_version_id": str(run_row["package_version_id"]),
         "scope": scope,
         "rows": [_public(r) for r in page],
         "next_cursor": next_cursor,
@@ -525,8 +544,14 @@ def ai_decisions_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         "unreadable_runs": unreadable,
         "interpretation": chips,
         "lens_counts": lens_counts,
-        "map": [{"run_id": r["run_id"], "submission_id": r["submission_id"],
-                 "criterion_id": r["criterion_id"], "outcome_code": _outcome(r),
+        # The carrying labels travel with each cell so the whole-scope overview map can name
+        # its columns and rows without a second read of the paged answer list (FR-UI-96).
+        "map": [{"run_id": r["run_id"],
+                 "package_version_id": r["package_version_id"],
+                 "submission_id": r["submission_id"],
+                 "criterion_id": r["criterion_id"],
+                 "full_name": r["full_name"], "question_label": r["question_label"],
+                 "outcome_code": _outcome(r),
                  "match": (r["run_id"], r["submission_id"], r["criterion_id"]) in matched}
                 for r in rows],
     }

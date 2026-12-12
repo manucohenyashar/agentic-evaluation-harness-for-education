@@ -44,6 +44,7 @@ export { MoneyText, DateText, Plural, formatMoney, formatDate, plural, plainMone
 export {
   ConfidenceMeter,
   ConfidenceText,
+  ConfidenceSwatch,
   confidencePercent,
   confidenceWord,
   confidenceBasisSentence,

@@ -4,18 +4,18 @@ import type { AiCallBlock, AiCallDisplay, AiCallRow, AiCallSection, AiCallsDoc, 
   from "../api";
 import { Screen } from "../components/Screen";
 import { ShortTimestamp } from "../components/ShortTimestamp";
-import { EmptyState, IconButton, Tabs } from "../components/ui";
+import { IconButton, Tabs } from "../components/ui";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
 import { durationLabel } from "../wizard/vocabulary";
+import { AiDecisions } from "./AiDecisions";
 import "../styles/screens/logs.css";
 
 /**
  * The logs page (FR-UI-18, FR-UI-34/35, FR-UI-88): three tabs over the run in focus.
  *
- * **AI decisions** is the default tab, the answer-level view (FR-UI-96). It is built by
- * its own issue; this screen reserves the tab and the route state so that view can land
- * without reshuffling the screen. **Run log** is the run's stage-by-stage records as a
+ * **AI decisions** is the default tab, the answer-level view (FR-UI-96, built in
+ * `AiDecisions.tsx`). **Run log** is the run's stage-by-stage records as a
  * timeline — an icon and a time per event, a search field, and "Copy for support" as an
  * icon button with a tooltip. The same "grading steps" count Monitor and Jobs show sits
  * above it (VI-224). **AI calls** is the journal of the model calls the run made
@@ -581,22 +581,6 @@ function RunStepsTab({ runId }: { runId: string | null }) {
   );
 }
 
-/**
- * The AI decisions tab (FR-UI-96): the answer-level view, built by its own issue. The tab
- * and its route state exist here so that view can land without reshuffling this screen;
- * the region is explicit about what is not available rather than inventing rows.
- */
-function AiDecisionsTab() {
-  return (
-    <section className="logs-decisions" aria-label="AI decisions" data-field="logs.ai_decisions">
-      <EmptyState
-        title="The answer view is not available yet"
-        text="The Run log and AI calls tabs show this run’s records."
-      />
-    </section>
-  );
-}
-
 /** The tab the address names, or the default (AI decisions) when it names none. The old
  * `steps` value still opens the Run log, so existing links keep working. */
 function activeTab(params: URLSearchParams | undefined): "decisions" | "steps" | "ai-calls" {
@@ -636,7 +620,7 @@ export function Logs({ runId, params }: { runId: string | null; params?: URLSear
           ? <AiCallsTab runId={runId} params={params} />
           : tab === "steps"
             ? <RunStepsTab runId={runId} />
-            : <AiDecisionsTab />}
+            : <AiDecisions runId={runId} params={params} />}
       </Tabs>
     </Screen>
   );
