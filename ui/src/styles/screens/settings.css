@@ -1,39 +1,103 @@
-/* settings.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
- * of the sheet; imported by the screen that renders it. */
+/* settings.css: the settings page's own rules (FR-UI-20, FR-UI-92, WP-19). Token-only,
+ * like the rest of the sheet; imported by the screen that renders it. */
 
-/* The settings page: the guided form over the projection's editable rows, everything else
- * read-only beneath it (FR-UI-20). */
-.settings-form fieldset {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-md);
-  margin: 0 0 var(--space-md);
-  background-color: var(--color-surface);
+/* The page: a section rail beside the stacked sections (VI-214), so the four named groups
+ * stay one visible page and no setting hides behind a tab. */
+.settings-form {
+  margin: 0;
 }
 
-.settings-form legend {
-  font-size: var(--font-size-xl);
-  font-weight: 700;
-  padding: 0 var(--space-xs);
+.settings-layout {
+  align-items: start;
+  column-gap: var(--space-8);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  position: sticky;
+  top: var(--space-4);
+}
+
+.settings-tab {
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+}
+
+.settings-tab:hover {
+  background-color: var(--color-surface-sunken);
+}
+
+.settings-tab-active {
+  background-color: var(--color-brand-subtle);
+  color: var(--color-brand);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.settings-section {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-5) var(--space-lg);
+}
+
+.settings-section h2 {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  margin: 0 0 var(--space-3);
+}
+
+.settings-list {
+  margin: 0;
 }
 
 .settings-row {
-  display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
   row-gap: var(--space-xs);
   padding: var(--space-xs) 0;
 }
 
+.settings-list .settings-row {
+  border-top: 1px solid var(--color-line);
+}
+
 .settings-row label,
 .settings-row dt {
-  font-weight: 700;
-  min-width: 14rem;
+  font-weight: var(--font-weight-semibold);
+  min-width: 12rem;
 }
 
 .settings-row dd {
+  align-items: center;
+  column-gap: var(--space-xs);
+  display: flex;
   margin: 0;
+}
+
+.settings-read-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .settings-row input,
@@ -42,9 +106,81 @@
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
+  flex: 1;
   font-family: var(--font-family-body);
   font-size: var(--font-size-md);
+  min-width: 16rem;
   padding: var(--space-xs) var(--space-sm);
-  min-width: 18rem;
-  flex: 1;
+}
+
+.settings-row .field-format,
+.settings-id-line,
+.settings-error {
+  flex-basis: 100%;
+}
+
+/* A model field's id line: the frozen provider|build identity, monospace and copyable
+ * (FR-UI-92, NFR-UI-02). */
+.settings-id-line {
+  align-items: center;
+  column-gap: var(--space-xs);
+  color: var(--color-ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.settings-id {
+  background-color: var(--color-surface-sunken);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+  padding: var(--space-0_5) var(--space-1);
+}
+
+.settings-copied {
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+}
+
+.settings-row-error input,
+.settings-row-error select {
+  border-color: var(--color-danger);
+}
+
+/* The Save/Discard bar: sticky, shown only while the form differs from the projection. */
+.settings-save-bar {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  bottom: var(--space-4);
+  box-shadow: var(--shadow-md);
+  column-gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  position: sticky;
+  row-gap: var(--space-1);
+}
+
+.settings-unsaved {
+  color: var(--color-warning);
+  font-weight: var(--font-weight-semibold);
+  margin-right: auto;
+}
+
+@media (max-width: 60rem) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-3);
+  }
+
+  .settings-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    position: static;
+  }
 }
