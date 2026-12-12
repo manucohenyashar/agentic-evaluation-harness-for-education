@@ -12,6 +12,7 @@ batch and interval and asserts the loss against those numbers, not against a con
 from __future__ import annotations
 
 import os
+import sqlite3
 import subprocess
 import sys
 import textwrap
@@ -123,10 +124,22 @@ def test_tc_store_c05_the_loss_bound_is_read_from_configuration_and_held(tmp_dat
         ]
         enqueued_at_kill = max(progress_lines) if progress_lines else 0
 
-        store = open_store(data_dir)
-        handle = store.cohort("c-c05")
-        recovered = handle.query(statement(
-            "SELECT MAX(unit_no) FROM c05_rows", issue=ISSUE))[0][0]
+        # A killed vCPU-level writer can leave the OS holding the WAL handle for a few
+        # milliseconds after `wait()` returns; SQLite reports the transient reopen as
+        # "disk I/O error" on Windows. Retry *only* that error, briefly, and re-raise it if
+        # the file still cannot be opened — the durability oracle below is untouched.
+        deadline = time.monotonic() + 5.0
+        while True:
+            try:
+                store = open_store(data_dir)
+                handle = store.cohort("c-c05")
+                recovered = handle.query(statement(
+                    "SELECT MAX(unit_no) FROM c05_rows", issue=ISSUE))[0][0]
+                break
+            except sqlite3.OperationalError as exc:
+                if "disk i/o error" not in str(exc).lower() or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
         recovered = (recovered + 1) if recovered is not None else 0
         # The configured loss window: everything the child could have handed to the queue
         # and not seen committed — the pending queue (depth) plus the batch mid-commit.
