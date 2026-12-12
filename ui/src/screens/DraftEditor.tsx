@@ -1211,7 +1211,7 @@ export function DraftEditor({
   const changedIds = new Set(staged.flatMap(touchedIds));
 
   return (
-    <ReadScreen title="Edit the package" read={read}>
+    <ReadScreen title="Edit the package" subtitle="Change the draft's questions and grading points." read={read}>
       {() => {
         if (draft === null || current === null) {
           return (

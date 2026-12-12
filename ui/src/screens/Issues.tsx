@@ -104,14 +104,14 @@ export function Issues({ runId }: { runId: string | null }) {
 
   if (runId === null) {
     return (
-      <Screen title="Issues">
+      <Screen title="Issues" subtitle="Problems that stopped or held back the marking.">
         <p>Choose a grading run from the switcher above — the issues page reads the run in focus.</p>
       </Screen>
     );
   }
 
   return (
-    <ReadScreen title="Issues" read={read}>
+    <ReadScreen title="Issues" subtitle="Problems that stopped or held back the marking." read={read}>
       {(data) => {
         const counts: Record<Filter, number> = {
           all: data.issues.length,

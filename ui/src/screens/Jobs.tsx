@@ -270,7 +270,7 @@ export function Jobs() {
     },
   ];
   return (
-    <ReadScreen title="Jobs" read={read}>
+    <ReadScreen title="Jobs" subtitle="The console's jobs, newest first." read={read}>
       {(data) => (
         <>
           <div className="jobs-table-wrap" data-field="jobs.rows">

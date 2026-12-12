@@ -101,7 +101,7 @@ export function WholeGradeSample() {
   const answer = useReportedAction();
   const [chosen, setChosen] = useState("");
   return (
-    <ReadScreen title="Whole-grade sample" read={read}>
+    <ReadScreen title="Whole-grade sample" subtitle="Mark one whole paper first, without the AI's marks." read={read}>
       {(doc) => {
         const shared = sharedNames(doc.students);
         const open = chosen !== "" ? chosen : (doc.students[0]?.submission_id ?? "");

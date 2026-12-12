@@ -214,6 +214,7 @@ export function TestRubrics({ params }: { params?: URLSearchParams }) {
               {doc.grades.plain_language !== "" && <p>{doc.grades.plain_language}</p>}
               {doc.grades.rows.length > 0 && <ThresholdBar doc={doc} />}
             </section>
+            <div data-field="rubrics.questions">
             {doc.questions.map((question) => (
               <section
                 className="panel"
@@ -265,6 +266,7 @@ export function TestRubrics({ params }: { params?: URLSearchParams }) {
                 </ul>
               </section>
             ))}
+            </div>
             {doc.note !== null && <p className="panel">{doc.note}</p>}
           </>
         )

@@ -571,7 +571,7 @@ export function Papers({
   };
 
   return (
-    <ReadScreen title="Load papers" read={read}>
+    <ReadScreen title="Load papers" subtitle="The class's test paper and answer sheets." read={read}>
       {(data) => {
         const needsTestPaper = data.test_paper_read !== true;
         const readySheets = data.sheets ?? [];
@@ -607,7 +607,7 @@ export function Papers({
                   }}
                 >
                   <div className="settings-row">
-                    <label htmlFor="papers-version">Test these papers answer</label>
+                    <label htmlFor="papers-version">Test version</label>
                     <select
                       id="papers-version"
                       aria-describedby={formatIdFor("papers-version")}
@@ -628,9 +628,10 @@ export function Papers({
                   <div className="settings-row">
                     {needsTestPaper ? (
                       <>
+                        <label htmlFor="papers-test">Test paper</label>
                         <FileDropzone
                           id="papers-test"
-                          label="The test paper (PDF)"
+                          label="Test paper"
                           title="Drop the blank test paper here"
                           accept="application/pdf,.pdf"
                           types={["PDF"]}
@@ -680,9 +681,10 @@ export function Papers({
                     )}
                   </div>
                   <div className="settings-row">
+                    <label htmlFor="papers-sheets">Answer sheets</label>
                     <FileDropzone
                       id="papers-sheets"
-                      label="Answer sheets (one PDF per student)"
+                      label="Answer sheets"
                       title="Drop the answer sheets here"
                       accept="application/pdf,.pdf"
                       types={["PDF"]}
@@ -709,7 +711,7 @@ export function Papers({
                     <BusyButton
                       type="submit"
                       className="button button-primary"
-                      aria-haspopup="dialog"
+                      aria-haspopup={!canSend || busy || refreshing ? undefined : "dialog"}
                       aria-describedby="papers-read-note"
                       disabled={!canSend || busy || refreshing}
                       busy={sending !== null}
@@ -774,7 +776,7 @@ export function Papers({
               )}
             </section>
 
-            <section className="panel" aria-label="Students">
+            <section className="panel" aria-label="Students" data-field="papers.students">
               <h2>Students</h2>
               <ClassCheck data={data} />
               <SheetList

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactElement } from "react";
+import { flushSync } from "react-dom";
 import type { ContextDoc } from "./api";
 import { ContextDocContext } from "./components/GradeFooter";
 import { HelpPanel } from "./components/HelpPanel";
@@ -42,7 +43,7 @@ import {
 import { Sidebar } from "./wizard/Sidebar";
 import { WizardHome } from "./wizard/WizardHome";
 import { useWizardReads } from "./wizard/useWizardReads";
-import { ToastHost } from "./state/StateDisplay";
+import { ToastHost, Skeleton } from "./state/StateDisplay";
 import { OutcomeHost } from "./components/Outcome";
 
 /**
@@ -123,8 +124,14 @@ export function App() {
 
   useEffect(() => {
     const follow = (): void => {
-      setAddress(addressOf(window.location.hash));
-      setNavOpen(false);
+      // Commit the new screen inside the hashchange event: the heading, the container and the
+      // screen's own read must all be in place before the navigation returns, so a client that
+      // waits for the address to change then reads the DOM never sees the previous screen
+      // (CT-UI-04's "one click loads the screen").
+      flushSync(() => {
+        setAddress(addressOf(window.location.hash));
+        setNavOpen(false);
+      });
     };
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
@@ -340,13 +347,23 @@ export function App() {
             {/* `tabIndex={-1}`: the fallback focus target when a screen carries no heading
              * and the toast stack's last dismissal orphans the focus (FR-UI-57). */}
             <main className={`screen screen-${width}`} data-width={width} tabIndex={-1}>
-              {parent !== null && (
-                <nav className="breadcrumbs" aria-label="Breadcrumb">
-                  <a href={stageHref(parent.path)}>{parent.label}</a>
-                  <span aria-hidden="true"> › </span>
-                </nav>
+              {context === null && !failed ? (
+                // The context read names the class, test and run every screen reads by
+                // (FR-UI-72). Waiting for it before mounting the screen means a screen's
+                // read is issued once, for the right subject, and the `main` heading keeps
+                // meaning "this screen is loaded" rather than "the shell mounted".
+                <Skeleton />
+              ) : (
+                <>
+                  {parent !== null && (
+                    <nav className="breadcrumbs" aria-label="Breadcrumb">
+                      <a href={stageHref(parent.path)}>{parent.label}</a>
+                      <span aria-hidden="true"> › </span>
+                    </nav>
+                  )}
+                  {screen}
+                </>
               )}
-              {screen}
             </main>
           </div>
           {navOpen && (

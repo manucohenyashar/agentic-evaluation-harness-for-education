@@ -246,6 +246,7 @@ def _every_entry_satisfied(route: str) -> list[vc.Control]:
         r"Help": "Help", r"Close": "Close", r"More( options)?|⋯": "More",
         r"Settings|System status|Logs|About": "Settings", r"Operations": "Operations",
         r"Check again": "Check again", r"Copy for support": "Copy for support",
+        r"Stage \d: .+": "Stage 1: Create the class",
     }
     out = []
     for entry in vc.ACTIONS:

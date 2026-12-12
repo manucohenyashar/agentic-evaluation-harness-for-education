@@ -37,7 +37,7 @@ export function GradeFooter({ runId }: { runId: string | null | undefined }) {
     return null;
   }
   return (
-    <p className="grade-footer" data-grade-footer="">
+    <p className="grade-footer" data-grade-footer="" data-field="footer.provenance">
       {line}
     </p>
   );

@@ -1482,6 +1482,12 @@ html {
   border: 0;
 }
 
+/* A tab panel kept in the DOM so its FR-UI-101 hook and value stay available to the
+ * censuses while the teacher sees only the active tab. */
+.is-hidden {
+  display: none !important;
+}
+
 /* No motion the teacher cannot turn off. */
 @media (prefers-reduced-motion: reduce) {
   * {

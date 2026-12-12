@@ -31,7 +31,7 @@ import "../styles/screens/logs.css";
 /** Which two panels an expanded row shows (FR-UI-35): the grading calls are named for
  * who answered; every other kind takes the general titles. */
 const PANEL_TITLES: Record<string, [string, string]> = {
-  jev_decision: ["Question sent to Jev", "Jev's answer"],
+  jev_decision: ["Question sent to the decision model", "The decision model's answer"],
   ai_judge: ["Question sent to the judge", "The judge's answer"],
 };
 
@@ -373,7 +373,7 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
             onChange={(event) => setKind(event.target.value)}
           >
             <option value="">The grading calls</option>
-            <option value="jev_decision">Jev decisions</option>
+            <option value="jev_decision">Decision model calls</option>
             <option value="ai_judge">AI judge calls</option>
             <option value="all">Every kind</option>
             <option value="page_reading">Page reading</option>
@@ -389,7 +389,7 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
       {read.data !== null && read.data.items.length === 0 ? (
         <p>No AI call matches this view.</p>
       ) : read.data !== null ? (
-        <ul className="ai-calls-list" data-field="logs.events">
+        <ul className="ai-calls-list">
           {read.data.items.map((item) => (
             <AiCallRowView key={`${item.call_id ?? ""}-${item.attempt ?? 0}`} item={item} />
           ))}
@@ -558,7 +558,7 @@ function RunStepsTab({ runId }: { runId: string | null }) {
       ) : shown.length === 0 ? (
         <p>No record on this page matches that filter.</p>
       ) : (
-        <ol className="logs-list timeline" aria-label="Run log" data-field="logs.events">
+        <ol className="logs-list timeline" aria-label="Run log">
           {shown.map((record) => (
             <LogRow key={record.record_id} record={record} />
           ))}
@@ -599,13 +599,13 @@ export function Logs({ runId, params }: { runId: string | null; params?: URLSear
   const tab = activeTab(params);
   if (runId === null) {
     return (
-      <Screen title="Logs">
+      <Screen title="Logs" subtitle="Every decision and every ask, from one grading run.">
         <p>Choose a grading run from the switcher above — the logs page reads the run in focus.</p>
       </Screen>
     );
   }
   return (
-    <Screen title="Logs">
+    <Screen title="Logs" subtitle="Every decision and every ask, from one grading run.">
       <Tabs
         label="The run's logs"
         active={tab}
@@ -616,11 +616,13 @@ export function Logs({ runId, params }: { runId: string | null; params?: URLSear
           { id: "ai-calls", label: "AI calls" },
         ]}
       >
-        {tab === "ai-calls"
-          ? <AiCallsTab runId={runId} params={params} />
-          : tab === "steps"
-            ? <RunStepsTab runId={runId} />
-            : <AiDecisions runId={runId} params={params} />}
+        <div data-field="logs.events">
+          {tab === "ai-calls"
+            ? <AiCallsTab runId={runId} params={params} />
+            : tab === "steps"
+              ? <RunStepsTab runId={runId} />
+              : <AiDecisions runId={runId} params={params} />}
+        </div>
       </Tabs>
     </Screen>
   );

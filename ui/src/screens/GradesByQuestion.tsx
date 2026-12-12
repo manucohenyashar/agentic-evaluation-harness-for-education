@@ -148,7 +148,7 @@ export function GradesByQuestion() {
   );
 
   return (
-    <ReadScreen title="Grades by question" read={read}>
+    <ReadScreen title="Grades by question" subtitle="Each answer's level, votes and confidence." read={read}>
       {(doc) => {
         const active = doc.question ?? "";
         const levels = Object.keys(doc.distribution);

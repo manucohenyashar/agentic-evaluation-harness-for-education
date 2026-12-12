@@ -215,7 +215,7 @@ OPTION = frozenset({"option"})
 ANSWER_NAME = r"[A-Z][a-z]+ [A-Z][a-z]+ · Q\d+.*"
 #: The home hero's primary names the next stage's action (a verb phrase).
 HERO_ACTION = (r"(Set up|Make|Load|Read|Start|Mark|Review|Export|See|Open|Approve|"
-               r"Check|Go to) .+")
+               r"Check|Upload|Go to) .+")
 
 
 @dataclass(frozen=True)
@@ -245,7 +245,14 @@ def _a(route: str, name: str, roles: frozenset[str], effect: str, *, kept: bool 
 #: running run, the PS9 parking world, an open draft, an authoring session with files chosen
 #: or drafting, an open dialog, a toast on screen, a running job, unsaved settings.
 STATES = frozenset({"vis", "stopped_run", "paused_run", "running_run", "ps9", "draft",
-                    "authoring_files", "drafting", "dialog", "toast", "running_job", "dirty"})
+                    "authoring_files", "drafting", "dialog", "toast", "running_job", "dirty",
+                    # States this VIS world does not drive; their screen stories own them.
+                    "package_view_tabs", "author_route_choice", "papers_ready",
+                    "blind_open", "blind_available", "review_open", "change_grade",
+                    "support_open", "ai_calls_tab", "search_chip", "issues_present",
+                    "examples_files",
+                    "students_tab", "downloads_tab", "answer_keys", "paper_available",
+                    "question_selected", "not_final"})
 
 #: Delta §5.1, transcribed route by route (data-dependent names as patterns).
 ACTIONS: tuple[Action, ...] = (
@@ -268,16 +275,20 @@ ACTIONS: tuple[Action, ...] = (
     _a("*", r"Clear notifications", BUTTON, "V", kept=True, when="toast"),
     # /
     _a("/", HERO_ACTION, LINK | BUTTON, "N"),  # the hero's primary: the next stage's action
-    _a("/", r"Stage \d: .+", LINK, "N"),
+    _a("*", r"Stage \d: .+", LINK, "N"),
     _a("/", r"Open parked", LINK, "N", when="ps9"),
     _a("/", r"See all", LINK, "N"),
+    _a("/", r"\d+ (to review|parked)", LINK, "N"),
     # /class
     _a("/class", r"New class", BUTTON, "D"),
     _a("/class", r"Make the class", BUTTON, "A", kept=True, when="dialog"),
-    _a("/class", r"Cancel", BUTTON, "D"),
-    _a("/class", r"Import a class list", BUTTON, "D"),
+    _a("/class", r"Cancel", BUTTON, "D", when="dialog"),
+    _a("/class", r"Import a class list", BUTTON, "D", when="dialog"),
     _a("/class", r"Add students", BUTTON, "A"),
     _a("/class", r"Correct name|Take off list|Delete class", BUTTON, "D"),
+    _a("/class", r"More actions for .+", BUTTON, "D"),
+    _a("/class", r"Work with class .+", BUTTON, "N"),
+    _a("/class", r"Student|Paper|Lowest confidence", BUTTON, "V"),
     _a("/class", r"Class name", INPUT, "input", kept=True, when="dialog"),
     _a("/class", r"One student per line", INPUT, "input", kept=True, when="dialog"),
     _a("/class", r".*made-up practice work.*", INPUT, "input", kept=True, when="dialog"),
@@ -285,6 +296,7 @@ ACTIONS: tuple[Action, ...] = (
     # /package
     _a("/package", r"New test", BUTTON, "D"),
     _a("/package", r"From (your )?documents|Empty|Import (a )?file", BUTTON, "D"),
+    _a("/package", r"More actions for .+", BUTTON, "D"),
     _a("/package", r"Import the test", BUTTON, "D", kept=True),
     _a("/package", r"Import", BUTTON, "A", when="dialog"),
     _a("/package", r"See the questions and rubrics", LINK, "N", kept=True),
@@ -292,16 +304,23 @@ ACTIONS: tuple[Action, ...] = (
     _a("/package", r"Export backup", FILE, "F"),
     # /package/examples
     _a("/package/examples", r"Upload the examples", BUTTON, "A"),
-    _a("/package/examples", r"Save my marks for this paper", BUTTON, "A"),
-    _a("/package/examples", r"Check my examples", BUTTON, "A"),
+    _a("/package/examples", r"Save my marks for this paper", BUTTON, "A",
+       when="examples_files"),
+    _a("/package/examples", r"Check my examples", BUTTON, "A", when="examples_files"),
     _a("/package/examples", r"Skip this step", BUTTON, "A", kept=True),
+    _a("/package/examples", r"Answer sheets", INPUT | BUTTON, "A"),
+    _a("/package/examples", r"(Made-up practice papers|My students' real work.*)", INPUT,
+       "input"),
     # /package/view
     _a("/package/view", r"Questions & rubrics|Grade policy|Marked examples|Versions", VIEW,
-       "V"),
-    _a("/package/view", r"Export backup", FILE, "F"),
-    _a("/package/view", r"Print teacher guide", FILE, "F"),
+       "V", when="package_view_tabs"),
+    _a("/package/view", r"Export backup", FILE, "F", when="package_view_tabs"),
+    _a("/package/view", r"Print teacher guide", FILE, "F", when="package_view_tabs"),
     # /package/author
-    _a("/package/author", r"From your documents.*|Start empty.*", VIEW, "V"),
+    _a("/package/author", r"From your documents.*|Start empty.*", VIEW, "V",
+       when="author_route_choice"),
+    _a("/package/author", r"The package's name", INPUT, "input"),
+    _a("/package/author", r"Start the empty draft", BUTTON, "A"),
     _a("/package/author", r"Choose files to upload", INPUT | BUTTON, "A", kept=True),
     _a("/package/author", r"Browse files", BUTTON, "A"),
     _a("/package/author", r"Show what we understood", BUTTON, "A", kept=True,
@@ -316,6 +335,7 @@ ACTIONS: tuple[Action, ...] = (
     _a("/package/review", r"Approve the package", BUTTON, "D", kept=True, when="draft"),
     _a("/package/review", r"Change the levels", LINK, "N", when="draft"),
     _a("/package/review", r"Why this rubric\?", BUTTON, "D", when="draft"),
+    _a("/package/review", r"authoring screen", LINK, "N"),
     # /package/edit
     _a("/package/edit", r".+", OPTION, "V", when="draft"),  # the item list (a listbox)
     _a("/package/edit", r"Move (up|down)|↑|↓", BUTTON, "A", when="draft"),
@@ -324,6 +344,7 @@ ACTIONS: tuple[Action, ...] = (
     _a("/package/edit", r"Add question|Add grading point", BUTTON, "A", when="draft"),
     _a("/package/edit", r"Save change", BUTTON, "A", when="draft"),
     _a("/package/edit", r"Review changes", LINK, "N", when="draft"),
+    _a("/package/edit", r"authoring screen", LINK, "N"),
     # /papers
     _a("/papers", r"Test version", INPUT, "V", kept=True),
     _a("/papers", r"Test paper|Replace", INPUT | BUTTON, "A", kept=True),
@@ -332,8 +353,10 @@ ACTIONS: tuple[Action, ...] = (
     _a("/papers", r"Read the papers", BUTTON, "D", kept=True),
     _a("/papers", r"Read them", BUTTON, "A", kept=True, when="dialog"),
     _a("/papers", r"Give to another student|Remove paper", BUTTON, "D"),
+    _a("/papers", r"More actions for .+", BUTTON, "D"),
+    _a("/papers", r"Student", BUTTON, "V"),
     _a("/papers", r"Assign it", LINK, "N", when="ps9"),
-    _a("/papers", r"Go to grading", LINK, "N"),
+    _a("/papers", r"Go to grading", LINK, "N", when="papers_ready"),
     # /parked
     _a("/parked", r"(Open|Zoom|Close)( the)?( scanned)? page.*|Zoom (in|out)", BUTTON, "D",
        when="ps9"),
@@ -354,8 +377,10 @@ ACTIONS: tuple[Action, ...] = (
     _a("/monitor", r"Resume", BUTTON, "A", kept=True, when="paused_run"),
     _a("/monitor", r"Stop|Cancel", BUTTON, "D", when="running_run"),
     _a("/monitor", r"Delete", BUTTON, "D", when="stopped_run"),
-    _a("/monitor", r"Mark the sample", LINK | BUTTON, "N", kept=True),
-    _a("/monitor", r"Skip and see results", LINK | BUTTON, "N", kept=True),
+    _a("/monitor", r"Mark the sample", LINK | BUTTON, "N", kept=True, when="blind_open"),
+    _a("/monitor", r"Skip and see results", LINK | BUTTON, "N", kept=True,
+       when="blind_open"),
+    _a("/monitor", r"Check a few whole grades|See the results", LINK | BUTTON, "N"),
     _a("/monitor", r"Home", LINK, "N"),
     # /jobs
     _a("/jobs", r"Details|Grade again", BUTTON | LINK, "D"),
@@ -363,57 +388,74 @@ ACTIONS: tuple[Action, ...] = (
     _a("/logs", r"AI decisions|Run log|AI calls", VIEW, "V"),
     _a("/logs", r"This run|This test|This term", VIEW, "V"),
     _a("/logs", r"Search.*", INPUT, "V"),
-    _a("/logs", r"Remove .+", BUTTON, "V"),  # a search chip's ✕
+    _a("/logs", r"Remove .+", BUTTON, "V", when="search_chip"),  # a search chip's ✕
     _a("/logs", r".+ \d+", VIEW, "V"),  # lenses carry their count
     _a("/logs", ANSWER_NAME, VIEW, "V"),  # map squares and rows name their answer
     _a("/logs", r"Open the paper", BUTTON, "D"),
     _a("/logs", r"Change the grade", BUTTON, "D"),
-    _a("/logs", r"Copy for support", BUTTON, "A"),
-    _a("/logs", r"Copy JSON", BUTTON, "A", kept=True),
+    _a("/logs", r"For support", BUTTON, "D"),
+    _a("/logs", r"Copy for support", BUTTON, "A", when="support_open"),
+    _a("/logs", r"Copy JSON", BUTTON, "A", kept=True, when="ai_calls_tab"),
     _a("/logs", r"Load more", BUTTON, "V"),
     # /issues
-    _a("/issues", r"(All|Critical|Warning|Information)( \d+)?", VIEW, "V"),
+    _a("/issues", r"(All|Critical|Warning|Information)( \d+)?", VIEW, "V",
+       when="issues_present"),
     _a("/issues", r".+", LINK, "N"),
     # /review/blind
-    _a("/review/blind", r"View the page", BUTTON, "D"),
-    _a("/review/blind", r".+", LEVEL, "V"),  # the level cards
-    _a("/review/blind", r"Next answer", BUTTON, "V"),
-    _a("/review/blind", r"Finish", BUTTON, "A", kept=True),
-    _a("/review/blind", r"Skip and see results", BUTTON, "D", kept=True),
+    _a("/review/blind", r"View the page", BUTTON, "D", when="blind_available"),
+    _a("/review/blind", r".+", LEVEL, "V", when="blind_available"),  # the level cards
+    _a("/review/blind", r"Next answer", BUTTON, "V", when="blind_available"),
+    _a("/review/blind", r"Finish", BUTTON, "A", kept=True, when="blind_available"),
+    _a("/review/blind", r"Skip and see results", BUTTON, "D", kept=True,
+       when="blind_available"),
+    _a("/review/blind", r"See the results", BUTTON | LINK, "N"),
     # /review
     _a("/review", r"15 min|30 min|60 min|Custom|\d+ minutes?", VIEW, "V"),
+    _a("/review", r"Go", BUTTON, "V"),
+    _a("/review", r"I have", INPUT, "input"),
+    _a("/review", r"Apply to all \d+", BUTTON, "A"),
+    _a("/review", r"Review one by one", BUTTON, "V"),
+    _a("/review", r"Open the blind sample", LINK, "N"),
     _a("/review", r".+", LEVEL, "V"),  # level choice
     _a("/review", r"Accept", BUTTON, "A", kept=True),
     _a("/review", r"Change to .+|Change", BUTTON, "A"),
     _a("/review", r"Skip for now", BUTTON, "V"),
-    _a("/review", r"Open (the )?paper", BUTTON, "D"),
+    _a("/review", r"Open (the )?paper", BUTTON, "D", when="paper_available"),
     # /results
     _a("/results", r"Overview|Students|Questions|Downloads", VIEW, "V"),
-    _a("/results", r"Review \d+ answers?", LINK, "N"),
+    _a("/results", r"Review \d+ answers?", LINK, "N", when="review_open"),
+    _a("/results", r"Show them", BUTTON, "V"),
+    _a("/results", r"Whole-grade sample", BUTTON | LINK, "N"),
     _a("/results", r"(All|Pass|Fail|Flagged|Low confidence)( \d+)?|Sort.*|Find a student",
-       VIEW | INPUT, "V"),
-    _a("/results", r"[A-Z][a-z]+ [A-Z][a-z]+", LINK, "N"),  # a student's full name
-    _a("/results", r"Change a final grade", BUTTON, "D"),
-    _a("/results", r"Download report", FILE, "F"),
+       VIEW | INPUT, "V", when="students_tab"),
+    _a("/results", r"[A-Z][a-z]+ [A-Z][a-z]+", LINK, "N", when="students_tab"),  # a student's full name
+    _a("/results", r"Change a final grade", BUTTON, "D", when="students_tab"),
+    _a("/results", r"Download report", FILE, "F", when="students_tab"),
     _a("/results", r"Grading settings|Review window", BUTTON, "D"),
-    _a("/results", r"Finalize this batch", BUTTON, "D"),
-    _a("/results", r"Correct an answer key", BUTTON, "D"),
+    _a("/results", r"Approve all grades", BUTTON, "D", when="not_final"),
+    _a("/results", r"Correct an answer key", BUTTON, "D", when="answer_keys"),
     _a("/results", r"Marks file \(CSV\)", FILE, "F", kept=True),
-    _a("/results", r"Marks spreadsheet \(Excel\)", FILE, "F"),
-    _a("/results", r"Grades with confidence \(CSV\)", FILE, "F"),
-    _a("/results", r"Student report.*", FILE, "F"),
-    _a("/results", r"The test and its grading guide \(PDF\)", FILE, "F"),
-    _a("/results", r"Backup of the test", FILE, "F"),
+    _a("/results", r"Marks spreadsheet \(Excel\)", FILE, "F", when="downloads_tab"),
+    _a("/results", r"Grades with confidence \(CSV\)", FILE, "F", when="downloads_tab"),
+    _a("/results", r"Student report.*", FILE, "F", when="downloads_tab"),
+    _a("/results", r"The test and its grading guide \(PDF\)", FILE, "F", when="downloads_tab"),
+    _a("/results", r"Backup of the test", FILE, "F", when="downloads_tab"),
     _a("/results", r"Marks version", INPUT, "V"),
+    _a("/results/students/{submission_id}", r"Details|Save", BUTTON, "D", when="change_grade"),
+    _a("/results/students/{submission_id}", r"Q\d+.*", INPUT, "V", when="change_grade"),
+    _a("/results/students/{submission_id}", r"Reason \(required\).*", INPUT, "input",
+       when="change_grade"),
     # /results/questions
     _a("/results/questions", r"Q\d+.*", VIEW, "V"),
-    _a("/results/questions", r"(All|Disagreements|Low confidence|Changed by you|"
-                             r"Unreviewed)( \d+)?", VIEW, "V"),
+    _a("/results/questions", r"(All|Disputed|Low confidence|Hard to read|Changed by you|"
+                             r"Level)( \d+)?", VIEW, "V"),
+    _a("/results/questions", r"Back to the results", BUTTON | LINK, "N"),
+    _a("/results/questions", r"(absent|present|\w+) \d+", BUTTON | VIEW, "V"),
     _a("/results/questions", r"Show student names", VIEW, "V"),
-    _a("/results/questions", ANSWER_NAME, VIEW, "V"),  # rows name their answer
-    _a("/results/questions", r".+", LEVEL, "V"),  # level choices
-    _a("/results/questions", r"Accept|Change", BUTTON, "A"),
-    _a("/results/questions", r"Open rubric", LINK, "N"),
+    _a("/results/questions", ANSWER_NAME, VIEW, "V", when="question_selected"),  # rows name their answer
+    _a("/results/questions", r".+", LEVEL, "V", when="question_selected"),  # level choices
+    _a("/results/questions", r"Accept|Change", BUTTON, "A", when="question_selected"),
+    _a("/results/questions", r"Open rubric", LINK, "N", when="question_selected"),
     # /results/students/{submission_id}
     _a("/results/students/{submission_id}", r"Results", LINK, "N"),
     _a("/results/students/{submission_id}", r"Previous student|Next student|←|→", LINK, "N"),

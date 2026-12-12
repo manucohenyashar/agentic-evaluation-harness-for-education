@@ -20,15 +20,25 @@ const RECOVERY_TEXT = "check that the console service is running";
  */
 export function ReadScreen<T>({
   title,
+  subtitle,
   read,
   children,
 }: {
   title: string;
+  /** One line under the heading: what this screen is for (rebuild plan WP-20). */
+  subtitle?: ReactNode;
   read: ScreenRead<T>;
   children: (data: T) => ReactNode;
 }) {
+  // The heading is the screen's loaded signal (`CT-UI-04`): a caller that waits for the
+  // `main` h1 must never see the previous screen's heading or a half-mounted one. While the
+  // read is in flight only the skeleton shows; the heading appears with the answer (or with
+  // the named failure, which is itself the screen's settled state).
+  if (read.error === null && read.data === null) {
+    return <Skeleton />;
+  }
   return (
-    <Screen title={title}>
+    <Screen title={title} subtitle={subtitle}>
       {read.error !== null ? (
         <>
           <Banner

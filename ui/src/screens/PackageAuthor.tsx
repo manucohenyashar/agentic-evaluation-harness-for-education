@@ -1056,10 +1056,11 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
   };
 
   if (phase === "loading") {
+    // No h1 until the draft read has answered: the heading is the screen's loaded signal.
     return (
-      <Screen title="Author the package">
+      <div data-field="author.files">
         <p>Reading.</p>
-      </Screen>
+      </div>
     );
   }
 
@@ -1089,7 +1090,8 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     .flatMap((doc) => (doc.warnings ?? []).map((warning) => warning.message));
 
   return (
-    <Screen title="Author the package">
+    <Screen title="Author the package" subtitle="Turn your documents into a test and rubric.">
+      <div data-field="author.files">
       {phase === "drafting" && job !== null && (
         <>
           <DraftingView
@@ -1275,6 +1277,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
           )}
         </>
       )}
+      </div>
     </Screen>
   );
 }
