@@ -1,0 +1,264 @@
+/*
+ * Results (FR-UI-91, rebuild plan WP-18): the toolbar, the Overview tiles and charts, the
+ * Students table's cells and the Downloads groups. Every value is a token.
+ */
+
+.results-tabs {
+  position: relative;
+}
+
+/* The marks version and the CSV link ride the tab row's right end (no extra row: the
+ * agreement block stays inside the first viewport, TC-UI-36). */
+.results-toolbar {
+  align-items: center;
+  display: flex;
+  column-gap: var(--space-3);
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.marks-quick {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+
+.marks-version {
+  align-items: center;
+  display: flex;
+  column-gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.marks-version .field-format {
+  margin: 0;
+}
+
+.results-settings {
+  margin: 0 0 var(--space-4);
+}
+
+.results-overview {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-4);
+}
+
+.results-tiles {
+  column-gap: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: var(--space-3);
+}
+
+.results-tiles .stat-tile {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  padding: var(--space-3);
+}
+
+.results-charts {
+  column-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: var(--space-4);
+}
+
+.reteach-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.reteach-bars .stat-bar-row {
+  grid-template-columns: minmax(8rem, 1fr) 6rem 7rem;
+}
+
+.reteach-bars .stat-bar-fill {
+  background-color: var(--color-highlight);
+}
+
+.conf-dist {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-1);
+}
+
+.conf-dist-track,
+.grade-dist-track {
+  background-color: var(--color-conf-track);
+  border-radius: var(--radius-sm);
+  display: flex;
+  height: 0.5rem;
+  overflow: hidden;
+  width: 100%;
+}
+
+.grade-dist-track {
+  height: 1rem;
+  margin: 0 0 var(--space-2);
+}
+
+.conf-dist-seg,
+.grade-dist-seg {
+  display: block;
+  height: 100%;
+}
+
+.conf-dist-high { background-color: var(--color-conf-high); }
+.conf-dist-medium { background-color: var(--color-conf-med); }
+.conf-dist-low { background-color: var(--color-conf-low); }
+
+.conf-dist-legend {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-xs);
+}
+
+.grade-dist {
+  margin: 0;
+}
+
+.grade-dist-seg { background-color: var(--color-secondary); }
+.grade-dist-seg.grade-dist-low { background-color: var(--color-highlight); }
+
+.results-filters {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: nowrap;
+  column-gap: var(--space-4);
+  margin: 0 0 var(--space-3);
+}
+
+.student-cell {
+  align-items: center;
+  display: inline-flex;
+  column-gap: var(--space-2);
+}
+
+.total-cell {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.total-bar {
+  background-color: var(--color-conf-track);
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  height: 0.5rem;
+  overflow: hidden;
+  width: 4rem;
+}
+
+.total-bar-fill {
+  background-color: var(--color-brand);
+  display: block;
+  height: 100%;
+}
+
+.lv-cell {
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  padding: var(--space-0_5) var(--space-2);
+}
+
+.lv-cell-0 { background-color: var(--color-lv0-bg); color: var(--color-lv0-ink); }
+.lv-cell-1 { background-color: var(--color-lv1-bg); color: var(--color-lv1-ink); }
+.lv-cell-2 { background-color: var(--color-lv2-bg); color: var(--color-lv2-ink); }
+.lv-cell-3 { background-color: var(--color-lv3-bg); color: var(--color-lv3-ink); }
+
+.conf-chip {
+  align-items: center;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  column-gap: var(--space-1);
+  padding: var(--space-0_5) var(--space-2);
+}
+
+.conf-chip-high { background-color: var(--color-conf-high-bg); color: var(--color-conf-high-ink); }
+.conf-chip-medium { background-color: var(--color-conf-med-bg); color: var(--color-conf-med-ink); }
+.conf-chip-low { background-color: var(--color-conf-low-bg); color: var(--color-conf-low-ink); }
+
+.flag-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+  row-gap: var(--space-1);
+}
+
+.result-lines {
+  margin: var(--space-4) 0 0;
+}
+
+.downloads {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-4);
+}
+
+.download-row {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-2);
+}
+
+@media (max-width: 63.99rem) {
+  .results-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .results-tiles,
+  .results-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .results-filters {
+    flex-wrap: wrap;
+  }
+
+  .results-toolbar {
+    margin: 0 0 var(--space-3);
+    position: static;
+  }
+}
+
+.results-tiles .time-taken {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The agreement block's per-line figures in two columns, so the block stays wholly inside the
+ * first viewport under the tabs (TC-UI-36). */
+.results-overview .agreement-figures {
+  column-gap: var(--space-6);
+  columns: 2;
+  margin: 0 0 var(--space-2);
+}
+
+.results-overview .agreement-block h2 {
+  margin: 0 0 var(--space-2);
+}
+
+/* A condition above the tabs reads on one row: its sentence, then its way forward. */
+.results-notice {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+}
+
+.results-notice p {
+  margin: 0;
+}

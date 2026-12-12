@@ -399,6 +399,8 @@ export interface ResultCriterion extends HeldBack {
   state_reason: string;
   /** The aggregate's confidence in this line, when one was recorded (0–1). */
   confidence?: number | null;
+  /** FR-CONSOLE-110: the band M-AGG gives that confidence — high, medium or low. */
+  confidence_band?: "high" | "medium" | "low" | null;
   flag: FlagKind | null;
 }
 
@@ -485,6 +487,8 @@ export interface ResultsScreen {
   run?: { state: string; started_at: string | null; ended_at: string | null } | null;
   /** FR-UI-33: the date an open review window defers finality to, in teacher words. */
   review_window_ends?: string | null;
+  /** FR-UI-91: the marks versions the export can read, from 1 up. */
+  export_revisions?: number[];
   /** FR-CONSOLE-94: the students whose unreviewed lines could move their grade. */
   boundary_risk_count?: number;
 }

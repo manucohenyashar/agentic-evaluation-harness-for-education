@@ -1429,7 +1429,25 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         "stage_timings": _stage_timings(app, run_id),
         "run": clock,
         "review_window_ends": _review_window_ends(app, run_row, started_at),
+        # FR-UI-91: the marks versions the export can read — what `#export-revision` offers.
+        "export_revisions": _export_revisions(handle, run_id),
     }
+
+
+def _export_revisions(handle: Any, run_id: str) -> list[int]:
+    """The run's stored grade revisions from 1 up (FR-UI-91's `#export-revision` select): the
+    versions `export_grade_artifacts` can read. A ledger that answers none still offers 1,
+    the marks as first given."""
+    try:
+        found = sorted({
+            int(row["revision"]) for row in handle.query(
+                "SELECT DISTINCT revision FROM submission_grade WHERE run_id = :run_id",
+                run_id=run_id)
+            if row["revision"] is not None and int(row["revision"]) >= 1
+        })
+    except Exception:  # noqa: BLE001 — an unreadable ledger offers the first version
+        found = []
+    return found or [1]
 
 
 def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
