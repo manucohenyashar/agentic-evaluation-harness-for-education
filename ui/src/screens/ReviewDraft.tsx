@@ -179,7 +179,7 @@ function ListedScoringLines({ draft }: { draft: NonNullable<AuthoringDraftDoc["d
 
 /** A draft question's teacher title: "Question n" from its id when the id is numbered,
  * else from its place in the draft — never the raw id (CLR-ID). */
-function draftQuestionTitle(draft: NonNullable<AuthoringDraftDoc["draft"]>, questionId: string): string {
+export function draftQuestionTitle(draft: NonNullable<AuthoringDraftDoc["draft"]>, questionId: string): string {
   const labelled = questionLabel(questionId);
   if (labelled !== questionId.trim()) {
     return labelled;
