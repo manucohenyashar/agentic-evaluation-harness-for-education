@@ -15,9 +15,12 @@ export function markedWithLine(run: RunEntry): string | null {
     return null;
   }
   const version = provenance.version_label === "" ? "" : ` version ${provenance.version_label}`;
+  // Rebuild plan B.2 / FR-UI-51: the line leads with the teacher's ownership of the rubric
+  // and states the evidence promise, then the settings and graders that applied it.
   return (
-    `Marked with ${packageName(run.package_id)}${version} · ` +
-    `settings ${provenance.settings} · graders ${provenance.graders}`
+    `Graded on your rubric: ${packageName(run.package_id)}${version} · ` +
+    `every grade quotes the paper · settings ${provenance.settings} · ` +
+    `graders ${provenance.graders}`
   );
 }
 

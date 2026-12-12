@@ -150,7 +150,7 @@ function ParkedCard({
           <>
             <button
               type="button"
-              className="button button-secondary"
+              className={`button ${duplicate.graded ? "button-primary" : "button-secondary"}`}
               onClick={() => onResolve(entry, "remove", "", note)}
             >
               Keep the earlier paper (remove this scan)
@@ -182,14 +182,14 @@ function ParkedCard({
               <>
                 <button
                   type="button"
-                  className="button"
+                  className={`button ${entry.assignable === true ? "" : "button-primary"}`}
                   onClick={() => onResolve(entry, "matched", "", note)}
                 >
                   Release to scoring
                 </button>
                 <button
                   type="button"
-                  className="button"
+                  className="button button-danger-ghost"
                   onClick={() => onResolve(entry, "unresolvable", "", note)}
                 >
                   Close as unresolvable

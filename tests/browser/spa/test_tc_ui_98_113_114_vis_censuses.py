@@ -15,9 +15,10 @@ of `console_visual_test_plan.md` (§3.7, §3.11).
   ⋯ menus opened, every control matches a `visual_census.ACTIONS` entry. Every always-shown
   entry is found on its route, and no delta §5.3 not-built control appears.
 
-**Written ahead.** The shipped bundle has none of these hooks and neither new route, so all
-three cases are red until the rebuilt screens land. They are registered in
-`WRITTEN_AHEAD_BLOCKERS` under a probe of the bundle.
+**No longer written ahead.** The AI decisions route and the confidence hooks landed with
+#1072, which resolved the bundle probe; the marker and its `WRITTEN_AHEAD_BLOCKERS` entry are
+gone. The cases are still red on the screens whose hook inventory #1077 completes, which is
+why they are `browser` + `integration` and outside the fast tier.
 
 Not covered here: the stopped-run, paused-run and PS9 legs of TC-UI-98. `action_census`
 takes the states that were shown, but this VIS world shows none of them. The plan's leg for
@@ -40,7 +41,7 @@ import pytest
 from tests.support import spa, visual_census as vc, visual_world as vw
 from tests.support.console_redesign_world import _get_json
 
-pytestmark = [pytest.mark.browser, pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.browser, pytest.mark.integration]
 
 VIEWPORT = {"width": 1280, "height": vc.VIEWPORT_HEIGHT}
 STUDENT_ROUTE = "/results/students/{submission_id}"

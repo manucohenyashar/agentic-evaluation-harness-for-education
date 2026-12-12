@@ -140,8 +140,9 @@ def _footer_line(run: dict) -> str:
     provenance = run.get("provenance") or {}
     version = (f" version {provenance['version_label']}"
                if provenance.get("version_label") else "")
-    return (f"Marked with {_package_name(run.get('package_id'))}{version} · "
-            f"settings {provenance['settings']} · graders {provenance['graders']}")
+    return (f"Graded on your rubric: {_package_name(run.get('package_id'))}{version} · "
+            f"every grade quotes the paper · settings {provenance['settings']} · "
+            f"graders {provenance['graders']}")
 
 
 def _context_run(world: Any) -> dict:
