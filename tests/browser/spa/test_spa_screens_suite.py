@@ -1102,19 +1102,27 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
         with spa.spa_page(served.origin) as (page, log):
             problems: list[str] = []
             _goto(page, served.origin, f"/package/edit?package={package_id}")
+            # The add fields live behind the Add menu (the #1066 rebuild).
+            page.get_by_role("button", name="Add to the package").click()
+            page.get_by_role("menuitem", name="Add a question").click()
             page.locator("#add-q-text").fill("Why does the water cycle slow in winter?")
             page.locator("#add-q-type").select_option("open")
             page.locator("#add-q-points").fill("3")
             page.locator("#add-q-answer").fill("Less energy drives less evaporation.")
-            page.get_by_role("button", name="Stage the new question").click()
+            page.locator('[data-field="editor-add-question"]') \
+                .get_by_role("button", name="Save change").click()
             _wait_for(problems, "arm (a)", page,
                       lambda: any('Added a question: "Why does the water cycle slow in winter?"'
                                   in text for text in page.locator(
                                       "section[aria-label='Your changes'] ul.change-list li")
                                   .all_inner_texts()),
                       "the staged add to appear in the teacher's own words")
+            # Back to the first question's pane to edit its points.
+            page.locator('ul[role="listbox"][aria-label="Questions"] [role="option"]') \
+                .first.click()
             page.locator("#q-points-0").fill("5")
-            page.get_by_role("button", name="Stage the changes to this question").click()
+            page.locator('[data-field="editor-question"]') \
+                .get_by_role("button", name="Save change").click()
             _wait_for(problems, "arm (a)", page,
                       lambda: any("the points:" in text and "becomes 5" in text for text in
                                   page.locator(
@@ -1129,11 +1137,13 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
             # renames it over the draft, and that rename refuses while any other reader
             # holds the draft open (a Windows sharing violation the console answers 500).
             # The harness's own polling read would be exactly that reader, so the file is
-            # left alone until the screen's own re-read has re-rendered the moved order —
-            # the cards keep their keys, so the first card's text area then holds the
-            # question that moved up.
+            # left alone until the screen's own re-read has re-rendered the moved outline
+            # (the `#1066` single-pane editor follows the selected item, so the outline,
+            # not a per-card text area, is the rendered order).
             _wait_for(problems, "arm (a)", page,
-                      lambda: page.locator("#q-text-0").input_value() == second_text,
+                      lambda: second_text in page.locator(
+                          'ul[role="listbox"][aria-label="Questions"] [role="option"]')
+                      .first.inner_text(),
                       "the moved order to render from the immediate op's re-read")
             saved_items = [item["id"] for item in crw.draft_read(served.port)["draft"]["items"]]
             if saved_items[:2] != [draft_now["items"][1]["id"], first_before]:
@@ -1157,7 +1167,8 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
             before = draft_file.read_bytes()
             page.locator("#q-text-0").fill(
                 "Why does the water cycle slow in the winter months?")
-            page.get_by_role("button", name="Stage the changes to this question").click()
+            page.locator('[data-field="editor-question"]') \
+                .get_by_role("button", name="Save change").click()
             staged = page.locator("section[aria-label='Your changes'] ul.change-list li")
             if not _wait_for(problems, "arm (b)", page, lambda: staged.count() == 1,
                              "the staged text edit to appear"):
@@ -1196,33 +1207,56 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
         draft_doc = crw.draft_read(served.port)["draft"]
         package_id = draft_doc["package_id"]
         issues = draft_doc["issues"]
-        # The shipped editor renders an issue beside the entry its field names (the
-        # `question '<id>'` / `criterion '<id>'` prefix match); an issue that names no
-        # rendered entry (the grade-boundary placeholder) renders in the editor's
-        # "Things to check" outline instead — the oracle stays "every issue renders",
-        # with the beside-the-field count the read's own prefix match.
-        field_issues = [
-            issue for issue in issues
-            if any(issue["field"].startswith(f"question '{item['id']}'")
-                   for item in draft_doc["items"])
-            or any(issue["field"].startswith(f"criterion '{criterion['id']}'")
-                   for criterion in draft_doc["criteria"])
-        ]
+        # The rebuilt editor renders an issue in the pane of the entry its field names
+        # (the `question '<id>'` / `criterion '<id>'` prefix match); an issue that names
+        # no rendered entry (the grade-boundary placeholder) renders in the editor's
+        # "Things to check" list. The oracle stays "every issue renders", so each entry's
+        # pane is selected in turn and its field errors collected.
+        entry_prefixes = ([f"question '{item['id']}'" for item in draft_doc["items"]]
+                          + [f"criterion '{criterion['id']}'"
+                             for criterion in draft_doc["criteria"]])
+        field_issues = [issue for issue in issues
+                        if any(issue["field"].startswith(prefix)
+                               for prefix in entry_prefixes)]
         _ensure_ledger(served.store, package_id)
         with spa.spa_page(served.origin) as (page, log):
             problems = []
             _goto(page, served.origin, f"/package/edit?package={package_id}")
-            errors = page.locator(".field-error")
-            if errors.count() != len(field_issues):
-                problems.append(f"arm (a): {errors.count()} field errors render, not the "
-                                f"{len(field_issues)} of the draft read's {len(issues)} "
-                                f"issues that name a rendered entry")
+            # Each entry's pane is selected in turn: its own `.field-error` lines must
+            # carry its own issues (a message rendered beside the wrong entry fails).
+            by_entry: dict[tuple[str, int], list[dict]] = {}
+            for issue in field_issues:
+                field = issue["field"]
+                kind, entry_id = field.split("'")[:2]
+                if kind == "question ":
+                    index = next(i for i, item in enumerate(draft_doc["items"])
+                                 if item["id"] == entry_id)
+                    by_entry.setdefault(("Questions", index), []).append(issue)
+                else:
+                    index = next(i for i, criterion in enumerate(draft_doc["criteria"])
+                                 if criterion["id"] == entry_id)
+                    by_entry.setdefault(("Grading points", index), []).append(issue)
+            rendered: list[str] = []
+            for (label, index), entry_issues in by_entry.items():
+                page.locator(
+                    f'ul[role="listbox"][aria-label="{label}"] [role="option"]') \
+                    .nth(index).click()
+                texts = [" ".join(text.split())
+                         for text in page.locator(".field-error").all_inner_texts()]
+                rendered += texts
+                for issue in entry_issues:
+                    if not any(issue["message"] in text for text in texts):
+                        problems.append(
+                            f"arm (a): the issue {issue!r} names {label}[{index}] but "
+                            f"that entry's pane does not carry it: {texts!r}")
             main = page.locator("main").inner_text()
-            for issue in issues:
-                if issue["message"] not in main:
-                    problems.append(f"arm (a): the draft's issue {issue!r} renders nowhere")
-            if any("model_answer" in issue["field"] for issue in issues) and \
-                    "the expected answer" not in main:
+            general = [issue for issue in issues if issue not in field_issues]
+            for issue in general:
+                if issue["message"] not in " ".join(main.split()):
+                    problems.append(f"arm (a): the draft's general issue {issue!r} renders "
+                                    f"nowhere")
+            if any("model_answer" in issue["field"] for issue in issues) and not any(
+                    "the expected answer" in text for text in rendered):
                 problems.append("arm (a): a model_answer issue renders under its internal "
                                 "name, not the teacher's words")
             problems += _health(page, log, "arm (a), validation")
@@ -1270,10 +1304,15 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
                              "the impact banner to render"):
                 pass
             text = banner.inner_text() if banner.count() else ""
-            for expected in (f"{runs_expected} grading run", f"{students_expected} students",
+            runs_word = "grading run" if runs_expected == 1 else "grading runs"
+            students_word = "student" if students_expected == 1 else "students"
+            for expected in (f"{runs_expected} {runs_word}",
+                             f"{students_expected} {students_word}",
                              "This package version is published:", impact["regrading"]["detail"]):
                 if expected not in text:
                     problems.append(f"arm (c): the impact banner does not name {expected!r}")
+            # The runs already graded are inside the banner's Disclosure.
+            banner.locator("details").first.evaluate("(d) => { d.open = true; }")
             listed = banner.locator("ul.change-list li").all_inner_texts()
             # FR-UI-23/FR-CONSOLE-70: the runs are named the teacher's way — class, test,
             # date — never the run's id.
@@ -2406,11 +2445,14 @@ def test_tc_ui_19_no_select_or_toggle_posts_until_an_explicit_confirm(
         with spa.spa_page(served.origin) as (page, log):
             problems = []
             _goto(page, served.origin, f"/package/edit?package={package_id}")
+            page.get_by_role("button", name="Add to the package").click()
+            page.get_by_role("menuitem", name="Add a question").click()
             page.locator("#add-q-text").fill("What condenses into clouds?")
             page.locator("#add-q-type").select_option("open")
             page.locator("#add-q-points").fill("2")
             page.locator("#add-q-answer").fill("Water vapour.")
-            page.get_by_role("button", name="Stage the new question").click()
+            page.locator('[data-field="editor-add-question"]') \
+                .get_by_role("button", name="Save change").click()
             _wait_for(problems, "the staged add", page,
                       lambda: page.locator(
                           "section[aria-label='Your changes'] ul.change-list li").count() == 1,
