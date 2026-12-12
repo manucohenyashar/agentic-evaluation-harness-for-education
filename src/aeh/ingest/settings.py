@@ -24,16 +24,11 @@ DocumentKind = str
 DOCUMENT_KINDS: tuple[str, ...] = ("assessment", "reference", "rubric", "submission")
 
 
-#: The transcription prompt's version (`NFR-INGEST-05`): a prompt change alters every
-#: subsequent transcript, so the version is pinned here, recorded on every document row,
-#: and bumped only deliberately. v2 added the region-marker protocol and the per-kind
-#: description fields (#38); v3 added the per-region confidence, content-state and
-#: unresolved-token attributes (#39); v4 added the verbatim header carry-over the
-#: V3/V4 gates parse (#41); v5 states the mark and answer protocol the parser and the
-#: V2/V4 gates read — exactly one mark region per multiple-choice question carrying
-#: `selection=`, `question_id=` on every answer region, the package's own question ids —
-#: after the first live run found a real reader following v4 literally and every sheet
-#: parked (TC-REG-15) — each a deliberate bump, recorded in the PR.
+#: The unchanged transcription instruction's identity (`NFR-INGEST-05`). The instruction
+#: itself lives in `docs/grading/ocr-prompt.md`; this is the name its original text keeps
+#: so existing recordings and document rows remain comparable. An edited instruction gets
+#: a digest-derived identity from `aeh.ocr_prompts`, never this name. A deliberate bump of
+#: the baseline text is recorded in the PR, because it alters every subsequent transcript.
 TRANSCRIPTION_PROMPT_VERSION = "ingest-transcribe-v5"
 
 
