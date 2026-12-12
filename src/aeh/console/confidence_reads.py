@@ -373,35 +373,52 @@ def parse_query(q: str, *, questions: list[str], students: list[str], levels: li
     if not text:
         return []
     chips: list[dict[str, str]] = []
-    rest = text.lower()
+    # Keep the teacher's own casing: a query the parser cannot read is shown back as plain
+    # text exactly as it was typed (TC-CONSOLE-127's "Q9" chip).
+    rest = text
 
     def take(kind: str, value: str, pattern: str) -> None:
         nonlocal rest
-        found = re.search(pattern, rest)
+        found = re.search(pattern, rest, re.IGNORECASE)
         if found and not any(c["kind"] == kind and c["value"] == value for c in chips):
             chips.append({"kind": kind, "value": value})
             rest = rest[:found.start()] + " " + rest[found.end():]
 
-    for phrase in ("no paper", "low confidence", "all agreed"):
-        if phrase in rest:
-            take("lens", {"no paper": "no_paper", "low confidence": "low",
-                          "all agreed": "agreed"}[phrase], re.escape(phrase))
+    for phrase, lens in (("no paper", "no_paper"), ("low confidence", "low"),
+                         ("all agreed", "agreed")):
+        take("lens", lens, re.escape(phrase))
     for question in questions:
-        take("question", question, rf"\b{re.escape(question.lower())}\b")
+        take("question", question, rf"\b{re.escape(question)}\b")
     for student in students:
         parts = [student] + student.split()
         for part in parts:
-            if len(part) > 1 and re.search(rf"\b{re.escape(part.lower())}\b", rest):
-                take("student", student, rf"\b{re.escape(part.lower())}\b")
+            if len(part) > 1 and re.search(rf"\b{re.escape(part)}\b", rest,
+                                           re.IGNORECASE):
+                take("student", student, rf"\b{re.escape(part)}\b")
                 break
     for level in sorted(levels, key=len, reverse=True):
-        take("level", level, rf"\b{re.escape(level.lower())}\b")
+        take("level", level, rf"\b{re.escape(level)}\b")
+    # A teacher names a criterion by its distinctive opening words, not its whole label:
+    # "Partial on uses evidence" finds "Uses evidence from the text". Match the full name
+    # first, then the longest prefix of at least two words; the chip always carries the
+    # criterion's full label.
     for name in sorted(criteria, key=len, reverse=True):
-        if name and re.search(rf"\b{re.escape(name.lower())}\b", rest):
-            take("criterion", name, rf"\b{re.escape(name.lower())}\b")
+        if not name:
+            continue
+        words = name.split()
+        prefixes = [name] + [" ".join(words[:count]) for count in range(len(words) - 1, 1, -1)]
+        for prefix in prefixes:
+            found = re.search(rf"\b{re.escape(prefix)}\b", rest, re.IGNORECASE)
+            if found is None:
+                continue
+            rest = rest[:found.start()] + " " + rest[found.end():]
+            if not any(c["kind"] == "criterion" and c["value"] == name for c in chips):
+                chips.append({"kind": "criterion", "value": name})
+            break
     for word, lens in LENS_WORDS.items():
         take("lens", lens, rf"\b{re.escape(word)}\b")
-    left = [word for word in re.findall(r"[\w'-]+", rest) if word not in _STOPWORDS]
+    left = [word for word in re.findall(r"[\w'-]+", rest)
+            if word.lower() not in _STOPWORDS]
     if left:
         chips.append({"kind": "text", "value": " ".join(left)})
     return chips
