@@ -2406,23 +2406,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
          "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
     ),
-    # --- Daymark T5 (#1084): the route census and the new routes' manual rows -------------------
-    #
-    # ADR-68 adds `/results/questions` (new) and `/past` (shipped, not yet walked) to the walk.
-    # The app shell story #1059 (WP-04) adds the route to the router and the manuals (FR-HELP-10).
-    # When it lands, that story also adds both routes to `SPA_WALK_ROUTES`
-    # (tests/support/redesign_vocabulary.py) and moves TC-CONSOLE-74's count from 22 to 24, then
-    # removes both markers and this entry. The probe: the router names the new route.
-    "#1059 route census — /results/questions in the router, the walk and the manuals": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "sys.exit(0 if '/results/questions' in "
-        "pathlib.Path('ui/src/App.tsx').read_text(encoding='utf-8') else 1)\"",
-        ("tests/artifact/test_tc_ui_100_help_10_kept_names_registry.py::"
-         "test_tc_help_10_the_screen_map_lists_the_new_routes_with_teacher_titles",
-         "tests/browser/spa/test_tc_ui_100_109_kept_names_and_routes.py::"
-         "test_tc_ui_109_the_walk_is_the_24_routes_each_renders_and_the_manuals_list_them"),
-    ),
     # --- Daymark T4 (#1083), CS-GRADE-CONF -------------------------------------------------
     #
     # TC-GRADE-28 waits on S3 (#1055), the "Grades with confidence (CSV)" download served as

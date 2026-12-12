@@ -112,6 +112,9 @@ export function resolveSelection(
   if (cls === null && run === null && asked.class === undefined && classes.length === 1) {
     cls = classes[0] ?? null;
   }
+  // FR-UI-72: a run of another class is never shown — the class in hand wins and its own
+  // newest run takes the focus.
+  if (run !== null && cls !== null && run.cohort_id !== cls.cohort_id) run = null;
   if (run === null && cls !== null) {
     run = newestRunFirst(context.runs.filter((r) => r.cohort_id === cls?.cohort_id))[0] ?? null;
   }
@@ -125,6 +128,24 @@ export function resolveSelection(
     packageId: pkg?.package_id ?? null,
     runId: run?.run_id ?? null,
   };
+}
+
+/**
+ * FR-UI-72: choosing a class re-resolves the test and the run to that class's newest. Pure:
+ * the same input gives the same output and nothing is mutated. An unknown class id leaves
+ * the previous selection unchanged; a class with no run has no test and no run.
+ */
+export function chooseClass(context: ContextDoc, previous: Selection, classId: string): Selection {
+  const known = ledgerEntries(context).some((entry) => entry.cohort_id === classId);
+  if (!known) return { ...previous };
+  const run = newestRunFirst(context.runs.filter((r) => r.cohort_id === classId))[0] ?? null;
+  const pkg = run === null ? null : context.packages.find((p) => p.package_id === run.package_id) ?? null;
+  return { classId, packageId: pkg?.package_id ?? null, runId: run?.run_id ?? null };
+}
+
+/** True while the package holds an open draft — the Test segment then reads "<name> · Draft". */
+export function hasOpenDraft(pkg: ContextDoc["packages"][number]): boolean {
+  return pkg.draft_missing_pieces !== null || pkg.state === "drafting" || pkg.state === "draft_ready";
 }
 
 function packageOf(context: ContextDoc, packageId: string | null): ContextDoc["packages"][number] | null {

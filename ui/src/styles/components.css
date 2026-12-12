@@ -76,6 +76,13 @@
   color: var(--color-brand);
 }
 
+/* The variants drop the resting shadow, never the keyboard's focus ring (FR-UI-63). */
+.button.button-secondary:focus-visible,
+.button.button-tertiary:focus-visible,
+.button.button-danger-ghost:focus-visible {
+  box-shadow: var(--shadow-focus);
+}
+
 .button.button-secondary:hover:not(:disabled) {
   border-color: var(--color-brand);
 }
@@ -150,6 +157,8 @@ a[data-outcome="refused"] {
   min-height: var(--space-10);
   min-width: var(--space-10);
   padding: var(--space-xs);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 .icon-button:hover {
