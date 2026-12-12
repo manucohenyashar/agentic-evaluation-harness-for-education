@@ -69,6 +69,12 @@ def _wait(page, predicate, what: str, timeout: float = 45.0) -> None:
         page.wait_for_timeout(100)
 
 
+def _priced(text: str) -> bool:
+    """The confirmation's priced line, in the kit's words: "About 3 pages. $0.01" (the
+    page count is `Plural`, so a one-page file reads "About 1 page.")."""
+    return "About " in text and " page" in text and "$" in text
+
+
 def _upload_posts(log: spa.SpaLog) -> list[str]:
     return [url for url in log.api_requests() if "/api/v1/uploads" in url]
 
@@ -225,8 +231,8 @@ def test_tc_live_ui_01_every_placement_reaches_its_declared_action(
             "TC-LIVE-UI-01: a failed price disabled the confirm control")
         page.unroute("**/api/v1/papers/estimate*")
         retry.click()
-        _wait(page, lambda: "page(s)" in dialog.locator(
-            "[aria-label='Estimated cost']").inner_text(),
+        _wait(page, lambda: _priced(dialog.locator(
+            "[aria-label='Estimated cost']").inner_text()),
             "the retried estimate to be priced")
 
         # The pending price is explicit too: hold the estimate reply, assert the dialog
@@ -253,7 +259,7 @@ def test_tc_live_ui_01_every_placement_reaches_its_declared_action(
                 body=json.dumps({"estimate": "0.0042", "currency": "USD", "pages": 3,
                                  "text": "$0.0042"}),
                 headers={"Content-Type": "application/json"})
-        _wait(page, lambda: "page(s)" in pending.inner_text(),
+        _wait(page, lambda: _priced(pending.inner_text()),
               "the held estimate to be priced")
         page.unroute("**/api/v1/papers/estimate*")
 
@@ -309,10 +315,14 @@ def test_tc_live_ui_01_every_placement_reaches_its_declared_action(
             headers={"Content-Type": "application/json"}))
         page.goto(origin + "/#/class")
         spa.wait_for_screen(page)
-        page.get_by_label("Class name").fill("legacy-class")
-        page.get_by_label("made-up practice work").check()
-        page.get_by_label("One student per line").fill("Ada Lovelace\tS9-101")
-        page.get_by_role("button", name="Make the class").click()
+        # The rebuilt class screen keeps the form in the New class dialog (FR-UI-78).
+        page.get_by_role("button", name="New class").click()
+        class_dialog = page.get_by_role("dialog")
+        class_dialog.wait_for(state="visible")
+        class_dialog.get_by_label("Class name").fill("legacy-class")
+        class_dialog.get_by_label("made-up practice work").check()
+        class_dialog.get_by_label("One student per line").fill("Ada Lovelace\tS9-101")
+        class_dialog.get_by_role("button", name="Make the class").click()
         _wait(page, lambda: page.get_by_role("status").count() > 0,
               "the legacy reply's outcome")
         outcome = page.get_by_role("status").first.inner_text()
