@@ -3,7 +3,6 @@ import { ReadScreen } from "../components/ReadScreen";
 import { scoreText } from "../gradeRange";
 import { useNavigate } from "../navigate";
 import { useSelection } from "../selection";
-import { lineLabel } from "../state/model";
 import { useScreenRead } from "../useScreenRead";
 import {
   packageName,
@@ -12,6 +11,8 @@ import {
   scoreMethodLabel,
 } from "../wizard/vocabulary";
 import { plural } from "../components/ui/format";
+import { RubricMatrix, type RubricRow } from "../components/ui/Data";
+import "../styles/screens/test-rubrics.css";
 
 /**
  * The test and its rubrics (FR-CONSOLE-104, FR-UI-61): the test the console grades, as the
@@ -60,6 +61,85 @@ function rubricMeta(rubric: TestRubric): string {
   return parts.join(" · ");
 }
 
+/**
+ * A grading point's teacher name (FR-UI-81, CLR-ID): never its criterion id. The package
+ * stores no teacher-facing name (the FR-CONSOLE-106 gap), so a point is named from its
+ * place in the question — the question itself when it is the only point, "part n" when the
+ * question has several, and the parts of a composite point numbered under it.
+ */
+export function rubricName(question: TestRubricQuestion, rubric: TestRubric): string {
+  const title = questionTitle(question);
+  const parent = rubric.component_of ?? "";
+  if (parent !== "") {
+    const siblings = question.rubrics.filter((r) => (r.component_of ?? "") === parent);
+    return `${title}, part ${siblings.indexOf(rubric) + 1}`;
+  }
+  const hasParts = question.rubrics.some((r) => (r.component_of ?? "") === rubric.criterion_id);
+  if (hasParts) {
+    return `${title}, whole question`;
+  }
+  const tops = question.rubrics.filter((r) => (r.component_of ?? "") === "");
+  return tops.length > 1 ? `${title}, part ${tops.indexOf(rubric) + 1}` : title;
+}
+
+/** A question's leveled grading points as matrix rows, levels ordered low → high. */
+function matrixRows(question: TestRubricQuestion): RubricRow[] {
+  return question.rubrics
+    .filter((rubric) => rubric.score_levels.length > 0)
+    .map((rubric) => ({
+      id: rubric.criterion_id,
+      name: rubricName(question, rubric),
+      levels: [...rubric.score_levels]
+        .sort((a, b) => a.points - b.points)
+        .map((level) => ({
+          name: level.name,
+          points: plural(scoreText(level.points), "point"),
+          descriptor: level.descriptor,
+        })),
+    }));
+}
+
+/**
+ * The grade policy as a threshold bar (FR-UI-81): one segment per grade from its lowest
+ * total to the next grade's, in the package's own grade names, with the thresholds in words
+ * underneath so the bar is never the only signal (CT-UI-10).
+ */
+function ThresholdBar({ doc }: { doc: TestRubricsDoc }) {
+  const total = doc.total_points;
+  const rows = [...doc.grades.rows].sort((a, b) => a.lowest_total - b.lowest_total);
+  return (
+    <div className="threshold">
+      {total !== null && total > 0 && rows.length > 0 && (
+        <div className="threshold-bar" aria-hidden="true">
+          {rows.map((row, i) => {
+            const end = rows[i + 1]?.lowest_total ?? total;
+            const share = Math.max(0, Math.min(end, total) - row.lowest_total) / total;
+            return (
+              <span
+                key={row.grade}
+                className={`threshold-segment tone-${Math.min(i, 3)}`}
+                style={{ flexGrow: share, flexBasis: 0 }}
+              />
+            );
+          })}
+        </div>
+      )}
+      <ul className="threshold-legend">
+        {rows.map((row, i) => (
+          <li key={row.grade} data-field="grade-threshold">
+            <span className={`threshold-swatch tone-${Math.min(i, 3)}`} aria-hidden="true" />
+            <span className="step-name">{row.grade}</span>
+            <span className="step-note">
+              at least {scoreText(row.lowest_total)}
+              {total !== null ? ` of ${scoreText(total)}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function TestRubrics({ params }: { params?: URLSearchParams }) {
   const selection = useSelection();
   const navigate = useNavigate();
@@ -98,7 +178,10 @@ export function TestRubrics({ params }: { params?: URLSearchParams }) {
           </section>
         ) : (
           <>
-            <p className="hub-state">
+            <p className="page-subtitle">
+              Your test and your rubric: the only rules the AI graders apply.
+            </p>
+            <p className="hub-state" data-field="package-version">
               {packageName(doc.package_id)} {doc.package_version}
               {doc.approved_by !== null && doc.approved_by !== ""
                 ? ` — approved by ${doc.approved_by}`
@@ -113,21 +196,7 @@ export function TestRubrics({ params }: { params?: URLSearchParams }) {
             <section className="panel" aria-label="How the marks become a grade">
               <h2>How the marks become a grade</h2>
               {doc.grades.plain_language !== "" && <p>{doc.grades.plain_language}</p>}
-              {doc.grades.rows.length > 0 && (
-                <ul className="rows-list">
-                  {doc.grades.rows.map((row) => (
-                    <li key={row.grade}>
-                      <span className="step-name">{row.grade}</span>
-                      <span className="step-note">
-                        at least {scoreText(row.lowest_total)}
-                        {doc.total_points !== null
-                          ? ` of ${scoreText(doc.total_points)}`
-                          : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {doc.grades.rows.length > 0 && <ThresholdBar doc={doc} />}
             </section>
             {doc.questions.map((question) => (
               <section
@@ -136,7 +205,7 @@ export function TestRubrics({ params }: { params?: URLSearchParams }) {
                 aria-label={questionTitle(question)}
               >
                 <h2>{questionTitle(question)}</h2>
-                <p className="outline-meta">{questionMeta(question)}</p>
+                <p className="outline-meta" data-field="question-points">{questionMeta(question)}</p>
                 {question.text !== "" ? (
                   <p>{question.text}</p>
                 ) : (
@@ -152,37 +221,32 @@ export function TestRubrics({ params }: { params?: URLSearchParams }) {
                     ))}
                   </ul>
                 )}
-                {question.rubrics.map((rubric) => (
-                  <div className="outline-entry" key={rubric.criterion_id}>
-                    <h3>
-                      {lineLabel({
-                        label: questionTitle(question),
-                        criterion_id: rubric.criterion_id,
-                      })}
-                    </h3>
-                    <p className="outline-meta">{rubricMeta(rubric)}</p>
-                    {rubric.construct_tag !== "" && <p>{rubric.construct_tag}</p>}
-                    {rubric.why !== "" && (
-                      <p className="step-note">
-                        Why the levels sit where they do: {rubric.why}
-                      </p>
-                    )}
-                    {rubric.score_levels.length > 0 ? (
-                      <ul className="outline-options">
-                        {rubric.score_levels.map((level) => (
-                          <li key={level.name}>
-                            {level.name} ({plural(scoreText(level.points), "point")})
-                            {level.descriptor !== "" ? ` — ${level.descriptor}` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="step-note">
-                        Marked through its parts: each part is a line of its own.
-                      </p>
-                    )}
-                  </div>
-                ))}
+                {matrixRows(question).length > 0 && (
+                  <RubricMatrix rows={matrixRows(question)} />
+                )}
+                <ul className="rubric-notes">
+                  {question.rubrics.map((rubric) => (
+                    <li key={rubric.criterion_id} data-field="criterion">
+                      <span className="step-name">{rubricName(question, rubric)}</span>
+                      <span className="outline-meta"> — {rubricMeta(rubric)}</span>
+                      {rubric.score_levels.length === 0 && (
+                        <span className="step-note">
+                          {" "}
+                          Each part is a line of its own.
+                        </span>
+                      )}
+                      {rubric.construct_tag !== "" && (
+                        <span className="step-note"> {rubric.construct_tag}</span>
+                      )}
+                      {rubric.why !== "" && (
+                        <span className="step-note">
+                          {" "}
+                          Why the levels sit where they do: {rubric.why}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </section>
             ))}
             {doc.note !== null && <p className="panel">{doc.note}</p>}
