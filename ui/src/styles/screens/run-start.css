@@ -1,0 +1,168 @@
+/* run-start.css: Start a run (FR-UI-86, rebuild plan WP-14). Token-only: every colour,
+ * size, spacing, radius and shadow below is a custom property `design/tokens.json` sets.
+ * The cost is the page's hero figure; the settings are a key-value grid (VI-214). */
+
+.run-start-form {
+  margin: 0;
+}
+
+.run-summary {
+  margin: 0;
+}
+
+.run-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--space-4);
+  row-gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+}
+
+.run-tile {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+  row-gap: var(--space-0_5);
+}
+
+.run-tile-label {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+}
+
+.run-tile-value {
+  color: var(--color-ink);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-3xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-3xl);
+}
+
+.run-tile-sub {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The cost tile is the page's hero: the largest figure, the one primary action beside it,
+ * and the confirmation's promise (VI-100, VH). */
+.run-cost-tile,
+.dialog-cost {
+  background-color: var(--color-brand-subtle);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+  row-gap: var(--space-1);
+}
+
+.run-cost-tile {
+  grid-column: 1 / -1;
+}
+
+.dialog-cost {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.run-cost-label {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.run-cost-value {
+  color: var(--color-brand);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-4xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-4xl);
+}
+
+.run-cost-sub {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+}
+
+.run-cost-note {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0 0;
+}
+
+.run-cost-actions {
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+  row-gap: var(--space-2);
+}
+
+/* "What happens": the five stages as plain-word cards, never a per-student figure (R63). */
+.run-stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: var(--space-2);
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  row-gap: var(--space-2);
+}
+
+.run-stage {
+  background-color: var(--color-surface-sunken);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3);
+  row-gap: var(--space-0_5);
+}
+
+.run-stage-name {
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+.run-stage-note {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+}
+
+/* The one field on the screen: the test version, its visible label and format line. */
+.run-field {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--space-md);
+  row-gap: var(--space-1);
+}
+
+.run-field label {
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+.run-field select {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-md);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+@media (max-width: 40rem) {
+  .run-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .run-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

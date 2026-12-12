@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { performAction, type ActionResult } from "../api";
 import { BusyButton, outcomeOf, outcomeSentence, useOutcome, useSingleFlight } from "./Outcome";
 import { Dialog, useModal } from "./ui/Dialog";
@@ -36,6 +36,9 @@ export interface PendingAction {
   title: string;
   /** What the action does, in the console's words, as the dialog's first paragraph. */
   description: string;
+  /** An optional prominent block under the description — the priced figure a confirmation
+   * repeats (FR-UI-86), rendered as the screen provides it. */
+  detail?: ReactNode;
   /** The button's label for confirming: the action's verb, never a bare "OK". */
   confirm: string;
   /** The enumerated control action, verbatim (`CONTROL_SURFACE_ACTIONS`). */
@@ -107,6 +110,7 @@ export function ConfirmDialog({
       }
     >
       <p>{pending.description}</p>
+      {pending.detail}
     </Dialog>
   );
 }
