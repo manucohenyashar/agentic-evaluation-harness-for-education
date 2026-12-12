@@ -10,6 +10,7 @@
  */
 
 import "../../styles/confidence.css";
+import type { ConfidenceBasis } from "../../api";
 
 export type ConfidenceBand = "high" | "medium" | "low" | null | undefined;
 
@@ -27,6 +28,33 @@ export function confidencePercent(value: number | null | undefined): string | nu
 /** The band's word (High / Medium / Low), or "" when the read held no band. */
 export function confidenceWord(band: ConfidenceBand): string {
   return band === null || band === undefined ? "" : BAND_WORD[band];
+}
+
+/**
+ * "Based on: …" (FR-UI-94), built from FR-CONSOLE-107's served signals in the order the
+ * design words them. The screen formats these fields; it never recomputes a confidence and
+ * never holds a band threshold.
+ */
+export function confidenceBasisSentence(basis: ConfidenceBasis): string {
+  const parts: string[] = [];
+  if (basis.graders_total > 0) {
+    parts.push(`graders agreed ${basis.graders_agreed} of ${basis.graders_total}`);
+  }
+  const low = basis.grader_confidence_min;
+  const high = basis.grader_confidence_max;
+  if (low != null && high != null) {
+    const lowPct = Math.round(low * 100);
+    const highPct = Math.round(high * 100);
+    parts.push(lowPct === highPct
+      ? `their own confidence ${highPct}%`
+      : `their own confidence ${lowPct}–${highPct}%`);
+  }
+  parts.push(basis.evidence_quoted ? "evidence quoted" : "no evidence quoted");
+  if (basis.reading_confidence != null) {
+    parts.push(`handwriting read ${Math.round(basis.reading_confidence * 100)}%`);
+  }
+  for (const cap of basis.caps_fired ?? []) parts.push(cap);
+  return parts.join(" · ");
 }
 
 /** The "--" a null confidence renders, with the sentence that explains it. The component's
