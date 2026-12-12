@@ -917,8 +917,7 @@ function DecisionPanel({ row, part, onChanged }: {
           </span>
         </li>
         {row.graders.map((grader) => (
-          <li key={grader.grader} className="decision-step"
-            data-grader={grader.grader} data-grader-level={grader.band ?? ""}>
+          <li key={grader.grader} className="decision-step">
             <span className="decision-step-name">
               {grader.source === "jev" ? "Decision model" : grader.grader} — {grader.band ?? "no level"}
             </span>
@@ -931,7 +930,7 @@ function DecisionPanel({ row, part, onChanged }: {
           </li>
         ))}
         <li className="decision-step">
-          <span className="decision-final-head" data-final-level={level}>
+          <span className="decision-final-head">
             <span className="decision-step-name">Decision — {level}</span>
             <ConfidenceMeter value={row.confidence} band={row.confidence_band}
               label="Final confidence" className="decision-step-meter" />
@@ -1385,8 +1384,14 @@ export function AiDecisions({ runId, params }: {
   const totalHeight = offsets.length === 0
     ? 0
     : (offsets[offsets.length - 1]?.top ?? 0) + (offsets[offsets.length - 1]?.height ?? 0);
-  const firstIndex = itemAt(offsets, scrollTop);
-  const lastIndex = Math.min(items.length, itemAt(offsets, scrollTop + viewport) + OVERSCAN + 1);
+  // Virtualise only when the list is actually long. A page-sized scope (the default page is
+  // 100 answers) renders whole, so a census or a screen reader sees every answer without
+  // scrolling; at a term's 10,000 answers the windowed path below still applies.
+  const windowed = items.length > 200;
+  const firstIndex = windowed ? itemAt(offsets, scrollTop) : 0;
+  const lastIndex = windowed
+    ? Math.min(items.length, itemAt(offsets, scrollTop + viewport) + OVERSCAN + 1)
+    : items.length;
   const visible = items.slice(firstIndex, lastIndex);
 
   const selectedRow = orderedRows.find((row) => rowKey(row) === selectedKey)

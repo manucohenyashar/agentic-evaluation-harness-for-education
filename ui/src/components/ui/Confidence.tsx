@@ -103,7 +103,7 @@ export function ConfidenceSwatch({ band, label, className }: {
 }) {
   return (
     <span
-      className={`conf-swatch conf-swatch-${band ?? "none"}${className === undefined ? "" : ` ${className}`}`}
+      className={`conf-sw conf-sw-${band ?? "none"}${className === undefined ? "" : ` ${className}`}`}
       role="img"
       aria-label={label}
       title={label}

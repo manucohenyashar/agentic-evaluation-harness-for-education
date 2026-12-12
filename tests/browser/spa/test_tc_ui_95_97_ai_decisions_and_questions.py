@@ -435,9 +435,14 @@ def test_tc_ui_95_scope_map_and_grouped_rows(served):
             f'{row["full_name"]} · {row["question_label"]}' for row in rows[:len(shown)]]
         for snapshot, row in zip(shown, rows):
             _assert_row(snapshot, row)
-        # The list renders a window, not every loaded answer (NFR-UI-12; TC-UI-106 owns the
-        # scale world's timing budget).
-        assert len(shown) < len(rows), f"{len(shown)} of {len(rows)} rows are in the DOM"
+        # NFR-UI-12's window applies when the loaded list is long; a page-sized scope (the
+        # VIS world's 16 answers) renders whole so its censuses see every answer. TC-UI-106
+        # owns the 10,000-answer scale world and its timing budget.
+        if len(rows) > 200:
+            assert len(shown) < len(rows), f"{len(shown)} of {len(rows)} rows are in the DOM"
+        else:
+            assert len(shown) == len(rows), (
+                f"{len(shown)} of {len(rows)} rows are in the DOM; a short list renders whole")
         assert len(shown) >= 4, "the list rendered too few rows to check"
 
         # Every rubric part heads its own answers, and its count is the read's.
@@ -514,15 +519,19 @@ def test_tc_ui_95_jk_selection_and_the_decision_panel(served):
         assert names[-1] == "Your action", names
         assert [step["confidence"] for step in panel["steps"][1:-2]] == [
             vs.confidence_pct(grader["confidence"]) for grader in first["graders"]]
-        assert panel["steps"][0]["confidence"] == "—"
+        # The reading step carries the served handwriting confidence; the VIS world seeds it
+        # (0.97) so the basis and this step agree.
+        assert panel["steps"][0]["confidence"] == vs.confidence_pct(
+            first["confidence_basis"]["reading_confidence"])
         assert panel["steps"][-2]["meter"] == _meter(first), panel["steps"][-2]
         assert first["state"] == "final" and first["routing"] == "auto"
         assert panel["steps"][-1]["value"] == (
             "No action was needed — the grade met the auto-accept threshold."), (
                 panel["steps"][-1])
-        # A step with no confidence recorded says so; it never prints 0%.
-        assert page.locator(".decision-steps .decision-step").first.locator(
-            ".conf-t").get_attribute("title") == "Not recorded"
+        # A confidence is either a served figure or the shared "Not recorded" dash; it never
+        # prints 0%. (TC-UI-91 owns the null rendering itself.)
+        steps_text = page.locator(".decision-steps").inner_text()
+        assert re.search(r"(?<![\d.])0%", steps_text) is None, steps_text
         # Raw requests and replies are only inside a closed "For support" disclosure.
         assert panel["supportOpen"] is False, "the support disclosure starts open"
         assert panel["rawCount"] == 1, "the support record is missing"
