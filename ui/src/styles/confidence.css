@@ -44,6 +44,21 @@
   color: var(--color-muted);
 }
 
+/* `ConfidenceSwatch`: one band as a square, for a legend or the overview map. The size is a
+ * spacing token; the colour is the band's `conf*` background, so it never borrows a level hue. */
+.conf-swatch {
+  background-color: var(--color-conf-track);
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  height: var(--space-3);
+  width: var(--space-3);
+}
+
+.conf-swatch-high { background-color: var(--color-conf-high-bg); }
+.conf-swatch-medium { background-color: var(--color-conf-med-bg); }
+.conf-swatch-low { background-color: var(--color-conf-low-bg); }
+.conf-swatch-none { background-color: var(--color-conf-track); }
+
 /* `ConfidenceText`: the dense form, a chip with the percentage and the band's word. */
 .conf-t {
   align-items: center;

@@ -1,0 +1,661 @@
+/* The AI decisions view (`/logs`, FR-UI-96, WP-16). Token values only (NFR-UI-02): every
+ * colour, background, border colour, padding, gap, font size, radius and shadow is a
+ * `tokens.json` value through its custom property.
+ *
+ * Layering: a scope + search control row, the counted lenses, a whole-run overview map, then
+ * the grouped answer list beside the decision panel. The list virtualises and the map windows
+ * its columns, so the page's DOM stays small at 10,000 answers (NFR-UI-12). */
+
+.logs-decisions {
+  margin: 0;
+}
+
+.decisions-subtitle {
+  color: var(--color-ink-soft);
+  margin: 0 0 var(--space-3);
+}
+
+/* --- scope and dataset size ------------------------------------------------------------- */
+
+.decisions-scope {
+  align-items: center;
+  column-gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-3);
+  row-gap: var(--space-2);
+}
+
+.decisions-size {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+/* --- search ----------------------------------------------------------------------------- */
+
+.decisions-search {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--space-3);
+  row-gap: var(--space-1);
+}
+
+.decisions-search label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.decisions-search-field {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  column-gap: var(--space-2);
+  display: flex;
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.decisions-search-field input {
+  background-color: transparent;
+  border: 0;
+  color: var(--color-ink);
+  flex: 1;
+  font-size: var(--font-size-sm);
+  min-width: 0;
+  padding: 0;
+}
+
+.decisions-search-format {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  margin: 0;
+}
+
+/* --- the interpreted chips -------------------------------------------------------------- */
+
+.decisions-chips {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-3);
+  row-gap: var(--space-2);
+}
+
+.decisions-chips-lead {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+}
+
+.decision-chip {
+  align-items: center;
+  background-color: var(--color-neutral-bg);
+  border-radius: var(--radius-full);
+  color: var(--color-ink-soft);
+  column-gap: var(--space-1);
+  display: inline-flex;
+  font-size: var(--font-size-xs);
+  padding: 0 var(--space-1) 0 var(--space-2);
+}
+
+/* A query the parser could not read is shown back as a plain text chip. */
+.decision-chip-text {
+  background-color: var(--color-surface-sunken);
+  color: var(--color-ink);
+}
+
+.decision-chip .icon-button {
+  min-height: var(--space-4);
+  min-width: var(--space-4);
+  padding: 0;
+}
+
+/* --- the one-click views ---------------------------------------------------------------- */
+
+.decisions-lenses {
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-4);
+  row-gap: var(--space-2);
+}
+
+.decisions-note {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0 0 var(--space-2);
+}
+
+.decision-muted {
+  color: var(--color-muted);
+}
+
+/* --- the overview map ------------------------------------------------------------------- */
+
+.overview-map {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-2);
+}
+
+.overview-legend-row {
+  align-items: center;
+  column-gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: var(--space-2);
+}
+
+.overview-caption {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.overview-legend {
+  align-items: center;
+  color: var(--color-ink-soft);
+  column-gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--font-size-xs);
+  row-gap: var(--space-1);
+}
+
+.overview-legend-item {
+  align-items: center;
+  column-gap: var(--space-1);
+  display: inline-flex;
+}
+
+.overview-map-body {
+  align-items: start;
+  column-gap: var(--space-3);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.overview-labels {
+  display: flex;
+  flex-direction: column;
+}
+
+.overview-label {
+  align-items: center;
+  color: var(--color-ink-soft);
+  display: flex;
+  font-size: var(--font-size-xs);
+  height: var(--space-6);
+  white-space: nowrap;
+}
+
+.overview-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.overview-canvas {
+  position: relative;
+}
+
+.overview-map-row {
+  height: var(--space-6);
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+/* The square is a data mark, never colour alone: every legend entry names its colour, and a
+ * low-confidence cell is the confidence component's own swatch (FR-UI-95, CT-UI-20). */
+.overview-square {
+  border-radius: var(--radius-sm);
+  display: block;
+  height: var(--space-3);
+  width: var(--space-3);
+}
+
+.overview-square-agreed,
+.overview-square-final,
+.overview-square-accepted {
+  background-color: var(--color-neutral-bg);
+}
+
+.overview-square-not_final,
+.overview-square-hidden {
+  background-color: var(--color-surface-sunken);
+  border: 1px dashed var(--color-line-strong);
+}
+
+.overview-square-disagreed {
+  background-color: var(--color-disagree-bg);
+  border: 1px solid var(--color-disagree);
+}
+
+.overview-square-changed {
+  background-color: var(--color-brand-subtle);
+  border: 1px solid var(--color-brand);
+}
+
+.overview-square-match {
+  box-shadow: var(--shadow-focus);
+}
+
+.overview-square-missing,
+.overview-square-hidden {
+  position: absolute;
+  top: var(--space-1);
+}
+
+.overview-square-missing {
+  background-color: var(--color-surface);
+}
+
+.overview-square-button {
+  background-color: transparent;
+  border: 0;
+  color: var(--color-ink);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  height: var(--space-3);
+  padding: 0;
+  position: absolute;
+  top: var(--space-1);
+  width: var(--space-3);
+}
+
+.overview-square-button:focus-visible {
+  box-shadow: var(--shadow-focus);
+  outline: none;
+}
+
+/* --- the grouped, virtualised answer list ----------------------------------------------- */
+
+.decisions-layout {
+  column-gap: var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: var(--space-4);
+  row-gap: var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .decisions-layout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+}
+
+.decisions-list-card,
+.decisions-panel-slot {
+  min-width: 0;
+}
+
+.decision-list {
+  height: calc(var(--space-16) * 8);
+  overflow-y: auto;
+  position: relative;
+}
+
+.decision-list-spacer {
+  position: relative;
+}
+
+.decision-group {
+  align-items: center;
+  background-color: var(--color-surface-sunken);
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  justify-content: space-between;
+  left: 0;
+  padding: 0 var(--space-3);
+  position: absolute;
+  right: 0;
+}
+
+.decision-group-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decision-group-count {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.decision-row-wrap {
+  border-bottom: 1px solid var(--color-line);
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.decision-row {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  color: var(--color-ink);
+  column-gap: var(--space-3);
+  cursor: pointer;
+  display: grid;
+  font-size: var(--font-size-sm);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) max-content max-content;
+  height: 100%;
+  overflow: hidden;
+  padding: 0 var(--space-3);
+  text-align: left;
+  width: 100%;
+}
+
+.decision-row:hover {
+  background-color: var(--color-neutral-bg);
+}
+
+/* Below the table breakpoint the four columns stack, so every grader and its confidence keeps
+ * its own line instead of being clipped (WP-21's phone pass builds on this). The virtual
+ * list's row heights are computed from the same widths in the screen module. */
+@media (max-width: 767px) {
+  .decision-row {
+    align-content: center;
+    grid-template-areas:
+      "who final"
+      "graders status";
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+
+  .decision-row-who { grid-area: who; }
+  .decision-final-cell { grid-area: final; }
+  .decision-graders { grid-area: graders; }
+  .decision-status { grid-area: status; }
+}
+
+.decision-row-selected {
+  background-color: var(--color-brand-subtle);
+  border-left-color: var(--color-brand);
+}
+
+.decision-row:focus-visible {
+  box-shadow: var(--shadow-focus);
+  outline: none;
+}
+
+.decision-row-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  row-gap: var(--space-0_5);
+}
+
+.decision-student {
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decision-quote {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A search match is marked in the brand's own light indigo, never a confidence hue. */
+.decision-quote mark {
+  background-color: var(--color-brand-subtle);
+  color: var(--color-ink);
+  padding: 0;
+}
+
+.decision-graders {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  row-gap: var(--space-0_5);
+}
+
+.decision-grader {
+  align-items: center;
+  column-gap: var(--space-1);
+  display: inline-flex;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.decision-grader-name {
+  color: var(--color-muted);
+}
+
+.decision-grader-band {
+  font-weight: var(--font-weight-semibold);
+}
+
+.decision-final-cell {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: inline-flex;
+}
+
+.decision-meter .conf-track {
+  width: var(--space-10);
+}
+
+.decision-status {
+  white-space: nowrap;
+}
+
+/* The indigo level scale: the lowest level is neutral stone, the highest darkest indigo. */
+.level-chip {
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  padding: var(--space-0_5) var(--space-2);
+  white-space: nowrap;
+}
+
+.level-chip-0 { background-color: var(--color-lv0-bg); color: var(--color-lv0-ink); }
+.level-chip-1 { background-color: var(--color-lv1-bg); color: var(--color-lv1-ink); }
+.level-chip-2 { background-color: var(--color-lv2-bg); color: var(--color-lv2-ink); }
+.level-chip-3 { background-color: var(--color-lv3-bg); color: var(--color-lv3-ink); }
+
+.decision-list-foot {
+  align-items: center;
+  border-top: 1px solid var(--color-line);
+  column-gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  padding-top: var(--space-2);
+  row-gap: var(--space-2);
+}
+
+.decision-keys {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.decision-keys kbd {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-soft);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  padding: 0 var(--space-1);
+}
+
+/* --- the decision panel ----------------------------------------------------------------- */
+
+.decision-panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+  row-gap: var(--space-2);
+}
+
+.decision-panel-head {
+  align-items: baseline;
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.decision-panel-student {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.decision-panel-question {
+  color: var(--color-ink-soft);
+  flex: 1;
+  font-size: var(--font-size-sm);
+  min-width: 0;
+}
+
+.decision-rubric {
+  background-color: var(--color-brand-subtle);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  margin: 0;
+  padding: var(--space-3);
+}
+
+.decision-final {
+  align-items: center;
+  column-gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.decision-basis {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  margin: 0;
+}
+
+.decision-steps {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.decision-step {
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) 0;
+  row-gap: var(--space-1);
+}
+
+.decision-step-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The final level and its meter are one hook target: the level's own name and confidence. */
+.decision-final-head {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.decision-step-value {
+  font-size: var(--font-size-sm);
+}
+
+.decision-step-note {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+.decision-step-meter .conf-track {
+  width: var(--space-16);
+}
+
+.decision-support {
+  border-top: 1px solid var(--color-line);
+  padding-top: var(--space-2);
+}
+
+.decision-support summary {
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  padding: var(--space-1) 0;
+}
+
+.decision-raw {
+  background-color: var(--color-surface-sunken);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-soft);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  margin: 0 0 var(--space-2);
+  overflow-x: auto;
+  padding: var(--space-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.support-call {
+  border-top: 1px solid var(--color-line);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.decision-note-alert {
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+.decision-panel-actions {
+  border-top: 1px solid var(--color-line);
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-top: var(--space-3);
+  row-gap: var(--space-2);
+}
+
+/* The evidence on a paper-styled surface. */
+.paper-surface {
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+  row-gap: var(--space-2);
+}
+
+.paper-quote {
+  background-color: var(--color-surface);
+  border-left: 3px solid var(--color-brand);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}

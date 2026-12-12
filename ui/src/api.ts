@@ -558,6 +558,93 @@ export interface ConfidenceBasis {
   confidence_base?: number | null;
 }
 
+/** One grader's verdict on an answer, as `GET /api/v1/ai-decisions` serves it (FR-CONSOLE-106):
+ * the grader's teacher name, whether it was the decision engine or an AI judge, the level it
+ * chose, and its own `self_confidence` (null when the record stored none). */
+export interface AiDecisionGrader {
+  grader: string;
+  source: "jev" | "ai" | (string & {});
+  band: string | null;
+  confidence: number | null;
+}
+
+/** One chip a free-text search was read as (FR-CONSOLE-106, ADR-73): a question, a student,
+ * a level, a criterion, a lens, or the plain text the parser could not place. */
+export interface AiDecisionChip {
+  kind: "question" | "student" | "level" | "criterion" | "lens" | "text" | (string & {});
+  value: string;
+}
+
+/** One answer-level cell of the AI-decisions read (FR-CONSOLE-106): the unit is the answer
+ * (student × rubric part), carrying the final level, every grader's level and confidence, the
+ * final confidence with its basis and band, the state, and the teacher's action. */
+export interface AiDecisionRow {
+  run_id: string;
+  /** The test version this answer's run graded — grouping and the rubric read follow it. */
+  package_version_id: string;
+  submission_id: string;
+  criterion_id: string;
+  /** The submission grade's state (`final`, `provisional`, …); a cell's own `state` is only its
+   * criterion's, so the Change-the-grade control reads this one to choose amend vs review. */
+  grade_state?: string | null;
+  student_ref: string | null;
+  full_name: string | null;
+  question_id: string | null;
+  /** The question the rubric part grades, as the read names it ("Q3"). */
+  question_label: string;
+  quotes: string[];
+  criterion_band: string;
+  graders: AiDecisionGrader[];
+  votes: string[];
+  confidence: number | null;
+  state: string;
+  routing: string;
+  confidence_band: "high" | "medium" | "low" | null;
+  confidence_basis: ConfidenceBasis | null;
+  teacher_action: "accepted" | "changed" | null;
+  teacher_name: string | null;
+  teacher_action_at: string | null;
+  confidence_before_review: number | null;
+  /** FR-CONSOLE-89: while the blind draw is open, a drawn answer stays in the rows but its
+   * grade fields are blanked and the view must not imply a level, vote or confidence. */
+  hidden_until_blind?: boolean;
+}
+
+/** One cell of the whole-scope overview map (FR-UI-96): a rubric part × student outcome, and
+ * whether the current search matches it. The carrying labels travel with the cell so the map
+ * needs no second read. */
+export interface AiDecisionMapCell {
+  run_id: string;
+  package_version_id?: string;
+  submission_id: string;
+  criterion_id: string;
+  full_name?: string | null;
+  question_label?: string;
+  /** `agreed` / `final` / `not_final` / `disagreed` / `low` / `changed` / `accepted` /
+   * `hidden` — the read's own word; an unknown value renders neutral. */
+  outcome_code: string;
+  match: boolean;
+}
+
+/** `GET /api/v1/ai-decisions` (FR-CONSOLE-106): answer-level rows for one run, its test or the
+ * whole term, the search's interpreted chips, the lens counts, the whole-scope map and the
+ * total. `total` counts what the search, criterion and lens match; `scope_total` is every
+ * answer in scope. `next_cursor` pages the rows (page size `HARNESS_UI_PAGE_SIZE`). */
+export interface AiDecisionsDoc {
+  run_id: string | null;
+  /** The focused run's test version: the exact rubric the groups and levels read. */
+  package_version_id?: string | null;
+  scope: string;
+  rows: AiDecisionRow[];
+  next_cursor: string | null;
+  total: number;
+  scope_total: number;
+  unreadable_runs: number;
+  interpretation: AiDecisionChip[];
+  lens_counts: Record<string, number>;
+  map: AiDecisionMapCell[];
+}
+
 /** One grading point of a student's drill-down: the effective level, the aggregate's own
  * reason text, the declared scale the override offers, and the grader trail behind it. */
 export interface CriterionDetail extends HeldBack {

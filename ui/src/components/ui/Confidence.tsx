@@ -59,6 +59,28 @@ export function ConfidenceText({ value, band, className }: {
 }
 
 /**
+ * A confidence band as one small square (`ConfidenceSwatch`, FR-UI-94/95): the aggregate form
+ * the legends and the overview map use. Its colour comes only from the `conf*` tokens, and its
+ * band word is its accessible name, so a confidence is never colour alone (CT-UI-10). A null
+ * band is the neutral track, named "Not recorded".
+ */
+export function ConfidenceSwatch({ band, label, className }: {
+  band: ConfidenceBand;
+  /** The accessible name: what the square is a share of ("Low confidence at Q3"). */
+  label: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`conf-swatch conf-swatch-${band ?? "none"}${className === undefined ? "" : ` ${className}`}`}
+      role="img"
+      aria-label={label}
+      title={label}
+    />
+  );
+}
+
+/**
  * A final confidence: the bar, the integer percentage and the band's word, in one element
  * (`role=meter` names the value for a screen reader). Callers place it inside the element that
  * carries `data-final-level` so the FR-UI-101 census can pair the two.
