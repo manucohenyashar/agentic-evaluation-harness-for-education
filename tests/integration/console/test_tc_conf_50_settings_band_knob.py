@@ -10,7 +10,7 @@ is `low` under the default 0.60 and `medium` once `HARNESS_UI_CONFIDENCE_LOW_BEL
 | TC-CONF-50 (follows the knob) | Amara's C_Q3 cell reads `confidence_band: low` before the knob moves and `medium` on the next read after it, with `confidence` still 0.58 |
 
 The served Settings *page* half is the browser file
-`tests/browser/spa/test_tc_conf_50_settings_band_knob.py`.
+`tests/browser/spa/test_tc_conf_50_settings_page_band_knob.py`.
 
 **Markers.** `integration` (the fast tier excludes it).
 """
