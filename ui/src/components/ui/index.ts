@@ -41,5 +41,12 @@ export {
 } from "./Data";
 export { FileDropzone, ChoiceCards, Tabs, SegmentedControl, fileSize, type Choice, type TabSpec, type DroppedFile } from "./Inputs";
 export { MoneyText, DateText, Plural, formatMoney, formatDate, plural, plainMoney } from "./format";
+export {
+  ConfidenceMeter,
+  ConfidenceText,
+  confidencePercent,
+  confidenceWord,
+  type ConfidenceBand,
+} from "./Confidence";
 export { Banner, InlineNote as InlineMessage, Skeleton, useToast, type Toast } from "../../state/StateDisplay";
 export { Field } from "../Field";

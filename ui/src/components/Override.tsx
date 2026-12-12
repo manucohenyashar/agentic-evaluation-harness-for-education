@@ -49,6 +49,7 @@ export function OverrideForm({
   submissionId,
   runId,
   onDone,
+  label,
 }: {
   criteria: OverrideCriterion[];
   /** Whether this student's grade is finalized — the amend action's own precondition. */
@@ -56,6 +57,9 @@ export function OverrideForm({
   submissionId: string;
   runId: string | null;
   onDone: (outcome: string, changes: OverrideChange[], final: boolean) => void;
+  /** The disclosure's label: the student page says "Change the grade" (delta §5.1) while a
+   * finalized grade still rides the amend path. Defaults to the finalized wording. */
+  label?: string;
 }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(criteria.map((criterion) => [criterion.criterion_id, criterion.criterion_band])),
@@ -159,7 +163,7 @@ export function OverrideForm({
 
   return (
     <details className="override">
-      <summary>{final ? "Change a final grade" : "Change the grade"}</summary>
+      <summary>{label ?? (final ? "Change a final grade" : "Change the grade")}</summary>
       <div className="override-body">
         {criteria.map((criterion) => (
           <label key={criterion.criterion_id} className="override-field">
