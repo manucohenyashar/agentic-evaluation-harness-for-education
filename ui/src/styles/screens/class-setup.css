@@ -1,0 +1,225 @@
+/* class-setup.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. */
+
+/* The class form's radio groups and student list (the class screen, FR-CONSOLE-42/53): a
+ * choice reads as plain text beside its button, stacked, never as a bold field label. */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex: 1;
+}
+
+.settings-row .choice-list label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-weight: 400;
+  min-width: 0;
+}
+
+.settings-row .choice-list input {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+}
+
+.settings-row textarea {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-md);
+  padding: var(--space-xs) var(--space-sm);
+  min-width: 18rem;
+  flex: 1;
+}
+
+.settings-row .step-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.settings-row-error input {
+  border-color: var(--color-danger);
+}
+
+.settings-error {
+  flex-basis: 100%;
+  color: var(--color-danger);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.settings-fixed {
+  margin: 0 0 var(--space-md);
+}
+
+.settings-fixed h2 {
+  font-size: var(--font-size-xl);
+  margin: 0 0 var(--space-sm);
+}
+
+.settings-list {
+  margin: 0;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.settings-list .settings-row {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.settings-list .settings-row:last-child {
+  border-bottom: none;
+}
+
+/* FR-UI-78 (#1061): the class screen as a master–detail — the class list on the left, the
+ * chosen class's student table on the right; New class and the row corrections in dialogs. */
+.class-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.class-toolbar .page-subtitle {
+  margin: 0;
+}
+
+.class-layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.class-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.class-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  gap: var(--space-1);
+  padding: var(--space-sm) var(--space-md);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.class-row:hover {
+  background-color: var(--color-brand-subtle);
+}
+
+.class-row-selected {
+  background-color: var(--color-brand-subtle);
+  border-color: var(--color-brand);
+}
+
+.class-row-name {
+  font-weight: var(--font-weight-semibold);
+}
+
+.class-row-meta {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+.class-detail {
+  min-width: 0;
+}
+
+.class-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.class-detail-head h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.class-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.class-detail .segmented-control {
+  margin: var(--space-md) 0 var(--space-sm);
+}
+
+.class-student {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.class-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.class-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.class-field label {
+  font-weight: var(--font-weight-semibold);
+}
+
+.class-field input:not([type="radio"]):not([type="file"]),
+.class-field textarea {
+  width: 100%;
+}
+
+.class-field textarea {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-md);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+@media (max-width: 767px) {
+  .class-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

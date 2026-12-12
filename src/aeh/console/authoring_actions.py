@@ -256,8 +256,8 @@ def _draft_package_from_documents(
         # directory.
         if holder.startswith("authoring-"):
             return _refused(
-                f"another authoring job (job {holder}) is already writing this draft "
-                "directory. Wait for it to finish or cancel it, then start again.")
+                "another draft is already being written from documents. Wait for it to "
+                "finish or stop it, then start again.")
         return _refused(
             "another review, edit or approval of a draft in this directory is "
             "running; try again in a moment.")
@@ -266,7 +266,7 @@ def _draft_package_from_documents(
     app._authoring_cancels[job_id] = event
     try:
         app._jobs.register(job_id=job_id, kind="authoring_draft",
-                           current=f"{len(refs)} document(s) staged", started_at=_now())
+                           current=f"{_documents(len(refs))} in", started_at=_now())
     except ValueError:
         _release_lock(app, dir_key, job_id)
         app._authoring_cancels.pop(job_id, None)
@@ -287,9 +287,13 @@ def _draft_package_from_documents(
         next_action="watch the job on the jobs page; the draft opens on the "
                     "authoring screen when it finishes.",
         detail=(
-            f"{len(refs)} document(s) staged; the draft job {job_id} is running. The "
-            "draft and its report are written under the authoring folder when it "
-            "finishes."))
+            f"{_documents(len(refs))} in; the draft is being written. It opens on this "
+            "screen when it finishes."))
+
+
+def _documents(count: int) -> str:
+    """"1 document" / "3 documents": the teacher's words, never a "(s)" shortcut."""
+    return f"{count} document" if count == 1 else f"{count} documents"
 
 
 def _draft_worker(

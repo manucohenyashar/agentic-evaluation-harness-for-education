@@ -131,3 +131,9 @@ AGG_ESCALATION_ANOMALY_SIGMA: float = 2.0
 #: names no rate; declared here so the knob is injectable with the rest
 #: (`should_escalate(..., config=...)`), never hard-coded at the call.
 AGG_ESCALATION_OVERRIDE_RATE: float = 0.5
+
+
+#: FR-CONF-42 (ADR-69): below this confidence a cell's band is `low`. The code default of M-CONF's
+#: `ui_confidence_low_below` knob (env `HARNESS_UI_CONFIDENCE_LOW_BELOW`); `confidence_band`
+#: takes the resolved value as an argument and reads no configuration itself (CT-AGG-01).
+UI_CONFIDENCE_LOW_BELOW: float = 0.60

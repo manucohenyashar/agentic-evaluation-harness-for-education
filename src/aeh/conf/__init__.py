@@ -109,6 +109,13 @@ from .agg_knobs import (
     resolve_agg_knob_sources,
     resolve_agg_knobs,
 )
+from .ui_knobs import (
+    ResolvedLowBelow,
+    UI_CONFIDENCE_LOW_BELOW_FILE_KEY,
+    UI_CONFIDENCE_LOW_BELOW_KEY,
+    UI_KEYS,
+    resolve_ui_confidence_low_below,
+)
 from .resolution import resolve_run_config
 from .rehydrate import rehydrate_run_config, RUN_CONFIG_FIELDS
 from .audit_log import log_run_start, LOGGER_NAME, RUN_START_EVENT
@@ -138,6 +145,12 @@ __all__ = [
     "ResolvedAggKnob",
     "resolve_agg_knob_sources",
     "resolve_agg_knobs",
+    # FR-CONF-42 / CT-CONF-28: the low-confidence band knob
+    "ResolvedLowBelow",
+    "UI_CONFIDENCE_LOW_BELOW_FILE_KEY",
+    "UI_CONFIDENCE_LOW_BELOW_KEY",
+    "UI_KEYS",
+    "resolve_ui_confidence_low_below",
     "format_profile_banner",
     "parse_config_document",
     "PROFILE_SOURCE_CONFIG_FILE",

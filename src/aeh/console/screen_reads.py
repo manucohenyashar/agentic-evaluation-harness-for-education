@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from aeh.grade import (
     GRADE_STATEMENTS,
@@ -410,25 +411,284 @@ def run_start_state_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     }
 
 
+#: The monitor's pipeline: one row per stage/judge/status from the work ledger. The
+#: aggregation stays here — no student dimension is selected, so R63's prohibition holds by
+#: construction (`CT-CONSOLE-09`). The teacher-facing stages group these rows; they are
+#: never a second ledger.
+_MONITOR_UNIT_COUNTS = (
+    "SELECT stage, judge_id, status, COUNT(*) AS n FROM work_unit "
+    "WHERE run_id = :run_id GROUP BY stage, judge_id, status"
+)
+_MONITOR_JUDGE_COUNTS = (
+    "SELECT criterion_id, judge_id, "
+    "SUM(CASE WHEN status = 'done' THEN 0 ELSE 1 END) AS open, "
+    "COUNT(*) AS total FROM work_unit "
+    "WHERE run_id = :run_id AND stage = 'score' "
+    "GROUP BY criterion_id, judge_id"
+)
+#: One row per judged cell (submission × criterion), then counted: "Combine" is a cell whose
+#: `aggregated` phase consumed every terminal score unit. The phase, not merely "all judges
+#: done", is what proves aggregation ran (`FR-ORCH-28/29`); a re-score that landed after the
+#: phase leaves `units_consumed` short and the cell counts as not combined. The submission id
+#: is grouped inside SQLite and never leaves the query (R63).
+_MONITOR_CELL_COUNTS = (
+    "SELECT COUNT(*) AS total, "
+    "COALESCE(SUM(CASE WHEN p.units_consumed >= c.terminal THEN 1 ELSE 0 END), 0) AS done "
+    "FROM ("
+    "SELECT submission_id, criterion_id, "
+    "SUM(CASE WHEN status IN ('done', 'quarantined') THEN 1 ELSE 0 END) AS terminal "
+    "FROM work_unit WHERE run_id = :run_id AND stage = 'score' "
+    "GROUP BY submission_id, criterion_id) c "
+    "LEFT JOIN cell_phase p ON p.run_id = :run_id "
+    "AND p.submission_id = c.submission_id AND p.criterion_id = c.criterion_id "
+    "AND p.phase = 'aggregated'"
+)
+_MONITOR_SUBMISSION_COUNT = (
+    "SELECT COUNT(DISTINCT submission_id) AS n FROM work_unit WHERE run_id = :run_id"
+)
+#: A paper's feedback is complete when its whole-test (L2) narrative exists: the synth worker
+#: writes one L1 narrative per complete question and then the L2 from them, and an individual
+#: L1 failure is allowed. Counting any narrative would report a partly written paper as done.
+_MONITOR_NARRATIVE_COUNT = (
+    "SELECT COUNT(DISTINCT submission_id) AS n FROM narrative "
+    "WHERE run_id = :run_id AND level = 'l2_test'"
+)
+_MONITOR_RUN_STAMPS = (
+    "SELECT started_at, completed_at, cost_spend FROM run WHERE run_id = :run_id"
+)
+_MONITOR_PANEL_CONFIG = "SELECT panel_config FROM run WHERE run_id = :run_id"
+#: The managed lifecycle's own times: a stopped/paused/blocked run's elapsed freezes at the
+#: state it entered, so the status header does not tick past the stop (FR-UI-87).
+_MONITOR_LIFECYCLE_TIMES = (
+    "SELECT state, started_at, state_entered_at, ended_at FROM run_lifecycle "
+    "WHERE run_id = :run_id"
+)
+_MONITOR_STOPPED_STATES = frozenset({"stopped", "paused", "blocked", "interrupted"})
+_MONITOR_ENDED_STATES = frozenset({"results_ready", "failed", "cancelled"})
+
+#: The five teacher-facing stages, in pipeline order (FR-UI-87). The counts behind them are
+#: the ledger's own work units, grouped as the teacher reads them; "Combine" and "Write
+#: feedback" are later derived phases and are counted one step per judged cell / paper.
+_MONITOR_PIPELINE: tuple[tuple[str, str], ...] = (
+    ("read_answers", "Read answers"),
+    ("first_grading", "First grading"),
+    ("second_opinions", "Second opinions"),
+    ("combine", "Combine"),
+    ("write_feedback", "Write feedback"),
+)
+
+
+def _count(row: Any, key: str) -> int:
+    """One count from a row, or zero when the row carries none — never an invented figure."""
+    try:
+        return int(row[key] or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _cost_value(raw: Any) -> float | None:
+    """The ledger's cost accrual as a number, or None when it carries none."""
+    if raw is None or str(raw).strip() == "":
+        return None
+    try:
+        return float(str(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def _seconds_between(start: Any, end: Any) -> float | None:
+    """The wall-clock seconds between two stored stamps, or None when either is unreadable."""
+    try:
+        return max(0.0, (datetime.fromisoformat(str(end))
+                         - datetime.fromisoformat(str(start))).total_seconds())
+    except (TypeError, ValueError):
+        return None
+
+
+def _first_judge_arm(cohort: Any, run_id: str) -> str | None:
+    """The first judge in the run's frozen panel, or the first judge the score units name
+    when the panel cannot be read. A run with no judges answers None."""
+    try:
+        rows = list(cohort.query(_MONITOR_PANEL_CONFIG, run_id=run_id))
+        arms = json.loads(rows[0]["panel_config"]).get("arms") if rows else []
+        if isinstance(arms, list) and arms:
+            return str(arms[0])
+    except Exception:  # noqa: BLE001 — an unreadable panel names no first arm
+        pass
+    try:
+        rows = list(cohort.query(
+            "SELECT judge_id FROM work_unit WHERE run_id = :run_id AND stage = 'score' "
+            "AND judge_id IS NOT NULL ORDER BY judge_id LIMIT 1", run_id=run_id))
+        return str(rows[0]["judge_id"]) if rows else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _monitor_pipeline(app: Any, run_row: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The monitor's stage pipeline and per-criterion judges-done table (FR-UI-87).
+
+    Every figure is a count of work units, or a count of the cells/papers a later phase
+    covers; no query selects a student, so R63's "never per student" is structural. An
+    unreadable ledger answers zeros, never a guessed share.
+    """
+    empty = [{"key": key, "label": label, "done": 0, "total": 0}
+             for key, label in _MONITOR_PIPELINE]
+    run_id = str(run_row["run_id"])
+    try:
+        cohort = app._store.cohort(str(run_row["cohort_id"]))
+    except Exception:  # noqa: BLE001 — no ledger is no progress, not a 500
+        return empty, []
+
+    counts: dict[tuple[str, str, str], int] = {}
+    try:
+        for row in cohort.query(_MONITOR_UNIT_COUNTS, run_id=run_id):
+            counts[(str(row["stage"]), str(row["judge_id"] or ""), str(row["status"]))] = int(row["n"])
+    except Exception:  # noqa: BLE001
+        counts = {}
+
+    def stage_counts(stage: str, judge: str | None = None) -> tuple[int, int]:
+        total = done = 0
+        for (row_stage, row_judge, status), n in counts.items():
+            if row_stage != stage or (judge is not None and row_judge != judge):
+                continue
+            total += n
+            if status == "done":
+                done += n
+        return done, total
+
+    extract = stage_counts("extract")
+    nonresponse = stage_counts("nonresponse")
+    deterministic = stage_counts("deterministic")
+    score = stage_counts("score")
+    first_arm = _first_judge_arm(cohort, run_id)
+    first = stage_counts("score", first_arm) if first_arm is not None else (0, 0)
+
+    # The per-criterion table: rows are grading points, columns are judges done / total. The
+    # label is the question the package stores, never the criterion's internal id.
+    try:
+        judge_rows = list(cohort.query(_MONITOR_JUDGE_COUNTS, run_id=run_id))
+    except Exception:  # noqa: BLE001
+        judge_rows = []
+    by_criterion: dict[str, list[Any]] = {}
+    for row in judge_rows:
+        criterion_id = str(row["criterion_id"] or "")
+        if criterion_id:
+            by_criterion.setdefault(criterion_id, []).append(row)
+    labels = _grading_point_labels(app, run_row)
+    criterion_ids = sorted(by_criterion)
+    question_totals: dict[str, int] = {}
+    for criterion_id in criterion_ids:
+        base = labels.get(criterion_id)
+        if not base or base == criterion_id:
+            base = ""
+        question_totals[base] = question_totals.get(base, 0) + 1
+    seen: dict[str, int] = {}
+    criteria: list[dict[str, Any]] = []
+    for position, criterion_id in enumerate(criterion_ids, start=1):
+        base = labels.get(criterion_id)
+        if not base or base == criterion_id:
+            label = f"Grading point {position}"
+        elif question_totals.get(base, 0) > 1:
+            seen[base] = seen.get(base, 0) + 1
+            label = f"{base} · grading point {seen[base]}"
+        else:
+            label = base
+        rows = by_criterion[criterion_id]
+        criteria.append({
+            "label": label,
+            "judges_done": sum(1 for row in rows if _count(row, "open") == 0),
+            "judges_total": len(rows),
+        })
+
+    try:
+        cell_rows = list(cohort.query(_MONITOR_CELL_COUNTS, run_id=run_id))
+        combine_done = _count(cell_rows[0], "done") if cell_rows else 0
+        combine_total = _count(cell_rows[0], "total") if cell_rows else 0
+    except Exception:  # noqa: BLE001
+        combine_done = combine_total = 0
+
+    try:
+        paper_total = _count(list(cohort.query(
+            _MONITOR_SUBMISSION_COUNT, run_id=run_id))[0], "n")
+    except Exception:  # noqa: BLE001
+        paper_total = 0
+    try:
+        feedback_done = _count(list(cohort.query(
+            _MONITOR_NARRATIVE_COUNT, run_id=run_id))[0], "n")
+    except Exception:  # noqa: BLE001 — a store without the narrative table has none written
+        feedback_done = 0
+    feedback_done = min(feedback_done, paper_total) if paper_total else 0
+
+    values = {
+        "read_answers": (extract[0] + nonresponse[0], extract[1] + nonresponse[1]),
+        "first_grading": (deterministic[0] + first[0], deterministic[1] + first[1]),
+        "second_opinions": (max(0, score[0] - first[0]), max(0, score[1] - first[1])),
+        "combine": (combine_done, combine_total),
+        "write_feedback": (feedback_done, paper_total),
+    }
+    pipeline = [
+        {"key": key, "label": label, "done": values[key][0], "total": values[key][1]}
+        for key, label in _MONITOR_PIPELINE
+    ]
+    return pipeline, criteria
+
+
 def monitor_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     """The monitor's document (FR-UI-03e): the run's status and pause reason beside
     M-ORCH's own `progress` report — the counts the server-rendered monitor shows — and the
-    run's position (`stage`, `criterion_position`, `judge_position`; FR-CONSOLE-95)."""
+    run's position (`stage`, `criterion_position`, `judge_position`; FR-CONSOLE-95).
+
+    FR-UI-87 adds the teacher-facing pipeline and per-criterion judges-done table, plus the
+    run's own start/end stamps, frozen elapsed and cost accrual so the status header renders
+    the ledger's figures rather than deriving them. Every count is a work-unit or cell/paper
+    count; no query selects a student (R63).
+    """
     run_row = _run_row_of(console, app, query)
     if run_row is None:
         return {"run_id": None, "status": None, "pause_reason": None, "progress": None,
-                **_NO_POSITION}
+                "started_at": None, "finished_at": None, "cost_usd": None,
+                "elapsed_seconds": None, "pipeline": [], "criteria": [], **_NO_POSITION}
     run_id = str(run_row["run_id"])
     try:
         report = app.progress(run_id)
         progress_payload = asdict(report) if not isinstance(report, dict) else dict(report)
     except Exception:  # noqa: BLE001 — a run with no ledger yet shows its status alone
         progress_payload = None
+    started_at = completed_at = None
+    cost_usd = None
+    elapsed_seconds = None
+    try:
+        cohort = app._store.cohort(str(run_row["cohort_id"]))
+        stamps = list(cohort.query(_MONITOR_RUN_STAMPS, run_id=run_id))
+        if stamps:
+            started_at = stamps[0]["started_at"]
+            completed_at = stamps[0]["completed_at"]
+            cost_usd = _cost_value(stamps[0]["cost_spend"])
+        lifecycle = list(cohort.query(_MONITOR_LIFECYCLE_TIMES, run_id=run_id))
+        if lifecycle:
+            state = str(lifecycle[0]["state"])
+            start = lifecycle[0]["started_at"] or started_at
+            if state in _MONITOR_STOPPED_STATES:
+                end = lifecycle[0]["state_entered_at"] or lifecycle[0]["ended_at"]
+            elif state in _MONITOR_ENDED_STATES:
+                end = lifecycle[0]["ended_at"]
+            else:
+                end = None
+            if start is not None and end is not None:
+                elapsed_seconds = _seconds_between(start, end)
+        elif started_at is not None and completed_at is not None:
+            elapsed_seconds = _seconds_between(started_at, completed_at)
+    except Exception:  # noqa: BLE001 — an unreadable stamp is no stamp
+        pass
     payload: dict[str, Any] = {
         "run_id": run_id,
         "cohort_id": str(run_row["cohort_id"]),
         "status": str(run_row["status"]),
         "progress": progress_payload,
+        "started_at": started_at,
+        "finished_at": completed_at,
+        "cost_usd": cost_usd,
+        "elapsed_seconds": elapsed_seconds,
     }
     # FR-CONSOLE-102 (#1001): the status is M-PIPE's projection, not the mirrored ledger row;
     # the revision and enumerated operations travel with it so a command names what it saw.
@@ -438,6 +698,7 @@ def monitor_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                              run_row.get("pause_reason")))
     payload["pause_reason"] = payload["error"]["detail"]
     payload.update(_run_position(app, run_row))
+    payload["pipeline"], payload["criteria"] = _monitor_pipeline(app, run_row)
     # The projection's `results_ready` is the managed run's truthful "complete"; the outcome
     # block (blind sample, whole-grade sample, next steps) is owed for both spellings.
     if payload["status"] in ("complete", "results_ready"):
@@ -688,6 +949,71 @@ def _declared_scales(app: Any, run_row: Any) -> dict[str, list[tuple[str, Any]]]
                     for row in sorted(entries, key=lambda row: int(row["ordinal"]))]
         for criterion, entries in by_criterion.items()
     }
+
+
+def _band_context(app: Any, run_row: Any) -> Callable[[Any], str | None]:
+    """FR-CONSOLE-110 / CT-AGG-25: the one way a read names a cell's confidence band.
+
+    The thresholds are the ones the run aggregated with — its frozen `agg_knobs`, read back from
+    the run row (FR-AGG-21) — so the band agrees with the routing even after the knobs change. A
+    run recorded before the knobs were frozen bands with M-AGG's constants, which is what it
+    aggregated with. Each line's threshold is M-AGG's `criterion_thresholds` over the run's
+    package criteria — the console never reads which kind of criterion a line is (CT-AGG-09).
+    The low-band floor is M-CONF's `ui_confidence_low_below` as configured now (a display knob,
+    not frozen). Every band is `aeh.agg.confidence_band`; this module computes none of its own."""
+    from aeh.agg import confidence_band, criterion_thresholds
+    from aeh.conf import AggKnobs, effective_config, resolve_ui_confidence_low_below
+
+    knobs: Any = None
+    try:
+        # The console's run row carries no `provider_config`; the frozen record is read from
+        # the run's own ledger row, the one `rehydrate_run_config` reads (FR-AGG-21).
+        rows = list(app._store.cohort(str(run_row["cohort_id"])).query(
+            "SELECT provider_config FROM run WHERE run_id = :run_id",
+            run_id=str(run_row["run_id"])))
+        raw = rows[0]["provider_config"] if rows else None
+        recorded = json.loads(raw) if isinstance(raw, str) else (raw or {})
+        knobs = AggKnobs.from_record(recorded) if isinstance(recorded, dict) else None
+    except Exception:  # noqa: BLE001 — a run without the record bands with the constants
+        knobs = None
+    try:
+        low_below: float | None = resolve_ui_confidence_low_below(
+            effective_config(getattr(app, "file_config", None))).value
+    except Exception:  # noqa: BLE001 — an unresolvable knob is refused at start, not here
+        low_below = None
+    thresholds: dict[str, float] = {}
+    try:
+        package = app._store.package(str(run_row["package_id"]))
+        thresholds = criterion_thresholds(
+            package.query(PKG_STATEMENTS["select_criteria"],
+                          v=str(run_row["package_version_id"])), config=knobs)
+    except Exception:  # noqa: BLE001 — an unreadable catalog bands with M-AGG's default
+        thresholds = {}
+
+    def band(row: Any) -> str | None:
+        confidence = _field_of(row, "confidence")
+        if confidence is None:
+            return None
+        cell = {
+            "auto_threshold": thresholds.get(str(_field_of(row, "criterion_id"))),
+            "judge_count": _field_of(row, "judge_count"),
+            "state": _field_of(row, "state"),
+            "routing": _field_of(row, "routing"),
+            "confidence": confidence,
+        }
+        try:
+            return confidence_band(float(confidence), cell, config=knobs, low_below=low_below)
+        except (TypeError, ValueError):
+            return None
+
+    return band
+
+
+def _field_of(row: Any, name: str) -> Any:
+    try:
+        return row[name]
+    except (KeyError, IndexError, TypeError):
+        return None
 
 
 def _answer_keys(app: Any, run_row: Any, labels: dict[str, str]) -> list[dict[str, Any]]:
@@ -1128,6 +1454,7 @@ def _roll_cells(
     amendments: dict[str, list[dict[str, Any]]],
     scales: dict[str, list[tuple[str, Any]]],
     submission_id: str | None = None,
+    band: Callable[[Any], str | None] | None = None,
 ) -> dict[str, dict[str, dict[str, Any]]]:
     """FR-CONSOLE-76: the cell rows as the by-question roll-up reads them — per student,
     per criterion, the points (the amended figure when one was recorded; `None` for a
@@ -1161,6 +1488,8 @@ def _roll_cells(
             "score_kind": str(row["score_kind"] or "band"),
             # The aggregate's confidence in this line, when one was recorded.
             "confidence": None if row["confidence"] is None else float(row["confidence"]),
+            # FR-CONSOLE-110: the band M-AGG gives that confidence (CT-AGG-25).
+            "confidence_band": None if band is None else band(row),
             "state": str(row["state"] or ""),
             "routing": routing,
             "not_final_reason": cell_not_final_reason(
@@ -1251,7 +1580,11 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 — a cohort ledger without the rows answers grades alone
         cells = ()
     # FR-CONSOLE-76: each student's cells as the by-question roll-up reads them.
-    roll_cells = _roll_cells(cells, amendments, scales)
+    roll_cells = _roll_cells(cells, amendments, scales, band=_band_context(app, run_row))
+    # FR-CONSOLE-107/108: the basis and the teacher's decision, from the one builder.
+    from .confidence_reads import cell_facts, with_facts
+
+    facts = cell_facts(app, run_row)
     for row in cells:
         student = by_submission.get(str(row["submission_id"]))
         if student is None:
@@ -1278,9 +1611,12 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
                 state_reason, routing=str(row["routing"] or ""),
                 state=str(row["state"] or "")),
             "confidence": cell.get("confidence"),
+            "confidence_band": cell.get("confidence_band"),
             "flag": _cell_flag(str(row["routing"] or ""), str(row["state"] or ""),
                                (str(row["submission_id"]), criterion_id) in escalated),
         })
+        with_facts(student["criteria"][-1], facts.get(
+            (str(row["submission_id"]), criterion_id)))
     try:
         refs = {
             str(row["submission_id"]): str(row["student_ref"])
@@ -1354,7 +1690,25 @@ def results_screen_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         "stage_timings": _stage_timings(app, run_id),
         "run": clock,
         "review_window_ends": _review_window_ends(app, run_row, started_at),
+        # FR-UI-91: the marks versions the export can read — what `#export-revision` offers.
+        "export_revisions": _export_revisions(handle, run_id),
     }
+
+
+def _export_revisions(handle: Any, run_id: str) -> list[int]:
+    """The run's stored grade revisions from 1 up (FR-UI-91's `#export-revision` select): the
+    versions `export_grade_artifacts` can read. A ledger that answers none still offers 1,
+    the marks as first given."""
+    try:
+        found = sorted({
+            int(row["revision"]) for row in handle.query(
+                "SELECT DISTINCT revision FROM submission_grade WHERE run_id = :run_id",
+                run_id=run_id)
+            if row["revision"] is not None and int(row["revision"]) >= 1
+        })
+    except Exception:  # noqa: BLE001 — an unreadable ledger offers the first version
+        found = []
+    return found or [1]
 
 
 def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
@@ -1439,6 +1793,9 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         )
     except Exception:  # noqa: BLE001 — a ledger without the scores answers the grade alone
         cells = ()
+    from .confidence_reads import cell_facts, with_facts
+
+    facts = cell_facts(app, run_row)
     grader_registry = _grader_labels()
     for row in cells:
         criterion_id = str(row["criterion_id"])
@@ -1485,6 +1842,7 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             "levels": [] if blank else [name for name, _points in scale],
             "graders": graders,
         })
+        with_facts(criteria[-1], facts.get((submission_id, criterion_id)))
     # The current revision's amendment entries, rendered with the level each moved the
     # grade from (the aggregation's stored level — M-GRADE never writes criterion scores)
     # and to (the declared level the amended points name). The pair is what the teacher
@@ -1508,9 +1866,17 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     try:
         detail_roll = _roll_cells(
             handle.query(_CELL_ROWS_SQL, run_id=run_id, cohort_id=cohort_id),
-            amendments_all, scales, submission_id=submission_id)
+            amendments_all, scales, submission_id=submission_id,
+            band=_band_context(app, run_row))
     except Exception:  # noqa: BLE001 — a ledger without the rows answers grades alone
         detail_roll = {}
+    # FR-GRADE-26: each line's effective points (amended if the teacher amended it), so the
+    # confidence export's `points` column reads the same figure the detail rolls up.
+    own_cells = detail_roll.get(submission_id, {})
+    for cell in criteria:
+        figure = own_cells.get(cell["criterion_id"], {}).get("points")
+        # A write of the line's rolled-up figure, not a read of a band's points (CT-PKG-05).
+        cell.update(points=None if figure is None else float(figure))
     grade_state = None if record is None else str(record["state"] or "")
     detail_questions = student_questions(
         questions, line_question, detail_roll.get(submission_id, {}),

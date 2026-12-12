@@ -1,17 +1,27 @@
 /**
- * The wizard home (FR-CONSOLE-47) — the stepper as hub. Nine stage rows, each one a link to
- * its stage: the row's state badge, the one detail the server's reads back, and the row's
- * next action. Above the rows sit the console's two standing lines: one NEXT (the earliest
- * stage that is not done, and its action) and one IMPACT (what editing the package would
- * touch, sourced from the impact read — never a client-side guess).
+ * The home dashboard (FR-UI-76, amends FR-UI-02 and FR-UI-09). Top to bottom:
+ *   1. the page header;
+ *   2. the next-step hero — the console's NEXT line (`p.wizard-next`) and the one primary
+ *      button on the page, named after the next stage's action;
+ *   3. the impact callout (`p.wizard-impact`), a warning, only when there is something to say;
+ *   4. the FlowGraph — the nine stages as their real dependency graph (FR-UI-77);
+ *   5. four stat tiles: Students, Papers read, Graded (provisional), Needs you;
+ *   6. recent activity, the run's newest five log events.
+ *
+ * The old "Go to" card is gone: the destinations live in the sidebar (ADR-72). Every figure
+ * comes from a read the console already serves; a read that has not answered shows "—", never
+ * a guessed zero.
  */
 
+import "../styles/screens/home.css";
+import { ArrowRight, Flag, TriangleAlert } from "lucide-react";
+import type { LogsDoc, ParkedDoc, Papers, ResultsScreen, ReviewQueue } from "../api";
+import { PageHeader, StatTile, Timeline, formatDate, type TimelineEvent } from "../components/ui";
+import { useSelection } from "../selection";
 import { useScreenRead } from "../useScreenRead";
 import type { StageRow } from "./derivation";
-import { STAGE_ROUTES } from "./derivation";
-import { StageBadge } from "./StateBadge";
-import { OutcomeBanner } from "../components/Outcome";
-import { stageStateLabel, versionName } from "./vocabulary";
+import { STAGE_ROUTES, nextRow } from "./derivation";
+import { FlowGraph } from "./FlowGraph";
 
 export interface WizardHomeProps {
   rows: StageRow[];
@@ -22,69 +32,57 @@ export interface WizardHomeProps {
   /** True while the context read keeps failing — the named, recoverable message. */
   failed: boolean;
   retry: () => void;
+  /** The shell's own reads, shared with the stage derivation (no second fetch). */
+  papers: Papers | null;
+  parked: ParkedDoc | null;
 }
 
-/** The hub read (FR-UI-02): the console's package version, its run's status and the decision
- * engine in force — the live facts the destinations carry. */
-interface HubDoc {
-  package_version_id: string | null;
-  run_status: string | null;
-  engine: string;
-  poll_interval_ms: number;
+const POLL_MS = 5000;
+const DASH = "—";
+
+/** The newest five log events, newest first. */
+function recentEvents(logs: LogsDoc | null): TimelineEvent[] {
+  if (logs === null) return [];
+  const records = [...logs.records].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  return records.slice(0, 5).map((record) => ({
+    key: record.record_id,
+    when: record.at === null ? "" : formatDate(record.at),
+    text: record.text,
+    tone: /error|fail|refus/i.test(record.kind) ? "danger" : "neutral",
+  }));
 }
 
-/** Every destination, once, with the live fact that belongs to it (FR-UI-02): the links work
- * whatever the reads answer; a fact shows only once the hub read has supplied it. */
-function Destinations({ stageHref }: { stageHref: (route: string) => string }) {
-  const hub = useScreenRead<HubDoc>("/api/v1/hub", undefined, 5000).data;
-  const fact = (text: string | null): string => (text === null ? "" : ` — ${text}`);
-  const links: { label: string; route: string; fact: string }[] = [
-    { label: "Set up a class", route: "/class", fact: "" },
-    {
-      label: "Set up a test package",
-      route: "/package",
-      fact: fact(hub === null ? null : `test: ${versionName(hub.package_version_id)}`),
-    },
-    { label: "Load papers", route: "/papers", fact: "" },
-    {
-      label: "Start a run",
-      route: "/run",
-      fact: fact(hub === null ? null : `last run: ${hub.run_status ?? "none yet"}`),
-    },
-    { label: "Monitor run", route: "/monitor", fact: "" },
-    { label: "Review", route: "/review", fact: "" },
-    { label: "Results", route: "/results", fact: "" },
-    {
-      label: "System status",
-      route: "/status",
-      fact: fact(hub === null ? null : `decision engine: ${hub.engine}`),
-    },
-    { label: "Manuals & help", route: "/help", fact: "" },
-  ];
+export function WizardHome({ rows, next, impact, stageHref, failed, retry, papers, parked }: WizardHomeProps) {
+  const { classId, runId } = useSelection();
+  const runParams = runId === null ? undefined : { run_id: runId };
+  const results = useScreenRead<ResultsScreen>(runId === null ? null : "/api/v1/results/screen", runParams, POLL_MS).data;
+  const queue = useScreenRead<ReviewQueue>(runId === null ? null : "/api/v1/review-queue", runParams, POLL_MS).data;
+  const logs = useScreenRead<LogsDoc>(runId === null ? null : "/api/v1/logs", runParams, POLL_MS).data;
+
+  const hero = nextRow(rows);
+  const heroAction = hero === null ? "See the results" : (hero.action ?? hero.label);
+  const heroRoute =
+    hero === null ? "/results" : (hero.actionRoute ?? STAGE_ROUTES[hero.index - 1] ?? "/");
+
+  // The tiles: each figure from its own read, "—" until that read answers.
+  const students = papers === null ? null : (papers.summary?.listed ?? papers.students.length);
+  const read =
+    papers === null
+      ? null
+      : papers.sheets !== undefined
+        ? papers.sheets.filter((sheet) => !sheet.parked).length
+        : (papers.summary?.with_paper ?? 0);
+  const graded = results === null ? null : results.students.filter((student) => student.total !== null);
+  const provisional = graded === null ? null : graded.filter((student) => student.state !== "final").length;
+  const parkedHere =
+    parked === null ? null : parked.parked.filter((paper) => classId === null || paper.cohort_id === classId).length;
+  const toReview = runId === null ? 0 : queue === null ? null : (queue.shown_total ?? queue.flagged_total);
+  const needsYou = parkedHere === null || toReview === null ? null : parkedHere + toReview;
+  const events = recentEvents(logs);
+
   return (
-    <nav className="panel" aria-label="Destinations">
-      <h2>Go to</h2>
-      <ul className="rows-list">
-        {links.map((link) => (
-          <li key={link.route}>
-            <a href={stageHref(link.route)}>
-              {link.label}
-              {link.fact}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-export function WizardHome({ rows, next, impact, stageHref, failed, retry }: WizardHomeProps) {
-  return (
-    <section className="wizard">
-      {/* `tabIndex={-1}`: the stable focus target the toast stack returns to when its last
-       * toast is dismissed and no toast control remains (FR-UI-57, §4.8.8). */}
-      <h1 tabIndex={-1}>Your grading day</h1>
-      <OutcomeBanner />
+    <section className="wizard home">
+      <PageHeader title="Your grading day" subtitle="What is done, what is next, and what needs you." />
       {failed && (
         <p role="alert" className="hub-alert">
           The console could not read its state. It will keep trying.{" "}
@@ -93,44 +91,67 @@ export function WizardHome({ rows, next, impact, stageHref, failed, retry }: Wiz
           </button>
         </p>
       )}
-      <p className="wizard-line wizard-next">
-        <span className="wizard-line-label">Next:</span> {next}
-      </p>
+
+      <div className="home-hero">
+        <Flag className="home-hero-flag" size={20} aria-hidden="true" />
+        <p className="wizard-line wizard-next" data-field="home.next">
+          <span className="wizard-line-label">Next:</span> {next}
+        </p>
+        <a className="button button-primary home-hero-action" href={stageHref(heroRoute)} data-field="home.next_action">
+          {heroAction}
+          <ArrowRight size={16} aria-hidden="true" />
+        </a>
+      </div>
+
       {impact !== null && (
-        <p className="wizard-line wizard-impact">
+        <p className="wizard-line wizard-impact home-impact" data-field="home.impact">
+          <TriangleAlert size={16} aria-hidden="true" />
           <span className="wizard-line-label">Impact:</span> {impact}
         </p>
       )}
-      <ol className="steps" aria-label="The nine stages">
-        {rows.map((row) => {
-          const target = row.actionRoute ?? STAGE_ROUTES[row.index - 1] ?? "/";
-          return (
-            <li key={row.index} className={`stage stage-${row.state}`}>
-              <a
-                className="stage-row"
-                href={stageHref(target)}
-                aria-label={`Stage ${row.index}: ${row.label}, ${stageStateLabel(row.state)}${
-                  row.detail === "" ? "" : `. ${row.detail}`
-                }`}
-              >
-                <span className="stage-num" aria-hidden="true">
-                  {row.index}
-                </span>
-                <span className="stage-label">{row.label}</span>
-                <StageBadge state={row.state} />
-                <span className="stage-detail">{row.detail}</span>
-                {row.action !== null && (
-                  <span className="stage-action">
-                    <span className="visually-hidden">Next action: </span>
-                    {row.action}
-                  </span>
-                )}
+
+      <FlowGraph rows={rows} current={hero?.index ?? null} stageHref={stageHref} />
+
+      <div className="home-tiles">
+        <StatTile label="Students" value={students ?? DASH} field="home.students" />
+        <StatTile label="Papers read" value={read ?? DASH} field="home.papers_read" />
+        <StatTile
+          label="Graded"
+          value={graded === null ? (runId === null ? 0 : DASH) : graded.length}
+          sub={provisional === null || provisional === 0 ? undefined : `(${provisional} provisional)`}
+          field="home.graded"
+        />
+        <StatTile
+          label="Needs you"
+          value={needsYou ?? DASH}
+          sub={
+            <span className="home-needs">
+              <a href={stageHref("/review")} data-field="home.review_count">
+                {toReview ?? DASH} to review
               </a>
-            </li>
-          );
-        })}
-      </ol>
-      <Destinations stageHref={stageHref} />
+              {" · "}
+              <a href={stageHref("/parked")} data-field="home.parked_count">
+                {parkedHere ?? DASH} parked
+              </a>
+            </span>
+          }
+          field="home.needs_you"
+        />
+      </div>
+
+      <section className="home-activity" aria-labelledby="home-activity-title">
+        <div className="home-activity-head">
+          <h2 id="home-activity-title">Recent activity</h2>
+          <a href={stageHref("/logs")}>See all</a>
+        </div>
+        {events.length === 0 ? (
+          <p className="home-activity-empty">Nothing has happened in this run yet.</p>
+        ) : (
+          <div data-field="home.activity">
+            <Timeline events={events} label="Recent activity" />
+          </div>
+        )}
+      </section>
     </section>
   );
 }

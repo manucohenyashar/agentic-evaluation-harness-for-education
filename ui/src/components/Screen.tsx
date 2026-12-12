@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { OutcomeBanner } from "./Outcome";
 
 /**
  * One routed screen's content: the level-1 heading that names it and what the screen shows.
@@ -12,7 +11,6 @@ export function Screen({ title, children }: { title: string; children?: ReactNod
       {/* `tabIndex={-1}`: the heading is the stable focus target the toast stack returns to
        * when its last toast is dismissed and no toast control remains (FR-UI-57, §4.8.8). */}
       <h1 tabIndex={-1}>{title}</h1>
-      <OutcomeBanner />
       {children}
     </>
   );

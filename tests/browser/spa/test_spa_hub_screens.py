@@ -168,29 +168,28 @@ def test_tc_ui_02_the_hub_shows_every_destination_with_live_state_and_no_dead_li
         problems = []
         if response is None or response.status != 200:
             problems.append(f"GET / answered {getattr(response, 'status', None)}, not the hub")
+        # Amended by TC-UI-112 (FR-UI-76, ADR-72): the home is a dashboard, not a card per
+        # destination; every destination is one click away through the sidebar (or the home's
+        # "Needs you" link for the review queue). TC-UI-112 holds the Destinations group's
+        # exact structure; here each destination must be reachable at all.
         for destination in spa.HUB_DESTINATIONS:
-            n = spa.hub_card(page, destination).count()
-            if n != 1:
-                problems.append(f"the hub has {n} card link(s) for {destination!r} "
-                                f"({spa.HUB_DESTINATIONS[destination].pattern}); FR-UI-02 wants one")
-        text = spa.main_text(page)
-        # FR-UI-23: the hub names the store's facts the teacher's way — the current test
-        # by its own name ("test: this test" for this world's internal-id package) and
-        # the last run's state ("last run: pending"), never a version id.
-        if "test: this test" not in text:
-            problems.append("the hub does not name the current test from the context "
-                            "read's live state (the package card's 'test: …' fact)")
-        if not re.search(r"last run: \S", text):
-            problems.append("the hub does not name the last run's state in its run card")
-        if not re.search(rf"\b{re.escape(s.run_status)}\b", text, re.I):
-            problems.append(f"the hub does not show the last run's status {s.run_status!r}")
-        engine_cards = [d for d in spa.HUB_DESTINATIONS
-                        if spa.hub_card(page, d).count()
-                        and re.search(r"engine", spa.hub_card(page, d).first.inner_text(), re.I)
-                        and re.search(rf"\b{s.engine}\b", spa.hub_card(page, d).first.inner_text(), re.I)]
-        if not engine_cards:
-            problems.append(f"no hub card names the engine in use ({s.engine!r}) beside the word "
-                            f"'engine'")
+            if spa.hub_card(page, destination).count() != 1:
+                problems.append(f"the hub offers no link to {destination!r} "
+                                f"(routes {spa.HUB_ROUTES[destination]}); FR-UI-02 wants one click")
+        # The live facts moved from the cards to the context breadcrumb (FR-UI-71): the
+        # current test by its own name ("this test" for this world's internal-id package) and
+        # the last run's state in the teacher's word (vocabulary.ts: pending → "Waiting"),
+        # never a version id. The engine fact left the home with the cards (FR-UI-76 lists
+        # no engine tile), so it is no longer asserted here.
+        bar = page.locator("header").first
+        bar_text = bar.inner_text() if bar.count() else ""
+        if "this test" not in bar_text:
+            problems.append("the top bar does not name the current test from the context "
+                            "read's live state")
+        run_word = {"pending": "Waiting"}.get(s.run_status, s.run_status)
+        if not re.search(rf"\b{re.escape(run_word)}\b", bar_text, re.I):
+            problems.append(f"the top bar does not show the last run's state {run_word!r} "
+                            f"(store status {s.run_status!r})")
         if not log.api_requests():
             problems.append("the hub made no /api/ request: its state cannot be live")
         problems += _health(page, log, "hub")

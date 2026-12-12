@@ -1,0 +1,207 @@
+/* Draft editor (`/package/edit`, FR-UI-84): list–detail. Token values only (NFR-UI-02). */
+
+.editor-layout {
+  display: grid;
+  grid-template-columns: 18rem minmax(0, 1fr);
+  column-gap: var(--space-6);
+  align-items: start;
+  margin: 0 0 var(--space-6);
+}
+
+/* The outline stays in view below the sticky top bar while the pane scrolls. */
+.editor-outline {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  max-height: calc(100vh - var(--space-16) - var(--space-8));
+  overflow-y: auto;
+  padding: var(--space-3);
+  position: sticky;
+  top: calc(var(--space-16) + var(--space-4));
+}
+
+.editor-outline h2 {
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-md);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.editor-outline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editor-outline-head h2 {
+  margin: 0;
+}
+
+.editor-outline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.editor-outline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  padding: var(--space-2);
+}
+
+.editor-outline-row:hover {
+  background-color: var(--color-surface-sunken);
+}
+
+.editor-outline-row.is-selected {
+  background-color: var(--color-brand-subtle);
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
+
+.editor-outline-row.is-dragging {
+  opacity: 0.5;
+}
+
+.editor-outline-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.editor-grip {
+  color: var(--color-muted);
+  cursor: grab;
+  flex: none;
+  margin-top: var(--space-0_5);
+}
+
+.editor-outline-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.editor-outline-name {
+  font-weight: var(--font-weight-semibold);
+}
+
+.editor-outline-detail {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-outline-meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+/* The pane: one item, full width of its column. */
+.editor-detail .editor-card {
+  max-width: none;
+  margin: 0;
+}
+
+/* The pane's tools sit right after its name, not at the far right edge, where the
+ * outcome toasts stack (B.1-7: a toast never covers the control the teacher uses next). */
+.editor-pane-head {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.editor-pane-head h2 {
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-xl);
+  margin: 0;
+}
+
+.editor-pane-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.editor-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.editor-field-row > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-field-row > .editor-grow {
+  flex: 1;
+}
+
+.editor-detail .editor-options h3 {
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-md);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.editor-check {
+  margin: 0 0 var(--space-1);
+}
+
+.editor-card input.input-xs {
+  width: 5rem;
+}
+
+/* "Your changes (n)": a bar that sticks to the bottom of the view while changes wait. */
+.editor-changes {
+  max-width: none;
+}
+
+.editor-changes.is-sticky {
+  bottom: 0;
+  box-shadow: var(--shadow-md);
+  max-height: 40vh;
+  overflow-y: auto;
+  position: sticky;
+  z-index: 1;
+}
+
+.editor-changes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.editor-changes-head h2 {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+  margin: 0;
+}
+
+@media (max-width: 1023px) {
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-4);
+  }
+
+  .editor-outline {
+    max-height: none;
+    position: static;
+  }
+}

@@ -16,6 +16,22 @@
 
 @font-face {
   font-family: "Inter";
+  src: url("../fonts/inter-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/inter-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
   src: url("../fonts/inter-latin-700-normal.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
@@ -26,13 +42,103 @@
   box-sizing: border-box;
 }
 
+/*
+ * FR-UI-64: numbers in tables line up (tabular figures), and running text keeps a readable
+ * measure (at most 72 characters a line, the `layout.measure` token).
+ */
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+p {
+  max-width: var(--layout-measure);
+}
+
 body {
   margin: 0;
   background-color: var(--color-bg);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
-  line-height: 1.5;
+}
+
+/*
+ * FR-UI-62: every line height is a `lineHeight` token (16…40 px, in 4 px steps). Each element
+ * takes 1.5× its own size snapped down to a step (14 px text → 20 px, 16 → 24, 20 → 28,
+ * 24 → 36), so no text lands between tokens (a plain `1.5` gives 21 px and 30 px).
+ */
+* {
+  line-height: round(down, 1.5em, var(--space-1));
+}
+
+/* Controls keep the user agent's `normal` line height, as before: their boxes are sized by
+ * padding, and a taller line would grow every button on every screen. */
+button,
+input,
+select,
+textarea {
+  line-height: normal;
+}
+
+h3 {
+  font-size: var(--font-size-lg);
+}
+
+/*
+ * Form controls (FR-UI-62, B.4): the user agent's control font (13.33 px), black text and
+ * grey border are values no token sets. Every control takes the page's face and ink; a select
+ * gets the field box; a radio and a checkbox are drawn from tokens — the round radio is
+ * `radius.full`, not the user agent's 50 %.
+ */
+input,
+select,
+textarea {
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: var(--font-size-md);
+}
+
+select {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  appearance: none;
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-block;
+  flex-shrink: 0;
+  height: var(--space-4);
+  margin: 0 var(--space-xs) 0 0;
+  vertical-align: -3px;
+  width: var(--space-4);
+}
+
+input[type="radio"] {
+  border-radius: var(--radius-full);
+}
+
+input[type="radio"]:checked {
+  background-color: var(--color-surface);
+  background-image: radial-gradient(circle, var(--color-brand) 45%, transparent 50%);
+  border-color: var(--color-brand);
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--color-brand);
+  border-color: var(--color-brand);
+}
+
+input[type="radio"]:disabled,
+input[type="checkbox"]:disabled {
+  border-color: var(--color-line);
+  cursor: not-allowed;
 }
 
 /*
@@ -61,14 +167,38 @@ a {
   gap: var(--space-md);
 }
 
+/* FR-UI-74: the page container — left-aligned beside the sidebar with 32 px padding, at the
+   width its route declares (`data-width`). */
 .screen {
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: var(--space-lg) var(--space-md) var(--space-xl);
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  max-width: calc(var(--layout-default) + 2 * var(--space-8));
+  margin: 0;
+  padding: var(--space-8) var(--space-8) var(--space-xl);
+}
+
+.screen-narrow {
+  max-width: calc(var(--layout-narrow) + 2 * var(--space-8));
+}
+
+.screen-wide {
+  max-width: calc(var(--layout-wide) + 2 * var(--space-8));
+}
+
+.breadcrumbs {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  color: var(--color-muted);
+  margin: 0 0 var(--space-2);
+}
+
+.breadcrumbs a {
+  color: var(--color-brand);
 }
 
 h1 {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-2xl);
   font-weight: 700;
   margin: 0 0 var(--space-md);
 }
@@ -98,7 +228,7 @@ h1 {
 }
 
 .card h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: 700;
   margin: 0 0 var(--space-xs);
 }
@@ -143,7 +273,7 @@ textarea:focus-visible {
 }
 
 .panel h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: 700;
   margin: 0 0 var(--space-sm);
 }
@@ -229,7 +359,7 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   padding: var(--space-sm) var(--space-md);
 }
@@ -375,7 +505,7 @@ textarea:focus-visible {
 }
 
 .dialog h2 {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   font-weight: 700;
   margin: 0 0 var(--space-sm);
 }
@@ -419,10 +549,10 @@ textarea:focus-visible {
 
 .band-list select {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -459,7 +589,7 @@ textarea:focus-visible {
 
 .qa-form textarea {
   width: 100%;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   font: inherit;
   padding: var(--space-xs) var(--space-sm);
@@ -510,49 +640,183 @@ textarea:focus-visible {
   min-height: 100vh;
 }
 
+/* FR-UI-71: the top bar — one line, at most 64 px, sticky over the page. */
 .context-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  column-gap: var(--space-sm);
-  row-gap: var(--space-xs);
+  column-gap: var(--space-3);
+  height: var(--space-16);
+  box-sizing: border-box;
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-line);
-  padding: var(--space-sm) var(--space-md);
+  padding: 0 var(--space-6);
+  white-space: nowrap;
 }
 
 .context-home {
+  display: inline-flex;
+  align-items: center;
   color: var(--color-ink);
   font-weight: 700;
   text-decoration: none;
-  margin-right: var(--space-sm);
+  margin-right: var(--space-2);
+  flex: none;
 }
 
 .context-home:hover {
   color: var(--color-accent);
 }
 
+.context-header .nav-toggle {
+  display: none;
+}
+
+/* The sticky top bar never covers what the keyboard focuses or a link jumps to. */
+html {
+  scroll-padding-top: var(--space-16);
+}
+
+/* FR-UI-65: the Daymark lockup. The mark is token-coloured inline SVG; the wordmark uses the
+   display face (Inter until a separate display face is vendored). */
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.brand-mark {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.brand-mark svg,
+.empty-illustration svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.brand-wordmark {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  color: var(--color-brand);
+}
+
+.empty-illustration {
+  display: block;
+  width: 7.5rem;
+  height: 6rem;
+  color: var(--color-ink);
+}
+
 .switchers {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  column-gap: var(--space-sm);
-  row-gap: var(--space-xs);
+  column-gap: var(--space-1);
+  min-width: 0;
+}
+
+.crumb {
+  position: relative;
+  min-width: 0;
+}
+
+.crumb-button {
+  display: inline-flex;
+  align-items: center;
+  column-gap: var(--space-2);
+  max-width: 20rem;
+  min-width: 0;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-ink);
+  cursor: pointer;
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  padding: var(--space-1) var(--space-3);
+}
+
+.crumb-button:hover {
+  background-color: var(--color-brand-subtle);
+}
+
+.crumb-label {
+  color: var(--color-muted);
+}
+
+.crumb-value {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumb-sep {
+  color: var(--color-muted);
+  flex: none;
+}
+
+.crumb-popover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-2);
+  min-width: 18rem;
+  white-space: normal;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-3);
+}
+
+.crumb-popover[hidden] {
+  display: none;
 }
 
 .switcher-label {
   font-size: var(--font-size-sm);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .switcher {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
+}
+
+.topbar-spacer {
+  flex: 1;
+}
+
+.job-indicator {
+  display: inline-flex;
+  align-items: center;
+  column-gap: var(--space-1);
+  color: var(--color-brand);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  flex: none;
+}
+
+.help-button,
+.topbar-more {
+  flex: none;
 }
 
 .shell-body {
@@ -561,62 +825,201 @@ textarea:focus-visible {
   align-items: stretch;
 }
 
-.sidebar {
+/* FR-UI-73: the sidebar — 240 px, the same items in the same places on every route. */
+.sidebar-rail {
+  flex: none;
+  width: 15rem;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-line);
-  padding: var(--space-md);
-  display: flex;
-  flex-direction: column;
-  row-gap: var(--space-md);
-  min-width: var(--space-xl);
 }
 
-.strip {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.sidebar {
+  position: sticky;
+  top: var(--space-16);
   display: flex;
   flex-direction: column;
-  row-gap: var(--space-xs);
+  row-gap: var(--space-1);
+  padding: var(--space-4) var(--space-3);
 }
 
-.strip-row {
+.side-group {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  margin: var(--space-3) 0 var(--space-1);
+  padding: 0 var(--space-2);
+}
+
+.side-group-toggle {
   display: flex;
   align-items: center;
-  column-gap: var(--space-sm);
-  text-decoration: none;
-  color: var(--color-ink);
-  background-color: var(--color-neutral-bg);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-xs) var(--space-sm);
+  column-gap: var(--space-1);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: var(--font-family-body);
+  text-align: left;
 }
 
-.strip-row:hover {
-  border-color: var(--color-accent);
-}
-
+.strip,
 .side-links {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  row-gap: var(--space-xs);
+  row-gap: var(--space-0_5);
 }
 
-.side-links a {
+.side-links[hidden] {
+  display: none;
+}
+
+.side-footer {
+  border-top: 1px solid var(--color-line);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.side-link,
+.strip-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  column-gap: var(--space-2);
   color: var(--color-ink);
   text-decoration: none;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid transparent;
+  padding: var(--space-2) var(--space-3);
 }
 
-.side-links a:hover {
-  color: var(--color-accent);
+.side-link:hover,
+.strip-row:hover {
+  background-color: var(--color-surface-sunken);
 }
 
-.side-links a[aria-current="page"] {
-  color: var(--color-accent);
-  font-weight: 700;
+.side-link.is-active,
+.strip-row.is-active {
+  background-color: var(--color-brand-subtle);
+  border-left-color: var(--color-brand);
+  font-weight: 600;
+}
+
+/* On an Operations route with the group closed, the toggle is the you-are-here mark. */
+.side-group-toggle.has-active {
+  color: var(--color-brand);
+}
+
+.side-group-current {
+  text-transform: none;
+}
+
+.side-link-label,
+.strip-label {
+  flex: 1;
+}
+
+/* The mini-stepper's connecting line runs through the stage numbers. */
+.strip-step {
+  position: relative;
+}
+
+.strip-step + .strip-step::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--space-3) + var(--space-2));
+  top: calc(-1 * var(--space-2));
+  height: var(--space-3);
+  border-left: 1px solid var(--color-line-strong);
+}
+
+.stage-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+}
+
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-5);
+  border-radius: var(--radius-full);
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+  font-weight: 600;
+  padding: 0 var(--space-1);
+}
+
+/* FR-UI-75: the help drawer's scrim. */
+.help-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+}
+
+/* The drawer sits above its scrim, so its own controls take the clicks. */
+.help-panel {
+  z-index: 19;
+}
+
+.help-scrim {
+  background-color: var(--color-scrim);
+}
+
+.nav-drawer .sidebar {
+  position: static;
+}
+
+/* FR-UI-75: below 768 px the sidebar becomes a left drawer opened by the hamburger; the top
+   bar keeps the mark, the class segment and Help. */
+@media (max-width: 47.99rem) {
+  .context-header {
+    padding: 0 var(--space-4);
+    column-gap: var(--space-2);
+  }
+
+  .context-header .nav-toggle {
+    display: inline-flex;
+  }
+
+  .crumb-wide,
+  .job-indicator,
+  .topbar-more,
+  .brand-wordmark {
+    display: none;
+  }
+
+  .crumb-button {
+    max-width: 10rem;
+  }
+
+  .sidebar-rail {
+    display: none;
+  }
+
+  .screen,
+  .screen-narrow,
+  .screen-wide {
+    padding: var(--space-4);
+    /* The h1 starts within 72 px of the top under the 64 px bar (TC-UI-70). */
+    padding-top: var(--space-2);
+  }
 }
 
 .wizard-line {
@@ -628,67 +1031,16 @@ textarea:focus-visible {
   margin-right: var(--space-xs);
 }
 
-.stage {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  margin: 0 0 var(--space-sm);
-}
-
-.stage-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-sm);
-  row-gap: var(--space-xs);
-  color: var(--color-ink);
-  text-decoration: none;
-  padding: var(--space-sm) var(--space-md);
-}
-
-.stage-row:hover {
-  background-color: var(--color-neutral-bg);
-}
-
 .stage-num {
   color: var(--color-muted);
   font-weight: 700;
   min-width: var(--space-lg);
 }
 
-.stage-label {
-  font-weight: 700;
-}
-
-.stage-detail {
-  color: var(--color-muted);
-  flex-basis: 100%;
-  font-size: var(--font-size-sm);
-  margin: 0;
-}
-
 .stage-action {
   color: var(--color-accent);
   font-weight: 700;
   margin-left: auto;
-}
-
-/* The state tints, from the tokens the palette gained for them (CT-UI-10). */
-.stage-done .stage-row {
-  background-color: var(--color-success-bg);
-}
-
-.stage-in_progress .stage-row {
-  background-color: var(--color-info-bg);
-}
-
-.stage-needs_attention .stage-row {
-  background-color: var(--color-warning-bg);
-}
-
-.stage-failed .stage-row {
-  background-color: var(--color-danger-bg);
 }
 
 .badge {
@@ -805,7 +1157,7 @@ textarea:focus-visible {
   box-shadow: var(--shadow-card);
   color: var(--color-ink);
   cursor: pointer;
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -954,10 +1306,10 @@ textarea:focus-visible {
 .results-filters input,
 .results-filters select {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -1029,10 +1381,10 @@ textarea:focus-visible {
 .override-field select,
 .override-field textarea {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-sm);
   padding: var(--space-xs) var(--space-sm);
 }
@@ -1108,12 +1460,6 @@ textarea:focus-visible {
   font-size: var(--font-size-sm);
 }
 
-.log-detail {
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-  margin: 0 0 var(--space-xs) var(--space-lg);
-}
-
 .amendment-history li {
   margin: 0 0 var(--space-xs);
 }
@@ -1147,10 +1493,6 @@ textarea:focus-visible {
 
 /* At phone width the sidebar stacks above the screen and its strip runs across. */
 @media (max-width: 40rem) {
-  .shell-body {
-    flex-direction: column;
-  }
-
   /* The toast stack keeps its gutters at phone width too (NFR-UI-07): the 20rem bound and
    * the viewport's own gutters both apply — never wider than either, so a long sentence
    * cannot grow the stack across the header's controls at a narrow or split width. */
@@ -1158,25 +1500,6 @@ textarea:focus-visible {
     max-width: min(20rem, calc(100vw - 2 * var(--space-md)));
   }
 
-  .sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  .strip {
-    flex-direction: row;
-    flex-wrap: wrap;
-    column-gap: var(--space-xs);
-  }
-
-  /* The help panel covers the screen at phone width; a full column, not a strip. */
-  .help-panel {
-    position: fixed;
-    inset: 0;
-    max-width: none;
-    border-radius: 0;
-    border-left: none;
-  }
 }
 
 /*
@@ -1185,184 +1508,6 @@ textarea:focus-visible {
  * already applies — nothing here restates a value of its own.
  */
 
-/* The issues page: one card per issue, severity first (FR-UI-18). */
-.issues-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-sm);
-}
-
-.issue-card {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-md);
-  margin: 0;
-}
-
-.issue-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-sm);
-  margin: 0 0 var(--space-xs);
-}
-
-.issue-source {
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-}
-
-.issue-what {
-  font-weight: 700;
-  margin: 0 0 var(--space-xs);
-}
-
-.issue-affects {
-  margin: 0 0 var(--space-xs);
-}
-
-.issue-next {
-  margin: 0 0 var(--space-sm);
-  font-size: var(--font-size-sm);
-}
-
-/* The logs page: the run's records, stage first, time beside it (FR-UI-18). */
-.logs-filter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-sm);
-  margin: 0 0 var(--space-md);
-}
-
-.logs-filter label {
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-}
-
-.logs-filter input {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
-  font-size: var(--font-size-sm);
-  padding: var(--space-xs) var(--space-sm);
-}
-
-.logs-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.log-row {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-sm) var(--space-md);
-  margin: 0 0 var(--space-sm);
-}
-
-.log-problem {
-  border-left: var(--space-sm) solid var(--color-danger);
-}
-
-.log-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-sm);
-}
-
-.log-stage {
-  font-weight: 700;
-}
-
-.log-at {
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-}
-
-.log-text {
-  margin: var(--space-xs) 0 0;
-}
-
-.log-detail {
-  margin: var(--space-xs) 0 0;
-  font-size: var(--font-size-sm);
-}
-
-.log-detail summary {
-  cursor: pointer;
-}
-
-.log-detail p {
-  margin: var(--space-xs) 0 0;
-  color: var(--color-muted);
-  white-space: pre-wrap;
-}
-
-.logs-pages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-sm);
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-}
-
-/* The parked page: one card per parked paper, its ways out beside it (FR-UI-19). */
-.parked-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-sm);
-}
-
-.parked-card {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-md);
-  margin: 0;
-}
-
-.parked-reason {
-  font-weight: 700;
-  margin: 0 0 var(--space-xs);
-}
-
-.parked-match {
-  margin: 0 0 var(--space-xs);
-}
-
-/* FR-UI-53: the mark as scanned, kept small so the card's note and actions stay in view. */
-.parked-crop {
-  margin: 0 0 var(--space-sm);
-}
-
-.parked-crop figcaption {
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-  margin-bottom: var(--space-xs);
-}
-
-.parked-crop img {
-  display: block;
-  max-width: 100%;
-  max-height: 12rem;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-}
-
 /* FR-UI-51: the one provenance line below every grade view's content. */
 .grade-footer {
   color: var(--color-muted);
@@ -1370,322 +1515,13 @@ textarea:focus-visible {
   border-top: 1px solid var(--color-line);
   margin-top: var(--space-md);
   padding-top: var(--space-xs);
+  /* A one-line record (R66), not running text: the paragraph measure does not apply. */
+  max-width: none;
 }
 
 /* FR-UI-52: the run's position under its stage. */
 .monitor-position {
   margin: 0 0 var(--space-sm);
-}
-
-/* FR-UI-49: the whole-grade question, its answers and Skip's cost, above the grades. */
-.whole-grade-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.whole-grade-ask .field-format,
-.whole-grade-skip-cost {
-  margin: var(--space-xs) 0 0;
-}
-
-.whole-grade-list {
-  list-style: none;
-  margin: var(--space-md) 0 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-sm);
-}
-
-.parked-resolutions {
-  margin: 0 0 var(--space-sm);
-  padding-left: 1.25rem;
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-}
-
-.parked-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-/* The jobs page: the jobs as a table, each row's details on demand (FR-UI-19). */
-.jobs-table-wrap {
-  overflow-x: auto;
-}
-
-.jobs-table {
-  width: 100%;
-}
-
-.job-started,
-.log-at {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.job-diagnostic {
-  margin-block: var(--space-xs) 0;
-  overflow-wrap: anywhere;
-}
-
-.job-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.job-detail-row > td {
-  background-color: var(--color-bg);
-  padding: var(--space-sm) var(--space-md);
-}
-
-.job-detail {
-  margin: 0;
-}
-
-.job-detail-line {
-  margin: 0 0 var(--space-xs);
-}
-
-/* The settings page: the guided form over the projection's editable rows, everything else
- * read-only beneath it (FR-UI-20). */
-.settings-form fieldset {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-md);
-  margin: 0 0 var(--space-md);
-  background-color: var(--color-surface);
-}
-
-.settings-form legend {
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-  padding: 0 var(--space-xs);
-}
-
-.settings-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-sm);
-  row-gap: var(--space-xs);
-  padding: var(--space-xs) 0;
-}
-
-.settings-row label,
-.settings-row dt {
-  font-weight: 700;
-  min-width: 14rem;
-}
-
-.settings-row dd {
-  margin: 0;
-}
-
-.settings-row input,
-.settings-row select {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
-  font-size: var(--font-size-md);
-  padding: var(--space-xs) var(--space-sm);
-  min-width: 18rem;
-  flex: 1;
-}
-
-/* The class form's radio groups and student list (the class screen, FR-CONSOLE-42/53): a
- * choice reads as plain text beside its button, stacked, never as a bold field label. */
-.choice-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  flex: 1;
-}
-
-.settings-row .choice-list label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  font-weight: 400;
-  min-width: 0;
-}
-
-.settings-row .choice-list input {
-  flex: none;
-  min-width: 0;
-  margin: 0;
-}
-
-.settings-row textarea {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
-  font-size: var(--font-size-md);
-  padding: var(--space-xs) var(--space-sm);
-  min-width: 18rem;
-  flex: 1;
-}
-
-.settings-row .step-note {
-  flex-basis: 100%;
-  margin: 0;
-}
-
-.settings-row-error input {
-  border-color: var(--color-danger);
-}
-
-.settings-error {
-  flex-basis: 100%;
-  color: var(--color-danger);
-  margin: 0;
-  font-size: var(--font-size-sm);
-}
-
-.settings-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
-}
-
-.settings-fixed {
-  margin: 0 0 var(--space-md);
-}
-
-.settings-fixed h2 {
-  font-size: var(--font-size-lg);
-  margin: 0 0 var(--space-sm);
-}
-
-.settings-list {
-  margin: 0;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-sm) var(--space-md);
-}
-
-.settings-list .settings-row {
-  border-bottom: 1px solid var(--color-line);
-}
-
-.settings-list .settings-row:last-child {
-  border-bottom: none;
-}
-
-/* The help-everywhere panel (FR-UI-21): a column over the screen's right edge, closable,
- * carrying the manuals index, the screen's own manual section and the Q&A box. */
-.help-button {
-  display: inline-flex;
-  align-items: center;
-  column-gap: var(--space-xs);
-  margin-left: auto;
-}
-
-.help-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(24rem, 100%);
-  background-color: var(--color-surface);
-  border-left: 1px solid var(--color-line);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-md);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.help-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: var(--space-sm);
-}
-
-.help-panel-head h2 {
-  display: inline-flex;
-  align-items: center;
-  column-gap: var(--space-xs);
-  font-size: var(--font-size-lg);
-  margin: 0;
-}
-
-.help-panel-section {
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-xs) var(--space-sm);
-  margin: 0;
-  font-size: var(--font-size-sm);
-}
-
-.help-panel-manual-title {
-  color: var(--color-muted);
-}
-
-.help-panel-manuals h3 {
-  font-size: var(--font-size-md);
-  margin: 0 0 var(--space-xs);
-}
-
-.help-panel-manuals ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.help-panel-manuals li {
-  padding: var(--space-xs) 0;
-  border-bottom: 1px solid var(--color-line);
-}
-
-.help-panel-manuals li:last-child {
-  border-bottom: none;
-}
-
-.help-panel .qa-panel {
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  max-width: none;
-}
-
-/* The help centre's manuals index (FR-UI-21). */
-.manuals-index {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-md);
-  max-width: 40rem;
-  margin: 0 0 var(--space-md);
-}
-
-.manuals-index h2 {
-  font-size: var(--font-size-lg);
-  margin: 0 0 var(--space-sm);
-}
-
-.manuals-index ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.manuals-index li {
-  padding: var(--space-xs) 0;
 }
 
 /*
@@ -2028,10 +1864,10 @@ textarea:focus-visible {
 .answer-form textarea,
 .scratch-section input[type="text"] {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   padding: var(--space-xs) var(--space-sm);
   max-width: 100%;
@@ -2070,7 +1906,7 @@ textarea:focus-visible {
 /* The teacher's corrections beside a row (FR-CONSOLE-64..67): small, secondary to the name. */
 .button-small {
   padding: 2px 8px;
-  font-size: 0.85em;
+  font-size: var(--font-size-sm);
   margin-left: 6px;
 }
 
@@ -2284,263 +2120,6 @@ textarea:focus-visible {
 
 .ai-call-block-label {
   font-weight: 700;
-}
-
-/* Blind first (FR-UI-39): the completion banner sits in the flow, not sticky, so it never
- * covers the shell's outcome banner; its sentence and two buttons wrap inside 1280×720. */
-.blind-first-banner {
-  position: static;
-}
-
-.blind-first-banner .action-outcome {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-/* The blind screen (FR-UI-40/41): the progress line, one card per seat with the answer and
- * the levels as choices, and the comparison after Finish. */
-.blind-progress {
-  font-weight: 700;
-  margin: 0 0 var(--space-xs);
-}
-
-.blind-seats {
-  list-style: none;
-  margin: var(--space-md) 0 0;
-  padding: 0;
-}
-
-.blind-seat {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  margin: 0 0 var(--space-md);
-  padding: var(--space-sm) var(--space-md);
-}
-
-.blind-seat-head {
-  font-size: var(--font-size-md);
-  margin: 0 0 var(--space-xs);
-}
-
-.blind-answer {
-  border-left: 3px solid var(--color-line);
-  margin: var(--space-xs) 0;
-  padding-left: var(--space-sm);
-  white-space: pre-wrap;
-}
-
-.blind-levels {
-  border: 0;
-  margin: var(--space-xs) 0 0;
-  padding: 0;
-}
-
-.blind-level {
-  display: block;
-  margin: 0 0 var(--space-xs);
-}
-
-.blind-descriptor {
-  color: var(--color-muted);
-}
-
-.blind-compared {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-md);
-}
-
-.blind-differs .blind-direction {
-  font-weight: 700;
-}
-
-/* FR-UI-42: a mark held back while the blind sample is open. */
-.held-back {
-  color: var(--color-muted);
-  font-style: italic;
-}
-
-/* The marked examples step (FR-UI-44/45): the sub-steps line, the skip beside its sentence,
- * the per-paper form, and each difference side by side. */
-.examples-substeps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs) var(--space-lg);
-  margin: 0 0 var(--space-sm);
-  padding: 0;
-  list-style-position: inside;
-}
-
-.examples-substep-current {
-  font-weight: 700;
-}
-
-.examples-skip {
-  margin: 0 0 var(--space-md);
-}
-
-.examples-form {
-  margin-top: var(--space-md);
-}
-
-.examples-sentence {
-  font-style: italic;
-  margin: 0 0 var(--space-sm);
-}
-
-.examples-cause {
-  margin: 0 0 var(--space-md);
-}
-
-.examples-differences {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.examples-differences > li,
-.examples-question {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  margin: 0 0 var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-}
-
-.examples-pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-md);
-}
-
-.examples-side {
-  flex: 1 1 18rem;
-  min-width: 0;
-}
-
-.examples-side p {
-  margin: 0 0 var(--space-xs);
-}
-
-/*
- * The review queue (FR-UI-47, NFR-UI-06): the budget line, the header and the first group fit
- * one 1280x720 screen — the budget is one line, the sample papers sit three across, and the
- * level choices run inline.
- */
-.review-budget {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-xs);
-  margin: 0 0 var(--space-sm);
-}
-
-.review-budget input {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink);
-  font-family: "Inter", system-ui, sans-serif;
-  font-size: var(--font-size-sm);
-  padding: var(--space-xs) var(--space-sm);
-  width: 5rem;
-}
-
-.review-budget .field-format,
-.review-budget .field-invalid {
-  flex-basis: 100%;
-}
-
-.review-header {
-  margin-bottom: var(--space-xs);
-}
-
-.review-blind-link {
-  margin: 0 0 var(--space-sm);
-}
-
-.review-groups,
-.review-items {
-  list-style: none;
-  margin: 0 0 var(--space-md);
-  padding: 0;
-}
-
-.review-item-head {
-  font-size: var(--font-size-md);
-  margin: 0 0 var(--space-xs);
-}
-
-.review-pattern {
-  margin: 0 0 var(--space-xs);
-}
-
-.review-sample {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
-  list-style: none;
-  margin: 0 0 var(--space-xs);
-  padding: 0;
-}
-
-.review-paper {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
-  padding: var(--space-xs) var(--space-sm);
-}
-
-.review-paper blockquote {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-style: italic;
-  margin: var(--space-xs) 0 0;
-  overflow: hidden;
-}
-
-.review-paper p {
-  margin: var(--space-xs) 0 0;
-}
-
-.review-levels {
-  border: 0;
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-md);
-  margin: var(--space-xs) 0 0;
-  padding: 0;
-}
-
-.review-levels legend {
-  font-weight: 700;
-  padding: 0;
-}
-
-.review-levels .field-format {
-  flex-basis: 100%;
-}
-
-.review-panel {
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-}
-
-.review-feedback {
-  margin: 0 0 var(--space-xs);
-  padding: 0;
-}
-
-.review-actions {
-  margin: var(--space-xs) 0;
-}
-
-.review-why {
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-  margin: 0;
 }
 
 /* FR-UI-48 / CT-UI-12: every band shown sits inside its level control. */

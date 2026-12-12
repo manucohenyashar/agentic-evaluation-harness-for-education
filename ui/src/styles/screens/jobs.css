@@ -1,0 +1,84 @@
+/* jobs.css — the Jobs table (FR-UI-88, WP-16). Token-only, like the rest of the sheet;
+ * imported by the screen that renders it.
+ *
+ * DATA: the table is for records, and the figure that moves (progress) is a bar beside a
+ * count. Every cell is one line and the table has horizontal rules only (VI-232); the
+ * diagnostics that used to wrap inside a row live behind the row's Details item. */
+
+.jobs-table-wrap {
+  overflow-x: auto;
+}
+
+.jobs-table {
+  width: 100%;
+}
+
+/* No cell wraps (TC-UI-84). The detail row below the table opts back in. */
+.jobs-table th,
+.jobs-table td {
+  white-space: nowrap;
+}
+
+/* Horizontal rules only (VI-232): the old `results` class put a border on all four
+ * sides and a card shadow on every row, so both are cleared here. */
+.jobs-table td,
+.jobs-table th {
+  border-left: 0;
+  border-right: 0;
+}
+
+.jobs-table td {
+  border-top: 0;
+}
+
+.jobs-table tr {
+  box-shadow: none;
+}
+
+.job-started,
+.log-at {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.job-kind {
+  font-weight: var(--font-weight-medium);
+}
+
+.job-elapsed,
+.job-cost {
+  font-variant-numeric: tabular-nums;
+}
+
+.job-progress-current {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Give the bar room in a no-wrap cell; the count beside it stays tabular. */
+.jobs-table .progress-bar {
+  min-width: var(--space-16);
+}
+
+/* The contextual primary and the ⋯ trigger, 8 px apart (VI-230), never wrapped. */
+.job-row-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-sm);
+  justify-content: flex-end;
+}
+
+.data-table-detail-row > td {
+  background-color: var(--color-bg);
+  padding: var(--space-sm) var(--space-md);
+  white-space: normal;
+}
+
+.job-detail {
+  margin: 0;
+}
+
+.job-detail-line {
+  margin: 0 0 var(--space-xs);
+}

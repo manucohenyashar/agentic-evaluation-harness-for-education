@@ -1,0 +1,121 @@
+/* system-status.css: the System status screen (FR-UI-03, FR-UI-92, WP-19). Token-only,
+ * like the rest of the sheet; imported by the screen that renders it. */
+
+.status-head {
+  align-items: flex-start;
+  column-gap: var(--space-md);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0 0 var(--space-lg);
+  row-gap: var(--space-sm);
+}
+
+.status-head .page-subtitle {
+  margin: 0;
+}
+
+.status-head-actions {
+  column-gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-sm);
+}
+
+/* Four tiles, each a check's summary; the dot is the state's colour, paired with the text. */
+.status-tiles {
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  margin: 0 0 var(--space-lg);
+}
+
+.health-tile {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-5);
+  row-gap: var(--space-1);
+}
+
+.health-tile-label {
+  align-items: center;
+  color: var(--color-ink-soft);
+  column-gap: var(--space-2);
+  display: flex;
+  font-size: var(--font-size-sm);
+}
+
+.health-tile-value {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-2xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-2xl);
+}
+
+.health-tile-sub {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The dot is the icon half of CT-UI-10: state word + colour, never colour alone. */
+.health-dot {
+  border-radius: var(--radius-full);
+  display: inline-block;
+  flex: none;
+  height: var(--space-2);
+  width: var(--space-2);
+}
+
+.health-dot-success {
+  background-color: var(--color-success);
+}
+
+.health-dot-warning {
+  background-color: var(--color-warning);
+}
+
+.health-dot-danger {
+  background-color: var(--color-danger);
+}
+
+.health-dot-info {
+  background-color: var(--color-info);
+}
+
+.health-dot-neutral {
+  background-color: var(--color-line-strong);
+}
+
+.health-state {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: inline-flex;
+}
+
+.status-copied {
+  color: var(--color-success);
+  margin: 0 0 var(--space-md);
+}
+
+.status-copy-failed {
+  color: var(--color-danger);
+  margin: 0 0 var(--space-md);
+}
+
+.status-layout {
+  align-items: start;
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+@media (max-width: 60rem) {
+  .status-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

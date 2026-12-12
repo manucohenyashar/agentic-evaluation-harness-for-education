@@ -6,13 +6,21 @@ import {
   type ValidityDoc,
 } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
-import { BusyButton, isRefused, useReportedAction } from "../components/Outcome";
+import { isRefused, useReportedAction } from "../components/Outcome";
 import { ReadScreen } from "../components/ReadScreen";
 import { SeatCard } from "../components/Seat";
+import { ProgressBar } from "../components/ui";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { useRunParams } from "../selection";
 import { FORMAT_CHOOSE_ONE } from "../wizard/vocabulary";
+import "../styles/screens/blind.css";
+
+/** R62: Skip states its cost in the same view. FR-REVIEW-13/CT-REVIEW-10: the one
+ * consequence is no new validation evidence — grades deliver and finalize normally. */
+export const BLIND_SKIP_COST =
+  "Skipping means the marks are not checked against yours, so there is no new evidence " +
+  "about how accurate the marking is. Grades are delivered either way.";
 
 /**
  * The blind sample (FR-UI-40/41, FR-CONSOLE-83): M-REVIEW's seats for the run, each with the
@@ -29,60 +37,80 @@ import { FORMAT_CHOOSE_ONE } from "../wizard/vocabulary";
 export function BlindSample() {
   const read = useScreenRead<BlindSeatsDoc>("/api/v1/blind-seats", useRunParams());
   const navigate = useNavigate();
-  const skip = useReportedAction();
   const finish = useActionState(read.retry);
+  const skipConfirm = useActionState(() => navigate("/results"));
   return (
     <ReadScreen title="Blind sample" read={read}>
       {(data) => {
         const { marked, total } = data.progress;
         if (data.state !== "open" || total === 0) {
-          return <ClosedSample data={data} />;
+          return (
+            <div className="blind-sample" data-field="blind.seat">
+              <ClosedSample data={data} />
+            </div>
+          );
         }
         const unmarked = total - marked;
         return (
-          <>
-            <p className="blind-progress" aria-live="polite">
-              {marked} of {total} marked
-            </p>
+          <div className="blind-sample" data-field="blind.seat">
+            {/* FR-UI-89: the "1 of N" progress bar; the same words the older case pins. */}
+            <div className="blind-progress" aria-live="polite">
+              <ProgressBar done={marked} total={total} label="Blind sample progress"
+                unit="marked" />
+            </div>
             <p className="hub-state">
               Read each answer and choose the level you would give it, without the system's
               mark. Your choices are saved as you go; they count when you finish.
             </p>
-            <p className="blind-actions">
-              <button
-                type="button"
-                className="button button-primary"
-                disabled={marked === 0 || skip.busy}
-                onClick={() =>
-                  finish.open({
-                    title: "Finish the blind sample",
-                    description:
-                      unmarked > 0
-                        ? `Finish with ${unmarked} ${unmarked === 1 ? "answer" : "answers"} unmarked? Only the ones you marked will count.`
-                        : `Finish with all ${total} answers marked? Your marks can't be changed afterwards.`,
-                    confirm: "Finish",
-                    action: "blind-sample finish",
-                    body: { run_id: data.run_id },
-                  })
-                }
-              >
-                Finish
-              </button>{" "}
-              <BusyButton
-                className="button"
-                busy={skip.busy}
-                onClick={() => {
-                  void skip.run("blind-sample skip", { run_id: data.run_id }, {
-                    onDone: () => navigate("/results"),
-                  });
-                }}
-              >
-                Skip and see results
-              </BusyButton>
-              {marked === 0 && (
-                <span className="disabled-reason"> Mark at least one answer to finish.</span>
-              )}
-            </p>
+            {/* FR-UI-89 + R62: Skip on the left with its cost, Finish the one primary on the
+                right. */}
+            <div className="blind-footer">
+              <div className="blind-skip">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() =>
+                    skipConfirm.open({
+                      title: "Skip the blind sample",
+                      description:
+                        "Skip the sample? The marks you have saved are not compared with the " +
+                        "system's, so there is no new evidence about how accurate the marking " +
+                        "is. Grades are delivered either way.",
+                      confirm: "Skip and see results",
+                      action: "blind-sample skip",
+                      body: { run_id: data.run_id },
+                    })
+                  }
+                >
+                  Skip and see results
+                </button>
+                <p className="blind-skip-cost">{BLIND_SKIP_COST}</p>
+              </div>
+              <div className="blind-finish">
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={marked === 0}
+                  onClick={() =>
+                    finish.open({
+                      title: "Finish the blind sample",
+                      description:
+                        unmarked > 0
+                          ? `Finish with ${unmarked} ${unmarked === 1 ? "answer" : "answers"} unmarked? Only the ones you marked will count.`
+                          : `Finish with all ${total} answers marked? Your marks can't be changed afterwards.`,
+                      confirm: "Finish",
+                      action: "blind-sample finish",
+                      body: { run_id: data.run_id },
+                    })
+                  }
+                >
+                  Finish
+                </button>
+                {marked === 0 && (
+                  <span className="disabled-reason"> Mark at least one answer to finish.</span>
+                )}
+              </div>
+            </div>
             <ol className="blind-seats">
               {data.seats.map((seat) => (
                 <li key={seat.seat_id}>
@@ -97,7 +125,14 @@ export function BlindSample() {
                 onDone={finish.finish}
               />
             )}
-          </>
+            {skipConfirm.pending !== null && (
+              <ConfirmDialog
+                pending={skipConfirm.pending}
+                onClose={skipConfirm.close}
+                onDone={skipConfirm.finish}
+              />
+            )}
+          </div>
         );
       }}
     </ReadScreen>
@@ -148,6 +183,11 @@ export function BlindSeatCard({
     <SeatCard
       heading={`${seat.student_name ?? "A student"} — ${seat.question}`}
       answer={seat.answer_text}
+      pageNote={
+        seat.page_refs.length > 0
+          ? `Page ${seat.page_refs[0]} of ${seat.page_refs[seat.page_refs.length - 1]}`
+          : undefined
+      }
       pages={
         seat.page_refs.length > 0 && (
           <p className="blind-pages">

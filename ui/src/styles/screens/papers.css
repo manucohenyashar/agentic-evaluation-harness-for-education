@@ -1,0 +1,8 @@
+/* papers.css: the papers screen's own layout. Token-only, like the rest of the sheet. */
+
+.papers-already-in {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

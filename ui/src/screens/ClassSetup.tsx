@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Lock, Plus } from "lucide-react";
 import {
   postRead,
   type ClassRoster as ClassRosterDoc,
   type ClassRosterEntry,
+  type ResultsScreen as ResultsDoc,
   type RosterEditorDoc,
   type RosterPreviewDoc,
   type Student,
@@ -21,23 +23,45 @@ import { sharedNames, studentLabel, studentName } from "../studentNames";
 import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
+import { useSelection } from "../selection";
+import {
+  Avatar,
+  Button,
+  ChoiceCards,
+  DataTable,
+  Dialog,
+  Menu,
+  SegmentedControl,
+  StatusPill,
+  plural,
+  type Column,
+  type MenuItem,
+  type Tone,
+} from "../components/ui";
+import "../styles/screens/class-setup.css";
 
 /**
- * The class setup screen (FR-UI-03b, FR-CONSOLE-42/53/63/64/65/69): every stored class with
- * its students by name — the way the teacher knows them — and the check against their own list
- * (how many are listed, how many papers are in, who has none yet). A misspelt name is
- * corrected in place and a student listed by mistake is taken off the list. Then the forms
- * that make a class — typed or pasted names (`create class`)
- * or a roster file previewed before anything is written (`roster preview`, then `import
- * roster file`) — plus late students added to an existing class (`add students`). The copy
- * the forms need (the consent classes, the paste rule, the optional-ID statement) is the
- * roster editor read's, so nothing here restates a rule the server owns. The consent class
- * has no default: it can never be changed afterwards, so the teacher chooses it.
+ * The class setup screen (FR-UI-78, FR-UI-03b, FR-CONSOLE-42/53/63/64/65/69): a master–detail.
+ * On the left, every stored class — choosing one is the row's primary click (it becomes the
+ * class the console works with). On the right, the chosen class's students as a table: their
+ * name the way the teacher knows them, whether their paper is in, and their lowest confidence
+ * once the class's run has graded them. Each row's corrections (fix the spelling, take a
+ * mistaken entry off) sit in its ⋯ menu, so six students show no row of buttons; deleting the
+ * class is the danger item of the class's own ⋯ menu.
+ *
+ * **New class** opens a form dialog — typed or pasted names (`create class`) or a roster file
+ * previewed before anything is written (`roster preview`, then `import roster file`). With no
+ * class yet, the dialog is open from the start: making one is the only thing to do. The copy
+ * the forms need (the consent classes, the paste rule, the optional-ID statement) is the roster
+ * editor read's, so nothing here restates a rule the server owns. The consent class has no
+ * default and is a locked choice: it can never be changed afterwards, so the teacher chooses it.
  */
 export function ClassSetup({ classId }: { classId: string | null }) {
   const read = useScreenRead<ClassRosterDoc>("/api/v1/class-roster");
   const editor = useScreenRead<RosterEditorDoc>("/api/v1/roster-editor");
   const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   // One read as far as the screen is concerned: either read's failure is the screen's named
   // failure, and its retry retries both (CT-UI-04's recovery).
   const both = {
@@ -50,36 +74,87 @@ export function ClassSetup({ classId }: { classId: string | null }) {
   };
   return (
     <ReadScreen title="Set up a class" read={both}>
-      {(data) => (
-        <>
-          {data.cohorts.length === 0 ? (
-            <p className="panel">No class exists yet. Make one below.</p>
-          ) : (
-            data.cohorts.map((cohort) => (
-              <ClassPanel
-                key={cohort.cohort_id}
-                cohort={cohort}
-                selected={cohort.cohort_id === classId}
-                consentMeaning={
-                  editor.data?.consent_classes.find((c) => c.value === cohort.consent_class)
-                    ?.meaning ?? null
-                }
-                onChoose={() => navigate("/class", { class: cohort.cohort_id, run: null })}
-                onChanged={read.retry}
+      {(data) => {
+        // The chosen class in detail; with none chosen yet, the first class, so the
+        // students are on the screen at once (choosing it is the row's click).
+        const chosen = data.cohorts.find((cohort) => cohort.cohort_id === classId) ?? null;
+        const shown = chosen ?? data.cohorts[0] ?? null;
+        const dialogOpen = creating || (data.cohorts.length === 0 && !dismissed);
+        const meaning = (cohort: ClassRosterEntry): string | null =>
+          editor.data?.consent_classes.find((c) => c.value === cohort.consent_class)?.meaning ??
+          null;
+        return (
+          <>
+            <div className="class-toolbar">
+              <p className="page-subtitle">Your classes and their students, by name.</p>
+              <Button variant="primary" icon={<Plus size={16} aria-hidden="true" />}
+                onClick={() => setCreating(true)}>
+                New class
+              </Button>
+            </div>
+            {data.cohorts.length === 0 ? (
+              <p className="panel">No class exists yet. Make one with New class.</p>
+            ) : (
+              <div className="class-layout" data-width="wide">
+                <nav className="class-list" aria-label="Classes">
+                  <ul>
+                    {data.cohorts.map((cohort) => {
+                      const selected = cohort.cohort_id === classId;
+                      return (
+                        <li key={cohort.cohort_id}>
+                          <button
+                            type="button"
+                            className={`class-row${selected ? " class-row-selected" : ""}`}
+                            aria-current={selected ? "true" : undefined}
+                            aria-label={`Work with class ${cohort.cohort_id}`}
+                            onClick={() =>
+                              navigate("/class", { class: cohort.cohort_id, run: null })}
+                          >
+                            <span className="class-row-name" data-field="class.name">
+                              {cohort.cohort_id}
+                            </span>
+                            <span className="class-row-meta" data-field="class.student_count">
+                              {plural(cohort.students.length, "student")}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </nav>
+                {shown !== null ? (
+                  <ClassDetail
+                    key={shown.cohort_id}
+                    cohort={shown}
+                    selected={chosen !== null}
+                    onChoose={() => navigate("/class", { class: shown.cohort_id, run: null })}
+                    consentMeaning={meaning(shown)}
+                    onChanged={read.retry}
+                    onDeleted={() => {
+                      read.retry();
+                      navigate("/class", { class: null, run: null });
+                    }}
+                  />
+                ) : null}
+              </div>
+            )}
+            {dialogOpen && editor.data !== null && (
+              <CreateClass
+                editor={editor.data}
+                onCancel={() => {
+                  setCreating(false);
+                  setDismissed(true);
+                }}
+                onCreated={(id) => {
+                  setCreating(false);
+                  read.retry();
+                  navigate("/class", { class: id, run: null });
+                }}
               />
-            ))
-          )}
-          {editor.data !== null && (
-            <CreateClass
-              editor={editor.data}
-              onCreated={(id) => {
-                read.retry();
-                navigate("/class", { class: id, run: null });
-              }}
-            />
-          )}
-        </>
-      )}
+            )}
+          </>
+        );
+      }}
     </ReadScreen>
   );
 }
@@ -95,7 +170,6 @@ const CONSENT_FORMAT: FieldSpec = {
   kind: "choice",
   format: "Choose one. This cannot be changed after the class is made",
 };
-const SOURCE_FORMAT: FieldSpec = { kind: "choice", format: "Choose how to give the list of students" };
 const CLASS_FILE_ACCEPT = ".txt,.csv,.tsv,text/plain,text/csv";
 const CLASS_FILE: FieldSpec = {
   kind: "file",
@@ -108,11 +182,15 @@ const STUDENTS_TO_ADD: FieldSpec = {
 };
 const STUDENT_NAME: FieldSpec = { kind: "text", format: FORMAT_STUDENT_NAME, maxLength: 200 };
 
+/** The New class form dialog: the name, the locked consent choice, then the students — typed
+ * or pasted, or a class list file previewed before anything is written. */
 function CreateClass({
   editor,
+  onCancel,
   onCreated,
 }: {
   editor: RosterEditorDoc;
+  onCancel: () => void;
   onCreated: (classId: string) => void;
 }) {
   const [name, setName] = useState("");
@@ -126,7 +204,6 @@ function CreateClass({
   const nameError = checkField(CLASS_NAME, name);
   const nameIds = useFieldIds(nameError);
   const consentIds = useFieldIds();
-  const sourceIds = useFieldIds();
   const pasteIds = useFieldIds();
   const fileIds = useFieldIds();
   const pasteSpec: FieldSpec = { kind: "text", format: editor.paste.replace(/\.\s*$/, "") };
@@ -175,28 +252,22 @@ function CreateClass({
     void run(source === "type" ? "create class" : "import roster file", body, {
       ok: (result) => result.dispatched === true && !isRefused(result),
       said: () => `Class ${trimmed} is ready.`,
-      onDone: () => {
-        setName("");
-        setPaste("");
-        setFile(null);
-        setPreview(null);
-        onCreated(trimmed);
-      },
+      onDone: () => onCreated(trimmed),
     });
   };
 
   return (
-    <form
-      className="settings-form"
-      aria-label="Make a new class"
-      onSubmit={(event) => {
-        event.preventDefault();
-        create();
-      }}
-    >
-      <fieldset>
-        <legend>Make a new class</legend>
-        <div className="settings-row">
+    <Dialog title="New class" variant="form" onCancel={onCancel} busy={busy}
+      className="class-dialog">
+      <form
+        className="class-form"
+        aria-label="Make a new class"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create();
+        }}
+      >
+        <div className="class-field">
           <label htmlFor={nameIds.id}>Class name</label>
           <input
             {...nameIds.control}
@@ -208,65 +279,39 @@ function CreateClass({
           <FormatLine id={nameIds.formatId} spec={CLASS_NAME} />
           <FieldError id={nameIds.errorId} error={nameError} />
         </div>
-        <div className="settings-row" role="radiogroup" aria-labelledby={consentIds.id}>
-          <span id={consentIds.id} className="step-name">Whose work is this?</span>
-          <div className="choice-list">
-          {editor.consent_classes.map((choice) => (
-            <label key={choice.value} className="choice">
-              <input
-                type="radio"
-                name="consent"
-                value={choice.value}
-                checked={consent === choice.value}
-                aria-describedby={consentIds.formatId}
-                onChange={() => setConsent(choice.value)}
-              />{" "}
-              {choice.meaning}
-            </label>
-          ))}
-          </div>
+        <div className="class-field">
+          <ChoiceCards
+            name="consent"
+            legend="Whose work is this?"
+            locked
+            describedBy={consentIds.formatId}
+            value={consent}
+            onChange={setConsent}
+            choices={editor.consent_classes.map((choice) => ({
+              value: choice.value,
+              title: choice.meaning,
+              icon: <Lock size={16} aria-hidden="true" />,
+            }))}
+          />
           <FormatLine id={consentIds.formatId} spec={CONSENT_FORMAT} />
         </div>
-        <div className="settings-row" role="radiogroup" aria-labelledby={sourceIds.id}>
-          <span id={sourceIds.id} className="step-name">Students</span>
-          <div className="choice-list">
-          <label className="choice">
-            <input
-              type="radio"
-              name="source"
-              checked={source === "type"}
-              aria-describedby={sourceIds.formatId}
-              onChange={() => setSource("type")}
-            />{" "}
-            Type or paste them
-          </label>
-          <label className="choice">
-            <input
-              type="radio"
-              name="source"
-              checked={source === "file"}
-              aria-describedby={sourceIds.formatId}
-              onChange={() => setSource("file")}
-            />{" "}
-            Import a class list file
-          </label>
-          </div>
-          <FormatLine id={sourceIds.formatId} spec={SOURCE_FORMAT} />
-        </div>
         {source === "type" ? (
-          <div className="settings-row">
+          <div className="class-field">
             <label htmlFor={pasteIds.id}>One student per line</label>
             <textarea
               {...pasteIds.control}
-              rows={8}
+              rows={6}
               value={paste}
               onChange={(event) => setPaste(event.target.value)}
             />
             <FormatLine id={pasteIds.formatId} spec={pasteSpec} />
             <p className="step-note">{editor.student_id_optional}</p>
+            <Button variant="tertiary" onClick={() => setSource("file")}>
+              Import a class list
+            </Button>
           </div>
         ) : (
-          <div className="settings-row">
+          <div className="class-field">
             <label htmlFor={fileIds.id}>Class list file</label>
             <input
               {...fileIds.control}
@@ -281,16 +326,22 @@ function CreateClass({
               </p>
             )}
             {preview !== null && <RosterPreview preview={preview} />}
+            <Button variant="tertiary" onClick={() => setSource("type")}>
+              Type or paste them
+            </Button>
           </div>
         )}
-        <div className="settings-actions">
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
           <BusyButton type="submit" className="button button-primary" disabled={!ready} busy={busy}>
             {busy ? "Making the class…" : "Make the class"}
           </BusyButton>
-          <DisabledReason reason={busy ? null : reason} />
         </div>
-      </fieldset>
-    </form>
+        <DisabledReason reason={busy ? null : reason} />
+      </form>
+    </Dialog>
   );
 }
 
@@ -300,7 +351,7 @@ function RosterPreview({ preview }: { preview: RosterPreviewDoc }) {
   return (
     <div className="roster-preview" aria-label="What the file holds">
       <p className="step-note">
-        {preview.counts.students} student(s) found
+        {plural(preview.counts.students, "student")} found
         {preview.format_label !== null ? ` (${preview.format_label})` : ""}.
       </p>
       {preview.problems.length > 0 && (
@@ -326,44 +377,356 @@ function RosterPreview({ preview }: { preview: RosterPreviewDoc }) {
   );
 }
 
+type Filter = "all" | "paper" | "nopaper" | "low";
+
+interface Lowest {
+  confidence: number;
+  band: "high" | "medium" | "low" | null;
+}
+
+const BAND_TONE: Record<string, Tone> = { high: "success", medium: "info", low: "warning" };
+
+/** Each student's lowest final confidence in the class's selected run, by student ref — only
+ * when that run is this class's and only for lines the blind sample is not holding back. */
+function useLowestConfidences(cohort: ClassRosterEntry): Map<string, Lowest> {
+  const { runId } = useSelection();
+  const graded = (cohort.graded_papers ?? 0) > 0 && runId !== null;
+  const results = useScreenRead<ResultsDoc>(
+    graded ? "/api/v1/results/screen" : null,
+    graded ? { run_id: runId! } : undefined,
+  );
+  return useMemo(() => {
+    const lowest = new Map<string, Lowest>();
+    const doc = results.data;
+    if (doc === null || doc.cohort_id !== cohort.cohort_id) return lowest;
+    for (const student of doc.students) {
+      if (student.student_ref === null || student.hidden_until_blind === true) continue;
+      for (const line of student.criteria) {
+        if (line.hidden_until_blind === true || line.confidence == null) continue;
+        const known = lowest.get(student.student_ref);
+        if (known === undefined || line.confidence < known.confidence) {
+          lowest.set(student.student_ref, {
+            confidence: line.confidence,
+            band: line.confidence_band ?? null,
+          });
+        }
+      }
+    }
+    return lowest;
+  }, [results.data, cohort.cohort_id]);
+}
+
+/** One class in detail: the check against the teacher's own list, its students as a table
+ * with a ⋯ menu per row, and the class's own ⋯ menu (Delete class, danger). */
+function ClassDetail({
+  cohort,
+  selected,
+  onChoose,
+  consentMeaning,
+  onChanged,
+  onDeleted,
+}: {
+  cohort: ClassRosterEntry;
+  selected: boolean;
+  onChoose: () => void;
+  consentMeaning: string | null;
+  onChanged: () => void;
+  onDeleted: () => void;
+}) {
+  const action = useActionState(onChanged);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [renaming, setRenaming] = useState<Student | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const lowest = useLowestConfidences(cohort);
+  const shared = sharedNames(cohort.students);
+  const students = [...cohort.students].sort((a, b) =>
+    studentName(a).localeCompare(studentName(b), undefined, { sensitivity: "base" }));
+  const summary = cohort.summary;
+  const deletable = cohort.deletable ?? true;
+  const runs = cohort.runs ?? 0;
+
+  const isLow = (student: Student): boolean => lowest.get(student.student_ref)?.band === "low";
+  const counts = {
+    all: students.length,
+    paper: students.filter((s) => s.submission_id !== null).length,
+    nopaper: students.filter((s) => s.submission_id === null).length,
+    low: students.filter(isLow).length,
+  };
+  const options: Array<{ value: Filter; label: string }> = [
+    { value: "all", label: `All ${counts.all}` },
+    { value: "paper", label: `With paper ${counts.paper}` },
+    { value: "nopaper", label: `No paper ${counts.nopaper}` },
+    ...(lowest.size > 0 ? [{ value: "low" as Filter, label: `Low confidence ${counts.low}` }] : []),
+  ];
+  const shown = students.filter((student) =>
+    filter === "paper" ? student.submission_id !== null
+      : filter === "nopaper" ? student.submission_id === null
+        : filter === "low" ? isLow(student) : true);
+
+  const columns: Column<Student>[] = [
+    {
+      key: "student",
+      header: "Student",
+      field: "class.student.name",
+      sortValue: (s) => studentName(s).toLowerCase(),
+      cell: (s) => (
+        <span className="class-student">
+          <Avatar name={studentName(s)} size="sm" />
+          <span>{studentLabel(s, shared)}</span>
+        </span>
+      ),
+    },
+    {
+      key: "paper",
+      header: "Paper",
+      field: "class.student.paper",
+      sortValue: (s) => (s.submission_id === null ? 0 : 1),
+      cell: (s) =>
+        s.submission_id === null
+          ? <StatusPill tone="neutral" label="No paper yet" size="sm" />
+          : <StatusPill tone="success" label="Paper read" size="sm" />,
+    },
+    {
+      key: "lowest",
+      header: "Lowest confidence",
+      numeric: true,
+      field: "class.student.lowest_confidence",
+      sortValue: (s) => lowest.get(s.student_ref)?.confidence ?? 2,
+      cell: (s) => {
+        const own = lowest.get(s.student_ref);
+        if (own === undefined) return "—";
+        return (
+          <StatusPill
+            tone={own.band !== null ? BAND_TONE[own.band] ?? "neutral" : "neutral"}
+            label={`${Math.round(own.confidence * 100)}%`}
+            size="sm"
+          />
+        );
+      },
+    },
+  ];
+
+  const classItems: MenuItem[] = [
+    { label: "Delete class", danger: true, disabled: !deletable, onSelect: () => setDeleting(true) },
+  ];
+
+  return (
+    <section className="panel class-detail" aria-label={`Class ${cohort.cohort_id}`}>
+      <div className="class-detail-head">
+        <h2>
+          Class {cohort.cohort_id}
+          {selected && <StatusPill tone="info" label="Selected" size="sm" />}
+        </h2>
+        <div className="class-detail-actions">
+          {!selected && (
+            <Button variant="primary" onClick={onChoose}>Work with this class</Button>
+          )}
+          <Button onClick={() => setAdding(true)}>Add students</Button>
+          <Menu label={`More actions for class ${cohort.cohort_id}`} items={classItems} />
+        </div>
+      </div>
+      {summary !== undefined && (
+        <p className="hub-state" aria-label="Class check" data-field="class.summary">
+          {plural(summary.listed, "student")} on the list ·{" "}
+          {plural(summary.with_paper, "paper")} read
+          {summary.without_paper.length > 0
+            ? ` · no paper yet: ${summary.without_paper.join(", ")}`
+            : summary.listed > 0
+              ? " · every student has a paper"
+              : ""}
+        </p>
+      )}
+      {consentMeaning !== null && (
+        <p className="step-note" data-field="class.consent">
+          <Lock size={12} aria-hidden="true" /> Whose work this is: {consentMeaning}
+        </p>
+      )}
+      {!deletable && (
+        // FR-CONSOLE-69: said before the teacher asks, so a delete is never a dead end.
+        <p className="step-note refusal-shape">
+          <strong>This class cannot be deleted.</strong>{" "}
+          {runs > 0
+            ? "It has been graded, and its results stay under Past tests. " +
+              "To start again, make a new class with New class."
+            : "It holds papers. Remove its papers on the Load papers screen, then delete it."}
+        </p>
+      )}
+      <SegmentedControl
+        label="Show students"
+        options={options}
+        value={filter}
+        onChange={(value) => setFilter(value as Filter)}
+      />
+      <DataTable
+        caption="Students"
+        columns={columns}
+        rows={shown}
+        rowKey={(s) => s.student_ref}
+        empty="No student matches this filter."
+        actions={(s) => {
+          const label = studentLabel(s, shared);
+          const items: MenuItem[] = [
+            { label: "Correct name", onSelect: () => setRenaming(s) },
+          ];
+          if (s.submission_id === null) {
+            items.push({
+              label: "Take off list",
+              onSelect: () =>
+                action.open({
+                  title: "Take this student off the list",
+                  description:
+                    `${label} will no longer be on the list of class ${cohort.cohort_id}. ` +
+                    "A student whose paper is already in cannot be taken off: move or remove " +
+                    "the paper first.",
+                  confirm: "Take off the list",
+                  action: "remove student",
+                  body: { cohort_id: cohort.cohort_id, student_ref: s.student_ref },
+                }),
+            });
+          }
+          return <Menu label={`More actions for ${label}`} items={items} />;
+        }}
+      />
+      {renaming !== null && (
+        <RenameStudent
+          classId={cohort.cohort_id}
+          student={renaming}
+          label={studentLabel(renaming, shared)}
+          onClose={() => setRenaming(null)}
+          onDone={() => {
+            setRenaming(null);
+            onChanged();
+          }}
+        />
+      )}
+      {adding && (
+        <AddStudents
+          classId={cohort.cohort_id}
+          onClose={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false);
+            onChanged();
+          }}
+        />
+      )}
+      {deleting && (
+        <DeleteClass
+          classId={cohort.cohort_id}
+          onClose={() => setDeleting(false)}
+          onDone={() => {
+            setDeleting(false);
+            onDeleted();
+          }}
+        />
+      )}
+      {action.pending !== null && (
+        <ConfirmDialog pending={action.pending} onClose={action.close} onDone={action.finish} />
+      )}
+    </section>
+  );
+}
+
+/** Correct a misspelt name (`rename student`), in a form dialog. */
+function RenameStudent({
+  classId,
+  student,
+  label,
+  onClose,
+  onDone,
+}: {
+  classId: string;
+  student: Student;
+  label: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [name, setName] = useState(student.full_name ?? "");
+  const { busy, run } = useReportedAction();
+  const nameError = checkField(STUDENT_NAME, name);
+  const ids = useFieldIds(nameError);
+  const reason =
+    name.trim() === "" ? fillFieldFirst("Correct the name")
+      : nameError !== null ? fixFieldFirst("Correct the name") : null;
+  const save = (): void => {
+    void run(
+      "rename student",
+      { cohort_id: classId, student_ref: student.student_ref, full_name: name },
+      {
+        ok: (result) => result.dispatched === true && !isRefused(result),
+        said: (result) => result.detail || "Name corrected.",
+        onDone,
+      },
+    );
+  };
+  return (
+    <Dialog title={`Correct the name of ${label}`} variant="form" onCancel={onClose} busy={busy}>
+      <form
+        className="class-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (reason === null) save();
+        }}
+      >
+        <div className="class-field">
+          <label htmlFor={ids.id}>Correct the name</label>
+          <input {...ids.control} value={name} onChange={(event) => setName(event.target.value)} />
+          <FormatLine id={ids.formatId} spec={STUDENT_NAME} />
+          <FieldError id={ids.errorId} error={nameError} />
+        </div>
+        <div className="dialog-actions">
+          <button type="button" className="button" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <BusyButton type="submit" className="button button-primary" disabled={reason !== null}
+            busy={busy}>
+            Save
+          </BusyButton>
+        </div>
+        <DisabledReason reason={busy ? null : reason} />
+      </form>
+    </Dialog>
+  );
+}
+
 /** Late students for an existing class (`add students`, FR-CONSOLE-42): the same paste rule
  * as a new class, appended to its list. */
-function AddStudents({ classId, onDone }: { classId: string; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
+function AddStudents({
+  classId,
+  onClose,
+  onDone,
+}: {
+  classId: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [paste, setPaste] = useState("");
   const { busy, run } = useReportedAction();
   const ids = useFieldIds();
-
-  if (!open) {
-    return (
-      <button type="button" className="button" onClick={() => setOpen(true)}>
-        Add students
-      </button>
-    );
-  }
+  const label = "Students to add, one per line";
   const add = (): void => {
     void run("add students", { cohort_id: classId, paste }, {
       ok: (result) => result.dispatched === true && !isRefused(result),
       said: () => `Students added to ${classId}.`,
-      onDone: () => {
-        setPaste("");
-        setOpen(false);
-        onDone();
-      },
+      onDone,
     });
   };
-  const label = "Students to add, one per line";
   return (
-    <div className="settings-row">
-      <label htmlFor={ids.id}>{label}</label>
-      <textarea
-        {...ids.control}
-        rows={4}
-        value={paste}
-        onChange={(event) => setPaste(event.target.value)}
-      />
-      <FormatLine id={ids.formatId} spec={STUDENTS_TO_ADD} />
-      <div className="settings-actions">
+    <Dialog title={`Add students to ${classId}`} variant="form" onCancel={onClose} busy={busy}>
+      <div className="class-field">
+        <label htmlFor={ids.id}>{label}</label>
+        <textarea
+          {...ids.control}
+          rows={4}
+          value={paste}
+          onChange={(event) => setPaste(event.target.value)}
+        />
+        <FormatLine id={ids.formatId} spec={STUDENTS_TO_ADD} />
+      </div>
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
         <BusyButton
           className="button button-primary"
           disabled={paste.trim() === ""}
@@ -372,12 +735,9 @@ function AddStudents({ classId, onDone }: { classId: string; onDone: () => void 
         >
           Add them
         </BusyButton>
-        <button type="button" className="button" onClick={() => setOpen(false)} disabled={busy}>
-          Cancel
-        </button>
-        <DisabledReason reason={!busy && paste.trim() === "" ? fillFieldFirst(label) : null} />
       </div>
-    </div>
+      <DisabledReason reason={!busy && paste.trim() === "" ? fillFieldFirst(label) : null} />
+    </Dialog>
   );
 }
 
@@ -387,46 +747,21 @@ function AddStudents({ classId, onDone }: { classId: string; onDone: () => void 
  * be undone, so one click is not enough. */
 function DeleteClass({
   classId,
-  deletable,
-  runs,
+  onClose,
   onDone,
 }: {
   classId: string;
-  deletable: boolean;
-  runs: number;
+  onClose: () => void;
   onDone: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const { busy, run } = useReportedAction();
   const ids = useFieldIds();
-  if (!deletable) {
-    // FR-CONSOLE-69: said before the teacher asks, so a delete is never a dead end.
-    return (
-      <p className="step-note refusal-shape">
-        <strong>This class cannot be deleted.</strong>{" "}
-        {runs > 0
-          ? "It has been graded, and its results stay under Past tests. " +
-            "To start again, make a new class below."
-          : "It holds papers. Remove its papers on the Load papers screen, then delete it."}
-      </p>
-    );
-  }
-  if (!open) {
-    return (
-      <button type="button" className="button" onClick={() => setOpen(true)}>
-        Delete this class…
-      </button>
-    );
-  }
   const purge = (): void => {
     void run("purge cohort", { cohort_id: classId }, {
       ok: (result) => result.dispatched === true && !isRefused(result),
       said: () => `Class ${classId} was deleted.`,
-      onDone: () => {
-        setOpen(false);
-        onDone();
-      },
+      onDone,
     });
   };
   const confirmSpec: FieldSpec = {
@@ -434,207 +769,37 @@ function DeleteClass({
     format: `The class name exactly as it is written: ${classId}`,
   };
   return (
-    <div className="settings-row" role="group" aria-label={`Delete class ${classId}`}>
+    <Dialog title={`Delete class ${classId}`} variant="danger" onCancel={onClose} busy={busy}>
       <p className="settings-error">
         Deleting removes this class and its list of students for good. It cannot be undone.
         Type the class name to confirm.
       </p>
-      <label htmlFor={ids.id}>Class name</label>
-      <input
-        {...ids.control}
-        value={typed}
-        autoComplete="off"
-        onChange={(event) => setTyped(event.target.value)}
-      />
-      <FormatLine id={ids.formatId} spec={confirmSpec} />
-      <div className="settings-actions">
+      <div className="class-field">
+        <label htmlFor={ids.id}>Type the class name to confirm</label>
+        <input
+          {...ids.control}
+          value={typed}
+          autoComplete="off"
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        <FormatLine id={ids.formatId} spec={confirmSpec} />
+      </div>
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
         <BusyButton
-          className="button"
+          className="button button-danger button-md"
           disabled={typed !== classId}
           busy={busy}
           onClick={purge}
         >
           Delete the class
         </BusyButton>
-        <button type="button" className="button" onClick={() => setOpen(false)} disabled={busy}>
-          Cancel
-        </button>
-        <DisabledReason
-          reason={!busy && typed !== classId ? `Type “${classId}” above to confirm.` : null}
-        />
       </div>
-    </div>
-  );
-}
-
-
-/** One class: its students by name, the check against the teacher's own list, and the
- * corrections — rename, remove, add, delete. */
-function ClassPanel({
-  cohort,
-  selected,
-  consentMeaning,
-  onChoose,
-  onChanged,
-}: {
-  cohort: ClassRosterEntry;
-  selected: boolean;
-  consentMeaning: string | null;
-  onChoose: () => void;
-  onChanged: () => void;
-}) {
-  const action = useActionState(onChanged);
-  const shared = sharedNames(cohort.students);
-  const students = [...cohort.students].sort((a, b) =>
-    studentName(a).localeCompare(studentName(b), undefined, { sensitivity: "base" }));
-  const summary = cohort.summary;
-  return (
-    <section className="panel" aria-label={`Class ${cohort.cohort_id}`}>
-      <h2>
-        Class {cohort.cohort_id}
-        {selected && <span className="badge badge-info"> Selected</span>}
-      </h2>
-      {summary !== undefined && (
-        <p className="hub-state" aria-label="Class check">
-          {summary.listed} student{summary.listed === 1 ? "" : "s"} on the list ·{" "}
-          {summary.with_paper} paper{summary.with_paper === 1 ? "" : "s"} read
-          {summary.without_paper.length > 0
-            ? ` · no paper yet: ${summary.without_paper.join(", ")}`
-            : summary.listed > 0
-              ? " · every student has a paper"
-              : ""}
-        </p>
-      )}
-      {consentMeaning !== null && (
-        <p className="step-note">Whose work this is: {consentMeaning}</p>
-      )}
-      <ul className="rows-list" aria-label="Students">
-        {students.map((student) => (
-          <StudentRow
-            key={student.student_ref}
-            classId={cohort.cohort_id}
-            student={student}
-            label={studentLabel(student, shared)}
-            onRemove={() =>
-              action.open({
-                title: "Take this student off the list",
-                description:
-                  `${studentLabel(student, shared)} will no longer be on the list of class ` +
-                  `${cohort.cohort_id}. A student whose paper is already in cannot be taken ` +
-                  "off: move or remove the paper first.",
-                confirm: "Take off the list",
-                action: "remove student",
-                body: { cohort_id: cohort.cohort_id, student_ref: student.student_ref },
-              })
-            }
-            onRenamed={onChanged}
-          />
-        ))}
-      </ul>
-      {!selected && (
-        <button type="button" className="button" onClick={onChoose}>
-          Work with this class
-        </button>
-      )}
-      <AddStudents classId={cohort.cohort_id} onDone={onChanged} />
-      <DeleteClass
-        classId={cohort.cohort_id}
-        deletable={cohort.deletable ?? true}
-        runs={cohort.runs ?? 0}
-        onDone={onChanged}
+      <DisabledReason
+        reason={!busy && typed !== classId ? `Type “${classId}” above to confirm.` : null}
       />
-      {action.pending !== null && (
-        <ConfirmDialog pending={action.pending} onClose={action.close} onDone={action.finish} />
-      )}
-    </section>
-  );
-}
-
-/** One student on the list: their name first, whether their paper is in, and the two
- * corrections a list needs — fix the spelling, or take a mistaken entry off. */
-function StudentRow({
-  classId,
-  student,
-  label,
-  onRemove,
-  onRenamed,
-}: {
-  classId: string;
-  student: Student;
-  label: string;
-  onRemove: () => void;
-  onRenamed: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(student.full_name ?? "");
-  const { busy, run } = useReportedAction();
-  const nameError = checkField(STUDENT_NAME, name);
-  const ids = useFieldIds(nameError);
-  const save = (): void => {
-    void run(
-      "rename student",
-      { cohort_id: classId, student_ref: student.student_ref, full_name: name },
-      {
-        ok: (result) => result.dispatched === true && !isRefused(result),
-        said: (result) => result.detail || "Name corrected.",
-        onDone: () => {
-          setEditing(false);
-          onRenamed();
-        },
-      },
-    );
-  };
-  if (editing) {
-    const reason =
-      name.trim() === "" ? fillFieldFirst("Correct the name")
-        : nameError !== null ? fixFieldFirst("Correct the name") : null;
-    return (
-      <li>
-        <label htmlFor={ids.id} className="step-name">
-          Correct the name
-        </label>
-        <input {...ids.control} value={name} onChange={(event) => setName(event.target.value)} />
-        <FormatLine id={ids.formatId} spec={STUDENT_NAME} />
-        <FieldError id={ids.errorId} error={nameError} />
-        <BusyButton
-          className="button button-primary"
-          disabled={reason !== null}
-          busy={busy}
-          onClick={save}
-        >
-          Save
-        </BusyButton>
-        <button type="button" className="button" disabled={busy} onClick={() => setEditing(false)}>
-          Cancel
-        </button>
-        <DisabledReason reason={busy ? null : reason} />
-      </li>
-    );
-  }
-  return (
-    <li>
-      <span className="step-name">{label}</span>
-      <span className="step-state">
-        {student.submission_id === null ? "no paper yet" : "paper read"}
-      </span>
-      <button
-        type="button"
-        className="button button-small"
-        aria-label={`Correct the name of ${label}`}
-        onClick={() => setEditing(true)}
-      >
-        Correct name
-      </button>
-      {student.submission_id === null && (
-        <button
-          type="button"
-          className="button button-small"
-          aria-label={`Take ${label} off the list`}
-          onClick={onRemove}
-        >
-          Take off list
-        </button>
-      )}
-    </li>
+    </Dialog>
   );
 }

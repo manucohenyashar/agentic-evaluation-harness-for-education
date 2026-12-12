@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Test & rubrics</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.lay { display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start; }
+.qn { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--r-md); font-size: 14px; line-height: 20px; }
+.qn.on { background: var(--brand-subtle); box-shadow: inset 3px 0 0 var(--brand); }
+.qn .no { width: 28px; height: 28px; border-radius: 8px; background: var(--neutral-bg); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.qn.on .no { background: var(--brand); color: #fff; }
+.qn .meta { font-size: 12px; color: var(--muted); }
+.matrix { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 19px; }
+.matrix th { background: var(--sunken); text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ink); padding: 10px 12px; border: 0; }
+.matrix th:first-child { border-radius: 8px 0 0 0; } .matrix th:last-child { border-radius: 0 8px 0 0; }
+.matrix th small { display: block; color: var(--muted); font-weight: 400; }
+.matrix td { border: 0; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 12px; vertical-align: top; color: var(--ink-soft); }
+.matrix td:last-child { border-right: 0; }
+.matrix td.crit { color: var(--ink); width: 210px; background: #fff; }
+.matrix td.crit b { display: block; font-size: 14px; }
+.ptsb { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 0 7px; line-height: 18px; margin-bottom: 4px; }
+.p0 { background: var(--lv0-bg); color: var(--lv0-ink); } .p1 { background: var(--lv1-bg); color: var(--lv1-ink); } .p2 { background: var(--lv2-bg); color: var(--lv2-ink); } .p3 { background: var(--lv3-bg); color: var(--lv3-ink); }
+.thr { position: relative; height: 40px; margin-top: 8px; }
+.thr .track { position: absolute; top: 12px; left: 0; right: 0; height: 14px; border-radius: 999px; overflow: hidden; display: flex; }
+.thr .track span:first-child { width: 75%; background: #fde68a; } .thr .track span:last-child { flex: 1; background: #99f6e4; }
+.thr .mk { position: absolute; top: 4px; left: 75%; width: 2px; height: 30px; background: var(--ink); }
+.thr .lab { position: absolute; top: 38px; font-size: 12px; color: var(--muted); }
+.ver { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.ver:last-child { border: 0; }
+.ver .d { width: 10px; height: 10px; border-radius: 50%; background: var(--secondary); margin-top: 5px; flex: none; }
+</style></head>
+<body data-active="rubrics" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="bc"><a>Test packages</a> › Reading check 1</div>
+  <div class="ph"><div><h1 style="display:flex;align-items:center;gap:12px">Reading check 1 <span class="pill ok" data-i="lock">Published · v1</span></h1><p>Your test and your rubric: the only rules the AI graders apply. Grade 7 English · 3 questions · 8 points · approved by you on 9 Dec</p></div>
+    <div class="acts"><button class="btn tertiary" data-i="download"> Export backup</button><button class="btn tertiary" data-i="file"> Print teacher guide</button><button class="btn primary" data-i="file"> Edit as version 2</button></div></div>
+
+  <section class="tiles" style="grid-template-columns:repeat(5,1fr)">
+    <div class="tile"><div class="lab">Questions</div><div class="val num">3</div></div>
+    <div class="tile"><div class="lab">Points</div><div class="val num">8</div></div>
+    <div class="tile"><div class="lab">Rubric parts</div><div class="val num">5</div></div>
+    <div class="tile"><div class="lab">Marked examples</div><div class="val num">12 <small>/ 30</small></div><div class="bar"><i style="width:40%;background:var(--brand)"></i></div></div>
+    <div class="tile"><div class="lab">Used in</div><div class="val num">1 <small>class</small></div><div class="sub">English 7 · Room 4</div></div>
+  </section>
+
+  <div class="tabs" style="margin-top:24px"><span class="tab on">Questions &amp; rubrics</span><span class="tab">Grade policy</span><span class="tab">Marked examples <span class="n">12</span></span><span class="tab">Versions <span class="n">1</span></span></div>
+
+  <div class="lay">
+    <aside class="card" style="padding:8px">
+      <div class="qn"><span class="no">1</span><div><b>Who and where</b><div class="meta">Short answer · 2 pts · 2 parts</div></div></div>
+      <div class="qn"><span class="no">2</span><div><b>Ada's motive</b><div class="meta">Paragraph · 3 pts · 1 part</div></div></div>
+      <div class="qn on"><span class="no">3</span><div><b>Evidence for staying</b><div class="meta">Paragraph · 3 pts · 2 parts</div></div></div>
+      <div style="border-top:1px solid var(--line);margin:8px 4px 0;padding:12px 8px 4px" class="sm muted">Reading passage: <b style="color:var(--ink)">“The Village Road”</b>, 640 words · <a style="color:var(--brand);font-weight:700">View</a></div>
+    </aside>
+
+    <div class="grid" style="gap:20px">
+      <section class="card">
+        <div class="card-h"><span class="pill info">Question 3</span><span class="pill neutral">Paragraph</span><span class="pill neutral">3 points</span></div>
+        <h2 style="font-size:22px;line-height:30px">Why does Ada decide to stay in the village? Use evidence from the story.</h2>
+        <div class="grid" style="grid-template-columns: 1.3fr 1fr; gap:20px; margin-top:16px">
+          <div><div class="xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Model answer</div>
+            <div class="paper">Ada stays because she feels responsible for her grandmother: she “could not leave her grandmother alone with the goats.” The story also shows she loves the hills — “the road home was the only road she wanted.”</div></div>
+          <div><div class="xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">What graders look for</div>
+            <ul class="sm" style="padding-left:18px;color:var(--ink-soft);display:grid;gap:6px"><li>A reason <b>supported by the text</b>, not opinion</li><li>Quotations copied accurately</li><li>Spelling is <b>not</b> marked on this question</li></ul></div>
+        </div>
+      </section>
+
+      <section class="card" style="padding:20px 20px 8px">
+        <div class="card-h"><h2>Rubric</h2><span class="sm muted">Levels from lowest to highest · graders choose a level, never type a score</span></div>
+        <table class="matrix">
+          <thead><tr><th>Part</th><th>Not shown<small>lowest level</small></th><th>Partly<small></small></th><th>Clearly<small></small></th><th>Fully<small>highest level</small></th></tr></thead>
+          <tbody>
+            <tr><td class="crit"><b>Uses evidence from the text</b><span class="xs muted">2 of 3 points</span></td><td><span class="ptsb p0">0</span><br>A reason with nothing from the story.</td><td><span class="ptsb p1">1</span><br>One relevant detail, quoted or paraphrased, not explained.</td><td><span class="ptsb p2">2</span><br>Accurate quotation linked to the reason and explained.</td><td style="background:#fafaf9;color:var(--muted)">—<br><span class="xs">Not used for this part</span></td></tr>
+            <tr><td class="crit"><b>Quotes accurately</b><span class="xs muted">1 of 3 points</span></td><td><span class="ptsb p0">0</span><br>No quotation, or the words are not in the story.</td><td><span class="ptsb p1">1</span><br>Quotation matches the story closely; small slips allowed.</td><td style="background:#fafaf9;color:var(--muted)">—</td><td style="background:#fafaf9;color:var(--muted)">—</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="grid" style="grid-template-columns: 1.3fr 1fr; gap:20px">
+        <div class="card"><div class="card-h"><h3>Grade policy</h3><span class="more">Change in version 2</span></div>
+          <p class="sm muted">Points from all parts are added. A student passes at 6 of 8.</p>
+          <div class="thr"><div class="track"><span></span><span></span></div><div class="mk"></div><span class="lab" style="left:0">0</span><span class="lab" style="left:calc(75% - 30px);color:var(--ink);font-weight:700">Pass at 6</span><span class="lab" style="right:0">8</span></div>
+          <div style="display:flex;gap:16px;margin-top:22px" class="sm"><span><span class="pill warn">Not yet a pass</span> 0–5</span><span><span class="pill ok">Pass</span> 6–8</span></div></div>
+        <div class="card"><div class="card-h"><h3>Versions</h3></div>
+          <div class="ver"><span class="d"></span><div><b>Version 1 — published</b><div class="xs muted">9 Dec, 18:12 · approved by Ms. Adeyemi · graded 1 run</div></div></div>
+          <div class="ver"><span class="d" style="background:var(--line-strong)"></span><div><b>Draft from 3 documents</b><div class="xs muted">9 Dec, 17:40 · 2 questions answered before approval</div></div></div></div>
+      </section>
+    </div>
+  </div>
+</div>
+</body></html>

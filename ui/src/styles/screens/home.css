@@ -1,0 +1,345 @@
+/*
+ * The home dashboard and its flow graph (FR-UI-76, FR-UI-77). Tokens only (NFR-UI-02): every
+ * colour, size, space, radius and shadow below is a design-token variable.
+ */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-6);
+}
+
+.home .page-header {
+  margin: 0;
+}
+
+/* --- the next-step hero ------------------------------------------------------------------ */
+
+.home-hero {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-left: 4px solid var(--color-highlight);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  column-gap: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--space-5) var(--space-6);
+  row-gap: var(--space-3);
+}
+
+.home-hero-flag {
+  color: var(--color-highlight);
+  flex: none;
+}
+
+.home-hero .wizard-next {
+  flex: 1 1 20rem;
+  font-size: var(--font-size-lg);
+  margin: 0;
+}
+
+.home-hero-action {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: inline-flex;
+  text-decoration: none;
+}
+
+/* --- the impact callout ------------------------------------------------------------------ */
+
+.home-impact {
+  align-items: center;
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.home-impact svg {
+  color: var(--color-warning);
+  flex: none;
+}
+
+/* --- the flow graph ---------------------------------------------------------------------- */
+
+.flow-graph {
+  position: relative;
+}
+
+.flow-phases,
+.flow-nodes {
+  column-gap: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.flow-phases {
+  margin: 0 0 var(--space-2);
+}
+
+.flow-phase {
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  padding: 0 0 var(--space-1);
+  text-transform: uppercase;
+}
+
+.flow-phase-prepare { grid-column: 1 / span 3; }
+.flow-phase-read { grid-column: 4 / span 2; }
+.flow-phase-grade { grid-column: 6 / span 1; }
+.flow-phase-deliver { grid-column: 7 / span 2; }
+
+.flow-nodes {
+  grid-template-areas:
+    "s1 .  .  s5 s6 s7 s8 s9"
+    "s2 s3 s4 s5 s6 s7 s8 s9";
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  row-gap: var(--space-6);
+  z-index: 1;
+}
+
+.flow-s1 { grid-area: s1; }
+.flow-s2 { grid-area: s2; }
+.flow-s3 { grid-area: s3; }
+.flow-s4 { grid-area: s4; }
+.flow-s5 { grid-area: s5; }
+.flow-s6 { grid-area: s6; }
+.flow-s7 { grid-area: s7; }
+.flow-s8 { grid-area: s8; }
+.flow-s9 { grid-area: s9; }
+
+.flow-s5,
+.flow-s6,
+.flow-s7,
+.flow-s8,
+.flow-s9 {
+  align-self: center;
+}
+
+.flow-edges {
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+}
+
+.flow-edge {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-dasharray: 4 4;
+  stroke-width: 2;
+}
+
+.flow-edge-done {
+  stroke: var(--color-secondary);
+  stroke-dasharray: none;
+}
+
+.flow-edge-current {
+  stroke: var(--color-highlight);
+  stroke-dasharray: none;
+  stroke-width: 3;
+}
+
+/* A node: one card, never a box in a box. */
+.flow-nodes .stage {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  margin: 0;
+  position: relative;
+}
+
+.flow-nodes .stage-row {
+  color: var(--color-ink);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3);
+  row-gap: var(--space-1);
+  text-decoration: none;
+}
+
+.flow-nodes .stage-row:hover {
+  background-color: var(--color-neutral-bg);
+  border-radius: var(--radius-md);
+}
+
+.flow-nodes .stage-head {
+  align-items: flex-start;
+  column-gap: var(--space-2);
+  display: flex;
+}
+
+.flow-nodes .stage-num {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  min-width: 0;
+}
+
+.flow-nodes .stage-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.flow-nodes .badge {
+  align-self: flex-start;
+}
+
+.flow-nodes .stage-detail {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  margin: 0;
+}
+
+.flow-nodes .stage-action {
+  color: var(--color-brand);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
+}
+
+/* Done: a teal edge on white; the current node outranks it (VI-209). */
+.flow-nodes .stage-done {
+  border-color: var(--color-secondary);
+}
+
+.flow-nodes .stage-needs_attention {
+  border-color: var(--color-warning);
+}
+
+.flow-nodes .stage-failed {
+  border-color: var(--color-danger);
+}
+
+.flow-nodes .stage.is-current {
+  border: 2px solid var(--color-brand);
+  box-shadow: var(--shadow-md);
+}
+
+.flow-flag {
+  align-items: center;
+  background-color: var(--color-highlight-subtle);
+  border: 1px solid var(--color-highlight);
+  border-radius: var(--radius-full);
+  color: var(--color-ink);
+  column-gap: var(--space-1);
+  display: inline-flex;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  left: var(--space-3);
+  padding: 0 var(--space-2);
+  position: absolute;
+  top: calc(-1 * var(--space-3));
+  white-space: nowrap;
+}
+
+/* Running: the badge's ring turns, unless the teacher asked for less motion. */
+.flow-nodes .stage-in_progress .badge svg {
+  animation: flow-spin calc(var(--duration-slow) * 4) linear infinite;
+}
+
+@keyframes flow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-nodes .stage-in_progress .badge svg {
+    animation: none;
+  }
+}
+
+/* Below 1024 px the graph turns top-to-bottom: the two Prepare lanes side by side, the rest
+ * stacked under the join. */
+@media (max-width: 63.99rem) {
+  .flow-phases {
+    display: none;
+  }
+
+  .flow-nodes {
+    grid-template-areas:
+      "s1 s2"
+      ".  s3"
+      ".  s4"
+      "s5 s5"
+      "s6 s6"
+      "s7 s7"
+      "s8 s8"
+      "s9 s9";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Below 640 px: a plain vertical stepper, no edges. */
+@media (max-width: 39.99rem) {
+  .flow-edges {
+    display: none;
+  }
+
+  .flow-nodes {
+    display: flex;
+    flex-direction: column;
+    row-gap: var(--space-3);
+  }
+}
+
+/* --- tiles and activity ------------------------------------------------------------------ */
+
+.home-tiles {
+  column-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: var(--space-4);
+}
+
+.home-tiles .stat-tile {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  padding: var(--space-4);
+}
+
+@media (max-width: 47.99rem) {
+  .home-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.home-activity-head {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 var(--space-2);
+}
+
+.home-activity-head h2 {
+  margin: 0;
+}
+
+.home-activity-empty {
+  color: var(--color-muted);
+  margin: 0;
+}
+
+/* WP-05 / VI-209: a Done node's check is the brand's teal on its tinted surface, not the
+   generic success green; the node's current state outranks it via `.stage.is-current`. */
+.flow-nodes .stage-done .badge {
+  background-color: var(--color-secondary-subtle);
+  color: var(--color-secondary);
+}

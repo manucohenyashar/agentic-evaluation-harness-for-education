@@ -1,19 +1,22 @@
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import type { PastTestRun, PastTestsDoc } from "../api";
 import { PackageRecord } from "../components/Agreement";
+import { ContextDocContext } from "../components/GradeFooter";
 import { ReadScreen } from "../components/ReadScreen";
-import { FormatLine, formatIdFor } from "../components/Field";
+import { DataTable, StatusPill, type Column } from "../components/ui";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
-import { entityStateLabel, versionName } from "../wizard/vocabulary";
-import { sharedNames, studentLabel } from "../studentNames";
+import { entityStateLabel, entityTone, versionName } from "../wizard/vocabulary";
+import { ledgerEntries } from "../wizard/derivation";
+import { formatDate, plural } from "../components/ui/format";
+import "../styles/screens/past-tests.css";
 
 /**
- * Past tests (FR-CONSOLE-70): every grading run the console holds, newest first — its class,
- * the test it graded, when it ran and how it ended — so a teacher asked about a test weeks
- * later finds it without guessing runs one by one. Typing a student's name finds that student
- * in every past test, with their total; each line opens the run's results or the student's own
- * page. Filtering by class narrows the list. Students are named the way the teacher knows them.
+ * Past tests (FR-CONSOLE-70, FR-UI-92): every grading run the console holds, newest first —
+ * its class, the test it graded, when it ran and how it ended — so a teacher asked about a
+ * test weeks later finds it without guessing runs one by one. The table is filtered by the
+ * class the header shows, and "All classes" widens it to every class; there is no second
+ * class picker (VI-223). Each row's Open link opens the run's results.
  */
 
 /** A date the teacher reads ("14 Mar 2026"), or a dash for a run that never started. */
@@ -21,7 +24,7 @@ export function shortDate(at: string | null | undefined): string {
   if (!at) return "—";
   const when = new Date(at);
   if (Number.isNaN(when.getTime())) return at;
-  return when.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return formatDate(when, { dateOnly: true });
 }
 
 /** One run in words: "7b-english · physics-v2 · 14 Mar 2026". */
@@ -33,167 +36,144 @@ export function runLabel(run: {
   return `${run.cohort_id} · ${versionName(run.package_version_id)} · ${shortDate(run.started_at)}`;
 }
 
-function matches(text: string | null | undefined, needle: string): boolean {
-  return (text ?? "").toLocaleLowerCase().includes(needle);
+type RunFilter = "all" | "done" | "running";
+
+const FILTERS: ReadonlyArray<{ id: RunFilter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "done", label: "Done" },
+  { id: "running", label: "Running" },
+];
+
+function matchesFilter(run: PastTestRun, filter: RunFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "done") return run.status === "complete" || run.status === "results_ready";
+  return run.status === "running";
 }
 
 export function PastTests({ classId }: { classId: string | null }) {
   const read = useScreenRead<PastTestsDoc>("/api/v1/past-tests");
   const navigate = useNavigate();
-  const [cls, setCls] = useState<string>(classId ?? "");
-  const [who, setWho] = useState("");
+  const context = useContext(ContextDocContext);
+  const [allClasses, setAllClasses] = useState(false);
+  const [filter, setFilter] = useState<RunFilter>("all");
+
+  const classLabels = useMemo(
+    () => new Map((context === null ? [] : ledgerEntries(context)).map((entry) => [entry.cohort_id, entry.label])),
+    [context],
+  );
+  const headerClassLabel = classId === null ? null : classLabels.get(classId) ?? null;
 
   return (
     <ReadScreen title="Past tests" read={read}>
-      {(doc) => (
-        <PastTestsBody
-          doc={doc}
-          cls={cls}
-          setCls={setCls}
-          who={who}
-          setWho={setWho}
-          open={(run: PastTestRun, submissionId?: string) =>
-            navigate(submissionId ? `/results/students/${submissionId}` : "/results", {
-              class: run.cohort_id,
-              run: run.run_id,
-            })
-          }
-        />
-      )}
-    </ReadScreen>
-  );
-}
+      {(doc) => {
+        const scoped = allClasses || classId === null
+          ? doc.runs
+          : doc.runs.filter((run) => run.cohort_id === classId);
+        const runs = scoped.filter((run) => matchesFilter(run, filter));
+        const empty = doc.runs.length === 0
+          ? "No test has been graded yet. Past tests appear here once a grading run starts."
+          : scoped.length === 0
+            ? "No grading run for this class yet."
+            : "No grading run matches this filter.";
+        const columns: Column<PastTestRun>[] = [
+          {
+            key: "class",
+            header: "Class",
+            cell: (run) => classLabels.get(run.cohort_id) ?? "This class",
+          },
+          { key: "test", header: "Test", cell: (run) => versionName(run.package_version_id) },
+          {
+            key: "dates",
+            header: "Dates",
+            cell: (run) => run.completed_at === null
+              ? shortDate(run.started_at)
+              : `${shortDate(run.started_at)} – ${shortDate(run.completed_at)}`,
+          },
+          {
+            key: "state",
+            header: "State",
+            cell: (run) => (
+              <StatusPill tone={entityTone(run.status)} label={entityStateLabel(run.status)} size="sm" />
+            ),
+          },
+          {
+            key: "students",
+            header: "Students",
+            numeric: true,
+            cell: (run) => run.students.length,
+          },
+        ];
 
-function PastTestsBody({
-  doc,
-  cls,
-  setCls,
-  who,
-  setWho,
-  open,
-}: {
-  doc: PastTestsDoc;
-  cls: string;
-  setCls: (value: string) => void;
-  who: string;
-  setWho: (value: string) => void;
-  open: (run: PastTestRun, submissionId?: string) => void;
-}) {
-  const classes = useMemo(
-    () => [...new Set(doc.runs.map((run) => run.cohort_id))].sort(),
-    [doc.runs],
-  );
-  const needle = who.trim().toLocaleLowerCase();
-  const runs = doc.runs.filter((run) => cls === "" || run.cohort_id === cls);
-  const found = needle === ""
-    ? []
-    : runs.flatMap((run) =>
-        run.students
-          .filter((s) => matches(s.full_name, needle))
-          .map((student) => ({ run, student })));
-
-  return (
-    <>
-      <div className="settings-form" role="search" aria-label="Find a past test">
-        <div className="settings-row">
-          <label htmlFor="past-class">Class</label>
-          <select
-            id="past-class"
-            aria-describedby={formatIdFor("past-class")}
-            value={cls}
-            onChange={(event) => setCls(event.target.value)}
-          >
-            <option value="">Every class</option>
-            {classes.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <FormatLine id={formatIdFor("past-class")} spec="Choose a class, or every class" />
-        </div>
-        <div className="settings-row">
-          <label htmlFor="past-student">Find a student</label>
-          <input
-            id="past-student"
-            type="search"
-            value={who}
-            placeholder="Type a student's name"
-            onChange={(event) => setWho(event.target.value)}
-          />
-        </div>
-      </div>
-
-      {needle !== "" && (
-        <section className="panel" aria-label="The student's past tests">
-          <h2>“{who.trim()}” in past tests</h2>
-          {found.length === 0 ? (
-            <p>No graded paper of a student by that name{cls ? ` in ${cls}` : ""}.</p>
-          ) : (
-            <ul className="rows-list">
-              {found.map(({ run, student }) => (
-                <li key={`${run.run_id}-${student.submission_id}`}>
+        return (
+          <>
+            <p className="page-subtitle">
+              Every grading run for your classes, newest first. Open one to see its results,
+              reports and downloads.
+            </p>
+            <div className="past-filters">
+              <div className="past-filter-group" role="group" aria-label="Filter by run state">
+                {FILTERS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={`button button-sm${filter === option.id ? " button-secondary" : " button-tertiary"}`}
+                    aria-pressed={filter === option.id}
+                    onClick={() => setFilter(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className={`button button-sm${allClasses ? " button-secondary" : " button-tertiary"}`}
+                aria-pressed={allClasses}
+                onClick={() => setAllClasses(!allClasses)}
+              >
+                All classes
+              </button>
+              <span className="past-scope">
+                {allClasses || classId === null
+                  ? "Showing every class."
+                  : `Showing ${headerClassLabel ?? "the class in the header"}.`}
+              </span>
+            </div>
+            <div
+              role="region"
+              aria-label="Every grading run, newest first"
+              data-field="past.runs"
+            >
+              <DataTable
+                columns={columns}
+                rows={runs}
+                rowKey={(run) => run.run_id}
+                empty={empty}
+                actions={(run) => (
                   <a
-                    href={`#/results/students/${student.submission_id}`}
+                    href="#/results"
                     onClick={(event) => {
                       event.preventDefault();
-                      open(run, student.submission_id);
+                      navigate("/results", { class: run.cohort_id, run: run.run_id });
                     }}
                   >
-                    {studentLabel(student, sharedNames(run.students))}
+                    Open
                   </a>
-                  <span className="step-note">{runLabel(run)}</span>
-                  <span className="step-state">Total: {student.total ?? "—"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {runs.length === 0 ? (
-        <p className="panel">
-          {doc.runs.length === 0
-            ? "No test has been graded yet. Past tests appear here once a grading run starts."
-            : "No grading run for this class yet."}
-        </p>
-      ) : (
-        <ul className="rows-list" aria-label="Every grading run, newest first">
-          {runs.map((run) => (
-            <li key={run.run_id} className="result-row">
-              <div className="result-head">
-                <a
-                  href="#/results"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    open(run);
-                  }}
-                >
-                  Class {run.cohort_id} — test {versionName(run.package_version_id)}
-                </a>
-                <span>
-                  {shortDate(run.started_at)}
-                  {run.completed_at ? ` – ${shortDate(run.completed_at)}` : ""}
-                </span>
-                <span>{entityStateLabel(run.status)}</span>
-                <span>
-                  {run.students.length} student{run.students.length === 1 ? "" : "s"} graded
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* FR-UI-43: each test version these runs graded, once, with its record. */}
-      {[...new Set(runs.map((run) => run.package_version_id))].map((versionId) => (
-        <PackageRecord key={versionId} versionId={versionId} name={versionName(versionId)} />
-      ))}
-      {doc.unreadable_runs > 0 && (
-        <p className="step-note">
-          The grades of {doc.unreadable_runs} run(s) could not be read; they are listed without
-          their students.
-        </p>
-      )}
-    </>
+                )}
+              />
+            </div>
+            {/* FR-UI-43: each test version these runs graded, once, with its record. */}
+            {[...new Set(runs.map((run) => run.package_version_id))].map((versionId) => (
+              <PackageRecord key={versionId} versionId={versionId} name={versionName(versionId)} />
+            ))}
+            {doc.unreadable_runs > 0 && (
+              <p className="step-note">
+                The grades of {plural(doc.unreadable_runs, "run")} could not be read; they are listed without
+                their students.
+              </p>
+            )}
+          </>
+        );
+      }}
+    </ReadScreen>
   );
 }

@@ -19,6 +19,8 @@ import { Parked } from "./screens/Parked";
 import { PastTests } from "./screens/PastTests";
 import { Papers } from "./screens/Papers";
 import { Results } from "./screens/Results";
+import { GradesByQuestion } from "./screens/GradesByQuestion";
+import { Drawer } from "./components/ui/Dialog";
 import { Review } from "./screens/Review";
 import { ReviewDraft } from "./screens/ReviewDraft";
 import { RunStart } from "./screens/RunStart";
@@ -60,6 +62,33 @@ const ROUTES: Record<string, ComponentType> = {
   "/status": SystemStatus,
 };
 
+/**
+ * FR-UI-74: every route declares one page width — `narrow` 720 (focused forms and tasks),
+ * `default` 1040, or `wide` 1280 (tables and editors). The container sits left-aligned beside
+ * the sidebar, so the h1 starts at the same x on every route.
+ */
+type PageWidth = "narrow" | "default" | "wide";
+
+const WIDE = new Set(["/results", "/results/questions", "/jobs", "/logs", "/past", "/package/edit", "/review", "/papers"]);
+const NARROW = new Set(["/review/blind", "/run", "/package/author"]);
+
+function widthOf(path: string): PageWidth {
+  if (path.startsWith("/results/students/")) return "wide";
+  if (WIDE.has(path)) return "wide";
+  if (NARROW.has(path)) return "narrow";
+  return "default";
+}
+
+/** FR-UI-74: nested screens show their parent as a breadcrumb. */
+function parentOf(path: string): { label: string; path: string } | null {
+  if (path.startsWith("/results/")) return { label: "Results", path: "/results" };
+  if (path === "/review/blind") return { label: "Review", path: "/review" };
+  if (path.startsWith("/package/") && path !== "/package/view") {
+    return { label: "Test package", path: "/package" };
+  }
+  return null;
+}
+
 /** A results row's student link: `#/results/students/<submission id>`. */
 const STUDENT_ROUTE = /^\/results\/students\/([^/]+)$/;
 
@@ -89,10 +118,14 @@ function addressOf(hash: string): Address {
 export function App() {
   const [address, setAddress] = useState<Address>(() => addressOf(window.location.hash));
   const [helpOpen, setHelpOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const { context, failed, retry } = useContextPoll();
 
   useEffect(() => {
-    const follow = (): void => setAddress(addressOf(window.location.hash));
+    const follow = (): void => {
+      setAddress(addressOf(window.location.hash));
+      setNavOpen(false);
+    };
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, []);
@@ -199,6 +232,8 @@ export function App() {
     screen = <StudentDetail submissionId={student[1] ?? ""} />;
   } else if (address.path === "/review/blind") {
     screen = <BlindSample />;
+  } else if (address.path === "/results/questions") {
+    screen = <GradesByQuestion />;
   } else if (address.path === "/results/whole-grade") {
     screen = <WholeGradeSample />;
   } else if (address.path === "/help") {
@@ -215,6 +250,8 @@ export function App() {
         stageHref={stageHref}
         failed={readsFailed}
         retry={retryAll}
+        papers={reads.papers.data}
+        parked={reads.parked.data}
       />
     );
   } else if (address.path === "/package") {
@@ -265,6 +302,23 @@ export function App() {
     }
   }
 
+  const runningJobs =
+    reads.jobs.data === null ? null : reads.jobs.data.jobs.filter((job) => job.state === "running").length;
+  const counts: Partial<Record<string, number>> = {
+    "/parked": reads.parked.data?.counts.total ?? 0,
+    "/jobs": runningJobs ?? 0,
+  };
+  const width = widthOf(address.path);
+  const parent = parentOf(address.path);
+  const sidebar = (
+    <Sidebar
+      rows={context === null ? null : rows}
+      route={address.path}
+      stageHref={stageHref}
+      counts={counts}
+    />
+  );
+
   return (
     <Navigate.Provider value={goTo}>
       <ContextDocContext.Provider value={context}>
@@ -278,17 +332,28 @@ export function App() {
             onSelection={(patch) => goTo(address.path, patch)}
             onHelp={() => setHelpOpen(!helpOpen)}
             helpOpen={helpOpen}
+            runningJobs={runningJobs}
+            onNav={() => setNavOpen(true)}
           />
           <div className="shell-body">
-            <Sidebar
-              rows={context === null ? null : rows}
-              route={address.path}
-              stageHref={stageHref}
-            />
+            <div className="sidebar-rail">{sidebar}</div>
             {/* `tabIndex={-1}`: the fallback focus target when a screen carries no heading
              * and the toast stack's last dismissal orphans the focus (FR-UI-57). */}
-            <main className="screen" tabIndex={-1}>{screen}</main>
+            <main className={`screen screen-${width}`} data-width={width} tabIndex={-1}>
+              {parent !== null && (
+                <nav className="breadcrumbs" aria-label="Breadcrumb">
+                  <a href={stageHref(parent.path)}>{parent.label}</a>
+                  <span aria-hidden="true"> › </span>
+                </nav>
+              )}
+              {screen}
+            </main>
           </div>
+          {navOpen && (
+            <Drawer title="Navigation" side="left" className="nav-drawer" onClose={() => setNavOpen(false)}>
+              {sidebar}
+            </Drawer>
+          )}
           {helpOpen && (
             <HelpPanel
               route={address.path}

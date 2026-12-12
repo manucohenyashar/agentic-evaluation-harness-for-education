@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — System status</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.h4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.ht { background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); padding: 18px; box-shadow: var(--sh-sm); display: grid; gap: 6px; }
+.ht .t { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--secondary); box-shadow: 0 0 0 4px var(--secondary-subtle); }
+.dot.w { background: #d97706; box-shadow: 0 0 0 4px #fef3c7; }
+.ht p { font-size: 13px; color: var(--muted); line-height: 18px; }
+.lay { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.chk { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.chk:last-child { border: 0; }
+.chk .w { margin-left: auto; color: var(--muted); font-size: 12px; }
+</style></head>
+<body data-active="status" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>System status</h1><p>Everything this computer needs to grade tonight. Checked 2 minutes ago.</p></div><div class="acts"><button class="btn secondary" data-i="activity"> Check again</button><button class="btn tertiary" data-i="download"> Copy for support</button></div></div>
+  <div class="callout ok" style="margin-bottom:20px"><span data-i="check"></span><div><b>Ready to grade.</b> <span class="sm">1 thing to keep an eye on: free disk space.</span></div></div>
+  <div class="h4">
+    <div class="ht"><div class="t"><span class="dot"></span>AI service</div><b style="font-size:22px">Connected</b><p>Answers in 0.8 s on average today</p></div>
+    <div class="ht"><div class="t"><span class="dot"></span>Spending</div><b style="font-size:22px" class="num">$1.84 <span class="sm muted" style="font-weight:400">of $5.00</span></b><p>This run · $9.20 this month</p></div>
+    <div class="ht"><div class="t"><span class="dot w"></span>Disk space</div><b style="font-size:22px">6.2 GB free</b><p>About 40 more class scans. Old scans can be archived.</p></div>
+    <div class="ht"><div class="t"><span class="dot"></span>Backups</div><b style="font-size:22px">Last night</b><p>01:00 · 3 tests, 5 classes</p></div>
+  </div>
+  <div class="lay">
+    <section class="card"><div class="card-h"><h3>Checks</h3><span class="pill ok" data-i="check">7 of 8 fine</span></div>
+      <div class="chk"><span class="pill ok" data-i="check">Fine</span>Grading service key is set<span class="w">2 min ago</span></div>
+      <div class="chk"><span class="pill ok" data-i="check">Fine</span>All 4 AI graders answer<span class="w">2 min ago</span></div>
+      <div class="chk"><span class="pill ok" data-i="check">Fine</span>Reader handles handwriting<span class="w">2 min ago</span></div>
+      <div class="chk"><span class="pill ok" data-i="check">Fine</span>Saved data opens and is complete<span class="w">2 min ago</span></div>
+      <div class="chk"><span class="pill ok" data-i="check">Fine</span>Published tests are unchanged<span class="w">2 min ago</span></div>
+      <div class="chk"><span class="pill warn" data-i="alert">Watch</span>Free disk space above 10 GB<span class="w">6.2 GB now</span></div>
+      <div class="chk"><span class="pill ok" data-i="check">Fine</span>Clock and time zone (Lagos)<span class="w">2 min ago</span></div>
+      <div class="chk"><span class="pill ok" data-i="check">Fine</span>Nothing sent to unknown places<span class="w">since start</span></div></section>
+    <section class="card"><div class="card-h"><h3>This console</h3></div>
+      <div class="kv"><span>Serving</span><span>English 7 · Room 4 · run of 9 Dec</span></div>
+      <div class="kv"><span>Running since</span><span>Today 18:02 · 3 h 10 min</span></div>
+      <div class="kv"><span>Grading jobs</span><span>1 running · 5 finished today</span></div>
+      <div class="kv"><span>Works offline</span><span>Reading, reviewing and reports · grading needs the AI service</span></div>
+      <div class="kv"><span>Version</span><span class="mono">2026.12 (build 4f1c)</span></div>
+      <div class="kv"><span>Data folder</span><span class="mono">C:\Daymark\data</span></div>
+    </section>
+  </div>
+</div>
+</body></html>

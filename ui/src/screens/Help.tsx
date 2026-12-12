@@ -1,7 +1,26 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { BookOpen, CalendarCheck, ListChecks, ScrollText, Server } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { FormatLine, formatIdFor } from "../components/Field";
 import { askHelp, fetchManuals, type HelpAnswer, type HelpContext, type ManualsIndexDoc } from "../api";
+import "../styles/screens/help.css";
+
+/** The one line under each manual card. The manuals themselves are the packaged files the
+ * server lists; the line names what each one covers in the teacher's words. */
+const MANUAL_LINES: Record<string, string> = {
+  "teacher-guide": "How grading works, step by step, and what to review.",
+  "console-operating-tutorial": "Operating the console, screen by screen.",
+  "logs-tutorial": "Reading the record of the assistant's calls.",
+  "deployment-tutorial": "Setting up and running the console.",
+  "live-test-day-plan": "What to do on the day of a live test.",
+};
+
+const MANUAL_ICONS = [BookOpen, ScrollText, ListChecks, Server, CalendarCheck];
+
+function manualIcon(manualId: string) {
+  const known = Object.keys(MANUAL_LINES).indexOf(manualId);
+  return MANUAL_ICONS[known === -1 ? MANUAL_ICONS.length - 1 : known] ?? BookOpen;
+}
 
 type AskState =
   | { kind: "idle" }
@@ -35,9 +54,11 @@ function citationLabel(manualId: string, anchor: string): string {
  * — the help-everywhere panel passes it, the help centre asks without one. `compact` drops
  * the panel's frame for the side panel, which carries its own.
  */
-export function QaPanel({ context, compact = false }: {
+export function QaPanel({ context, compact = false, suggestions = [] }: {
   context?: HelpContext;
   compact?: boolean;
+  /** Questions the screen offers as one click; each fills the box, nothing is sent. */
+  suggestions?: string[];
 }) {
   const [question, setQuestion] = useState("");
   const [state, setState] = useState<AskState>({ kind: "idle" });
@@ -64,6 +85,20 @@ export function QaPanel({ context, compact = false }: {
       <p className="qa-affordance">
         This assistant answers questions; it does not operate the system.
       </p>
+      {suggestions.length > 0 && (
+        <div className="qa-suggestions" aria-label="Suggested questions">
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              className="button button-sm button-tertiary"
+              onClick={() => setQuestion(suggestion)}
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
       <form className="qa-form" onSubmit={submit}>
         <label htmlFor={questionId}>
           {context === undefined
@@ -161,12 +196,25 @@ export function ManualsIndex({ attempt = 0 }: { attempt?: number }) {
   return (
     <section className="manuals-index" aria-label="The manuals">
       <h2>The manuals</h2>
-      <ul>
-        {manuals.manuals.map((manual) => (
-          <li key={manual.manual_id}>
-            <a href={`/manuals/${encodeURIComponent(manual.manual_id)}`}>{manual.title}</a>
-          </li>
-        ))}
+      <ul className="manual-cards">
+        {manuals.manuals.map((manual) => {
+          const Icon = manualIcon(manual.manual_id);
+          return (
+            <li key={manual.manual_id}>
+              <a className="manual-card" href={`/manuals/${encodeURIComponent(manual.manual_id)}`}>
+                <span className="manual-icon" aria-hidden="true">
+                  <Icon size={20} />
+                </span>
+                <span className="manual-text">
+                  <span className="manual-title">{manual.title}</span>
+                  <span className="manual-line">
+                    {MANUAL_LINES[manual.manual_id] ?? "Read this manual."}
+                  </span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -181,6 +229,12 @@ export function ManualsIndex({ attempt = 0 }: { attempt?: number }) {
  * a named message and the context read's retry, the same recoverable shape every other
  * screen renders.
  */
+const HELP_SUGGESTIONS = [
+  "What does provisional mean?",
+  "How do I export the marks?",
+  "What is the blind sample for?",
+];
+
 export function Help({ failed = false, onRetry }: {
   failed?: boolean;
   onRetry?: () => void;
@@ -205,11 +259,18 @@ export function Help({ failed = false, onRetry }: {
           )}
         </>
       )}
-      <ManualsIndex attempt={attempt} />
-      <QaPanel />
-      <p className="qa-manuals-link">
-        Or read the <a href="/manuals">manuals page</a> directly.
+      <p className="page-subtitle">
+        Ask the assistant about your class, your run or the console — or read the manuals.
       </p>
+      <div className="help-layout">
+        <div className="help-main">
+          <QaPanel suggestions={HELP_SUGGESTIONS} />
+          <p className="qa-manuals-link">
+            Or read the <a href="/manuals">manuals page</a> directly.
+          </p>
+        </div>
+        <ManualsIndex attempt={attempt} />
+      </div>
     </Screen>
   );
 }

@@ -151,6 +151,22 @@ export interface RunStartState {
   profile: string | null;
 }
 
+/** One segment of the monitor's stage pipeline (FR-UI-87): the run read's own counts. */
+export interface MonitorStage {
+  key: string;
+  label: string;
+  done: number;
+  total: number;
+}
+
+/** One grading point's judge progress: judges whose units are all done, of the judges the
+ * ledger holds for it (FR-UI-87, R63 — never per student). */
+export interface MonitorCriterion {
+  label: string;
+  judges_done: number;
+  judges_total: number;
+}
+
 export interface MonitorState {
   award_warning?: string | null;
   run_id: string | null;
@@ -158,6 +174,15 @@ export interface MonitorState {
   pause_reason: string | null;
   error?: JobRecord["error"];
   progress: Record<string, unknown> | null;
+  /** FR-UI-87: the run's own start/end stamps and cost accrual, from the run row. */
+  started_at?: string | null;
+  finished_at?: string | null;
+  cost_usd?: number | null;
+  /** FR-UI-87: the frozen elapsed at a pause/stop, or at the run's end. */
+  elapsed_seconds?: number | null;
+  /** FR-UI-87: the five teacher-facing stages and the per-criterion judges-done table. */
+  pipeline?: MonitorStage[];
+  criteria?: MonitorCriterion[];
   /** FR-CONSOLE-82 / FR-UI-39, on a completed run: the blind draw's state, and while it is
    * open the number of answers drawn and the minutes reserved for marking them. */
   blind_sample?: string;
@@ -220,10 +245,13 @@ export interface ReviewItem {
   label?: string;
 }
 
-/** One grader's level for a queued answer, by the grader's teacher name (FR-CONSOLE-91). */
+/** One grader's level for a queued answer, by the grader's teacher name (FR-CONSOLE-91), with
+ * that grader's own confidence (`self_confidence`, FR-UI-93). */
 export interface PanelChoice {
   grader: string;
   band: string;
+  /** The grader's own figure (0–1), or null when the record stored none. */
+  confidence?: number | null;
 }
 
 /** One answer of the built queue (FR-CONSOLE-91): what the teacher decides it with. */
@@ -236,8 +264,16 @@ export interface QueueItem {
   question_label: string;
   /** The rubric line's own name in the package (e.g. "C1a"). */
   criterion_label: string;
+  /** "part 1 of 2" when the question has more than one scored part (FR-UI-90's no-codename
+   * way to tell two cards for the same student and question apart). */
+  criterion_part?: string;
   proposed_band: string;
   panel: PanelChoice[];
+  /** The aggregate's confidence in this answer, its band and the signals behind it
+   * (FR-CONSOLE-107/110; FR-UI-90's final ConfidenceMeter and "Based on" line). */
+  confidence?: number | null;
+  confidence_band?: "high" | "medium" | "low" | null;
+  confidence_basis?: ConfidenceBasis | null;
   /** FR-REVIEW-03's ranking inputs, in the teacher's words. */
   why_flagged: string[];
   /** The line's feedback sentence (M-SYNTH), or null when none is shown. */
@@ -259,6 +295,7 @@ export interface QueueGroup {
   criterion_id: string;
   question_label: string;
   criterion_label: string;
+  criterion_part?: string;
   proposed_band: string;
   pattern: string;
   /** Three members shown side by side. */
@@ -399,6 +436,8 @@ export interface ResultCriterion extends HeldBack {
   state_reason: string;
   /** The aggregate's confidence in this line, when one was recorded (0–1). */
   confidence?: number | null;
+  /** FR-CONSOLE-110: the band M-AGG gives that confidence — high, medium or low. */
+  confidence_band?: "high" | "medium" | "low" | null;
   flag: FlagKind | null;
 }
 
@@ -485,6 +524,8 @@ export interface ResultsScreen {
   run?: { state: string; started_at: string | null; ended_at: string | null } | null;
   /** FR-UI-33: the date an open review window defers finality to, in teacher words. */
   review_window_ends?: string | null;
+  /** FR-UI-91: the marks versions the export can read, from 1 up. */
+  export_revisions?: number[];
   /** FR-CONSOLE-94: the students whose unreviewed lines could move their grade. */
   boundary_risk_count?: number;
 }
@@ -511,6 +552,24 @@ export interface GraderVerdict {
   cited: string[];
 }
 
+/** The M-AGG inputs that produced a cell's confidence (FR-CONSOLE-107): the panel's agreement,
+ * the graders' own figures, whether evidence was quoted, the handwriting read, any caps that
+ * fired and the teacher's override history. The detail views build their "Based on: …" line
+ * from these — they never recompute the confidence. */
+export interface ConfidenceBasis {
+  graders_agreed: number;
+  graders_total: number;
+  grader_confidence_min: number | null;
+  grader_confidence_max: number | null;
+  evidence_quoted: boolean;
+  reading_confidence: number | null;
+  /** Caps in the teacher's words (FR-AGG-08's penalties). */
+  caps_fired?: string[];
+  override_history?: number;
+  /** The agreement before any cap; with the caps it reproduces the stored confidence. */
+  confidence_base?: number | null;
+}
+
 /** One grading point of a student's drill-down: the effective level, the aggregate's own
  * reason text, the declared scale the override offers, and the grader trail behind it. */
 export interface CriterionDetail extends HeldBack {
@@ -525,6 +584,17 @@ export interface CriterionDetail extends HeldBack {
   state_reason: string;
   /** The aggregate's confidence in this line, when one was recorded (0–1). */
   confidence?: number | null;
+  /** FR-CONSOLE-110: the band M-AGG gives that confidence — high, medium, low or null. */
+  confidence_band?: "high" | "medium" | "low" | null;
+  /** FR-CONSOLE-107: how the confidence was reached, for the "Based on: …" line. */
+  confidence_basis?: ConfidenceBasis | null;
+  /** FR-CONSOLE-108: the teacher's decision, if any, and the AI figure it never overwrites. */
+  teacher_action?: "accepted" | "changed" | null;
+  teacher_name?: string | null;
+  teacher_action_at?: string | null;
+  confidence_before_review?: number | null;
+  /** The stored points this line's effective level carries (FR-GRADE-26). */
+  points?: number | null;
   flag: FlagKind | null;
   /** True while this grading point's next AI round has not answered yet: more judges are
    * already booked, so the teacher is not being asked to settle it (2026-12-09). */

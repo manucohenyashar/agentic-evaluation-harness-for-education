@@ -27,7 +27,10 @@ import { SeatCard } from "../components/Seat";
 import { useNavigate } from "../navigate";
 import { useSelection } from "../selection";
 import { useScreenRead } from "../useScreenRead";
-import { FORMAT_CHOOSE_ONE, FORMAT_FREE_TEXT, packageName } from "../wizard/vocabulary";
+import { FORMAT_CHOOSE_ONE, FORMAT_FREE_TEXT, SKIP_EXAMPLES_COST, packageName } from "../wizard/vocabulary";
+import { ChoiceCards } from "../components/ui";
+import { Lock } from "lucide-react";
+import "../styles/screens/marked-examples.css";
 
 /**
  * The marked examples step of package setup (FR-UI-44, FR-UI-45; FR-CONSOLE-87's reads and
@@ -180,15 +183,6 @@ function ExamplesStep({ version, name }: { version: string | null; name: string 
               {doc.limit}.
             </p>
             <SubSteps doc={doc} />
-            {!done && version !== null && (
-              <SkipStep
-                version={version}
-                onDone={() => {
-                  setSkippedNow(true);
-                  read.retry();
-                }}
-              />
-            )}
             {done && <DoneLine doc={shown} />}
             {!done && BEFORE_CHECK.has(doc.status) && version !== null && (
               <>
@@ -255,6 +249,17 @@ function ExamplesStep({ version, name }: { version: string | null; name: string 
                 <Questions version={version} answeredOrSkipped={done} onDone={read.retry} />
               </>
             )}
+            {/* R62: the optional step's Skip sits in the step footer, with its cost stated in
+                the same view (FR-UI-80). */}
+            {!done && version !== null && (
+              <SkipStep
+                version={version}
+                onDone={() => {
+                  setSkippedNow(true);
+                  read.retry();
+                }}
+              />
+            )}
           </>
         );
       }}
@@ -278,13 +283,23 @@ function SubSteps({ doc }: { doc: ExamplesDoc }) {
     "Check my examples",
     "See where the system read your rubric differently",
   ];
+  // A horizontal four-step stepper (FR-UI-80): each step numbered, the steps before the
+  // current one done, the current one marked (`aria-current="step"`).
   return (
-    <ol className="examples-substeps">
-      {steps.map((text, index) => (
-        <li key={text} className={index === at ? "examples-substep-current" : undefined}>
-          {text}
-        </li>
-      ))}
+    <ol className="examples-substeps examples-stepper" aria-label="The four steps">
+      {steps.map((text, index) => {
+        const state = index < at ? "done" : index === at ? "current" : "pending";
+        return (
+          <li
+            key={text}
+            className={`examples-step examples-step-${state}${index === at ? " examples-substep-current" : ""}`}
+            aria-current={index === at ? "step" : undefined}
+          >
+            <span className="examples-step-number" aria-hidden="true">{index + 1}</span>
+            <span className="examples-step-label">{text}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -308,19 +323,18 @@ function DoneLine({ doc }: { doc: ExamplesDoc }) {
 function SkipStep({ version, onDone }: { version: string; onDone: () => void }) {
   const skip = useReportedAction();
   return (
-    <p className="examples-skip">
+    <footer className="examples-skip step-footer">
       <BusyButton
+        className="button button-tertiary"
         busy={skip.busy}
         onClick={() => {
           void skip.run("examples skip", { package_version: version }, { onDone });
         }}
       >
         Skip this step
-      </BusyButton>{" "}
-      <span className="step-note">
-        It is optional: skipping marks your test with your rubric as written.
-      </span>
-    </p>
+      </BusyButton>
+      <span className="step-note examples-skip-cost">{SKIP_EXAMPLES_COST}</span>
+    </footer>
   );
 }
 
@@ -426,29 +440,20 @@ function UploadExamples({
         </div>
         {needsConsent && (
           <div className="settings-row">
-            <span id={`${consentIds.id}-label`} className="settings-label">
-              Whose papers are these?
-            </span>
-            <div
-              className="choice-list"
-              role="radiogroup"
-              aria-labelledby={`${consentIds.id}-label`}
-              aria-describedby={consentIds.formatId}
-            >
-              {doc.consent.options.map((option) => (
-                <label key={option.value}>
-                  <input
-                    type="radio"
-                    name="examples-consent"
-                    value={option.value}
-                    checked={consent === option.value}
-                    onChange={() => setConsent(option.value)}
-                  />
-                  {option.meaning[0]?.toUpperCase()}
-                  {option.meaning.slice(1)}
-                </label>
-              ))}
-            </div>
+            {/* One consent component (FR-UI-78's ChoiceCards, the Class screen's). */}
+            <ChoiceCards
+              name="examples-consent"
+              legend="Whose papers are these?"
+              locked
+              describedBy={consentIds.formatId}
+              value={consent}
+              onChange={setConsent}
+              choices={doc.consent.options.map((option) => ({
+                value: option.value,
+                title: option.meaning,
+                icon: <Lock size={16} aria-hidden="true" />,
+              }))}
+            />
             <FormatLine
               id={consentIds.formatId}
               spec={`${FORMAT_CHOOSE_ONE}. Asked once for these examples; on an online model only made-up practice work is sent.`}

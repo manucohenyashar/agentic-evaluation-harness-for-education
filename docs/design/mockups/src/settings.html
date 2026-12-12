@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Settings</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.lay { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: start; }
+.snav div { display: flex; gap: 10px; align-items: center; height: 38px; padding: 0 12px; border-radius: var(--r-md); font-size: 14px; color: var(--ink-soft); }
+.snav div.on { background: var(--brand-subtle); color: var(--brand); font-weight: 700; }
+.models { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.model { border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px; display: grid; gap: 6px; background: #fff; }
+.model .top { display: flex; align-items: center; gap: 10px; }
+.model .role { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--brand-subtle); color: var(--brand); }
+.model .id { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.model .id code { background: var(--sunken); border-radius: 5px; padding: 2px 6px; }
+.slider { position: relative; height: 24px; margin-top: 4px; }
+.slider .tr { position: absolute; top: 10px; left: 0; right: 0; height: 4px; border-radius: 4px; background: var(--line); }
+.slider .fi { position: absolute; top: 10px; left: 0; height: 4px; border-radius: 4px; background: var(--brand); }
+.slider .th { position: absolute; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid var(--brand); box-shadow: var(--sh-sm); }
+.changed { position: relative; }
+.changed::before { content: ""; position: absolute; left: -14px; top: 4px; bottom: 4px; width: 3px; border-radius: 3px; background: var(--highlight); }
+.toggle { width: 40px; height: 22px; border-radius: 999px; background: var(--brand); position: relative; flex: none; }
+.toggle::after { content: ""; position: absolute; right: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.toggle.off { background: var(--line-strong); } .toggle.off::after { right: auto; left: 3px; }
+.setrow { display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.setrow:last-child { border: 0; }
+.setrow .d { flex: 1; } .setrow .d b { font-size: 14px; } .setrow .d p { font-size: 13px; color: var(--muted); line-height: 19px; }
+</style></head>
+<body data-active="settings" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Settings</h1><p>How this console grades. Changes apply to the next grading run; finished runs keep the settings they used.</p></div></div>
+  <div class="lay">
+    <nav class="snav card" style="padding:8px">
+      <div class="on" data-i="users"> AI graders</div><div data-i="check"> Grading rules</div><div data-i="wallet"> Budget</div><div data-i="lock"> Privacy &amp; data</div><div data-i="book"> Language &amp; region</div><div data-i="cog"> Advanced</div>
+    </nav>
+
+    <div class="grid" style="gap:20px">
+      <section class="card">
+        <div class="card-h"><h2>AI graders</h2><span class="pill ok" data-i="check">Online AI service connected</span><span class="more">Test the connection</span></div>
+        <p class="sm muted" style="margin-bottom:16px">Three independent graders mark every answer; a decision model settles disagreements. Each uses the model shown — the code underneath is for support.</p>
+        <div class="models">
+          <div class="model"><div class="top"><span class="role" data-i="eye"></span><div><b>Reader</b><div class="xs muted">Reads handwriting and scans</div></div><span class="pill ok" style="margin-left:auto">Ready</span></div><div class="id xs"><code class="mono">openai/gpt-6-luna</code><span data-i="file"></span></div></div>
+          <div class="model"><div class="top"><span class="role" data-i="review"></span><div><b>Grader 1</b><div class="xs muted">Marks every answer</div></div><span class="pill ok" style="margin-left:auto">Ready</span></div><div class="id xs"><code class="mono">anthropic/claude-sonnet-5.5</code><span data-i="file"></span></div></div>
+          <div class="model"><div class="top"><span class="role" data-i="review"></span><div><b>Grader 2</b><div class="xs muted">Marks every answer</div></div><span class="pill ok" style="margin-left:auto">Ready</span></div><div class="id xs"><code class="mono">google/gemini-3-pro</code><span data-i="file"></span></div></div>
+          <div class="model"><div class="top"><span class="role" data-i="review"></span><div><b>Grader 3</b><div class="xs muted">Second opinions</div></div><span class="pill ok" style="margin-left:auto">Ready</span></div><div class="id xs"><code class="mono">deepseek/deepseek-v4</code><span data-i="file"></span></div></div>
+          <div class="model" style="grid-column:1/3"><div class="top"><span class="role" style="background:var(--highlight-subtle);color:var(--warning)" data-i="flag"></span><div><b>Decision model</b><div class="xs muted">Settles disagreements and writes the feedback</div></div><span class="pill ok" style="margin-left:auto">Ready</span></div><div class="id xs"><code class="mono">typesafe/jev-latest</code><span data-i="file"></span></div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>Grading rules</h2></div>
+        <div class="grid" style="grid-template-columns:1fr 1fr; gap:24px 32px">
+          <div class="field changed"><label>When to ask for a second opinion</label><div class="slider"><span class="tr"></span><span class="fi" style="width:40%"></span><span class="th" style="left:calc(40% - 10px)"></span></div><span class="h">Graders more than <b>1 level</b> apart → a second opinion. Was: 2 levels. <span style="color:var(--warning);font-weight:700">Changed</span></span></div>
+          <div class="field"><label>Answers you review per run</label><div style="display:flex;gap:8px;align-items:center"><span class="input" style="width:96px">30</span><span class="sm muted">minutes of your time</span></div><span class="h">5–240 minutes. The queue is sized to fit.</span></div>
+          <div class="field"><label>Blind sample size</label><div style="display:flex;gap:8px;align-items:center"><span class="input" style="width:96px">10</span><span class="sm muted">answers per run</span></div><span class="h">You mark these without seeing the AI grade, so agreement is measured honestly. 5–50.</span></div>
+          <div class="field"><label>Review window</label><div style="display:flex;gap:8px;align-items:center"><span class="input" style="width:96px">72</span><span class="sm muted">hours</span></div><span class="h">After this, provisional grades become final. 1–336 hours.</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>Budget</h2></div>
+        <div class="setrow"><div class="d"><b>Spending limit per run</b><p>A run pauses and asks you before going over. Estimated cost for 38 papers: about $1.90.</p></div><span class="input" style="width:120px">$ 5.00</span></div>
+        <div class="setrow"><div class="d"><b>Warn me at 80% of the limit</b><p>Shows a banner on the run screen.</p></div><span class="toggle"></span></div>
+        <div class="setrow"><div class="d"><b>Use cheaper graders for practice tests</b><p>Only for classes marked as made-up practice work.</p></div><span class="toggle off"></span></div>
+      </section>
+
+      <div class="sticky-bar" style="margin:0;position:relative;border:1px solid var(--line);border-radius:var(--r-md);padding:12px 20px"><span class="pill warn" data-i="alert">1 unsaved change</span><span class="sm muted">Second-opinion rule: 2 → 1 level apart</span><span style="margin-left:auto;display:flex;gap:8px"><button class="btn tertiary">Discard</button><button class="btn primary">Save changes</button></span></div>
+    </div>
+  </div>
+</div>
+</body></html>

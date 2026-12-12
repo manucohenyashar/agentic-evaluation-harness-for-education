@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Review the draft</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.lay { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+.rail { position: sticky; top: 72px; }
+.ck { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; font-size: 14px; line-height: 20px; border-bottom: 1px solid var(--line); }
+.ck:last-of-type { border: 0; }
+.ck .b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; border: 2px solid var(--line-strong); }
+.ck.ok .b { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+.ck.ok .b svg.i { width: 12px; height: 12px; stroke-width: 3; }
+.ck .s { font-size: 12px; color: var(--muted); }
+.ask { border: 1px solid #fde68a; background: var(--highlight-subtle); border-radius: var(--r-md); padding: 16px 18px; display: grid; gap: 10px; }
+.ask .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+.qrow { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.qrow:last-child { border: 0; }
+.qrow .no { width: 28px; height: 28px; border-radius: 8px; background: var(--neutral-bg); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.diff { font-size: 12px; color: var(--muted); }
+</style></head>
+<body data-active="none" data-step="4" data-on="4">
+<div class="page wide">
+  <div class="bc"><a>Test packages</a> › Reading check 1 › Draft</div>
+  <div class="ph"><div><h1 style="display:flex;gap:12px;align-items:center">Check the draft <span class="pill warn">Draft</span></h1><p>We drafted 3 questions and 5 rubric parts from your documents. Answer 2 questions, look it over, then approve. Papers are graded only on the rubric you approve.</p></div>
+    <div class="acts"><button class="btn tertiary" data-i="file"> Edit in detail</button></div></div>
+  <div class="lay">
+    <aside class="card rail">
+      <h3 style="margin-bottom:6px">Before you approve</h3>
+      <div class="ck"><span class="b">1</span><div><b>Answer 2 open questions</b><div class="s">0 of 2 answered</div></div></div>
+      <div class="ck ok"><span class="b" data-i="check"></span><div><b>Every question has a rubric</b><div class="s">3 of 3</div></div></div>
+      <div class="ck ok"><span class="b" data-i="check"></span><div><b>Pass mark set</b><div class="s">6 of 8 points</div></div></div>
+      <div class="ck"><span class="b">4</span><div><b>Your name as approver</b><div class="field" style="margin-top:6px"><span class="input sm phd">e.g. Ms. Adeyemi</span><span class="h">1–80 characters. Shown on reports.</span></div></div></div>
+      <button class="btn primary lg" style="width:100%;justify-content:center;margin-top:14px;opacity:.55">Approve and publish</button>
+      <div class="xs muted" style="margin-top:8px;text-align:center">Answer the 2 open questions first.</div>
+    </aside>
+    <section class="grid" style="gap:20px">
+      <div>
+        <h2 style="margin-bottom:12px">Questions for you <span class="pill warn" style="margin-left:6px">2 open</span></h2>
+        <div class="grid" style="gap:12px">
+          <div class="ask"><div style="display:flex;gap:10px;align-items:center"><span class="pill neutral">Question 3</span><b>Should spelling count on Question 3?</b></div>
+            <p class="sm" style="color:#78350f">Your marking notes say “spelling — no?” and the second word is hard to read.</p>
+            <div class="opts"><span class="chip on">No, don't mark spelling</span><span class="chip">Yes, deduct up to 1 point</span><span class="chip">Something else…</span></div>
+            <div style="display:flex;justify-content:flex-end"><button class="btn primary sm">Send the answer</button></div></div>
+          <div class="ask"><div style="display:flex;gap:10px;align-items:center"><span class="pill neutral">Question 1</span><b>Is “her gran” enough to name the main character?</b></div>
+            <p class="sm" style="color:#78350f">The model answer says “Ada”. Some students may only write a relationship.</p>
+            <div class="field"><span class="input phd">Type your answer</span><span class="h">Up to 300 characters. Becomes a note for the graders.</span></div></div>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center"><h3>The draft</h3><span class="sm muted" style="margin-left:auto">Click a question to see and edit its rubric</span></div>
+        <div class="qrow"><span class="no">1</span><div><b>Who is the main character and where does the story take place?</b><div class="diff">Short answer · 2 points · 2 parts</div></div><span class="pill ok" style="margin-left:auto" data-i="check">Looks complete</span><span class="muted" data-i="down"></span></div>
+        <div class="qrow"><span class="no">2</span><div><b>Why is Ada unhappy at the start? Explain her motive.</b><div class="diff">Paragraph · 3 points · 1 part</div></div><span class="pill ok" style="margin-left:auto" data-i="check">Looks complete</span><span class="muted" data-i="down"></span></div>
+        <div class="qrow" style="background:#fbfbff"><span class="no" style="background:var(--brand);color:#fff">3</span><div><b>Why does Ada decide to stay in the village? Use evidence from the story.</b><div class="diff">Paragraph · 3 points · 2 parts · 1 open question</div></div><span class="pill warn" style="margin-left:auto">Needs your answer</span><span class="muted" data-i="down"></span></div>
+        <div style="padding:6px 18px 18px">
+          <div class="lvlrow" style="grid-template-columns:repeat(3,1fr)">
+            <div class="lvl"><div class="h"><b>No evidence</b></div><span class="pts">0</span><p>A reason with nothing from the story.</p></div>
+            <div class="lvl"><div class="h"><b>Partial</b></div><span class="pts">1</span><p>One relevant detail, not explained.</p></div>
+            <div class="lvl"><div class="h"><b>Clear</b></div><span class="pts">2</span><p>Accurate quotation linked to the reason and explained.</p></div>
+          </div>
+          <div class="sm" style="margin-top:12px;display:flex;gap:12px"><a style="color:var(--brand);font-weight:700">Change the levels</a><a style="color:var(--brand);font-weight:700">Why this rubric?</a></div>
+        </div>
+      </div>
+      <div class="callout info"><span data-i="info"></span><div class="sm"><b>Not what you meant?</b> You can make a new draft with different documents, or edit any question in detail before approving.</div></div>
+    </section>
+  </div>
+</div>
+</body></html>
