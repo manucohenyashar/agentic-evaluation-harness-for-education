@@ -338,12 +338,39 @@ def open_hub(page: Any, origin: str) -> Any:
     return response
 
 
+#: The screen route(s) each hub destination opens. Since the Daymark rebuild (FR-UI-76, ADR-72)
+#: the home has no card per destination: the destinations are the sidebar's links — the
+#: "Destinations" group's nine stages first, then Records and the footer — plus the home's own
+#: "Needs you" link to the review queue. Monitor has no link of its own any more; the run stage
+#: (whose screen hands over to Monitor once a run starts) is its way in.
+HUB_ROUTES: dict[str, tuple[str, ...]] = {
+    "package": ("/package",),
+    "class": ("/class",),
+    "papers": ("/papers", "/parked"),
+    "run_start": ("/run",),
+    "monitor": ("/monitor", "/run"),
+    "review": ("/review",),
+    "results": ("/results",),
+    "help": ("/help",),
+    "status": ("/status",),
+}
+
+
+def _route_links(routes: tuple[str, ...]) -> str:
+    """A CSS selector for links whose fragment route is exactly one of `routes` (the selection
+    query, when threaded, follows a `?`; `/package` must not match `/package/review`)."""
+    return ", ".join(f'a[href$="#{r}"], a[href*="#{r}?"]' for r in routes)
+
+
 def hub_card(page: Any, destination: str) -> Any:
-    """The hub's card for one destination. Since the console redesign the hub is the wizard
-    home, and its destinations are its "Destinations" panel — the stage rows and the sidebar
-    beside it link onward too, but they are the wizard's, not FR-UI-02's one-card-each."""
-    return page.get_by_role("navigation", name="Destinations").get_by_role(
-        "link", name=HUB_DESTINATIONS[destination])
+    """The hub's way into one destination: the first link to its screen, looked for in the
+    sidebar's "Destinations" group, then the rest of the sidebar, then the home's `main`
+    (document order, sidebar first). A locator of at most one element — `.count()` is 1 when
+    the destination is reachable from the hub in one click, 0 when it is not."""
+    selector = _route_links(HUB_ROUTES[destination])
+    destinations = page.locator('nav[aria-label="Destinations"]').locator(selector)
+    rest = page.locator('nav[aria-label="Console navigation"], main').locator(selector)
+    return destinations.or_(rest).first
 
 
 def screen_heading(page: Any) -> Any:
