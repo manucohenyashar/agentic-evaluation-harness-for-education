@@ -1591,6 +1591,13 @@ def student_detail_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             band=_band_context(app, run_row))
     except Exception:  # noqa: BLE001 — a ledger without the rows answers grades alone
         detail_roll = {}
+    # FR-GRADE-26: each line's effective points (amended if the teacher amended it), so the
+    # confidence export's `points` column reads the same figure the detail rolls up.
+    own_cells = detail_roll.get(submission_id, {})
+    for cell in criteria:
+        figure = own_cells.get(cell["criterion_id"], {}).get("points")
+        # A write of the line's rolled-up figure, not a read of a band's points (CT-PKG-05).
+        cell.update(points=None if figure is None else float(figure))
     grade_state = None if record is None else str(record["state"] or "")
     detail_questions = student_questions(
         questions, line_question, detail_roll.get(submission_id, {}),

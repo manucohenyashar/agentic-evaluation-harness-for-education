@@ -6,9 +6,7 @@ figure in it equals the student read the console serves for the same cell. Rung 
 HTTP: `GET /api/v1/results/export?run_id=…&format=confidence_csv` (delta §5.3) on a real
 `serve_console()` (test plan §2.2).
 
-**Written ahead of implementation** (S3, #1055, which also needs S2's fields, #1054). Today
-the export answers 400 ("format 'confidence_csv' is neither 'csv' nor 'pdf'"), so the case
-is red for that stated reason and is excluded from TEST_CMD by `writtenahead`.
+Written ahead of S3 (#1055); its marker came off when #1055 served the format.
 
 **World.** The test plan names the VIS world (T1, #1080), which does not exist yet. This case
 runs on the ENG7 console world (`tests/support/eng7_console.py`) and builds the plan's three
@@ -39,7 +37,7 @@ import pytest
 from tests.support.console_r2_world import shape_queue
 from tests.support.eng7_console import Eng7Console, eng7_console
 
-pytestmark = [pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.integration]
 
 #: FR-GRADE-26's column list, spelled out here (never imported from the code under test).
 GRADER_SLOTS = 5

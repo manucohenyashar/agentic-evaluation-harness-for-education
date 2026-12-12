@@ -210,9 +210,9 @@ _READS = {
     RUN_START_PREVIEW_READ: lambda _console, app, _params, query: run_start_preview_read(app, query),
     RESULTS_CLASS_READ: lambda _console, app, _params, query: results_class_read(app, query),
     RESULTS_STUDENT_READ: lambda _console, app, _params, query: results_student_read(app, query),
-    RESULTS_EXPORT_READ: lambda _console, app, _params, query: results_export_read(app, query),
+    RESULTS_EXPORT_READ: lambda console, app, _params, query: results_export_read(app, query, console),
     # #762 (FR-CONSOLE-58/59): the export reads — file answers beside the results export.
-    WORKBOOK_EXPORT_READ: lambda _console, app, _params, query: workbook_export_read(app, query),
+    WORKBOOK_EXPORT_READ: lambda console, app, _params, query: workbook_export_read(app, query, console),
     READABLE_EXPORT_READ: lambda _console, app, _params, query: readable_package_export_read(
         app, query),
     "manuals": lambda _console, _app, _params, _query: manuals_payload(),
