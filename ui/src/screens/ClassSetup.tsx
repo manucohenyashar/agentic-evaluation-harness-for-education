@@ -21,6 +21,8 @@ import { sharedNames, studentLabel, studentName } from "../studentNames";
 import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
+import { plural } from "../components/ui/format";
+import "../styles/screens/class-setup.css";
 
 /**
  * The class setup screen (FR-UI-03b, FR-CONSOLE-42/53/63/64/65/69): every stored class with
@@ -300,7 +302,7 @@ function RosterPreview({ preview }: { preview: RosterPreviewDoc }) {
   return (
     <div className="roster-preview" aria-label="What the file holds">
       <p className="step-note">
-        {preview.counts.students} student(s) found
+        {plural(preview.counts.students, "student")} found
         {preview.format_label !== null ? ` (${preview.format_label})` : ""}.
       </p>
       {preview.problems.length > 0 && (

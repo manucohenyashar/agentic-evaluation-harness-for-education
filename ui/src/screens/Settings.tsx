@@ -11,6 +11,7 @@ import {
 } from "../wizard/vocabulary";
 import { ReadScreen } from "../components/ReadScreen";
 import { useScreenRead } from "../useScreenRead";
+import "../styles/screens/settings.css";
 
 /**
  * The settings page (FR-UI-20, FR-CONF-34/35): the configuration projection rendered —

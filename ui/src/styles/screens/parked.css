@@ -1,0 +1,48 @@
+/* parked.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. */
+
+/* The parked page: one card per parked paper, its ways out beside it (FR-UI-19). */
+.parked-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.parked-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-md);
+  margin: 0;
+}
+
+.parked-reason {
+  font-weight: 700;
+  margin: 0 0 var(--space-xs);
+}
+
+.parked-match {
+  margin: 0 0 var(--space-xs);
+}
+
+/* FR-UI-53: the mark as scanned, kept small so the card's note and actions stay in view. */
+.parked-crop {
+  margin: 0 0 var(--space-sm);
+}
+
+.parked-crop figcaption {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.parked-crop img {
+  display: block;
+  max-width: 100%;
+  max-height: 12rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}

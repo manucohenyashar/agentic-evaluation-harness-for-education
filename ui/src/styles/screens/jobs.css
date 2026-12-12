@@ -1,0 +1,41 @@
+/* jobs.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. */
+
+/* The jobs page: the jobs as a table, each row's details on demand (FR-UI-19). */
+.jobs-table-wrap {
+  overflow-x: auto;
+}
+
+.jobs-table {
+  width: 100%;
+}
+
+.job-started,
+.log-at {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.job-diagnostic {
+  margin-block: var(--space-xs) 0;
+  overflow-wrap: anywhere;
+}
+
+.job-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.job-detail-row > td {
+  background-color: var(--color-bg);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.job-detail {
+  margin: 0;
+}
+
+.job-detail-line {
+  margin: 0 0 var(--space-xs);
+}

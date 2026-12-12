@@ -10,7 +10,6 @@ import { useScreenRead } from "../useScreenRead";
 import type { StageRow } from "./derivation";
 import { STAGE_ROUTES } from "./derivation";
 import { StageBadge } from "./StateBadge";
-import { OutcomeBanner } from "../components/Outcome";
 import { stageStateLabel, versionName } from "./vocabulary";
 
 export interface WizardHomeProps {
@@ -84,7 +83,6 @@ export function WizardHome({ rows, next, impact, stageHref, failed, retry }: Wiz
       {/* `tabIndex={-1}`: the stable focus target the toast stack returns to when its last
        * toast is dismissed and no toast control remains (FR-UI-57, §4.8.8). */}
       <h1 tabIndex={-1}>Your grading day</h1>
-      <OutcomeBanner />
       {failed && (
         <p role="alert" className="hub-alert">
           The console could not read its state. It will keep trying.{" "}

@@ -5,6 +5,7 @@ import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { issueSeverityLabel, issueTone } from "../wizard/vocabulary";
+import "../styles/screens/issues.css";
 
 /**
  * The issues page (FR-UI-18, design delta §3.3.10): one card per issue this run raised,

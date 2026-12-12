@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { Screen } from "../components/Screen";
 import { FormatLine, formatIdFor } from "../components/Field";
 import { askHelp, fetchManuals, type HelpAnswer, type HelpContext, type ManualsIndexDoc } from "../api";
+import "../styles/screens/help.css";
 
 type AskState =
   | { kind: "idle" }

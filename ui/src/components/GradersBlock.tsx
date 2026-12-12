@@ -1,4 +1,5 @@
 import type { CompressionCheck, EngineFigure, Graders, GradersCriterion } from "../api";
+import { formatDate } from "./ui/format";
 
 /**
  * The graders measured on System status (FR-UI-46, FR-CONSOLE-88, FR-CALIB-19, FR-STATS-36):
@@ -73,7 +74,7 @@ export function JevBlock({ graders }: { graders: Graders }) {
 }
 
 function teacherDate(instant: string): string {
-  return instant.slice(0, 10);
+  return formatDate(instant, { dateOnly: true });
 }
 
 export function ConsistencyBlock({ graders }: { graders: Graders }) {

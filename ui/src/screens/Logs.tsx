@@ -6,6 +6,7 @@ import { ShortTimestamp } from "../components/ShortTimestamp";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
 import { durationLabel } from "../wizard/vocabulary";
+import "../styles/screens/logs.css";
 
 /**
  * The logs page (FR-UI-18, FR-UI-34/35): two tabs. **Run steps** is the run's

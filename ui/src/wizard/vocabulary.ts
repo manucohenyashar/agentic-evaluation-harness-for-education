@@ -7,6 +7,7 @@
  */
 
 import type { StageState } from "../api";
+import { formatMoney } from "../components/ui/format";
 
 /** The nine stages, in the wizard's order — the stepper's rows and every NEXT line's subject. */
 export const STAGE_LABELS: readonly string[] = [
@@ -265,7 +266,7 @@ export function jobKindLabel(kind: string): string {
 /** A job's cost as the table shows it: the read's own figure, dollars to the cent, and a
  * plain dash when the job carries none yet — never an invented zero (CT-UI-08). */
 export function jobCostLabel(costUsd: number | null): string {
-  return costUsd === null ? "—" : `$${costUsd.toFixed(2)}`;
+  return formatMoney(costUsd);
 }
 
 /** A duration in teacher words (FR-UI-29): under a minute "45 s", under an hour
