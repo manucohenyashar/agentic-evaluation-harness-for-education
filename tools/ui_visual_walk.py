@@ -12,11 +12,13 @@ directory (`docs/design/visual-audit/2026-12-09/capture/walk_shots.py` + `walk_e
 * get a published `ENG7-READ-01` — import the shipped backup (deterministic, the default) or
   draft it from the three documents (`--package-route author`, which calls the provider);
 * read the four answer sheets, start the run, and capture every screen the audit captured;
+* optionally (`--ps9`) add `walk_extra.py`'s PS9 parking drill and the Parked screen;
 * capture the phone layout (390×844).
 
 Usage (against a console already started by `tools/start_live_console.py`)::
 
-    python tools/ui_visual_walk.py <origin> <outdir> [--package-route import|author] [--skip-run]
+    python tools/ui_visual_walk.py <origin> <outdir> [--package-route import|author]
+        [--skip-run] [--ps9]
 
 Writes one PNG per screen plus `metrics.json` (page height in pixels and screens, viewport,
 button count and labels, links, inputs, word count, and the computed colour/background/font/
@@ -42,6 +44,9 @@ from playwright.sync_api import sync_playwright
 REPO = Path(__file__).resolve().parents[1]
 SAMPLES = REPO / "docs" / "live-tests" / "sample-materials" / "pdf" / "ENG7-READ-01"
 BACKUP = REPO / "docs" / "live-tests" / "config" / "eng7-read-01.aehpkg"
+PS9_SAMPLES = REPO / "docs" / "live-tests" / "sample-materials" / "pdf" / "PS9-FORCES-01"
+PS9_ROSTER = REPO / "docs" / "live-tests" / "config" / "ps9-roster.txt"
+PS9_BACKUP = REPO / "docs" / "live-tests" / "config" / "ps9-forces-01.aehpkg"
 STUDENTS = ("Ines Moreau", "Jonas Berg", "Keiko Tanaka", "Luis Ortega")
 RANKS = ("E7-001-strong", "E7-002-middle", "E7-003-weak", "E7-004-mostly-blank")
 THREE_PDFS = ("01-test-paper.pdf", "02-model-answer.pdf", "03-rubric.pdf")
@@ -303,6 +308,61 @@ class Walk:
                         f"33-monitor-progress-{tick}")
         self.go(page, f"#/monitor?class=eng7-class&run={run_id}", "34-monitor-done")
 
+    def ensure_class_from_file(self, page: Any, name: str, roster: Path) -> bool:
+        """Create a class from a roster CSV (`walk_extra.py`'s PS9 class)."""
+        if self.has_class(name):
+            return True
+        self.log(f"making the class {name} from {roster.name}")
+        self.go(page, "#/class", f"70-class-{name}")
+        new_class = page.get_by_role("button", name="New class")
+        if new_class.count():
+            new_class.first.click()
+            time.sleep(0.5)
+        page.get_by_label("Class name").fill(name)
+        page.locator('input[name="consent"][value="synthetic"]').check()
+        page.get_by_role("button", name="Import a class list").click()
+        page.get_by_label("Class list file").set_input_files(str(roster))
+        time.sleep(1)
+        self.shot(page, f"71-class-{name}-import")
+        page.get_by_role("button", name="Make the class").click()
+        return self.wait(lambda: self.has_class(name), f"the class {name}", 60)
+
+    def ps9_drill(self, page: Any) -> None:
+        """`walk_extra.py`'s PS9 parking drill: import the exact sample package, read its six
+        sheets (three park), and capture Parked. Opt-in because the reading calls the provider."""
+        if not self.ensure_class_from_file(page, "ps9-class", PS9_ROSTER):
+            return
+        self.go(page, "#/package?class=ps9-class", "72-package-ps9")
+        page.locator("#import-backup").set_input_files(str(PS9_BACKUP))
+        page.get_by_role("button", name="Import the test").click()
+        time.sleep(1.5)
+        self.shot(page, "73-import-dialog-ps9", full=False)
+        page.get_by_role("dialog").last.get_by_role("button", name="Import").click()
+        time.sleep(4)
+        self.shot(page, "74-after-import-ps9")
+        version = next((item.get("published_version_id")
+                        for item in self.get("/api/v1/context").get("packages", [])
+                        if item.get("package_id") == "PS9-FORCES-01"), None)
+        if not version:
+            self.log("PS9-FORCES-01 did not publish; stopping the parking drill")
+            return
+        self.go(page, "#/papers?class=ps9-class", "75-papers-ps9")
+        self.wait(lambda: page.locator("#papers-version option").count() > 0, "the PS9 version", 60)
+        page.locator("#papers-version").select_option(value=version)
+        page.locator("#papers-test").set_input_files(str(PS9_SAMPLES / "01-test-paper.pdf"))
+        page.locator("#papers-sheets").set_input_files(
+            [str(path) for path in sorted((PS9_SAMPLES / "answer-sheets").glob("*.pdf"))])
+        page.get_by_role("button", name="Read the papers").click()
+        page.get_by_role("dialog").last.get_by_role("button", name="Read them").click()
+        self.wait(lambda: any(job.get("kind") == "paper_intake"
+                              and job.get("state") in ("succeeded", "failed")
+                              for job in self.jobs()), "the PS9 reading job", 900)
+        time.sleep(5)
+        page.reload()
+        self.settle(page)
+        self.shot(page, "76-papers-ps9-parked")
+        self.go(page, "#/parked?class=ps9-class", "77-parked")
+
     def after_run(self, page: Any, run_id: str | None) -> None:
         query = f"?class=eng7-class&run={run_id}" if run_id else ""
         self.go(page, "#/review/blind" + query, "40-blind-sample")
@@ -323,7 +383,8 @@ class Walk:
                 ("#/settings" + query, "47-settings"),
                 ("#/status" + query, "48-status"),
                 ("#/help" + query, "49-help"),
-                ("#/past" + query, "50-past"),
+                ("#/package/examples?class=eng7-class&package=ENG7-READ-01", "50-mark-examples"),
+                ("#/past" + query, "50b-past"),
                 ("#/" + query, "51-home-done")):
             self.go(page, fragment, name)
         try:
@@ -387,7 +448,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--package-route", choices=("import", "author"), default="import",
                         help="import the shipped backup (default) or draft from the documents")
     parser.add_argument("--skip-run", action="store_true",
-                        help="capture up to the loaded papers and stop (no grading spend)")
+                        help="capture the package screens and stop before reading papers "
+                             "(no reading or grading spend)")
+    parser.add_argument("--ps9", action="store_true",
+                        help="also run walk_extra's PS9 parking drill (reads six sheets, calls "
+                             "the provider)")
     parser.add_argument("--class-name", default="eng7-class")
     parser.add_argument("--width", type=int, default=1440)
     parser.add_argument("--height", type=int, default=900)
@@ -441,6 +506,8 @@ def main(argv: list[str] | None = None) -> int:
             if run_id:
                 _step(walk, "monitor")(walk.wait_for_run)(page, run_id)
                 _step(walk, "after-run")(walk.after_run)(page, run_id)
+            if args.ps9:
+                _step(walk, "ps9")(walk.ps9_drill)(page)
             _step(walk, "phone")(walk.phone)(browser, run_id)
             walk.log("WALK DONE")
             return 0
