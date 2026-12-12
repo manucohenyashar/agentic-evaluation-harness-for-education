@@ -8,6 +8,8 @@ import re
 import uuid
 from typing import Sequence
 
+from aeh.ocr_prompts import load_ingest_prompt
+
 from .settings import _configured_dpi, DocumentId, LOGGER, TRANSCRIPTION_PROMPT_VERSION
 from .descriptions import _jaccard_similarity
 from .errors import IngestError
@@ -51,6 +53,10 @@ class RevisionMixin:
         if not replacements:
             raise IngestError("revise_document needs at least one replacement page.")
 
+        # The revision re-reads every page, so one snapshot is the honest identity for the
+        # whole new document (FR-INGEST-47); an edit between its pages cannot split it.
+        prompt = load_ingest_prompt(
+            baseline_version=TRANSCRIPTION_PROMPT_VERSION)
         markdown_parts: list[str] = []
         # The divergence measure reads the RAW transcripts (FR-INGEST-03): the
         # untrusted-marker protocol (#42) is scaffolding the harness adds after
@@ -121,7 +127,7 @@ class RevisionMixin:
                                          height_px=rescan[0].height_px)
                         blob_hash, page_no = replacement, 1
                     completion = self._transcribe_page(
-                        page, blob_hash, declared=declared)
+                        page, blob_hash, declared=declared, prompt=prompt)
                     if (transcriber_ref is not None
                             and completion.resolved_build != transcriber_ref):
                         raise IngestError(
@@ -199,7 +205,7 @@ class RevisionMixin:
                                              width_px=rescan[0].width_px,
                                              height_px=rescan[0].height_px)
                         completion = self._transcribe_page(
-                            page, blob_hash, declared=declared)
+                            page, blob_hash, declared=declared, prompt=prompt)
                         if (transcriber_ref is not None
                                 and completion.resolved_build != transcriber_ref):
                             raise IngestError(
@@ -255,7 +261,7 @@ class RevisionMixin:
                        document_id=new_id, submission_id=row["submission_id"],
                        content_hash=content_hash, markdown=markdown,
                        transcriber_ref=transcriber_ref,
-                       prompt_template_version=TRANSCRIPTION_PROMPT_VERSION,
+                       prompt_template_version=prompt.version,
                        kind=row["kind"], parent_doc_id=document_id,
                        source_blobs=json.dumps(
                            {"order_source": order_source,

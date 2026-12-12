@@ -10,6 +10,7 @@ import uuid
 from typing import Any, Sequence
 
 from aeh.prov import call_context, PromptPayload, SamplingParams
+from aeh.ocr_prompts import load_ingest_prompt
 
 from .settings import (
     _configured_dpi,
@@ -90,6 +91,10 @@ class DocumentIngestionMixin:
             )
         if not blobs:
             raise IngestError("ingest_document needs at least one source blob.")
+        # One snapshot for the whole document: an edit between pages, a retry or an
+        # evaluative re-request cannot mix two instructions under one recorded identity.
+        prompt = load_ingest_prompt(
+            baseline_version=TRANSCRIPTION_PROMPT_VERSION)
         document_id = f"doc-{uuid.uuid4().hex[:12]}"
         declared = self._declared_inventory(package_catalog, package_version)
         transcriber_ref: str | None = None
@@ -142,7 +147,8 @@ class DocumentIngestionMixin:
                 for page in pages:
                     with call_context(page_count=len(pages)):
                         completion = self._transcribe_page(page, blob_hash,
-                                                           attempt_log, declared)
+                                                           attempt_log, declared,
+                                                           prompt)
                     if (transcriber_ref is not None
                             and completion.resolved_build != transcriber_ref):
                         raise IngestError(
@@ -353,7 +359,7 @@ class DocumentIngestionMixin:
                 re_requests += 1
                 completion = self._transcribe_page(record["image"],
                                                    record["blob_hash"],
-                                                   attempt_log, declared)
+                                                   attempt_log, declared, prompt)
                 record["transcript"] = completion.text
                 if kind == "submission":  # the FR-INGEST-35 demarcation gate, not a path
                     record["transcript"] = _mark_untrusted_content(
@@ -449,7 +455,7 @@ class DocumentIngestionMixin:
                        document_id=document_id, submission_id=submission_id,
                        content_hash=content_hash, markdown=markdown,
                        transcriber_ref=transcriber_ref,
-                       prompt_template_version=TRANSCRIPTION_PROMPT_VERSION,
+                       prompt_template_version=prompt.version,
                        kind=kind, parent_doc_id=None,
                        source_blobs=json.dumps(provenance, sort_keys=True),
                        pages_with_text_layer=pages_with_layer,
