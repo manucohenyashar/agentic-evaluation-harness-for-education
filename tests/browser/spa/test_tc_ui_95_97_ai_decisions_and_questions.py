@@ -824,7 +824,7 @@ def test_tc_ui_97_question_tabs_distribution_and_filter_counts(served):
         assert not log.foreign_requests(), log.foreign_requests()
 
 
-def test_tc_ui_97_rows_show_evidence_level_votes_confidence_and_status(served):
+def test_tc_ui_97_rows_show_evidence_level_votes_and_confidence(served):
     world, port = served["world"], served["port"]
     package = _package(port, world)
     for question_id in ("Q1", "Q3"):
@@ -879,9 +879,9 @@ def test_tc_ui_97_rows_show_evidence_level_votes_confidence_and_status(served):
                     assert _grader_label(grader) in text, text
                     assert (grader["band"] or "no level") in text, text
                     assert vs.confidence_pct(grader["confidence"]) in text, text
-                # The final meter and the status. A null confidence's exact "—"/"Not recorded"
-                # wording is FR-UI-93's rule, owned by TC-UI-91 (#1094); here it must at least
-                # never read as 0%.
+                # The final meter. A null confidence's exact "—"/"Not recorded" wording is
+                # FR-UI-93's rule, owned by TC-UI-91 (#1094); here it must at least never read
+                # as 0%.
                 meter = card.locator('[data-field="questions.final_confidence"]')
                 if row["confidence"] is None:
                     assert meter.count() == 1, (question_id, index)
@@ -890,8 +890,27 @@ def test_tc_ui_97_rows_show_evidence_level_votes_confidence_and_status(served):
                 else:
                     assert meter.inner_text() == _meter(row), (
                         question_id, index, meter.inner_text())
-                assert card.locator('[data-field="questions.status"]').inner_text() == (
-                    _status_label(row)), (
+            assert not log.foreign_requests(), log.foreign_requests()
+
+
+def test_tc_ui_97_row_status_matches_the_teacher_action(served):
+    """The status beside each grade says what the read records (FR-UI-97, FR-CONSOLE-108):
+    a cell the teacher accepted reads "Confirmed by you", one they changed reads "Changed by
+    you", a queued one "Waiting for you"."""
+    world, port = served["world"], served["port"]
+    for question_id in ("Q1", "Q3"):
+        read = _questions(port, world, question_id)
+        with spa.spa_page(served["origin"], viewport=VIEWPORT) as (page, log):
+            _open_questions(page, served["origin"], question=question_id)
+            page.wait_for_function(
+                "(active) => { const tab = document.querySelector("
+                "'[role=tab][aria-selected=true]'); return tab !== null && "
+                "tab.textContent.startsWith(active); }", arg=question_id)
+            rows = page.locator(".answer-row")
+            assert rows.count() == len(read["rows"]), (question_id, rows.count())
+            for index, row in enumerate(read["rows"]):
+                assert rows.nth(index).locator(
+                    '[data-field="questions.status"]').inner_text() == _status_label(row), (
                         question_id, index, row["full_name"],
                         f"teacher_action={row['teacher_action']!r} must read as "
                         f"{_status_label(row)!r} (FR-CONSOLE-108)")
