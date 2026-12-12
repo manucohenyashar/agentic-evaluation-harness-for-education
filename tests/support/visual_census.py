@@ -191,9 +191,6 @@ def primary_problems(facts: dict[str, Any], where: str) -> list[str]:
 
 # --- the confidence colour rule (B.7b, TC-UI-94) ------------------------------------------------
 
-#: The four components a confidence colour may paint.
-CONF_COMPONENT_SELECTOR = ".conf, .conf-t, .conf-sw, .conf-dist"
-
 
 def distinct_conf_values(table: dict[str, dict[str, str]] | None = None) -> list[str]:
     """The `conf*` token values no other token shares.
@@ -1144,7 +1141,7 @@ __all__ = [
     "ACTIONS", "Action", "BLIND_CENSUS_JS", "BLIND_CONF_TOKEN_NAMES", "BLIND_FORBIDDEN_CLASSES",
     "BLIND_FORBIDDEN_FIELDS", "BLIND_FORBIDDEN_WORDS", "BLIND_SEATS_FIELDS",
     "COLLECT_PRIMARIES_JS", "CONTROL_SELECTOR", "COLLECT_CONTROLS_JS", "COLLECT_HOOKS_JS",
-    "CONF_COMPONENT_SELECTOR", "CONF_PROBE_JS", "CensusReport", "Control",
+    "CONF_PROBE_JS", "CensusReport", "Control",
     "DELTA", "EXPAND_ALL_JS", "FIELDS", "FieldRow", "HEADER_MAX_PX", "HookSnapshot",
     "LV_PROBE_JS", "NOT_BUILT", "PAGE_HEIGHT_BUDGETS", "PRIMARY_REGION_SELECTOR", "ROUTES",
     "STATES", "STRIP_HOOKS_JS", "STYLE_PROBE_JS", "TOKENS_FILE", "WIDTHS", "WIDTH_VALUES",
