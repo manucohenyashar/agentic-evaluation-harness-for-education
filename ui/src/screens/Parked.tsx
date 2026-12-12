@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import type { ParkedDoc } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { FormatLine, formatIdFor } from "../components/Field";
@@ -7,6 +8,7 @@ import { useNavigate } from "../navigate";
 import { sharedNames, studentLabel, studentName } from "../studentNames";
 import { useScreenRead } from "../useScreenRead";
 import { formatDate } from "../components/ui/format";
+import { Dialog, InfoTip } from "../components/ui";
 import "../styles/screens/parked.css";
 
 /**
@@ -53,18 +55,34 @@ function ParkedCard({
       : [];
   const noteId = `note-${entry.submission_id}`;
   const studentId = `student-${entry.submission_id}`;
+  const [zoomed, setZoomed] = useState<string | null>(null);
+  const severity = duplicate !== null ? "info" : entry.resolvable ? "warning" : "danger";
   return (
-    <li className="parked-card">
-      <p className="parked-reason">{entry.reason_label}</p>
+    <li className={`parked-card parked-${severity}`} data-severity={severity}>
+      <p className="parked-reason">
+        <TriangleAlert size={16} aria-hidden="true" /> {entry.reason_label}
+      </p>
       <p className="parked-match">{entry.match_note}</p>
       {/* FR-UI-53: the mark as scanned, beside the reason and before the note field, for
           every crop the ingest kept (FR-CONSOLE-96); a paper with none shows no image. */}
       {crops.map((crop, index) => (
         <figure key={`${crop.url}-${index}`} className="parked-crop">
           <figcaption>The mark as scanned</figcaption>
-          <img src={crop.url} alt={crop.caption} />
+          <button
+            type="button"
+            className="parked-crop-open"
+            aria-label="Open the scanned page larger"
+            onClick={() => setZoomed(crop.url)}
+          >
+            <img src={crop.url} alt={crop.caption} />
+          </button>
         </figure>
       ))}
+      {zoomed !== null && (
+        <Dialog title="The mark as scanned" onCancel={() => setZoomed(null)}>
+          <img className="parked-lightbox" src={zoomed} alt="The page with the mark, as scanned, enlarged" />
+        </Dialog>
+      )}
       {entry.resolutions.length > 0 && (
         <ul className="parked-resolutions">
           {entry.resolutions.map((sentence) => (
@@ -103,7 +121,13 @@ function ParkedCard({
             </div>
           )}
           <div className="settings-row">
-            <label htmlFor={noteId}>Your note (optional)</label>
+            <label htmlFor={noteId}>
+              Your note (optional){" "}
+              <InfoTip label="What to write in the note">
+                A sentence on what you checked and why. It is kept with the paper and shown on
+                this card.
+              </InfoTip>
+            </label>
             <input
               id={noteId}
               aria-describedby={formatIdFor(noteId)}
@@ -119,14 +143,14 @@ function ParkedCard({
         </div>
       )}
       <div className="parked-actions">
-        <button type="button" className="button" onClick={() => navigate("/papers")}>
+        <button type="button" className="button button-tertiary" onClick={() => navigate("/papers")}>
           Upload a replacement
         </button>
         {duplicate !== null && earlierPresent && (
           <>
             <button
               type="button"
-              className="button"
+              className="button button-secondary"
               onClick={() => onResolve(entry, "remove", "", note)}
             >
               Keep the earlier paper (remove this scan)
@@ -294,8 +318,12 @@ export function Parked() {
             <p>No papers are parked. This page is for problems loading papers. If marking stopped or a mark is missing, open Grading issues from Jobs or Monitor.</p>
           ) : (
             <>
-              <p>
-                {data.counts.total} paper{data.counts.total === 1 ? " is" : "s are"} parked.
+              <p className="parked-summary">
+                {data.counts.total} paper{data.counts.total === 1 ? " is" : "s are"} parked.{" "}
+                <InfoTip label="Why a paper is parked">
+                  A paper is parked when a check could not read it with confidence. You say what
+                  is true of the paper; nothing is graded from a guess.
+                </InfoTip>
               </p>
               <ul className="parked-list">
                 {data.parked.map((entry) => (

@@ -10,6 +10,7 @@ import {
   type Student,
 } from "../api";
 import { ConfirmDialog, useActionState, useDialogKeys } from "../components/Confirm";
+import { DataTable, Dialog, FileDropzone, Menu, StatusPill } from "../components/ui";
 import { ReadScreen } from "../components/ReadScreen";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useNavigate } from "../navigate";
@@ -27,6 +28,7 @@ import {
 } from "../components/Outcome";
 import { FORMAT_PDF_PER_STUDENT, OUTCOME_FALLBACK_WHAT, versionName } from "../wizard/vocabulary";
 import { plainMoney, plural } from "../components/ui/format";
+import "../styles/screens/papers.css";
 
 /**
  * The papers screen (FR-UI-03c, live-test blocker B4): the selected class's students, what
@@ -312,7 +314,6 @@ export function Papers({
   const [problem, setProblem] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobRecord | null>(null);
-  const sheetInput = useRef<HTMLInputElement | null>(null);
 
   // A switch from one class to ANOTHER drops what was chosen and followed for the first, so
   // nothing is sent to the wrong class. The selection resolving for the first time (none ->
@@ -332,7 +333,6 @@ export function Papers({
     setConfirming(null);
     batch.current = null;
   }, [selection.classId]);
-  const paperInput = useRef<HTMLInputElement | null>(null);
 
   // A change to the chosen test or files while the confirmation is open closes it: what it
   // priced is no longer what would be sent, and a late price for it is ignored.
@@ -561,8 +561,6 @@ export function Papers({
       );
       setTestPaper(null);
       setSheets([]);
-      if (paperInput.current) paperInput.current.value = "";
-      if (sheetInput.current) sheetInput.current.value = "";
     });
   };
 
@@ -628,16 +626,18 @@ export function Papers({
                     />
                   </div>
                   <div className="settings-row">
-                    <label htmlFor="papers-test">The test paper (PDF)</label>
                     {needsTestPaper ? (
                       <>
-                        <input
+                        <FileDropzone
                           id="papers-test"
-                          aria-describedby={formatIdFor("papers-test")}
-                          ref={paperInput}
-                          type="file"
+                          label="The test paper (PDF)"
+                          title="Drop the blank test paper here"
                           accept="application/pdf,.pdf"
-                          onChange={(event) => setTestPaper(event.target.files?.[0] ?? null)}
+                          types={["PDF"]}
+                          describedBy={formatIdFor("papers-test")}
+                          files={testPaper === null ? [] : [{ name: testPaper.name, size: testPaper.size }]}
+                          onFiles={(picked) => setTestPaper(picked[0] ?? null)}
+                          onRemove={() => setTestPaper(null)}
                         />
                         <FormatLine
                           id={formatIdFor("papers-test")}
@@ -648,8 +648,8 @@ export function Papers({
                         </p>
                       </>
                     ) : (
-                      <span>
-                        Already in for this class.{" "}
+                      <span className="papers-already-in">
+                        <StatusPill tone="success" label="Test paper already in" />{" "}
                         {(data.graded_papers ?? 0) === 0 ? (
                           <button
                             type="button"
@@ -680,38 +680,30 @@ export function Papers({
                     )}
                   </div>
                   <div className="settings-row">
-                    <label htmlFor="papers-sheets">Answer sheets (one PDF per student)</label>
-                    <input
+                    <FileDropzone
                       id="papers-sheets"
-                      ref={sheetInput}
-                      type="file"
+                      label="Answer sheets (one PDF per student)"
+                      title="Drop the answer sheets here"
                       accept="application/pdf,.pdf"
+                      types={["PDF"]}
                       multiple
-                      aria-describedby={formatIdFor("papers-sheets")}
-                      onChange={(event) => setSheets(Array.from(event.target.files ?? []))}
+                      describedBy={formatIdFor("papers-sheets")}
+                      files={sheets.map((file) => ({
+                        name: file.name,
+                        size: file.size,
+                        status: sentNote({ file, kind: "sheet" }).includes("already sent")
+                          ? ("done" as const)
+                          : undefined,
+                      }))}
+                      onFiles={(picked) => setSheets((current) => [...current, ...picked])}
+                      onRemove={(name) => setSheets((current) => current.filter((file) => file.name !== name))}
                     />
                     <FormatLine id={formatIdFor("papers-sheets")} spec={FORMAT_PDF_PER_STUDENT} />
                   </div>
-                  {(testPaper !== null || sheets.length > 0) && (
-                    <ul className="rows-list" aria-label="Files to read">
-                      {testPaper !== null && needsTestPaper && (
-                        <li>
-                          <span className="step-name">{testPaper.name}</span>
-                          <span className="step-note">
-                            test paper{sentNote({ file: testPaper, kind: "assessment" })}
-                          </span>
-                        </li>
-                      )}
-                      {sheets.map((file, index) => (
-                        <li key={`${index}-${file.name}`}>
-                          <span className="step-name">{file.name}</span>
-                          <span className="step-note">
-                            answer sheet, {Math.max(1, Math.round(file.size / 1024))} KB
-                            {sentNote({ file, kind: "sheet" })}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                  {testPaper !== null && needsTestPaper && sentNote({ file: testPaper, kind: "assessment" }) !== "" && (
+                    <p className="step-note" role="status">
+                      The test paper was already sent, so it is not sent again.
+                    </p>
                   )}
                   <div className="settings-actions">
                     <BusyButton
@@ -966,33 +958,51 @@ function SheetList({
   const loose = sheets.filter(
     (sheet) => !data.students.some((student) => student.submission_id === sheet.submission_id),
   );
+  const status = (sheet: PaperSheet | undefined) =>
+    sheet === undefined
+      ? { tone: "neutral" as const, label: "No paper yet" }
+      : sheet.parked
+        ? { tone: "warning" as const, label: sheetStatusLabel(sheet.status, true) }
+        : { tone: "success" as const, label: sheetStatusLabel(sheet.status, false) };
   return (
     <>
-      <ul className="rows-list" aria-label="Students and their papers">
-        {students.map((student) => {
+      <DataTable
+        caption="Students and their papers"
+        rows={students}
+        rowKey={(student) => student.student_ref}
+        columns={[
+          {
+            key: "name",
+            header: "Student",
+            cell: (student) => <span className="step-name">{studentLabel(student, shared)}</span>,
+            sortValue: (student) => studentLabel(student, shared),
+          },
+          {
+            key: "paper",
+            header: "Paper",
+            cell: (student) => {
+              const sheet =
+                student.submission_id === null ? undefined : bySubmission.get(student.submission_id);
+              const tone = status(sheet);
+              return <StatusPill tone={tone.tone} label={tone.label} size="sm" />;
+            },
+          },
+        ]}
+        actions={(student) => {
           const sheet =
             student.submission_id === null ? undefined : bySubmission.get(student.submission_id);
-          return (
-            <li key={student.student_ref}>
-              <span className="step-name">{studentLabel(student, shared)}</span>
-              <span className="step-state">
-                {sheet === undefined
-                  ? "no paper yet"
-                  : sheetStatusLabel(sheet.status, sheet.parked)}
-              </span>
-              {sheet !== undefined && (
-                <SheetFixes
-                  sheet={sheet}
-                  shared={shared}
-                  choices={withoutPaper}
-                  onMove={onMove}
-                  onRemove={onRemove}
-                />
-              )}
-            </li>
+          return sheet === undefined ? null : (
+            <RowActions
+              sheet={sheet}
+              shared={shared}
+              choices={withoutPaper}
+              onMove={onMove}
+              onRemove={onRemove}
+            />
           );
-        })}
-      </ul>
+        }}
+        empty={<p className="step-note">No students on this class list yet.</p>}
+      />
       {loose.length > 0 && (
         <details className="detail-expander" open>
           <summary>Papers not filed under a student ({loose.length})</summary>
@@ -1002,15 +1012,12 @@ function SheetList({
                 <span className="step-name">
                   {studentLabel(sheet, shared, "No student matched")}
                 </span>
-                <span className="step-state">{sheetStatusLabel(sheet.status, sheet.parked)}</span>
+                <StatusPill tone={sheet.parked ? "warning" : "neutral"} label={sheetStatusLabel(sheet.status, sheet.parked)} size="sm" />
                 {!sheet.graded && (
-                  <button
-                    type="button"
-                    className="button button-small"
-                    onClick={() => onRemove(sheet, shared)}
-                  >
-                    Remove this paper
-                  </button>
+                  <Menu
+                    label={`More actions for this paper`}
+                    items={[{ label: "Remove paper", onSelect: () => onRemove(sheet, shared), danger: true }]}
+                  />
                 )}
               </li>
             ))}
@@ -1021,7 +1028,9 @@ function SheetList({
   );
 }
 
-function SheetFixes({
+/** A row's actions (VI-205): a ⋯ menu instead of repeated inline buttons. Assigning the
+ * paper opens a small dialog that asks which student it belongs to. */
+function RowActions({
   sheet,
   shared,
   choices,
@@ -1034,43 +1043,65 @@ function SheetFixes({
   onMove: (sheet: PaperSheet, student: Student, shared: Set<string>) => void;
   onRemove: (sheet: PaperSheet, shared: Set<string>) => void;
 }) {
+  const [asking, setAsking] = useState(false);
   const [target, setTarget] = useState("");
-  const selectId = `move-${sheet.submission_id}`;
   const chosen = choices.find((student) => student.student_ref === target);
+  const items = [];
+  if (sheet.matched === true && choices.length > 0) {
+    items.push({ label: "Give to another student", onSelect: () => setAsking(true) });
+  }
+  if (sheet.graded !== true) {
+    items.push({ label: "Remove paper", onSelect: () => onRemove(sheet, shared), danger: true });
+  }
   return (
-    <span className="sheet-fixes">
-      {sheet.matched === true && choices.length > 0 && (
-        <>
-          <label htmlFor={selectId}>Not theirs? Give the paper to</label>
+    <>
+      {items.length > 0 && <Menu label="More actions for this paper" items={items} />}
+      {asking && (
+        <Dialog
+          title="Give this paper to another student"
+          onCancel={() => setAsking(false)}
+          actions={
+            <>
+              <button type="button" className="button" onClick={() => setAsking(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={chosen === undefined}
+                onClick={() => {
+                  if (chosen !== undefined) {
+                    setAsking(false);
+                    onMove(sheet, chosen, shared);
+                  }
+                }}
+              >
+                Move the paper
+              </button>
+            </>
+          }
+        >
+          <p>Choose the student this paper belongs to. Any marks it already has move with it.</p>
+          <label htmlFor={`move-${sheet.submission_id}`}>This paper belongs to</label>
           <select
-            id={selectId}
-            aria-describedby={formatIdFor(selectId)}
+            id={`move-${sheet.submission_id}`}
+            aria-describedby={formatIdFor(`move-${sheet.submission_id}`)}
             value={target}
             onChange={(event) => setTarget(event.target.value)}
           >
-            <option value="">Not theirs? Give it to…</option>
+            <option value="">Choose the student…</option>
             {choices.map((student) => (
               <option key={student.student_ref} value={student.student_ref}>
                 {studentLabel(student, shared)}
               </option>
             ))}
           </select>
-          <FormatLine id={formatIdFor(selectId)} spec="Choose the student this paper belongs to" />
-          <button
-            type="button"
-            className="button button-small"
-            disabled={chosen === undefined}
-            onClick={() => chosen !== undefined && onMove(sheet, chosen, shared)}
-          >
-            Move
-          </button>
-        </>
+          <FormatLine
+            id={formatIdFor(`move-${sheet.submission_id}`)}
+            spec="Choose the student this paper belongs to"
+          />
+        </Dialog>
       )}
-      {sheet.graded !== true && (
-        <button type="button" className="button button-small" onClick={() => onRemove(sheet, shared)}>
-          Remove paper
-        </button>
-      )}
-    </span>
+    </>
   );
 }
