@@ -360,7 +360,7 @@ export function StudentDetail({ submissionId }: { submissionId: string }) {
   };
 
   return (
-    <ReadScreen title="Student" read={read}>
+    <ReadScreen title="Student" subtitle="One student's marks, question by question." read={read}>
       {(doc) => {
         // FR-UI-48: each question's sentence sits above its own lines; the whole-paper
         // narrative, and any question sentence the paper's questions do not place, above all.

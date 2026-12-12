@@ -192,7 +192,7 @@ export function ContextHeader({
   const jobs = runningJobs ?? 0;
 
   return (
-    <header className="context-header topbar">
+    <header className="context-header topbar" data-field="topbar.context">
       <button type="button" className="icon-button nav-toggle" aria-label="Open navigation" onClick={onNav}>
         <MenuIcon size={18} aria-hidden="true" />
       </button>
@@ -242,6 +242,12 @@ export function ContextHeader({
           {jobs === 1 ? "1 job running" : `${jobs} jobs running`}
         </a>
       )}
+      {/* FR-UI-101: the running-jobs count is always in the read model, even when it is
+       * zero; the visible indicator above is absent at zero (TC-UI-65), so the census hook
+       * names the count without adding a second visual control. */}
+      <span className="visually-hidden" data-field="topbar.running_jobs">
+        {jobs === 1 ? "1 job running" : `${jobs} jobs running`}
+      </span>
       <button
         type="button"
         className="button help-button"

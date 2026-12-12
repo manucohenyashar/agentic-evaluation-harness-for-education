@@ -121,9 +121,11 @@ export function MarkedExamples({ context }: { context: ContextDoc | null }) {
   const navigate = useNavigate();
   const entry = context?.packages.find((p) => p.package_id === packageId) ?? null;
   const version = entry?.published_version_id ?? null;
-  if (context !== null && version === null) {
+  // No published test (or no context yet): name the screen and say what to do. This is the
+  // only branch that can pass a null read path, so it always renders the h1.
+  if (version === null) {
     return (
-      <Screen title="Your marked examples">
+      <Screen title="Your marked examples" subtitle="Mark a few papers yourself so the check can learn your standard.">
         <p className="hub-state">{INTRO}</p>
         <p className="panel">
           Choose a published test first: the examples are checked against a test's rubric as
@@ -167,7 +169,7 @@ function ExamplesStep({ version, name }: { version: string | null; name: string 
   useEffect(() => setPolling(status === "checking" || jobs.active), [status, jobs.active]);
 
   return (
-    <ReadScreen title="Your marked examples" read={read}>
+    <ReadScreen title="Your marked examples" subtitle="Mark a few papers yourself so the check can learn your standard." read={read}>
       {(doc) => {
         const shown: ExamplesDoc = skippedNow && doc.status !== "answered"
           ? { ...doc, status: "skipped" }

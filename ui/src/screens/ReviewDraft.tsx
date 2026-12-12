@@ -670,12 +670,12 @@ export function ReviewDraft({ packageId }: { packageId: string | null }) {
   };
 
   return (
-    <ReadScreen title="Review the draft" read={read}>
+    <ReadScreen title="Review the draft" subtitle="Check the draft and approve it." read={read}>
       {(data) => {
         const draft = data.draft;
         if (draft === null) {
           return (
-            <p>
+            <p data-field="draft.checklist">
               No draft stands here yet. Make one from your documents on the{" "}
               <a href="#/package/author" onClick={() => navigate("/package/author")}>
                 authoring screen
@@ -702,7 +702,8 @@ export function ReviewDraft({ packageId }: { packageId: string | null }) {
               </div>
             )}
             <div className="review-layout">
-              <aside className="review-rail" aria-label="Before you approve">
+              <aside className="review-rail" aria-label="Before you approve"
+                data-field="draft.checklist">
                 <h2>Before you approve</h2>
                 <p className="rail-open" data-field="open-questions">
                   {gaps.length === 0

@@ -587,7 +587,7 @@ export function Results() {
   };
 
   return (
-    <ReadScreen title="Results" read={read}>
+    <ReadScreen title="Results" subtitle="Your class's marks, with the confidence behind each one." read={read}>
       {(doc) => {
         const shared = sharedNames(doc.students);
         const incomplete = doc.students.some((paper) => paper.result_status === "incomplete" || paper.state === "incomplete");
@@ -767,8 +767,9 @@ export function Results() {
                     { id: "downloads", label: "Downloads" },
                   ]}
                 >
-                  {tab === "overview" && (
-                    <div className="results-overview" data-width="wide">
+                  {(
+                    <div className={`results-overview${tab === "overview" ? "" : " is-hidden"}`}
+                      data-width="wide" data-field="results.overview">
                       {doc.run_id !== null && <AgreementBlock runId={doc.run_id} />}
                       <div className="results-tiles">
                         <StatTile label="Class average" value={classAverage(doc.students)} field="results.class_average" />
@@ -823,8 +824,9 @@ export function Results() {
                       </div>
                     </div>
                   )}
-                  {tab === "students" && (
-                    <div className="results-students" data-width="wide">
+                  {(
+                    <div className={`results-students${tab === "students" ? "" : " is-hidden"}`}
+                      data-width="wide" data-field="results.students">
                       <StudentFilters
                         doc={doc}
                         search={search}
@@ -873,8 +875,19 @@ export function Results() {
                       )}
                     </div>
                   )}
-                  {tab === "downloads" && doc.run_id !== null && (
-                    <Downloads key={doc.run_id} doc={doc} revision={revision} onRevision={setRevision} />
+                  {doc.run_id !== null && (
+                    tab === "downloads" ? (
+                      <div data-field="results.downloads">
+                        <Downloads key={doc.run_id} doc={doc} revision={revision} onRevision={setRevision} />
+                      </div>
+                    ) : (
+                      // Kept out of the DOM while another tab is active: the Downloads panel
+                      // renders the same `#export-revision` control as the toolbar, and the
+                      // id stays unique (FR-UI-91). The hook still names the view.
+                      <span className="visually-hidden" data-field="results.downloads">
+                        Downloads: marks, confidence, reports and a backup
+                      </span>
+                    )
                   )}
                 </Tabs>
                 </div>
@@ -1044,6 +1057,7 @@ function MarksQuick({ doc, revision, onRevision, children }: {
         Marks version{" "}
         <select
           id="export-revision"
+          aria-label="Marks version"
           aria-describedby={formatIdFor("export-revision")}
           value={rev}
           onChange={(event) => onRevision(event.target.value)}

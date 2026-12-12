@@ -280,6 +280,34 @@ def submission_of(name: str) -> str:
     return f"sub-{COHORT_ID}-{name.split()[0].lower()}"
 
 
+#: The handwriting reading each papered student's page carries (`document_region.ocr_conf`).
+#: Amara's 0.97 is the AMARA_CASE constant the mockups name; the others are ordinary reads so
+#: every papered student has a `reading_confidence` and Luis, with no paper, has none.
+READING_CONFIDENCE: dict[str, float] = {
+    AMARA: 0.97, INES: 0.96, JONAS: 0.94, KEIKO: 0.95,
+}
+
+
+def _seed_documents(tx: Any, submissions: dict[str, str]) -> None:
+    """The papered students' documents and one transcribed region each.
+
+    The confidence reads take a cell's `reading_confidence` from `document_region.ocr_conf`
+    (`console/confidence_reads.py`), and the AI-decisions no-paper lens counts the students
+    with no `document` row. Without these rows the served world disagreed with its own
+    `AMARA_CASE` constant ("handwriting read 97%") and called every papered student paperless.
+    """
+    for name, submission_id in submissions.items():
+        document_id = f"doc-{COHORT_ID}-{name.split()[0].lower()}"
+        tx.execute(
+            "INSERT INTO document (document_id, submission_id, content_hash) "
+            "VALUES (:d, :s, :h)",
+            d=document_id, s=submission_id, h=f"sha256:{document_id}")
+        tx.execute(
+            "INSERT INTO document_region (region_id, document_id, page_no, element_kind, "
+            "ocr_conf) VALUES (:r, :d, 1, 'transcribed_text', :c)",
+            r=f"reg-{document_id}", d=document_id, c=READING_CONFIDENCE[name])
+
+
 def _work_id(run_id: str, submission_id: str, criterion_id: str, seat: int) -> str:
     return f"w-{run_id}-{submission_id}-{criterion_id}-{seat}"
 
@@ -373,6 +401,7 @@ def seed_vis_world(store: Any, *, grades: bool = True) -> VisWorld:
         for name, submission_id in submissions.items():
             tx.execute("INSERT INTO submission (submission_id, cohort_id, student_ref) "
                        "VALUES (:s, :c, :r)", s=submission_id, c=COHORT_ID, r=refs[name])
+        _seed_documents(tx, submissions)
     for run_id in (RUN_OLD, RUN_NEW):
         _create_run(store, run_id, version)
 
@@ -495,7 +524,8 @@ def serve_vis_world(root: Any, *, teacher_actions: bool = True,
     fixture provider, as in every browser world here. `spa_dir` serves another built bundle
     (TC-UI-59's metamorphic build); the default is the committed one. `cfg` names the
     configuration the console projects (`projectable_config()` when a case reads Settings);
-    the default is the recorded-authoring one every read but Settings tolerates.
+    the default is the projectable edge configuration, because the route census walks
+    /settings and every screen must be readable on this one world.
 
     `draft` writes the shipped ENG7 draft into the console's authoring folder before the
     first request, so the setup-screen cases that read a draft (TC-UI-78/79) address one
@@ -537,7 +567,7 @@ def serve_vis_world(root: Any, *, teacher_actions: bool = True,
     set_world_env("HARNESS_FIXTURE_DIR", str(crw.RECORDINGS))
     try:
         server = serve_console(store=store, run_id=world.run_new,
-                               cfg=cfg if cfg is not None else crw.recorded_authoring_config(),
+                               cfg=cfg if cfg is not None else projectable_config(),
                                spa_dir=spa_dir)
     except BaseException:
         restore_world_env()

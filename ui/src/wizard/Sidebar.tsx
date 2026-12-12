@@ -153,7 +153,7 @@ export function Sidebar({ rows, route, stageHref, counts = {} }: SidebarProps) {
   };
 
   return (
-    <nav className="sidebar" aria-label="Console navigation">
+    <nav className="sidebar" aria-label="Console navigation" data-field="sidebar.counts">
       <a
         className={`side-link side-home${route === "/" ? " is-active" : ""}`}
         href={stageHref("/")}
@@ -207,6 +207,7 @@ export function Sidebar({ rows, route, stageHref, counts = {} }: SidebarProps) {
         type="button"
         className={`side-group side-group-toggle${inOperations && !showOperations ? " has-active" : ""}`}
         aria-expanded={showOperations}
+        aria-label="Operations"
         aria-controls="side-operations"
         onClick={toggle}
       >

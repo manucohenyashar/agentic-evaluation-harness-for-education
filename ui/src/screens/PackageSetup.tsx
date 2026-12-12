@@ -32,7 +32,7 @@ import { useNavigate } from "../navigate";
 import "../styles/screens/package-hub.css";
 
 const IMPORT_FORMAT =
-  "A backup file another console exported (.aehpkg), or a test file another teacher shared (.toml)";
+  "A backup another console exported, or a test file another teacher shared";
 
 /**
  * The test package hub (FR-UI-79, FR-UI-03a). The header's **New test ▾** is the screen's one
@@ -112,6 +112,9 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
               is in the DOM at a time, so the id stays unique. */}
           {!importing && (
             <>
+              {/* The pinned `#import-backup` stays reachable from the menu flow; the label
+               * is programmatic here and visible in the Import dialog. */}
+              <label htmlFor="import-backup" className="visually-hidden">Test file</label>
               <input
                 id="import-backup"
                 type="file"
@@ -152,7 +155,8 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
             </section>
           )}
           {published.length > 0 && (
-            <section aria-label="Published tests" className="package-cards">
+            <section aria-label="Published tests" className="package-cards"
+              data-field="package.tests">
               <h2 className="section-title">Published tests</h2>
               <div className="package-card-grid">
                 {published.map((p) => (
@@ -409,12 +413,13 @@ function ImportDialog({
             ? `The test in ${file.name} is added to this console as a published test with its questions and rubrics, ready to mark with. A test that is already here is never overwritten.`
             : `The test in ${file.name} is added to this console as a published test, exactly as it was exported. A test that is already here is never overwritten.`}
       </p>
+      <label htmlFor="import-backup">Test file</label>
       <FileDropzone
         id="import-backup"
         label="Test file"
         title="Drop the test file here"
         accept=".aehpkg,.toml"
-        types={[".aehpkg", ".toml"]}
+        types={["Backup", "Test"]}
         describedBy={formatIdFor("import-backup")}
         files={file === null ? [] : [{ name: file.name, size: file.size }]}
         onFiles={(files) => setFile(files[0] ?? null)}

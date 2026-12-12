@@ -139,6 +139,9 @@ export function Review() {
         const shared = sharedNames([...students.values()]);
         return (
           <>
+            <p className="hub-state review-header page-subtitle" data-review-header="">
+              {queueHeader(data)}
+            </p>
             <BudgetForm
               key={data.budget_minutes ?? "default"}
               current={data.budget_minutes ?? data.default_budget_minutes ?? 30}
@@ -152,9 +155,6 @@ export function Review() {
                 }
               }}
             />
-            <p className="hub-state review-header" data-review-header="">
-              {queueHeader(data)}
-            </p>
             <p className="review-blind-link">
               <a href="#/review/blind" onClick={() => navigate("/review/blind")}>
                 Open the blind sample
@@ -481,7 +481,7 @@ function ItemCard({
               refusedSaid)
           }
         >
-          Skip
+          Skip for now
         </BusyButton>{" "}
         <DisabledReason
           reason={changed

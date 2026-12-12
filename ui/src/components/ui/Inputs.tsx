@@ -247,6 +247,7 @@ export function Tabs({
             type="button"
             role="tab"
             aria-selected={tab.id === active}
+            aria-label={tab.label}
             aria-controls={`${base}-panel`}
             tabIndex={tab.id === active ? 0 : -1}
             className={`tab${tab.id === active ? " tab-active" : ""}`}

@@ -40,7 +40,7 @@ export function BlindSample() {
   const finish = useActionState(read.retry);
   const skipConfirm = useActionState(() => navigate("/results"));
   return (
-    <ReadScreen title="Blind sample" read={read}>
+    <ReadScreen title="Blind sample" subtitle="Mark a few papers yourself without seeing the AI's marks." read={read}>
       {(data) => {
         const { marked, total } = data.progress;
         if (data.state !== "open" || total === 0) {

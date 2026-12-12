@@ -311,11 +311,11 @@ export function Parked() {
   };
 
   return (
-    <ReadScreen title="Parked" read={read}>
+    <ReadScreen title="Parked" subtitle="Papers the reader could not use, and how to resolve them." read={read}>
       {(data) => (
         <>
           {data.parked.length === 0 ? (
-            <p>No papers are parked. This page is for problems loading papers. If marking stopped or a mark is missing, open Grading issues from Jobs or Monitor.</p>
+            <p data-field="parked.items">No papers are parked. This page is for problems loading papers. If marking stopped or a mark is missing, open Grading issues from Jobs or Monitor.</p>
           ) : (
             <>
               <p className="parked-summary">
@@ -325,7 +325,7 @@ export function Parked() {
                   is true of the paper; nothing is graded from a guess.
                 </InfoTip>
               </p>
-              <ul className="parked-list">
+              <ul className="parked-list" data-field="parked.items">
                 {data.parked.map((entry) => (
                   <ParkedCard key={entry.submission_id} entry={entry} onResolve={openResolve} />
                 ))}

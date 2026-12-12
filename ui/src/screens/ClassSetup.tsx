@@ -558,13 +558,14 @@ function ClassDetail({
         value={filter}
         onChange={(value) => setFilter(value as Filter)}
       />
-      <DataTable
-        caption="Students"
-        columns={columns}
-        rows={shown}
-        rowKey={(s) => s.student_ref}
-        empty="No student matches this filter."
-        actions={(s) => {
+      <div data-field="class.students">
+        <DataTable
+          caption="Students"
+          columns={columns}
+          rows={shown}
+          rowKey={(s) => s.student_ref}
+          empty="No student matches this filter."
+          actions={(s) => {
           const label = studentLabel(s, shared);
           const items: MenuItem[] = [
             { label: "Correct name", onSelect: () => setRenaming(s) },
@@ -587,7 +588,8 @@ function ClassDetail({
           }
           return <Menu label={`More actions for ${label}`} items={items} />;
         }}
-      />
+        />
+      </div>
       {renaming !== null && (
         <RenameStudent
           classId={cohort.cohort_id}

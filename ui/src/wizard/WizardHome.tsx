@@ -92,7 +92,7 @@ export function WizardHome({ rows, next, impact, stageHref, failed, retry, paper
         </p>
       )}
 
-      <div className="home-hero">
+      <div className="home-hero" data-field="home.next_step">
         <Flag className="home-hero-flag" size={20} aria-hidden="true" />
         <p className="wizard-line wizard-next" data-field="home.next">
           <span className="wizard-line-label">Next:</span> {next}
@@ -112,7 +112,7 @@ export function WizardHome({ rows, next, impact, stageHref, failed, retry, paper
 
       <FlowGraph rows={rows} current={hero?.index ?? null} stageHref={stageHref} />
 
-      <div className="home-tiles">
+      <div className="home-tiles" data-field="home.tiles">
         <StatTile label="Students" value={students ?? DASH} field="home.students" />
         <StatTile label="Papers read" value={read ?? DASH} field="home.papers_read" />
         <StatTile
