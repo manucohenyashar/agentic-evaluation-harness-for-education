@@ -15,13 +15,21 @@ export type ClockPhase = "working" | "done" | "stopped" | "failed";
 export function clockPhase(state: string | null | undefined): ClockPhase | null {
   switch (state) {
     case "complete":
+    case "results_ready":
       return "done";
     case "failed":
       return "failed";
     case "cancelled":
+    case "stopped":
       return "stopped";
     case "running":
     case "paused":
+    case "finishing":
+    case "pausing":
+    case "stopping":
+    case "cancelling":
+    case "blocked":
+    case "interrupted":
       return "working";
     default:
       // A state this build does not know: neutral, never an error (CT-CONSOLE-38).

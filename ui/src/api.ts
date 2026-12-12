@@ -151,6 +151,22 @@ export interface RunStartState {
   profile: string | null;
 }
 
+/** One segment of the monitor's stage pipeline (FR-UI-87): the run read's own counts. */
+export interface MonitorStage {
+  key: string;
+  label: string;
+  done: number;
+  total: number;
+}
+
+/** One grading point's judge progress: judges whose units are all done, of the judges the
+ * ledger holds for it (FR-UI-87, R63 — never per student). */
+export interface MonitorCriterion {
+  label: string;
+  judges_done: number;
+  judges_total: number;
+}
+
 export interface MonitorState {
   award_warning?: string | null;
   run_id: string | null;
@@ -158,6 +174,15 @@ export interface MonitorState {
   pause_reason: string | null;
   error?: JobRecord["error"];
   progress: Record<string, unknown> | null;
+  /** FR-UI-87: the run's own start/end stamps and cost accrual, from the run row. */
+  started_at?: string | null;
+  finished_at?: string | null;
+  cost_usd?: number | null;
+  /** FR-UI-87: the frozen elapsed at a pause/stop, or at the run's end. */
+  elapsed_seconds?: number | null;
+  /** FR-UI-87: the five teacher-facing stages and the per-criterion judges-done table. */
+  pipeline?: MonitorStage[];
+  criteria?: MonitorCriterion[];
   /** FR-CONSOLE-82 / FR-UI-39, on a completed run: the blind draw's state, and while it is
    * open the number of answers drawn and the minutes reserved for marking them. */
   blind_sample?: string;
