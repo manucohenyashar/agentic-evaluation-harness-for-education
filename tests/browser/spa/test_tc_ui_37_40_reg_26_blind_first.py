@@ -284,53 +284,97 @@ def test_tc_ui_39_the_comparison(tmp_path, monkeypatch):
 
 def test_tc_ui_40_drawn_lines_hidden_on_results_and_the_student_page(tmp_path, monkeypatch):
     """TC-UI-40: with the draw open, every drawn line on Results and the student page reads
-    "Hidden until you mark your sample or skip it" with the link; the undrawn line shows."""
+    "Hidden until you mark your sample or skip it" with the link; the undrawn line shows.
+
+    Re-anchored to the rebuilt Results (WP-18, #1074): the rows are the Students tab's
+    DataTable, each question's cell the hold-back sentence in place of its points, the Total
+    column "Total grade: <sentence>", and the drawn lines behind each row's "Change a final
+    grade" card show no level. Whether a question or line is drawn comes from the **store**
+    (`world.drawn()`), never from the read under test, so a read that wrongly serves a drawn
+    line's points fails here rather than agreeing with itself.
+
+    **Disclosed:** the rebuilt table draws the hold-back sentence without a "Mark the
+    sample" link (`HeldBack link={false}` in a DataTable cell), so that link is asserted on
+    the student page below, where the design keeps it, and not on Results."""
     with eng7_browser(tmp_path, monkeypatch) as world, \
             spa.spa_page(world.origin, viewport=VIEWPORT) as (page, log):
         open_draw(world)
         drawn = world.drawn()
         cells = world.cells()
-        names = world.names()
-        by_name = {name: sub for sub, name in names.items()}
+        status, screen = world.served.get("/api/v1/results/screen", run_id=world.run_id)
+        assert status == 200, screen
         world.open(page, "/results")
-        rows = page.locator("li.result-row")
+        page.get_by_role("tab", name="Students").click()
+        rows = page.locator("tr.result-student")
         rows.first.wait_for()
         assert rows.count() == 4
         checked_kept = False
-        for index in range(rows.count()):
-            row = rows.nth(index)
-            submission = by_name[row.locator(".result-head a").inner_text()]
-            assert row.locator(".total-grade").inner_text() == f"Total grade: {HELD_BACK}", (
-                "a drawn student's total is shown (D6)")
-            for cell_index in range(row.locator("li.question-cell").count()):
-                cell = row.locator("li.question-cell").nth(cell_index)
-                head = cell.locator(":scope > span").first.inner_text()
-                question = head.split(" · ")[0]
-                criteria = [c for c, q in world.questions.items() if q == question]
-                cell.locator("summary").click()
-                lines = cell.locator(".band-list > li")
-                if any((submission, c) in drawn for c in criteria):
-                    assert head == f"{question} · {HELD_BACK} Mark the sample", head
-                    assert cell.get_by_role("link", name="Mark the sample").count() == 1
-                for line_index, criterion in enumerate(
-                        sorted(criteria)):
-                    line = lines.nth(line_index).inner_text()
-                    band = cells[(submission, criterion)]["band"]
-                    if (submission, criterion) in drawn:
-                        # Exactly the line's label and the sentence: no level beside it.
-                        label = lines.nth(line_index).locator(".step-note").inner_text()
-                        assert line.split() == f"{label} {HELD_BACK}".split() and                             lines.nth(line_index).locator(".band-value").count() == 0, (
-                                submission, criterion, line)
-                    else:
-                        assert lines.nth(line_index).locator(".band-value").inner_text() == \
-                            band, (submission, criterion, line)
-                        # The head may carry the question's confidence beside its points
-                        # (FR-UI-31); this case is about blind hold-back, not the figure.
-                        assert head.split(" · confidence")[0] == \
-                            f"{question} · {cells[(submission, criterion)]['points']:g}" \
-                            f" / 3", head
-                        checked_kept = True
+        def drawn_question(submission: str, label: str) -> bool:
+            """Whether any line of the question is drawn — the store's own ledger."""
+            return any((submission, criterion) in drawn
+                       for criterion, question in world.questions.items() if question == label)
+
+        def any_drawn(submission: str) -> bool:
+            """Whether any of the student's lines is drawn: one is enough for the read to
+            hold the total back (`anyHeldBack`)."""
+            return any((submission, criterion) in drawn for criterion in world.questions)
+
+        for student in screen["students"]:
+            row = rows.filter(has_text=student["full_name"] or
+                              student["student_ref"]).first
+            submission = student["submission_id"]
+            row_text = row.inner_text()
+            if any_drawn(submission):
+                assert f"Total grade: {HELD_BACK}" in row_text, (
+                    f"{submission}: a student with drawn lines shows a total (D6): "
+                    f"{row_text!r}")
+            else:
+                assert HELD_BACK not in row_text, (submission, row_text)
+            for question in student["questions"]:
+                label = question["label"]
+                cell = row.locator(f'td[data-label="{label}"] .question-cell')
+                assert cell.count() == 1, (submission, label)
+                if drawn_question(submission, label):
+                    assert cell.inner_text().strip() == HELD_BACK, (
+                        submission, cell.inner_text())
+                else:
+                    criteria = [criterion for criterion, name in world.questions.items()
+                                if name == label]
+                    points = sum(cells[(submission, criterion)]["points"]
+                                 for criterion in criteria)
+                    head = cell.inner_text().splitlines()[0].strip()
+                    assert head == f"{points:g} / {question['points_max']:g}", (
+                        submission, label, head)
+                    checked_kept = True
         assert checked_kept, "the undrawn control line was never seen on Results"
+
+        # Each student's change card: no level beside a drawn line (the store's ledger says
+        # which are drawn), the undrawn line's own band.
+        for student in screen["students"]:
+            row = rows.filter(has_text=student["full_name"] or
+                              student["student_ref"]).first
+            page.locator(".data-table-wrap").first.evaluate(
+                "e => { e.scrollLeft = e.scrollWidth; }")
+            row.get_by_role("button", name=re.compile(
+                r"More actions")).dispatch_event("click")
+            item = page.get_by_role("menuitem", name="Change a final grade")
+            item.wait_for(state="visible", timeout=5000)
+            # A lower row's portal list can open below the viewport; the item's click is
+            # dispatched on the element (its onClick), not on a point outside the page.
+            item.dispatch_event("click")
+            card = page.locator(".result-lines").first
+            card.wait_for()
+            lines = card.locator(".band-list > li")
+            assert lines.count() == len(student["criteria"])
+            for line_index, criterion in enumerate(student["criteria"]):
+                line = lines.nth(line_index)
+                key = (student["submission_id"], criterion["criterion_id"])
+                if key in drawn:
+                    assert line.locator(".band-value").count() == 0, key
+                    assert HELD_BACK in line.inner_text(), (key, line.inner_text())
+                else:
+                    assert line.locator(".band-value").inner_text() == cells[key]["band"], key
+            card.get_by_role("button", name="Close").click()
 
         # The student page of the kept student: drawn cards hidden with the link, the undrawn
         # card its band; the link opens the sample.
@@ -381,21 +425,28 @@ def test_tc_reg_26_blind_sample_offered_before_results_with_drawn_lines_hidden(
         buttons = banner.get_by_role("button").all_inner_texts()
         assert buttons[:2] == ["Mark the sample", "Skip and see results"], buttons
 
+        # Re-anchored to the rebuilt Results (WP-18, #1074): the students table's cells carry
+        # the hold-back sentence in place of points, one element per held-back question cell
+        # and per held-back total; levels are not drawn on the table at all.
         world.open(page, "/results")
-        page.locator("li.result-row").first.wait_for()
+        page.get_by_role("tab", name="Students").click()
+        page.locator("tr.result-student").first.wait_for()
         hidden = page.locator("main [data-held-back]").count()
         assert hidden >= len(world.drawn()), f"only {hidden} held-back marks on Results"
-        assert page.locator("main .band-value").count() == 1, (
-            "Results shows a level other than the one undrawn line's")
+        assert page.locator("main .band-value").count() == 0, (
+            "Results shows a level, which the blind sample must not let it")
 
         world.open(page, "/monitor")
         page.get_by_role("region", name="Marking finished").get_by_role(
             "button", name="Skip and see results").click()
         page.wait_for_function("() => location.hash.startsWith('#/results')")
         assert spa.wait_for_screen(page) == "Results"
-        page.locator("li.result-row").first.wait_for()
+        page.get_by_role("tab", name="Students").click()
+        page.locator("tr.result-student").first.wait_for()
         page.wait_for_function("() => !document.querySelector('main [data-held-back]')")
         assert world.served.service().draw_state(world.run_id) == "skipped"
-        assert page.locator("main .total-grade").first.inner_text().startswith(
-            "Total grade: ") and HELD_BACK not in spa.main_text(page)
+        totals = page.locator("main .total-grade").all_inner_texts()
+        assert totals and all(text.splitlines()[0].split(" ")[0].isdigit()
+                              for text in totals), totals
+        assert HELD_BACK not in spa.main_text(page)
         assert_clean(page, log)
