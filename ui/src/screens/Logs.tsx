@@ -1,25 +1,31 @@
 import { useEffect, useState } from "react";
-import type { AiCallBlock, AiCallDisplay, AiCallRow, AiCallSection, AiCallsDoc, LogsDoc }
+import { CircleDot, Copy, Flag, TriangleAlert } from "lucide-react";
+import type { AiCallBlock, AiCallDisplay, AiCallRow, AiCallSection, AiCallsDoc, JobsDoc, LogsDoc }
   from "../api";
 import { Screen } from "../components/Screen";
 import { ShortTimestamp } from "../components/ShortTimestamp";
+import { EmptyState, IconButton, Tabs } from "../components/ui";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
 import { durationLabel } from "../wizard/vocabulary";
 import "../styles/screens/logs.css";
 
 /**
- * The logs page (FR-UI-18, FR-UI-34/35): two tabs. **Run steps** is the run's
- * stage-by-stage records as the server holds them — milestones, per-stage summaries and
- * grouped problems, at stage and grading-point granularity, never a per-student figure
- * (`CT-CONSOLE-09`, `RS-05`). **AI calls** is the journal of the model calls the run made
- * (FR-CONSOLE-78): one row per call, opening to the call's human projection (FR-UI-58,
- * `#999`'s served `display`) — labeled sections whose multiline text keeps its own line
- * layout, and, for a Jev decision, the logical request and reply as separately copyable
- * pretty JSON. The UI renders the read model as returned (CT-UI-15): what the journal
- * does not hold is labeled as absent, and a recorded reply is never dressed up as a
- * confirmed grade decision. The tab (and any filters) ride the address, so a link from a
- * student's page opens the right view directly.
+ * The logs page (FR-UI-18, FR-UI-34/35, FR-UI-88): three tabs over the run in focus.
+ *
+ * **AI decisions** is the default tab, the answer-level view (FR-UI-96). It is built by
+ * its own issue; this screen reserves the tab and the route state so that view can land
+ * without reshuffling the screen. **Run log** is the run's stage-by-stage records as a
+ * timeline — an icon and a time per event, a search field, and "Copy for support" as an
+ * icon button with a tooltip. The same "grading steps" count Monitor and Jobs show sits
+ * above it (VI-224). **AI calls** is the journal of the model calls the run made
+ * (FR-CONSOLE-78): one row per call, opening to the call's human projection (FR-UI-58) —
+ * labeled sections whose multiline text keeps its own line layout, and, for a made
+ * decision, the logical request and reply as separately copyable pretty JSON. The UI
+ * renders the read model as returned (CT-UI-15): what the journal does not hold is
+ * labeled as absent, and a recorded reply is never dressed up as a confirmed grade
+ * decision. The tab (and any filters) ride the address, so a link from a student's page
+ * opens the right view directly.
  */
 
 /** Which two panels an expanded row shows (FR-UI-35): the grading calls are named for
@@ -383,7 +389,7 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
       {read.data !== null && read.data.items.length === 0 ? (
         <p>No AI call matches this view.</p>
       ) : read.data !== null ? (
-        <ul className="ai-calls-list">
+        <ul className="ai-calls-list" data-field="logs.events">
           {read.data.items.map((item) => (
             <AiCallRowView key={`${item.call_id ?? ""}-${item.attempt ?? 0}`} item={item} />
           ))}
@@ -409,23 +415,40 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
   );
 }
 
+/** The type icon and tone of one run-log event (TC-UI-84: every event has an icon and a
+ * time). A milestone is a flag, a stage summary a dot, a problem a warning triangle. */
+function logLook(record: LogsDoc["records"][number]) {
+  if (record.kind === "problem") {
+    return { Glyph: TriangleAlert, tone: "danger" as const, word: "problem" };
+  }
+  if (record.kind === "milestone") {
+    return { Glyph: Flag, tone: "success" as const, word: "milestone" };
+  }
+  return { Glyph: CircleDot, tone: "info" as const, word: "summary" };
+}
+
+/** One run-log event on the timeline rail: icon, time, stage and message, with the
+ * record's own detail behind a Details disclosure. The semantic classes the tests read
+ * (`log-row`, `log-stage`, `log-at`, `log-text`, `log-detail`) stay on the visual rail. */
 function LogRow({ record }: { record: LogsDoc["records"][number] }) {
+  const { Glyph, tone, word } = logLook(record);
   return (
-    <li className={`log-row log-${record.kind}`}>
-      <div className="log-head">
+    <li className={`timeline-event tone-${tone} log-row log-${record.kind}`}>
+      <span className="timeline-dot" aria-hidden="true">
+        <Glyph size={14} />
+      </span>
+      <ShortTimestamp className="log-at timeline-when" value={record.at} missing="Time not recorded" />
+      <span className="log-body">
         {record.stage !== null && <span className="log-stage">{record.stage}</span>}
-        {record.at !== null && <ShortTimestamp className="log-at" value={record.at} />}
-        <span className="visually-hidden">
-          {record.kind === "problem" ? "problem" : record.kind === "milestone" ? "milestone" : "summary"}
-        </span>
-      </div>
-      <p className="log-text">{record.text}</p>
-      {record.detail !== null && record.detail !== "" && (
-        <details className="log-detail">
-          <summary>Details</summary>
-          <p>{record.detail}</p>
-        </details>
-      )}
+        <span className="visually-hidden">{word}</span>
+        <p className="log-text">{record.text}</p>
+        {record.detail !== null && record.detail !== "" && (
+          <details className="log-detail">
+            <summary>Details</summary>
+            <p>{record.detail}</p>
+          </details>
+        )}
+      </span>
     </li>
   );
 }
@@ -438,6 +461,25 @@ function matches(record: LogsDoc["records"][number], filter: string): boolean {
   return (
     (record.stage ?? "").toLowerCase().includes(needle) ||
     record.text.toLowerCase().includes(needle)
+  );
+}
+
+/** The same progress figure Monitor and Jobs show (VI-224): the run job's own done count
+ * over its total, in the one unit, "grading steps", with the stage named. It polls like
+ * Jobs, so a log left open while grading advances never shows a stale count. */
+function RunProgress({ runId }: { runId: string }) {
+  const jobs = useScreenRead<JobsDoc>("/api/v1/jobs", undefined, 3000);
+  const job = jobs.data?.jobs.find((candidate) => candidate.job_id === runId);
+  const done = job?.progress.done ?? null;
+  const total = job?.progress.total ?? null;
+  if (done === null || total === null) {
+    return null;
+  }
+  return (
+    <p className="logs-progress" data-field="logs.progress">
+      <span className="logs-progress-stage">Grading</span>{" "}
+      <span className="logs-progress-count">{done} of {total} grading steps</span>
+    </p>
   );
 }
 
@@ -490,6 +532,7 @@ function RunStepsTab({ runId }: { runId: string | null }) {
   const shown = data.records.filter((record) => matches(record, filter));
   return (
     <>
+      {runId !== null && <RunProgress runId={runId} />}
       <form className="logs-filter" role="search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor="logs-filter-box">Filter the records</label>
         <input
@@ -500,9 +543,9 @@ function RunStepsTab({ runId }: { runId: string | null }) {
           placeholder="e.g. reading"
         />
         {data.records.length > 0 && (
-          <button type="button" className="button" onClick={copyForSupport}>
-            Copy this page for support
-          </button>
+          <IconButton label="Copy for support" onClick={copyForSupport}>
+            <Copy size={16} aria-hidden="true" />
+          </IconButton>
         )}
       </form>
       {copied !== null && (
@@ -515,7 +558,7 @@ function RunStepsTab({ runId }: { runId: string | null }) {
       ) : shown.length === 0 ? (
         <p>No record on this page matches that filter.</p>
       ) : (
-        <ol className="logs-list">
+        <ol className="logs-list timeline" aria-label="Run log" data-field="logs.events">
           {shown.map((record) => (
             <LogRow key={record.record_id} record={record} />
           ))}
@@ -538,9 +581,38 @@ function RunStepsTab({ runId }: { runId: string | null }) {
   );
 }
 
+/**
+ * The AI decisions tab (FR-UI-96): the answer-level view, built by its own issue. The tab
+ * and its route state exist here so that view can land without reshuffling this screen;
+ * the region is explicit about what is not available rather than inventing rows.
+ */
+function AiDecisionsTab() {
+  return (
+    <section className="logs-decisions" aria-label="AI decisions" data-field="logs.ai_decisions">
+      <EmptyState
+        title="The answer view is not available yet"
+        text="The Run log and AI calls tabs show this run’s records."
+      />
+    </section>
+  );
+}
+
+/** The tab the address names, or the default (AI decisions) when it names none. The old
+ * `steps` value still opens the Run log, so existing links keep working. */
+function activeTab(params: URLSearchParams | undefined): "decisions" | "steps" | "ai-calls" {
+  const tab = params?.get("tab");
+  if (tab === "ai-calls") {
+    return "ai-calls";
+  }
+  if (tab === "steps" || tab === "run-log") {
+    return "steps";
+  }
+  return "decisions";
+}
+
 export function Logs({ runId, params }: { runId: string | null; params?: URLSearchParams }) {
   const navigate = useNavigate();
-  const tab = params?.get("tab") === "ai-calls" ? "ai-calls" : "steps";
+  const tab = activeTab(params);
   if (runId === null) {
     return (
       <Screen title="Logs">
@@ -550,31 +622,22 @@ export function Logs({ runId, params }: { runId: string | null; params?: URLSear
   }
   return (
     <Screen title="Logs">
-      <nav className="tab-strip" aria-label="The run's logs">
-        <a
-          href="#/logs?tab=steps"
-          aria-current={tab === "steps" ? "page" : undefined}
-          onClick={(event) => {
-            event.preventDefault();
-            navigate("/logs?tab=steps");
-          }}
-        >
-          Run steps
-        </a>
-        <a
-          href="#/logs?tab=ai-calls"
-          aria-current={tab === "ai-calls" ? "page" : undefined}
-          onClick={(event) => {
-            event.preventDefault();
-            navigate("/logs?tab=ai-calls");
-          }}
-        >
-          AI calls
-        </a>
-      </nav>
-      {tab === "ai-calls"
-        ? <AiCallsTab runId={runId} params={params} />
-        : <RunStepsTab runId={runId} />}
+      <Tabs
+        label="The run's logs"
+        active={tab}
+        onChange={(id) => navigate(`/logs?tab=${id}`)}
+        tabs={[
+          { id: "decisions", label: "AI decisions" },
+          { id: "steps", label: "Run log" },
+          { id: "ai-calls", label: "AI calls" },
+        ]}
+      >
+        {tab === "ai-calls"
+          ? <AiCallsTab runId={runId} params={params} />
+          : tab === "steps"
+            ? <RunStepsTab runId={runId} />
+            : <AiDecisionsTab />}
+      </Tabs>
     </Screen>
   );
 }

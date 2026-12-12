@@ -1,7 +1,10 @@
-/* jobs.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
- * of the sheet; imported by the screen that renders it. */
+/* jobs.css — the Jobs table (FR-UI-88, WP-16). Token-only, like the rest of the sheet;
+ * imported by the screen that renders it.
+ *
+ * DATA: the table is for records, and the figure that moves (progress) is a bar beside a
+ * count. Every cell is one line and the table has horizontal rules only (VI-232); the
+ * diagnostics that used to wrap inside a row live behind the row's Details item. */
 
-/* The jobs page: the jobs as a table, each row's details on demand (FR-UI-19). */
 .jobs-table-wrap {
   overflow-x: auto;
 }
@@ -10,26 +13,66 @@
   width: 100%;
 }
 
+/* No cell wraps (TC-UI-84). The detail row below the table opts back in. */
+.jobs-table th,
+.jobs-table td {
+  white-space: nowrap;
+}
+
+/* Horizontal rules only (VI-232): the old `results` class put a border on all four
+ * sides and a card shadow on every row, so both are cleared here. */
+.jobs-table td,
+.jobs-table th {
+  border-left: 0;
+  border-right: 0;
+}
+
+.jobs-table td {
+  border-top: 0;
+}
+
+.jobs-table tr {
+  box-shadow: none;
+}
+
 .job-started,
 .log-at {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.job-diagnostic {
-  margin-block: var(--space-xs) 0;
-  overflow-wrap: anywhere;
+.job-kind {
+  font-weight: var(--font-weight-medium);
 }
 
+.job-elapsed,
+.job-cost {
+  font-variant-numeric: tabular-nums;
+}
+
+.job-progress-current {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Give the bar room in a no-wrap cell; the count beside it stays tabular. */
+.jobs-table .progress-bar {
+  min-width: var(--space-16);
+}
+
+/* The contextual primary and the ⋯ trigger, 8 px apart (VI-230), never wrapped. */
 .job-row-actions {
+  align-items: center;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
+  flex-wrap: nowrap;
+  gap: var(--space-sm);
+  justify-content: flex-end;
 }
 
-.job-detail-row > td {
+.data-table-detail-row > td {
   background-color: var(--color-bg);
   padding: var(--space-sm) var(--space-md);
+  white-space: normal;
 }
 
 .job-detail {
