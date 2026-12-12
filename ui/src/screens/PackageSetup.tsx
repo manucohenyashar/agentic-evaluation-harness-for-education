@@ -1,24 +1,47 @@
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import {
-  fetchRead,
   fileToBase64,
+  performAction,
+  type ActionResult,
   type ContextDoc,
+  type PackageEntry,
+  type PackageRecordDoc,
   type PackageSetup as PackageSetupDoc,
+  type TestRubricsDoc,
 } from "../api";
 import { PackageRecord } from "../components/Agreement";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
 import { FormatLine, formatIdFor } from "../components/Field";
+import { BusyButton, useSingleFlight } from "../components/Outcome";
 import { ReadScreen } from "../components/ReadScreen";
+import {
+  Button,
+  DateText,
+  Dialog,
+  FileDropzone,
+  Menu,
+  ProgressRing,
+  StatusPill,
+  plural,
+  type MenuItem,
+} from "../components/ui";
 import { packageName, versionName } from "../wizard/vocabulary";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
+import "../styles/screens/package-hub.css";
+
+const IMPORT_FORMAT =
+  "A backup file another console exported (.aehpkg), or a test file another teacher shared (.toml)";
 
 /**
- * The package setup screen (FR-UI-03a): the M-SETUP draft's steps verbatim, with each
- * blocking gate named as blocking, and the package version the console's run grades. The
- * publish action — the SPA's one enumerated publish control (FR-UI-05) — is offered only
- * when the draft is ready: over a blocked gate it is present but disabled, so the screen
- * never offers a publish the gates refuse (TC-UI-03's blocked world).
+ * The test package hub (FR-UI-79, FR-UI-03a). The header's **New test ▾** is the screen's one
+ * primary: from your documents, an empty test, or a file another console or teacher made.
+ * Every published test is a card — its questions, its points, the day it was published and how
+ * well it has been marked — with **See the questions and rubrics**, **Mark examples** and a
+ * ⋯ menu holding **Export backup**. A draft in progress is its own card with its steps and the
+ * publish control (FR-UI-05: present but disabled over a blocked gate, TC-UI-03). No card
+ * announces the absence of something (VI-061).
  */
 export function PackageSetup({ context }: { context: ContextDoc | null }) {
   // Every published test, as the shell's context feed lists them: what a run can grade
@@ -27,6 +50,9 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
   const navigate = useNavigate();
   const read = useScreenRead<PackageSetupDoc>("/api/v1/package-setup");
   const action = useActionState(read.retry);
+  const [importing, setImporting] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [naming, setNaming] = useState(false);
 
   const openPublish = (): void => {
     if (read.data === null || read.data.draft === null) {
@@ -48,51 +74,60 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
     });
   };
 
+  const newTest: MenuItem[] = [
+    { label: "From documents", onSelect: () => navigate("/package/author") },
+    { label: "Empty", onSelect: () => setNaming(true) },
+    { label: "Import file", onSelect: () => setImporting(true) },
+  ];
+
   return (
     <ReadScreen title="Set up a test package" read={read}>
       {(data) => (
-        <>
-          <p className="hub-state">
-            {data.current_version_id
-              ? `The run grades against ${versionName(data.current_version_id)}.`
-              : "No run names a package version yet."}
-          </p>
-          {published.length > 0 && (
-            <section className="panel" aria-label="Published tests">
-              <h2>Published tests</h2>
-              <ul className="rows-list">
-                {published.map((p) => (
-                  <li key={p.package_id}>
-                    <span className="step-name">{packageName(p.package_id)}</span>
-                    <span className="step-note">
-                      {versionName(p.published_version_id, context?.packages)}
-                    </span>
-                    {/* FR-UI-61: a published test — authored here or imported from a
-                        backup — is always readable: its questions and rubrics. */}
-                    <a
-                      className="button"
-                      href="#/package/view"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        navigate("/package/view", { package: p.package_id });
-                      }}
-                    >
-                      See the questions and rubrics
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {data.draft === null ? (
-            <p className="panel">
-              No package's setup holds a draft right now. Every stored package is published.
+        <div className="package-hub" data-width="default">
+          <div className="package-toolbar">
+            <p className="page-subtitle">
+              {data.current_version_id
+                ? `The run grades against ${versionName(data.current_version_id)}.`
+                : "Your tests: the questions, the rubric and how well each has been marked."}
             </p>
-          ) : (
-            <section className="panel">
-              <h2>
-                The draft of {packageName(data.draft.package_id)}
-              </h2>
+            <div className="package-toolbar-actions">
+              <Button variant="secondary" onClick={() => setImporting(true)}>
+                Import the test
+              </Button>
+              <Menu
+                label="New test"
+                items={newTest}
+                triggerClass="button button-primary menu-trigger new-test-trigger"
+                trigger={
+                  <>
+                    New test <ChevronDown size={16} aria-hidden="true" />
+                  </>
+                }
+              />
+            </div>
+          </div>
+          {/* The direct-file path: a file chosen here (or dropped on the page by a script)
+              before the dialog opens is carried into it, so the pinned `#import-backup`
+              locator answers whether or not the dialog is open. Only one of the two inputs
+              is in the DOM at a time, so the id stays unique. */}
+          {!importing && (
+            <>
+              <input
+                id="import-backup"
+                type="file"
+                className="visually-hidden"
+                tabIndex={-1}
+                accept=".aehpkg,.toml"
+                aria-label="Test file"
+                aria-describedby={formatIdFor("import-backup")}
+                onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
+              />
+              <FormatLine id={formatIdFor("import-backup")} spec={IMPORT_FORMAT} />
+            </>
+          )}
+          {data.draft !== null && (
+            <section className="kit-card package-draft" aria-label="The draft in progress">
+              <h2 className="card-title">The draft of {packageName(data.draft.package_id)}</h2>
               <ul className="steps">
                 {data.draft.steps.map((step) => (
                   <li key={step.step_id} className={step.blocking ? "step step-blocking" : "step"}>
@@ -106,46 +141,24 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
                 ))}
               </ul>
               {data.draft.ready_to_publish ? (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={openPublish}
-                >
+                <button type="button" className="button button-primary" onClick={openPublish}>
                   Publish the draft version
                 </button>
               ) : (
-                <button type="button" className="button" disabled>
+                <button type="button" className="button button-primary" disabled>
                   Publish the draft version
                 </button>
               )}
             </section>
           )}
-          {/* FR-UI-44: the marked examples step, per published test (its rubric as published
-              is what the examples are checked against). */}
           {published.length > 0 && (
-            <section className="panel" aria-label="Your marked examples">
-              <h2>Your marked examples</h2>
-              <p>
-                Mark a few papers yourself so the system can check it reads your rubric the way
-                you do. Recommended, never required: you can skip this step.
-              </p>
-              <ul className="rows-list">
+            <section aria-label="Published tests" className="package-cards">
+              <h2 className="section-title">Published tests</h2>
+              <div className="package-card-grid">
                 {published.map((p) => (
-                  <li key={p.package_id}>
-                    <span className="step-name">{packageName(p.package_id)}</span>
-                    <a
-                      className="button"
-                      href={`#/package/examples?package=${encodeURIComponent(p.package_id)}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        navigate("/package/examples", { package: p.package_id });
-                      }}
-                    >
-                      Mark examples
-                    </a>
-                  </li>
+                  <PublishedCard key={p.package_id} entry={p} packages={context?.packages} />
                 ))}
-              </ul>
+              </div>
             </section>
           )}
           {/* FR-UI-43: each published test's record — how well it has been marked so far. */}
@@ -158,94 +171,299 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
               />
             ),
           )}
-          {action.pending !== null && (
-            <ConfirmDialog pending={action.pending} onClose={action.close} onDone={action.finish} />
+          {importing && (
+            <ImportDialog
+              initial={importFile}
+              onCancel={() => {
+                setImporting(false);
+                setImportFile(null);
+              }}
+              onDone={(result) => {
+                setImporting(false);
+                setImportFile(null);
+                action.finish(result);
+              }}
+            />
           )}
-          <section className="panel" aria-label="Make a new package">
-            <h2>Make a new package</h2>
-            <p>
-              <a href="#/package/author" onClick={() => navigate("/package/author")}>
-                From your documents
-              </a>{" "}
-              — upload the test's files and the console drafts the package; or start an
-              empty one there and write every question yourself in the editor.
-            </p>
-          </section>
-          <ImportTest onDone={read.retry} />
-        </>
+          {naming && (
+            <EmptyTestDialog
+              onCancel={() => setNaming(false)}
+              onStart={(title) => {
+                setNaming(false);
+                action.open({
+                  title: "Start an empty draft",
+                  description:
+                    `The console writes an empty draft named ${title} — no questions and no ` +
+                    "grading points yet. The editor is where you add them.",
+                  confirm: "Start the empty draft",
+                  action: "draft package from scratch",
+                  body: { title },
+                  said: `An empty draft named ${title} is ready in the editor.`,
+                });
+              }}
+            />
+          )}
+          {action.pending !== null && (
+            <ConfirmDialog
+              pending={action.pending}
+              onClose={action.close}
+              onDone={(result) => {
+                const scratch = action.pending?.action === "draft package from scratch";
+                action.finish(result);
+                if (scratch && result.refused !== true && result.error === undefined) {
+                  navigate("/package/edit");
+                }
+              }}
+            />
+          )}
+        </div>
       )}
     </ReadScreen>
   );
 }
 
+/** "version 1" → "v1": the card's compact version, beside the test's name. */
+function shortVersion(label: string | null): string | null {
+  if (label === null) return null;
+  return label.replace(/^version\s+/i, "v");
+}
+
 /**
- * The test's import path (design delta §3.2.3): a backup file (`.aehpkg`) another console
- * exported, or the `.package.toml` test file another teacher shared — the test and its
- * rubrics, with nothing personal in it. A backup goes through M-PKG's own all-or-nothing
- * import; a test file is built and published through M-PKG's own build door, the same one
- * `aeh package build` uses. Both sit behind the "export/import package" control's
- * confirmation; a corrupt, altered or already-present test is refused with the reason, and
+ * One published test as a card (FR-UI-79): its name and version, how many questions and
+ * points, the day it was published, and how well it has been marked (the record's blind
+ * answers against the headline's minimum, as a ring and a pill). Its actions: the two kept
+ * links, and ⋯ **Export backup** — the `.aehpkg` download.
+ */
+function PublishedCard({ entry, packages }: { entry: PackageEntry; packages?: PackageEntry[] }) {
+  const navigate = useNavigate();
+  const test = useScreenRead<TestRubricsDoc>("/api/v1/packages/test", { package: entry.package_id });
+  const versionId = entry.published_version_id;
+  const record = useScreenRead<PackageRecordDoc>(
+    versionId === null ? null : "/api/v1/packages/record",
+    versionId === null ? undefined : { package_version_id: versionId },
+  );
+  const name = packageName(entry.package_id);
+  const doc = test.data;
+  const version =
+    shortVersion(doc?.package_version ?? null) ??
+    versionName(entry.published_version_id, packages);
+  const items: MenuItem[] =
+    versionId === null
+      ? []
+      : [
+          {
+            label: "Export backup",
+            onSelect: () => {
+              const query = new URLSearchParams({ package_version: versionId, format: "aehpkg" });
+              window.location.assign(`/api/v1/packages/readable?${query.toString()}`);
+            },
+          },
+        ];
+  return (
+    <article className="kit-card package-card" aria-label={`${name} ${version}`}>
+      <div className="card-head">
+        <h3 className="card-title">
+          <span data-field="package.name">{name}</span>{" "}
+          <span className="package-version" data-field="package.version">
+            {version}
+          </span>
+        </h3>
+        {items.length > 0 && <Menu label={`More actions for ${name}`} items={items} />}
+      </div>
+      {doc === null ? (
+        <p className="step-note">{test.error !== null ? "The test could not be read." : "Reading the test."}</p>
+      ) : (
+        <dl className="package-facts">
+          <div>
+            <dt>Questions</dt>
+            <dd data-field="package.questions">{plural(doc.questions.length, "question")}</dd>
+          </div>
+          <div>
+            <dt>Points</dt>
+            <dd data-field="package.points">
+              {doc.total_points === null ? "—" : plural(doc.total_points, "point")}
+            </dd>
+          </div>
+          <div>
+            <dt>Published</dt>
+            <dd data-field="package.published">
+              <DateText value={doc.approved_on} dateOnly />
+            </dd>
+          </div>
+        </dl>
+      )}
+      <Quality record={record.data} />
+      <div className="card-foot package-card-actions">
+        {/* FR-UI-61: a published test — authored here or imported from a backup — is
+            always readable: its questions and rubrics. */}
+        <a
+          className="button button-secondary"
+          href="#/package/view"
+          onClick={(event) => {
+            event.preventDefault();
+            navigate("/package/view", { package: entry.package_id });
+          }}
+        >
+          See the questions and rubrics
+        </a>
+        {/* FR-UI-44: the marked examples step, per published test. */}
+        <a
+          className="button button-tertiary"
+          href={`#/package/examples?package=${encodeURIComponent(entry.package_id)}`}
+          onClick={(event) => {
+            event.preventDefault();
+            navigate("/package/examples", { package: entry.package_id });
+          }}
+        >
+          Mark examples
+        </a>
+      </div>
+    </article>
+  );
+}
+
+/** The card's quality: blind answers collected toward the headline's minimum (FR-UI-43). */
+function Quality({ record }: { record: PackageRecordDoc | null }) {
+  if (record === null) return null;
+  const enough = !record.too_few;
+  return (
+    <div className="package-quality" data-field="package.quality">
+      <ProgressRing
+        done={Math.min(record.blind_labels, record.min_n_for_headline)}
+        total={record.min_n_for_headline}
+        label="Blind answers collected"
+      />
+      <StatusPill
+        tone={enough ? "success" : record.blind_labels === 0 ? "neutral" : "warning"}
+        label={
+          enough
+            ? "Enough marking to rely on"
+            : record.blind_labels === 0
+              ? "Not marked yet"
+              : "Too few marks yet"
+        }
+        size="sm"
+      />
+    </div>
+  );
+}
+
+/**
+ * The import dialog (FR-UI-79, design delta §3.2.3): a FileDropzone keeping `#import-backup`,
+ * and **Import**, which posts the "export/import package" control. A backup goes through
+ * M-PKG's own all-or-nothing import; a test file is built and published through M-PKG's own
+ * build door. A corrupt, altered or already-present test is refused with the reason, and
  * nothing is written.
  */
-function ImportTest({ onDone }: { onDone: () => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const action = useActionState(onDone);
-  const open = async (): Promise<void> => {
+function ImportDialog({
+  initial,
+  onCancel,
+  onDone,
+}: {
+  initial: File | null;
+  onCancel: () => void;
+  onDone: (result: ActionResult) => void;
+}) {
+  const [file, setFile] = useState<File | null>(initial);
+  const { busy, start } = useSingleFlight();
+  const isTestFile = file !== null && file.name.toLowerCase().endsWith(".toml");
+  const run = (): void => {
     if (file === null) return;
-    const content = await fileToBase64(file);
-    const isTestFile = file.name.toLowerCase().endsWith(".toml");
-    action.open({
-      title: "Import this test",
-      description: isTestFile
-        ? `The test in ${file.name} is added to this console as a published test with its ` +
-          "questions and rubrics, ready to mark with. A test that is already here is never " +
-          "overwritten."
-        : `The test in ${file.name} is added to this console as a published test, exactly as ` +
-          "it was exported. A test that is already here is never overwritten.",
-      confirm: "Import",
-      action: "export/import package",
-      body: { content_base64: content, name: file.name },
+    void start(async () => {
+      const content = await fileToBase64(file);
+      try {
+        const result = await performAction("export/import package", {
+          content_base64: content,
+          name: file.name,
+        });
+        onDone(result);
+      } catch (failure: unknown) {
+        onDone({
+          action: "export/import package",
+          error: failure instanceof Error ? failure.message : String(failure),
+        });
+      }
     });
   };
   return (
-    <section className="panel" aria-label="Import a test">
-      <h2>Import a test</h2>
-      <p>
-        A test another console exported as a backup file (ending <code>.aehpkg</code>), or a
-        test file another teacher shared — the questions and rubrics, with no answer papers
-        in it.
-      </p>
-      <div className="settings-form">
-        <div className="settings-row">
-          <label htmlFor="import-backup">Test file</label>
-          <input
-            id="import-backup"
-            type="file"
-            accept=".aehpkg,.toml"
-            aria-describedby={formatIdFor("import-backup")}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-          <FormatLine
-            id={formatIdFor("import-backup")}
-            spec="A backup file another console exported, or a test file another teacher shared"
-          />
-        </div>
-        <div className="settings-actions">
-          <button
-            type="button"
-            className="button"
-            disabled={file === null}
-            onClick={() => {
-              void open();
-            }}
-          >
-            Import the test
+    <Dialog
+      title="Import a test"
+      variant="form"
+      onCancel={onCancel}
+      busy={busy}
+      actions={
+        <>
+          <button type="button" className="button button-secondary" onClick={onCancel} disabled={busy}>
+            Cancel
           </button>
-        </div>
+          <BusyButton className="button button-primary" busy={busy} disabled={file === null} onClick={run}>
+            Import
+          </BusyButton>
+        </>
+      }
+    >
+      <p>
+        {file === null
+          ? "A test another console exported, or a test file another teacher shared — the questions and rubrics, with no answer papers in it."
+          : isTestFile
+            ? `The test in ${file.name} is added to this console as a published test with its questions and rubrics, ready to mark with. A test that is already here is never overwritten.`
+            : `The test in ${file.name} is added to this console as a published test, exactly as it was exported. A test that is already here is never overwritten.`}
+      </p>
+      <FileDropzone
+        id="import-backup"
+        label="Test file"
+        title="Drop the test file here"
+        accept=".aehpkg,.toml"
+        types={[".aehpkg", ".toml"]}
+        describedBy={formatIdFor("import-backup")}
+        files={file === null ? [] : [{ name: file.name, size: file.size }]}
+        onFiles={(files) => setFile(files[0] ?? null)}
+        onRemove={() => setFile(null)}
+      />
+      <FormatLine id={formatIdFor("import-backup")} spec={IMPORT_FORMAT} />
+    </Dialog>
+  );
+}
+
+/** New test ▾ → Empty: the test's name, then the confirmation that writes the empty draft. */
+function EmptyTestDialog({
+  onCancel,
+  onStart,
+}: {
+  onCancel: () => void;
+  onStart: (title: string) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const trimmed = title.trim();
+  const reason = trimmed === "" ? "Type the test's name first." : trimmed.length > 80 ? "Use at most 80 characters." : null;
+  return (
+    <Dialog
+      title="Start an empty test"
+      variant="form"
+      onCancel={onCancel}
+      actions={
+        <>
+          <button type="button" className="button button-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+          <Button variant="primary" disabled={reason !== null} reason={reason} onClick={() => onStart(trimmed)}>
+            Next
+          </Button>
+        </>
+      }
+    >
+      <div className="field">
+        <label htmlFor="empty-test-title">Test name</label>
+        <input
+          id="empty-test-title"
+          type="text"
+          value={title}
+          maxLength={80}
+          aria-describedby={formatIdFor("empty-test-title")}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <FormatLine id={formatIdFor("empty-test-title")} spec="1 to 80 characters, for example Reading check, term 2" />
       </div>
-      {action.pending !== null && (
-        <ConfirmDialog pending={action.pending} onClose={action.close} onDone={action.finish} />
-      )}
-    </section>
+    </Dialog>
   );
 }
