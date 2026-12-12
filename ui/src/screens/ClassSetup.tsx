@@ -75,7 +75,10 @@ export function ClassSetup({ classId }: { classId: string | null }) {
   return (
     <ReadScreen title="Set up a class" read={both}>
       {(data) => {
-        const shown = data.cohorts.find((cohort) => cohort.cohort_id === classId) ?? null;
+        // The chosen class in detail; with none chosen yet, the first class, so the
+        // students are on the screen at once (choosing it is the row's click).
+        const chosen = data.cohorts.find((cohort) => cohort.cohort_id === classId) ?? null;
+        const shown = chosen ?? data.cohorts[0] ?? null;
         const dialogOpen = creating || (data.cohorts.length === 0 && !dismissed);
         const meaning = (cohort: ClassRosterEntry): string | null =>
           editor.data?.consent_classes.find((c) => c.value === cohort.consent_class)?.meaning ??
@@ -123,6 +126,8 @@ export function ClassSetup({ classId }: { classId: string | null }) {
                   <ClassDetail
                     key={shown.cohort_id}
                     cohort={shown}
+                    selected={chosen !== null}
+                    onChoose={() => navigate("/class", { class: shown.cohort_id, run: null })}
                     consentMeaning={meaning(shown)}
                     onChanged={read.retry}
                     onDeleted={() => {
@@ -130,11 +135,7 @@ export function ClassSetup({ classId }: { classId: string | null }) {
                       navigate("/class", { class: null, run: null });
                     }}
                   />
-                ) : (
-                  <section className="panel class-detail" aria-label="Class students">
-                    <p className="step-note">Choose a class on the left to see its students.</p>
-                  </section>
-                )}
+                ) : null}
               </div>
             )}
             {dialogOpen && editor.data !== null && (
@@ -419,11 +420,15 @@ function useLowestConfidences(cohort: ClassRosterEntry): Map<string, Lowest> {
  * with a ⋯ menu per row, and the class's own ⋯ menu (Delete class, danger). */
 function ClassDetail({
   cohort,
+  selected,
+  onChoose,
   consentMeaning,
   onChanged,
   onDeleted,
 }: {
   cohort: ClassRosterEntry;
+  selected: boolean;
+  onChoose: () => void;
   consentMeaning: string | null;
   onChanged: () => void;
   onDeleted: () => void;
@@ -511,9 +516,12 @@ function ClassDetail({
       <div className="class-detail-head">
         <h2>
           Class {cohort.cohort_id}
-          <StatusPill tone="info" label="Selected" size="sm" />
+          {selected && <StatusPill tone="info" label="Selected" size="sm" />}
         </h2>
         <div className="class-detail-actions">
+          {!selected && (
+            <Button variant="primary" onClick={onChoose}>Work with this class</Button>
+          )}
           <Button onClick={() => setAdding(true)}>Add students</Button>
           <Menu label={`More actions for class ${cohort.cohort_id}`} items={classItems} />
         </div>
