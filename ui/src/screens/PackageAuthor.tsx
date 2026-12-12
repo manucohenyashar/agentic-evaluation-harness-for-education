@@ -20,6 +20,8 @@ import { Screen } from "../components/Screen";
 import { useNavigate } from "../navigate";
 import { durationLabel, missingPiecesLabel, placeholderLocationLabel } from "../wizard/vocabulary";
 import { plural } from "../components/ui/format";
+import { Button, Disclosure, FileDropzone, SegmentedProgress, type Segment } from "../components/ui";
+import "../styles/screens/author.css";
 
 /**
  * The authoring screen (FR-UI-11): the teacher's documents go in here, the preview says
@@ -340,9 +342,11 @@ function groupBlocks(blocks: PreviewBlockDoc[]): Array<{ list: ListGroup } | { b
  * rendered as what it is — headings, paragraphs, tables, the markers where something
  * stands that the read does not show — and consecutive list items as one list with its
  * own nesting. Nothing is flattened into text, and nothing is added. */
-function PreviewReadback({ blocks }: { blocks: PreviewBlockDoc[] }) {
+function PreviewReadback(
+  { blocks, className }: { blocks: PreviewBlockDoc[]; className?: string },
+) {
   return (
-    <ol className="preview-blocks">
+    <ol className={className === undefined ? "preview-blocks" : `preview-blocks ${className}`}>
       {groupBlocks(blocks).map((group, index) => (
         <li key={index}>
           {"list" in group ? (
@@ -515,6 +519,9 @@ function SourceLayout({ doc, file }: { doc: PreviewDocument; file?: PickedFile }
  * with no machine-readable text (a scan) is said to be kept for drafting, not refused
  * (FR-UI-59, CT-UI-15). A read that answers without the typed preview — an older console
  * — falls back to the flat blocks it carries. */
+/** How many of a file's opening blocks the summary shows before "Show all the text". */
+const EXCERPT_BLOCKS = 3;
+
 function PreviewOutline(
   { document: doc, file }: { document: PreviewDocument; file?: PickedFile },
 ) {
@@ -524,16 +531,27 @@ function PreviewOutline(
     <div className="preview-file">
       <h3>{doc.name}</h3>
       <p className="preview-counts">
-        {plural(doc.stats?.page_count ?? 0, "page")}, {plural(doc.stats?.block_count ?? 0, "text block")},{" "}
-        {doc.stats?.word_count ?? 0} words, {doc.stats?.table_count ?? 0} tables,{" "}
-        {doc.stats?.image_count ?? 0} pictures.
+        <span data-field="author.file.pages">{plural(doc.stats?.page_count ?? 0, "page")}</span>,{" "}
+        <span data-field="author.file.words">{plural(doc.stats?.word_count ?? 0, "word")}</span>,{" "}
+        <span data-field="author.file.warnings">{plural((doc.warnings ?? []).length, "warning")}</span>
+        <span className="preview-understood">Understood</span>
       </p>
       {(doc.warnings ?? []).map((warning, index) => (
         <p key={index} className="preview-warning">
           {warning.message}
         </p>
       ))}
-      {blocks !== null && blocks.length > 0 && <PreviewReadback blocks={blocks} />}
+      {blocks !== null && blocks.length > 0 && (
+        <>
+          {/* The opening lines, fading out; the whole read stays closed until asked for. */}
+          <PreviewReadback blocks={blocks.slice(0, EXCERPT_BLOCKS)} className="preview-excerpt" />
+          {blocks.length > EXCERPT_BLOCKS && (
+            <Disclosure summary="Show all the text" className="preview-raw">
+              <PreviewReadback blocks={blocks} />
+            </Disclosure>
+          )}
+        </>
+      )}
       {source !== null && blocks !== null && blocks.length === 0 && doc.accepted && (
         <p className="preview-note">
           {source.disposition === "needs_reading"
@@ -546,17 +564,45 @@ function PreviewOutline(
         <p className="preview-note">{reflowNote(source)}</p>
       )}
       {blocks === null && (doc.blocks ?? []).length > 0 && (
-        <ol className="preview-blocks">
-          {(doc.blocks ?? []).map((block) => (
-            <li key={block.ordinal}>
-              <span className="preview-page">Page {block.page}</span> {block.text}
-            </li>
-          ))}
-        </ol>
+        <Disclosure summary="Show all the text" className="preview-raw">
+          <ol className="preview-blocks">
+            {(doc.blocks ?? []).map((block) => (
+              <li key={block.ordinal}>
+                <span className="preview-page">Page {block.page}</span> {block.text}
+              </li>
+            ))}
+          </ol>
+        </Disclosure>
       )}
       <SourceLayout doc={doc} file={file} />
     </div>
   );
+}
+
+/** The four steps the teacher sees while drafting (FR-UI-82), from the job's own stage:
+ * the read of the files, the inventory that finds the questions (the drafting stage while
+ * its item count is still unknown), the rubric itself (drafting once the count is known),
+ * and the check (the review pass and the writing of the draft). */
+const DRAFT_STEPS = ["Read files", "Find questions", "Draft rubric", "Check"];
+
+function draftStepIndex(job: JobRecord): number {
+  const stage = job.stage ?? null;
+  if (stage === "reading documents" || stage === null) return 0;
+  if (stage === "drafting") return job.progress.total === null ? 1 : 2;
+  return 3;
+}
+
+function draftSegments(job: JobRecord): Segment[] {
+  const current = draftStepIndex(job);
+  const finished = job.state === "succeeded";
+  return DRAFT_STEPS.map((label, index) => ({
+    label,
+    state: finished || index < current
+      ? "done"
+      : index === current
+        ? (job.state === "failed" ? "blocked" : "current")
+        : "pending",
+  }));
 }
 
 /** The drafting view (FR-UI-11's progress job): the stage, the done/total counts, the
@@ -582,6 +628,7 @@ function DraftingView({
   return (
     <section aria-label="Drafting progress" className="drafting-progress">
       <h2>Drafting the test</h2>
+      <SegmentedProgress segments={draftSegments(job)} label="Drafting steps" />
       {job.state === "failed" ? (
         <>
           <p role="alert" className="screen-alert">
@@ -594,7 +641,7 @@ function DraftingView({
         </>
       ) : (
         <>
-          <p className="drafting-line">
+          <p className="drafting-line" data-field="author.drafting.step">
             {stage === null ? "" : `${stage.charAt(0).toUpperCase()}${stage.slice(1)} — `}
             {done !== null && total !== null ? `${done} of ${total}` : current ?? "Working"}
             {job.attempt !== null && job.attempt !== undefined &&
@@ -604,9 +651,9 @@ function DraftingView({
             {" — "}
             {Number.isNaN(started) ? "—" : durationLabel((end - started) / 1000)} so far.
           </p>
-          <button type="button" className="button" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             Stop the draft
-          </button>
+          </Button>
         </>
       )}
     </section>
@@ -692,8 +739,11 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
   const previewSeq = useRef(0);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  // Whether the teacher asked to see the read ("Show what we understood"). The read
+  // itself runs as soon as every picked file's bytes are in, so each file's status turns
+  // Understood (or carries its refusal) without a click; the summary is shown on request.
+  const [previewShown, setPreviewShown] = useState(false);
   const [scratchTitle, setScratchTitle] = useState("");
-  const [dragOver, setDragOver] = useState(false);
   const [mounted, setMounted] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -805,7 +855,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     };
   }, [phase, jobId, packageId]);
 
-  const accept = (list: FileList | null): void => {
+  const accept = (list: FileList | File[] | null): void => {
     if (list === null) return;
     const next: PickedFile[] = [];
     let index = 0;
@@ -922,6 +972,20 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     );
   };
 
+  useEffect(() => {
+    if (phase !== "upload" || previewBusy || preview !== null || previewError !== null) return;
+    if (files.some((file) => file.status === "reading")) return;
+    if (!files.some((file) => file.status === "ready")) return;
+    runPreview();
+    // runPreview reads the files as they stand now; it is re-created every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, files, preview, previewBusy, previewError]);
+
+  const showPreview = (): void => {
+    setPreviewShown(true);
+    if (preview === null && !previewBusy) runPreview();
+  };
+
   const startDraft = (): void => {
     const ready = files.filter(
       (file) => file.base64 !== null &&
@@ -1005,6 +1069,18 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
   );
   const refusedFiles = files.filter((file) => file.status === "refused");
   const readingFiles = files.filter((file) => file.status === "reading");
+  const unreadFiles = files.filter(
+    (file) => file.status === "reading" || file.status === "ready",
+  );
+  const understoodFiles = files.filter((file) => file.status === "understood");
+  // Make the draft arms only once every file the draft would read is Understood
+  // (FR-UI-82): a file still reading, or read but not yet answered, holds it with its reason.
+  const draftReason: string | null =
+    files.length === 0 || (understoodFiles.length === 0 && unreadFiles.length === 0)
+      ? "Choose your files first."
+      : unreadFiles.length > 0 || previewBusy
+        ? "Wait until every file says Understood."
+        : null;
   // The report's "things we noticed while reading" is the preview's own warnings when
   // this session ran one; after a reload straight into the report the session holds no
   // reading, so the section stands down rather than claiming either way.
@@ -1075,53 +1151,36 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
               </button>
             </section>
           )}
-          <section aria-label="Upload documents" className="upload-section">
-            <h2>Your documents</h2>
-            <div
-              className={dragOver ? "dropzone dropzone-active" : "dropzone"}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragOver(true);
-              }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={(event) => {
-                event.preventDefault();
-                setDragOver(false);
-                accept(event.dataTransfer.files);
-              }}
-            >
-              <p>Drag your test files here, or choose them below.</p>
-              <label htmlFor="author-files">Choose files to upload</label>{" "}
-              <input
-                id="author-files"
-                type="file"
-                multiple
-                accept=".docx,.txt,.pdf"
-                aria-label="Choose files to upload"
-                aria-describedby={formatIdFor("author-files")}
-                onChange={(event) => {
-                  accept(event.target.files);
-                  event.target.value = "";
-                }}
-              />
-              <FormatLine
-                id={formatIdFor("author-files")}
-                spec="Word (.docx), PDF or plain text (.txt) files: the test and its marking guide"
-              />
-            </div>
+          <div className="author-routes">
+          <section aria-label="Upload documents" className="upload-section route-card route-card-recommended">
+            <h2>
+              From your documents <span className="chip route-recommended">Recommended</span>
+            </h2>
+            <p className="route-blurb">The test and its marking guide; we draft the questions and rubric.</p>
+            <label htmlFor="author-files" className="author-files-label">Choose files to upload</label>
+            <FileDropzone
+              id="author-files"
+              label="Choose files to upload"
+              title="Drag your test files here"
+              types={["PDF", "Word", "Text"]}
+              accept=".docx,.txt,.pdf"
+              multiple
+              describedBy={formatIdFor("author-files")}
+              onFiles={(picked) => accept(picked)}
+            />
+            <FormatLine
+              id={formatIdFor("author-files")}
+              spec="Word (.docx), PDF or plain text (.txt) files: the test and its marking guide"
+            />
             {files.length > 0 && (
               <ul className="upload-list">
                 {files.map((file) => (
                   <li key={file.key} className="upload-file">
                     <span className="upload-name">{file.name}</span>{" "}
                     <FileStatus file={file} />{" "}
-                    <button
-                      type="button"
-                      className="button"
-                      onClick={() => removeFile(file.key)}
-                    >
+                    <Button variant="tertiary" size="sm" onClick={() => removeFile(file.key)}>
                       Remove
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -1132,26 +1191,24 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
                 refused file, fix what its next step names, and upload it again.
               </p>
             )}
-            <p>
-              <button
-                type="button"
-                className="button"
-                disabled={readingFiles.length > 0 || acceptedFiles.length === 0 ||
-                  previewBusy}
-                onClick={runPreview}
+            <div className="author-actions">
+              <Button
+                variant="secondary"
+                disabled={readingFiles.length > 0 || acceptedFiles.length === 0}
+                loading={previewBusy && previewShown}
+                onClick={showPreview}
               >
-                {previewBusy ? "Reading…" : "Show what we understood"}
-              </button>{" "}
-              <button
-                type="button"
-                className="button button-primary"
-                disabled={readingFiles.length > 0 || acceptedFiles.length === 0 ||
-                  previewBusy}
+                Show what we understood
+              </Button>
+              <Button
+                variant="primary"
+                disabled={draftReason !== null}
+                reason={draftReason}
                 onClick={startDraft}
               >
                 {existing !== null ? "Make the draft again" : "Make the draft"}
-              </button>
-            </p>
+              </Button>
+            </div>
             {previewError !== null && (
               <p role="alert" className="screen-alert">
                 The preview could not run ({previewError}). Check that the console
@@ -1159,7 +1216,36 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
               </p>
             )}
           </section>
-          {preview !== null && (
+          <section aria-label="Start from an empty draft" className="scratch-section route-card">
+            <h2>Start empty</h2>
+            <p className="route-blurb">
+              No documents needed: you write every question and grading point yourself in
+              the editor.
+            </p>
+            <label htmlFor="scratch-title">The package's name</label>
+            <input
+              id="scratch-title"
+              type="text"
+              aria-describedby={formatIdFor("scratch-title")}
+              placeholder="e.g. ENG7-READ-01"
+              value={scratchTitle}
+              onChange={(event) => setScratchTitle(event.target.value)}
+            />
+            <FormatLine
+              id={formatIdFor("scratch-title")}
+              spec="The test's name as it is printed on the papers, for example ENG7-READ-01"
+            />
+            <Button
+              variant="secondary"
+              disabled={scratchTitle.trim() === ""}
+              reason={scratchTitle.trim() === "" ? "Type the package's name first." : null}
+              onClick={startFromScratch}
+            >
+              Start the empty draft
+            </Button>
+          </section>
+          </div>
+          {preview !== null && previewShown && (
             <section aria-label="What we understood" className="preview-section">
               <h2>What we understood</h2>
               <p>
@@ -1177,34 +1263,6 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
               ))}
             </section>
           )}
-          <section aria-label="Start from an empty draft" className="scratch-section">
-            <h2>Or start from an empty draft</h2>
-            <p>
-              No documents needed: you write every question and grading point yourself in
-              the editor.
-            </p>
-            <label htmlFor="scratch-title">The package's name</label>{" "}
-            <input
-              id="scratch-title"
-              type="text"
-              aria-describedby={formatIdFor("scratch-title")}
-              placeholder="e.g. ENG7-READ-01"
-              value={scratchTitle}
-              onChange={(event) => setScratchTitle(event.target.value)}
-            />
-            <FormatLine
-              id={formatIdFor("scratch-title")}
-              spec="The test's name as it is printed on the papers, for example ENG7-READ-01"
-            />{" "}
-            <button
-              type="button"
-              className="button"
-              disabled={scratchTitle.trim() === ""}
-              onClick={startFromScratch}
-            >
-              Start the empty draft
-            </button>
-          </section>
           {action.pending !== null && (
             <ConfirmDialog
               pending={action.pending}
