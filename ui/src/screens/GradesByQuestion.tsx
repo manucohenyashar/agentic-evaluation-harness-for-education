@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import type { TestRubricsDoc } from "../api";
+import { performAction, type ActionResult, type TestRubricsDoc } from "../api";
+import { isRefused } from "../components/Outcome";
+import { useToast } from "../state/StateDisplay";
 import { GradeFooter } from "../components/GradeFooter";
 import { ReadScreen } from "../components/ReadScreen";
 import { Card, ConfidenceMeter, ConfidenceText, StatusPill, Tabs, VoteDots, type Tone } from "../components/ui";
@@ -79,10 +81,90 @@ const FILTERS: Array<{ id: string; label: string }> = [
 
 function statusOf(row: AnswerRow): { tone: Tone; label: string } {
   if (row.teacher_action === "changed") return { tone: "success", label: "Changed by you" };
-  if (row.teacher_action === "confirmed") return { tone: "success", label: "Confirmed by you" };
+  // The read spells an accepted decision `accepted`; `confirmed` is the older spelling.
+  if (row.teacher_action === "accepted" || row.teacher_action === "confirmed") {
+    return { tone: "success", label: "Confirmed by you" };
+  }
   if (row.state === "final" && row.routing !== "queued") return { tone: "success", label: "Final" };
   if (row.routing === "queued") return { tone: "warning", label: "Waiting for you" };
   return { tone: "neutral", label: "Not final" };
+}
+
+/**
+ * One answer row's teacher controls (delta §5.3): the declared levels as a radio group, then
+ * Accept (keep the proposed band) and Change (post the chosen one) through the console's own
+ * `review action`. The row re-reads after a landed action; a refusal is reported in the
+ * toast and the read also re-reads, because a stale row must show the state standing now.
+ */
+function AnswerActions({ row, runId, levels, onLanded }: {
+  row: AnswerRow;
+  runId: string;
+  levels: string[];
+  onLanded: () => void;
+}) {
+  const [chosen, setChosen] = useState(row.criterion_band ?? "");
+  const [busy, setBusy] = useState(false);
+  const raiseToast = useToast();
+  const name = `level-${row.submission_id}-${row.criterion_id}`;
+  const post = (decision: "accept" | "edit"): void => {
+    if (busy) return;
+    setBusy(true);
+    void performAction("review action", {
+      run_id: runId,
+      submission_id: row.submission_id,
+      criterion_id: row.criterion_id,
+      decision,
+      ...(decision === "edit" ? { new_band: chosen } : {}),
+    })
+      .catch((failure: unknown): ActionResult => ({
+        action: "review action",
+        error: failure instanceof Error ? failure.message : String(failure),
+      }))
+      .then((result) => {
+        const landed = !isRefused(result) && result.dispatched !== false;
+        raiseToast({
+          kind: landed ? "success" : "failure",
+          text: landed
+            ? (decision === "accept"
+              ? "Confirmed as graded — the paper's grade was updated."
+              : `Changed to ${chosen} — the history keeps the original.`)
+            : (result.error ?? "That could not be saved."),
+        });
+        onLanded();
+      })
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="answer-actions">
+      <fieldset className="answer-level-choice">
+        <legend>Your level for this answer</legend>
+        {levels.map((level) => (
+          <label key={level}>
+            <input
+              type="radio"
+              name={name}
+              value={level}
+              checked={chosen === level}
+              disabled={busy}
+              onChange={() => setChosen(level)}
+            />
+            {level}
+          </label>
+        ))}
+      </fieldset>
+      <p className="answer-action-buttons">
+        <button type="button" className="button button-primary" disabled={busy}
+          onClick={() => post("accept")}>
+          Accept
+        </button>
+        <button type="button" className="button"
+          disabled={busy || chosen === "" || chosen === row.criterion_band}
+          onClick={() => post("edit")}>
+          Change
+        </button>
+      </p>
+    </div>
+  );
 }
 
 function initialQuestion(): string {
@@ -233,6 +315,15 @@ export function GradesByQuestion() {
                                     <ConfidenceMeter value={row.confidence} band={row.confidence_band}
                                       field="questions.final_confidence" label="Final confidence" />
                                     <span data-field="questions.status"><StatusPill tone={status.tone} label={status.label} size="sm" /></span>
+                                    <AnswerActions
+                                      row={row}
+                                      runId={doc.run_id ?? ""}
+                                      levels={rubricQuestion?.rubrics
+                                        .find((line) => line.criterion_id === row.criterion_id)
+                                        ?.score_levels.map((level) => level.name)
+                                        ?? levelNames}
+                                      onLanded={read.retry}
+                                    />
                                   </div>
                                 </>
                               )}

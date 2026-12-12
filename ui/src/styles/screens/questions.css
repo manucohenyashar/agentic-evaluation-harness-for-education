@@ -127,3 +127,37 @@
   font-size: var(--font-size-md);
   margin: var(--space-3) 0 var(--space-1);
 }
+
+/* A row's teacher controls (delta §5.3): the levels as radios, then Accept / Change. */
+.answer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.answer-level-choice {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+
+.answer-level-choice legend {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-xs);
+  margin-bottom: var(--space-1);
+}
+
+.answer-level-choice label {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.answer-action-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+}
