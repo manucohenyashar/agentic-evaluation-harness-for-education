@@ -783,6 +783,18 @@ function Downloads({ doc }: { doc: ResultsDoc }) {
           </a>
         </li>
         <li>
+          {/* FR-GRADE-26: one row per student and grading point, with each confidence. */}
+          <a
+            className="button"
+            href={exportHref("/api/v1/results/export", {
+              run_id: runId, format: "confidence_csv",
+            })}
+            download={`grades-with-confidence-${runId}.csv`}
+          >
+            Grades with confidence (CSV)
+          </a>
+        </li>
+        <li>
           <a
             className="button"
             href={exportHref("/api/v1/results/export", {
