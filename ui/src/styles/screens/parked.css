@@ -46,3 +46,50 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
 }
+
+/* Severity stripe per card (VI-150): the reason carries a colour and an icon, never colour
+ * alone. */
+.parked-card {
+  border-left-width: 4px;
+}
+
+.parked-warning {
+  border-left-color: var(--color-warning);
+}
+
+.parked-info {
+  border-left-color: var(--color-info);
+}
+
+.parked-danger {
+  border-left-color: var(--color-danger);
+}
+
+.parked-reason {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.parked-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* The scanned page opens in a lightbox (VI-151): a thumbnail first, then the full page. */
+.parked-crop-open {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: zoom-in;
+}
+
+.parked-lightbox {
+  display: block;
+  max-width: 90vw;
+  max-height: 80vh;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
