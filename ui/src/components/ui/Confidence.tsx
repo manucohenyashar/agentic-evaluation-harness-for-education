@@ -29,10 +29,11 @@ export function confidenceWord(band: ConfidenceBand): string {
   return band === null || band === undefined ? "" : BAND_WORD[band];
 }
 
-/** The "--" a null confidence renders, with the sentence that explains it. */
-function NotRecorded({ className }: { className?: string }) {
+/** The "--" a null confidence renders, with the sentence that explains it. The component's
+ * class is kept so a census can still see a ConfidenceMeter/ConfidenceText here. */
+function NotRecorded({ component }: { component: "conf" | "conf-t" }) {
   return (
-    <span className={className === undefined ? "conf-none" : `conf-none ${className}`}
+    <span className={`${component} conf-none`}
       title="Not recorded" aria-label="Not recorded">
       —
     </span>
@@ -47,7 +48,7 @@ export function ConfidenceText({ value, band, className }: {
   className?: string;
 }) {
   const text = confidencePercent(value);
-  if (text === null) return <NotRecorded className={className} />;
+  if (text === null) return <NotRecorded component="conf-t" />;
   const word = confidenceWord(band);
   return (
     <span className={`conf-t${band === null || band === undefined ? "" : ` conf-t-${band}`}${className === undefined ? "" : ` ${className}`}`}>
@@ -70,7 +71,7 @@ export function ConfidenceMeter({ value, band, label = "Confidence", className }
   className?: string;
 }) {
   const text = confidencePercent(value);
-  if (text === null) return <NotRecorded className={className} />;
+  if (text === null) return <NotRecorded component="conf" />;
   const word = confidenceWord(band);
   const tone = band === null || band === undefined ? "" : ` conf-${band}`;
   return (
