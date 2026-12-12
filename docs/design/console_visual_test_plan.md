@@ -912,9 +912,9 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - The built bundle's total size is within ±30% of the weight anchor recorded in
       `tests/support/baselines.py`. The pre-rebuild anchor is `af211bd6`; the Daymark
       rebuild deliberately adds the design system, the shared kit and the per-screen
-      layouts, so the budget is re-anchored to `SPA_BUNDLE_REBUILT_BASELINE_BYTES`
-      (measured after the first three screen stories). WP-22 records the final shipped
-      bundle's own baseline and keeps the same ±30% discipline around it.
+      layouts, so the budget is re-anchored to `SPA_BUNDLE_REBUILT_BASELINE_BYTES`, which
+      WP-22 records from the final shipped bundle at `afa0fe04` and holds under the same
+      ±30% discipline.
     - `ui/package.json` dependencies equal `DECLARED_SPA_DEPENDENCIES` (SEC-14).
 - **TC-UI-106: scale** (NFR-UI-12).
   - **Level / priority:** performance, P2.
