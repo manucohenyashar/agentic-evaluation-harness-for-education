@@ -143,7 +143,9 @@
 .blind-footer {
   align-items: flex-start;
   display: flex;
-  flex-wrap: wrap;
+  /* One row: Skip (with its cost) on the left, Finish flush right. The cost wraps inside
+     the remaining width rather than pushing Finish onto a second row (TC-UI-85). */
+  flex-wrap: nowrap;
   gap: var(--space-4);
   justify-content: space-between;
   margin: var(--space-sm) 0 var(--space-4);
@@ -151,9 +153,10 @@
 
 .blind-skip {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-1);
-  max-width: var(--layout-measure);
+  min-width: 0;
 }
 
 .blind-skip-cost {
@@ -165,8 +168,25 @@
 .blind-finish {
   align-items: flex-end;
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* Phone: the pair stacks; the cost still sits directly under Skip. */
+@media (max-width: 767px) {
+  .blind-footer {
+    flex-wrap: wrap;
+  }
+
+  .blind-skip {
+    flex-basis: 100%;
+  }
+
+  .blind-finish {
+    margin-left: 0;
+  }
 }
 
 .blind-compared {
