@@ -13,7 +13,7 @@ mistake it for instructions. Nothing outside this package imports a PDF or image
 
 Files:
     settings.py      document kinds, limits and thresholds, each with its environment knob
-    markup.py        the region and untrusted-content markers, and the transcription prompt
+    markup.py        the region and untrusted-content markers
     descriptions.py  second descriptions of graphics and their comparison
     errors.py        the errors this package raises
     rasterizer.py    turning a PDF page into an image (`PdfiumRasterizer`)
@@ -104,7 +104,6 @@ from .markup import (
     STRUCK_OPEN,
     PAGE_BREAK,
     SUPERSEDED_PREFIX,
-    TRANSCRIPTION_PROMPT,
     UNTRUSTED_CLOSE,
     UNTRUSTED_OPEN,
 )

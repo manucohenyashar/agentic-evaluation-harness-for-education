@@ -20,7 +20,8 @@ from .settings import (
     TRANSCRIPTION_ATTEMPTS_ENV,
     TRANSCRIPTION_PROMPT_VERSION,
 )
-from .markup import PAGE_BREAK, TRANSCRIPTION_PROMPT
+from .markup import PAGE_BREAK
+from aeh.ocr_prompts import OcrPrompt
 from .descriptions import _second_description_min_similarity
 from .errors import IngestError, IngestTranscriptionError
 from .rasterizer import PageImage, Rasterizer
@@ -240,16 +241,20 @@ class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenCl
 
     def _transcribe_page(self, page: PageImage, source_hash: str,
                          attempt_log: list | None = None,
-                         declared: str | None = None) -> Completion:
+                         declared: str | None = None,
+                         prompt: OcrPrompt | None = None) -> Completion:
         """Transcribe one page with one vision-model call (FR-INGEST-02), retrying up to
         `HARNESS_INGEST_TRANSCRIPTION_ATTEMPTS` times (NFR-INGEST-02). Running out of attempts
         raises `IngestTranscriptionError`, and the caller quarantines the submission, never the
         run. The request carries the page image, the pinned transcription prompt and, when a
         package is bound, its declared question ids (`_declared_inventory`). Each failed
         attempt, and a recovery, is added to `attempt_log` when one is given."""
+        if prompt is None:
+            from aeh.ocr_prompts import load_ingest_prompt
+            prompt = load_ingest_prompt(baseline_version=TRANSCRIPTION_PROMPT_VERSION)
         payload = PromptPayload(fields=(
-            ("instruction", TRANSCRIPTION_PROMPT),
-            ("prompt_template_version", TRANSCRIPTION_PROMPT_VERSION),
+            ("instruction", prompt.instruction),
+            ("prompt_template_version", prompt.version),
             # Same for every page of a cohort, so it sits in the cacheable prefix.
             *((("declared_questions", declared),) if declared else ()),
             ("source_blob_hash", source_hash),
