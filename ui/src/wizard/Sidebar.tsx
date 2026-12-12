@@ -140,7 +140,10 @@ export function Sidebar({ rows, route, stageHref, counts = {} }: SidebarProps) {
   const activeStage = route === "/" || linked ? -1 : stageFor(route);
   const inOperations = OPERATION_LINKS.some((link) => link.path === active);
   const [operationsOpen, setOperationsOpen] = useState<boolean>(readOpen);
-  const showOperations = operationsOpen || inOperations;
+  // The group never opens by itself on its own routes: that would push the footer down and
+  // break "the same items in the same places" (FR-UI-73, TC-UI-68). While it is closed the
+  // toggle carries the you-are-here mark instead.
+  const showOperations = operationsOpen;
   const operationsTotal = OPERATION_LINKS.reduce((sum, link) => sum + (counts[link.path] ?? 0), 0);
 
   const toggle = (): void => {
@@ -202,13 +205,16 @@ export function Sidebar({ rows, route, stageHref, counts = {} }: SidebarProps) {
 
       <button
         type="button"
-        className="side-group side-group-toggle"
+        className={`side-group side-group-toggle${inOperations && !showOperations ? " has-active" : ""}`}
         aria-expanded={showOperations}
         aria-controls="side-operations"
         onClick={toggle}
       >
         {showOperations ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
         Operations
+        {inOperations && !showOperations && (
+          <span className="side-group-current"> · {OPERATION_LINKS.find((link) => link.path === active)?.label}</span>
+        )}
         {!showOperations && operationsTotal > 0 && <span className="count-badge">{operationsTotal}</span>}
       </button>
       <ul className="side-links" id="side-operations" aria-label="Operations" hidden={!showOperations}>
