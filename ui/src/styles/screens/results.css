@@ -222,6 +222,21 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* FR-UI-100: the reteach bars stack (caption on its own line, then the bar with its count
+   * beside it) instead of holding three columns wider than a phone. The rules are written
+   * with the list's own class so they outrank `app.css`'s base row whatever the load order. */
+  .reteach-bars .stat-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reteach-bars .stat-bar-caption {
+    grid-column: 1 / -1;
+  }
+
+  .reteach-bars .stat-bar-label {
+    grid-row: 2;
+  }
+
   .results-filters {
     flex-wrap: wrap;
   }

@@ -997,6 +997,7 @@ dialog.drawer[open] {
   column-gap: var(--space-sm);
   cursor: pointer;
   display: flex;
+  min-width: 0;
   padding: var(--space-md);
 }
 
@@ -1005,9 +1006,13 @@ dialog.drawer[open] {
   border-color: var(--color-brand);
 }
 
+/* FR-UI-100: a card's text wraps inside the card, so a long option word never widens the
+ * grid past the viewport. */
 .choice-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
   row-gap: var(--space-0_5);
 }
 
@@ -1051,10 +1056,14 @@ dialog.drawer[open] {
   padding: 0 var(--space-xs);
 }
 
+/* FR-UI-100: the control wraps rather than running past a narrow column (the class screen's
+ * detail pane at 768 px, the review budget line on a phone). */
 .segmented-control {
   background-color: var(--color-neutral-bg);
   border-radius: var(--radius-md);
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: var(--space-0_5);
 }
 
@@ -1073,6 +1082,59 @@ dialog.drawer[open] {
   background-color: var(--color-surface);
   box-shadow: var(--shadow-xs);
   color: var(--color-ink);
+}
+
+/* --- Reflow below `md` (FR-UI-100, A11Y-1.4.10 / 2.5.8) ------------------------------ */
+
+/*
+ * The kit's phone rules sit last in this sheet on purpose: `index.html` links `app.css`
+ * before the bundled sheets, so a phone rule placed above the kit's own base rule (the
+ * segmented control, the tabs, the rubric matrix) would lose the tie on specificity.
+ *
+ * Every target here is at least 44 px (`space-10` + `space-1`, the `--space` scale's own
+ * steps, as `.button-md` already does); every three-or-four-column arrangement stacks.
+ */
+@media (max-width: 47.99rem) {
+  .segment-option,
+  .tab,
+  .button.menu-item {
+    min-height: calc(var(--space-10) + var(--space-1));
+  }
+
+  /* The segmented control wraps rather than running past a phone: four budget choices at
+   * 15/30/60/custom do not fit one 320 px line with their padding. */
+  .segmented-control {
+    flex-wrap: wrap;
+  }
+
+  /* A tab strip wraps too (Results' four tabs do not fit 320 px on one line). */
+  .tab-list {
+    flex-wrap: wrap;
+  }
+
+  /* The rubric matrix stacks — the criterion, then one level per row, each cell full width
+   * — so a four-level rubric never runs past the viewport. The cells keep their order, low
+   * to high as the rubric declares them. */
+  .rubric-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+
+  .rubric-levels {
+    grid-auto-flow: row;
+  }
+
+  /* The consent cards (the class screen's, the marked examples step's) take one column. */
+  .choice-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A stacked row's actions are their own line, left-aligned: the desktop column's 1 %
+   * width and right alignment would push a wrapped row's ⋯ trigger past the left edge. */
+  .data-table .actions-col {
+    text-align: left;
+    width: auto;
+  }
 }
 
 /* --- Motion: respect the teacher's setting ------------------------------------------ */
