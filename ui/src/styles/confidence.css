@@ -1,0 +1,61 @@
+/*
+ * Confidence (FR-UI-93/94, FR-UI-95, CT-UI-20): the `conf*` colours are used only here, and
+ * only inside `.conf` and `.conf-t` — the two confidence components. Every value is a
+ * `tokens.json` value through the custom properties; no literal colours or sizes.
+ */
+
+.conf {
+  align-items: center;
+  display: inline-flex;
+  column-gap: var(--space-2);
+}
+
+.conf-track {
+  background-color: var(--color-conf-track);
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  height: var(--space-2);
+  overflow: hidden;
+  width: var(--space-16);
+}
+
+.conf-fill {
+  display: block;
+  height: 100%;
+}
+
+.conf .conf-fill-high { background-color: var(--color-conf-high); }
+.conf .conf-fill-medium { background-color: var(--color-conf-med); }
+.conf .conf-fill-low { background-color: var(--color-conf-low); }
+.conf .conf-fill-none { background-color: var(--color-conf-track); }
+
+.conf-figure {
+  color: var(--color-ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.conf-high .conf-word { color: var(--color-conf-high-ink); }
+.conf-medium .conf-word { color: var(--color-ink); }
+.conf-low .conf-word { color: var(--color-conf-low-ink); }
+
+.conf-none {
+  color: var(--color-muted);
+}
+
+/* `ConfidenceText`: the dense form, a chip with the percentage and the band's word. */
+.conf-t {
+  align-items: center;
+  background-color: var(--color-neutral-bg);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-soft);
+  display: inline-flex;
+  font-size: var(--font-size-sm);
+  padding: var(--space-0_5) var(--space-2);
+  white-space: nowrap;
+}
+
+.conf-t-high { background-color: var(--color-conf-high-bg); color: var(--color-conf-high-ink); }
+.conf-t-medium { background-color: var(--color-conf-med-bg); color: var(--color-conf-med-ink); }
+.conf-t-low { background-color: var(--color-conf-low-bg); color: var(--color-conf-low-ink); }

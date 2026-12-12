@@ -515,6 +515,24 @@ export interface GraderVerdict {
   cited: string[];
 }
 
+/** The M-AGG inputs that produced a cell's confidence (FR-CONSOLE-107): the panel's agreement,
+ * the graders' own figures, whether evidence was quoted, the handwriting read, any caps that
+ * fired and the teacher's override history. The detail views build their "Based on: …" line
+ * from these — they never recompute the confidence. */
+export interface ConfidenceBasis {
+  graders_agreed: number;
+  graders_total: number;
+  grader_confidence_min: number | null;
+  grader_confidence_max: number | null;
+  evidence_quoted: boolean;
+  reading_confidence: number | null;
+  /** Caps in the teacher's words (FR-AGG-08's penalties). */
+  caps_fired?: string[];
+  override_history?: number;
+  /** The agreement before any cap; with the caps it reproduces the stored confidence. */
+  confidence_base?: number | null;
+}
+
 /** One grading point of a student's drill-down: the effective level, the aggregate's own
  * reason text, the declared scale the override offers, and the grader trail behind it. */
 export interface CriterionDetail extends HeldBack {
@@ -529,6 +547,17 @@ export interface CriterionDetail extends HeldBack {
   state_reason: string;
   /** The aggregate's confidence in this line, when one was recorded (0–1). */
   confidence?: number | null;
+  /** FR-CONSOLE-110: the band M-AGG gives that confidence — high, medium, low or null. */
+  confidence_band?: "high" | "medium" | "low" | null;
+  /** FR-CONSOLE-107: how the confidence was reached, for the "Based on: …" line. */
+  confidence_basis?: ConfidenceBasis | null;
+  /** FR-CONSOLE-108: the teacher's decision, if any, and the AI figure it never overwrites. */
+  teacher_action?: "accepted" | "changed" | null;
+  teacher_name?: string | null;
+  teacher_action_at?: string | null;
+  confidence_before_review?: number | null;
+  /** The stored points this line's effective level carries (FR-GRADE-26). */
+  points?: number | null;
   flag: FlagKind | null;
   /** True while this grading point's next AI round has not answered yet: more judges are
    * already booked, so the teacher is not being asked to settle it (2026-12-09). */

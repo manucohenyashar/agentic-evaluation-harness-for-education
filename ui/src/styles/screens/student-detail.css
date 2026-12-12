@@ -1,0 +1,497 @@
+/*
+ * The student detail page (FR-UI-92, rebuild plan WP-13). Token-only, like the rest of the
+ * console: every colour, size, spacing, radius and shadow is a `tokens.json` value through
+ * its custom property. The semantic classes the existing tests read (`criterion-card`,
+ * `criterion-state`, `criterion-why`, `evidence`, `band-value`, `detail-expander`,
+ * `question-group`, `grade-range`, `grade-footer`) are kept; these rules only add the
+ * visual classes and restyle the same elements.
+ */
+
+/* --- the profile header --------------------------------------------------------------- */
+
+.student-header {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  column-gap: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-6);
+  row-gap: var(--space-4);
+}
+
+.student-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  row-gap: var(--space-2);
+}
+
+.student-name {
+  color: var(--color-ink);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  margin: 0;
+  max-width: var(--layout-measure);
+}
+
+.student-badges {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.student-confidence {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-1);
+}
+
+.student-confidence-label {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.student-total {
+  align-items: baseline;
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.student-total-value {
+  color: var(--color-ink);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  /* The `*` rule's 1.5 em snaps to 44 px at this size, off the line-height scale; the 3xl
+     line (36 px) is the token the display figure takes. */
+  line-height: var(--line-height-3xl);
+}
+
+.student-total-max {
+  color: var(--color-muted);
+  font-size: var(--font-size-lg);
+}
+
+.student-nav {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.student-nav-button {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-brand);
+  display: inline-flex;
+  font-size: var(--font-size-lg);
+  height: var(--space-10);
+  justify-content: center;
+  padding: 0;
+  text-decoration: none;
+  width: var(--space-10);
+}
+
+.student-nav-button:hover {
+  background-color: var(--color-brand-subtle);
+}
+
+.student-nav-button:focus-visible {
+  box-shadow: var(--shadow-focus);
+  outline: none;
+}
+
+.student-nav-off {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+/* --- the two panes --------------------------------------------------------------------- */
+
+.student-layout {
+  align-items: start;
+  column-gap: var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-6);
+}
+
+@media (min-width: 1280px) {
+  .student-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.student-main {
+  min-width: 0;
+}
+
+/* The whole-paper and per-question feedback fills the card, up to the 72 ch measure
+   (VI-132, GRID): the old 40 rem cap left half the card empty. */
+.narrative-text.student-feedback {
+  margin: 0 0 var(--space-3);
+  max-width: var(--layout-measure);
+  padding: 0;
+  width: 100%;
+}
+
+/* --- the question card ------------------------------------------------------------------ */
+
+.question-group {
+  margin: 0 0 var(--space-6);
+}
+
+.question-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-5);
+}
+
+.question-group h3 {
+  align-items: center;
+  color: var(--color-ink);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.question-head {
+  align-items: center;
+  column-gap: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: var(--space-2);
+}
+
+.question-figures {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+
+/* The per-question score, in the `lv*` scale — never a confidence hue (FR-UI-95). */
+.score-bar {
+  background-color: var(--color-lv1-bg);
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  height: var(--space-2);
+  overflow: hidden;
+  width: var(--space-16);
+}
+
+.score-bar-fill {
+  background-color: var(--color-lv3-solid);
+  display: block;
+  height: 100%;
+}
+
+.question-prompt {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.question-foot {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+}
+
+.tertiary-link {
+  color: var(--color-brand);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.tertiary-link:hover,
+.tertiary-link:focus-visible {
+  text-decoration: underline;
+}
+
+.tertiary-link:focus-visible {
+  box-shadow: var(--shadow-focus);
+  outline: none;
+}
+
+/* --- the grading-point card ------------------------------------------------------------- */
+
+.criterion-cards {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  row-gap: var(--space-4);
+}
+
+/* One box level (VI-009): the question card is the box; a criterion is a divided row inside
+   it, not a second surface in a second shadow. */
+.question-card .criterion-card {
+  background-color: transparent;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: var(--space-4) 0 0;
+}
+
+.criterion-head {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.criterion-head strong {
+  color: var(--color-ink);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The rubric level chip: the `lv*` scale only (FR-UI-95). */
+.lv-chip {
+  align-items: center;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  margin-left: auto;
+  padding: var(--space-0_5) var(--space-2);
+}
+
+.lv-chip-0 { background-color: var(--color-lv0-bg); color: var(--color-lv0-ink); }
+.lv-chip-1 { background-color: var(--color-lv1-bg); color: var(--color-lv1-ink); }
+.lv-chip-2 { background-color: var(--color-lv2-bg); color: var(--color-lv2-ink); }
+.lv-chip-3 { background-color: var(--color-lv3-bg); color: var(--color-lv3-ink); }
+
+.rubric-line {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  margin: var(--space-2) 0 0;
+  max-width: var(--layout-measure);
+}
+
+.rubric-owner {
+  color: var(--color-brand);
+  font-weight: var(--font-weight-semibold);
+}
+
+.criterion-state {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0 0;
+}
+
+.criterion-why {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0 0;
+  max-width: var(--layout-measure);
+}
+
+/* The quote: one marker only — a left rule, never a list bullet as well (VI-133). */
+.criterion-card .evidence {
+  margin: var(--space-3) 0 0;
+}
+
+.criterion-card .evidence blockquote {
+  border-left: 3px solid var(--color-secondary);
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  font-style: italic;
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-3);
+}
+
+/* The reader's unresolved-word markup, as a token with a tooltip (VI-131). */
+.unclear {
+  border-bottom: 2px dotted var(--color-warning);
+  cursor: help;
+  font-style: inherit;
+}
+
+/* Each grader's level and its own confidence, read in one line. */
+.grader-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.grader-strip li {
+  align-items: center;
+  color: var(--color-ink-soft);
+  column-gap: var(--space-2);
+  display: inline-flex;
+  font-size: var(--font-size-sm);
+}
+
+.grader-strip strong {
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The final level and its meter together (FR-UI-93/94). */
+.criterion-final {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+
+.criterion-final-label {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.criterion-final-level {
+  color: var(--color-ink);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.conf-basis {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0 0;
+  max-width: var(--layout-measure);
+}
+
+.criterion-confirmed {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--space-2) 0 0;
+  row-gap: var(--space-1);
+}
+
+.criterion-confirmed-before {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The band beside the one control that changes it (FR-CONSOLE-20 inv. 16). */
+.question-card .band-control {
+  align-items: center;
+  color: var(--color-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--font-size-sm);
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+.question-card .band-control .override {
+  margin: 0;
+}
+
+.question-card .band-control .override summary {
+  color: var(--color-brand);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.question-card .detail-expander {
+  margin: var(--space-2) 0 0;
+}
+
+.question-card .detail-expander summary {
+  color: var(--color-brand);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* --- the evidence pane beside the marks ------------------------------------------------- */
+
+.paper-pane {
+  min-width: 0;
+  position: sticky;
+  top: var(--space-6);
+}
+
+.paper-sheet {
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+}
+
+.paper-title {
+  color: var(--color-ink);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  margin: 0 0 var(--space-4);
+}
+
+.paper-question {
+  margin: 0 0 var(--space-4);
+}
+
+.paper-question-label {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  margin: 0 0 var(--space-1);
+}
+
+.paper-quote {
+  border-left: 3px solid var(--color-secondary);
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  font-style: italic;
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-3);
+}
+
+.paper-note,
+.paper-caption {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .student-total {
+    margin-left: 0;
+  }
+
+  /* FR-UI-67: a phone touch target is at least 44 px. */
+  .student-nav-button {
+    height: var(--space-12);
+    width: var(--space-12);
+  }
+
+  .student-nav .button {
+    min-height: var(--space-12);
+  }
+
+  .paper-pane {
+    position: static;
+  }
+}
