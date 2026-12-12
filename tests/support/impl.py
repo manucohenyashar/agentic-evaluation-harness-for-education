@@ -2423,26 +2423,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
          "tests/browser/spa/test_tc_ui_100_109_kept_names_and_routes.py::"
          "test_tc_ui_109_the_walk_is_the_24_routes_each_renders_and_the_manuals_list_them"),
     ),
-    # --- Daymark rebuild T3 (#1082): clause suite CS-CONSOLE-VIS -----------------------------
-    #
-    # TC-CONSOLE-126/129/130/131/132 wait on S2 (#1054): the two new reads
-    # (`/api/v1/ai-decisions`, `/api/v1/results/questions`) and the confidence fields on every
-    # grade read. S2 depends on S1 (#1053, `aeh.agg.confidence_band`), so the probe asks for
-    # all of it: both routes in the route table, the band function in M-AGG, and the basis and
-    # confirmed-by-you fields in the console's reads. Names alone, because the suite's own
-    # oracles decide the behaviour once they exist.
-    "#1054 S2 — CS-CONSOLE-VIS (TC-CONSOLE-126, 129…132)": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "c = ''.join(p.read_text(encoding='utf-8') "
-        "for p in pathlib.Path('src/aeh/console').rglob('*.py')); "
-        "a = ''.join(p.read_text(encoding='utf-8') "
-        "for p in pathlib.Path('src/aeh/agg').rglob('*.py')); "
-        "sys.exit(0 if '/ai-decisions' in c and '/results/questions' in c "
-        "and 'confidence_basis' in c and 'confidence_before_review' in c "
-        "and 'def confidence_band' in a else 1)\"",
-        ("tests/contract/console/test_cs_console_vis.py",),
-    ),
     # --- Daymark T4 (#1083), CS-GRADE-CONF -------------------------------------------------
     #
     # TC-GRADE-28 waits on S3 (#1055), the "Grades with confidence (CSV)" download served as

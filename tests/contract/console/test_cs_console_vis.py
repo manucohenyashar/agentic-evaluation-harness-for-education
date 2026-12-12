@@ -45,11 +45,11 @@ changes one line here, through review, rather than the assertions.
 (`graders_agreed`, `graders_total`, the min/max grader confidence, `evidence_quoted`,
 `reading_confidence`, `caps_fired`, `override_history`) do not carry the panel's ordinal
 agreement (`confidence_base`), so no function of them alone reproduces a three-judge cell's
-figure. The case therefore pins the basis to the aggregate's *actual* inputs, field by field,
-and asserts the read serves the stored confidence unchanged. If the design adds the base to the
-basis, the literal recomputation becomes possible and this case should gain it.
+figure. #1054 therefore adds `confidence_base` to the basis (the issue's carried note), and the
+case pins the basis to the aggregate's actual inputs field by field *and* recomputes the stored
+confidence from it: the base, lowered by each cap that fired (M-AGG's cap table).
 
-Markers. `contract`, `writtenahead`.
+Markers. `contract`.
 """
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ from tests.support.guards import loopback_census
 from tests.support.label_identity_world import ServedRun
 from tests.support.teacher_text_census import CENSUS_PATTERNS
 
-pytestmark = [pytest.mark.contract, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.contract]
 
 # --- the reads ------------------------------------------------------------------------------
 AI_DECISIONS = "/api/v1/ai-decisions"
@@ -111,7 +111,7 @@ QUESTION_ROW_KEYS = ("submission_id", "criterion_id", "full_name", "quotes", "cr
 #: FR-CONSOLE-107's basis, exactly.
 BASIS_KEYS = frozenset({"graders_agreed", "graders_total", "grader_confidence_min",
                         "grader_confidence_max", "evidence_quoted", "reading_confidence",
-                        "caps_fired", "override_history"})
+                        "caps_fired", "override_history", "confidence_base"})
 BANDS = frozenset({"high", "medium", "low"})
 
 #: The band decision table over the seed (the module docstring's table).
@@ -477,6 +477,7 @@ def _teacher_text_findings(texts: list[Any]) -> list[str]:
 def test_tc_console_129_the_basis_is_the_aggregates_own_inputs(tmp_path, network_guard) -> None:
     """300 cells from the real `aggregate()`: every served basis equals that cell's inputs, and
     the served confidence is the stored one, unchanged."""
+    from aeh.agg.settings import AGG_CAP_TABLE
     from aeh.store import open_store
 
     root = tmp_path / "data"
@@ -506,6 +507,11 @@ def test_tc_console_129_the_basis_is_the_aggregates_own_inputs(tmp_path, network
         assert basis["evidence_quoted"] is all(not v.uncited for v in verdicts), key
         assert basis["reading_confidence"] is None or 0.0 <= basis["reading_confidence"] <= 1.0
         assert basis["override_history"] == 0, key
+        # The literal recomputation (TC-CONSOLE-129's oracle): base, capped by what fired.
+        assert basis["confidence_base"] == pytest.approx(score.confidence_base, abs=1e-9), key
+        recomputed = min([basis["confidence_base"]]
+                         + [AGG_CAP_TABLE[code] for code in score.caps_fired])
+        assert recomputed == pytest.approx(cell["confidence"], abs=1e-9), (key, basis)
         assert len(basis["caps_fired"]) == len(score.caps_fired), (key, basis["caps_fired"])
         assert not _teacher_text_findings(basis["caps_fired"]), (key, basis["caps_fired"])
         assert all(str(text) != str(code) for text, code in zip(basis["caps_fired"],

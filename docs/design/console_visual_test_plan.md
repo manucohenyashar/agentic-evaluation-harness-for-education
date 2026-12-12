@@ -1028,6 +1028,12 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - `graders_agreed ≤ graders_total`.
     - `grader_confidence_min ≤ grader_confidence_max`.
     - `caps_fired` contains teacher text only (TC-UI-24's patterns do not match).
+  - **Note (#1054):** FR-CONSOLE-107's eight fields cannot reproduce a panel's figure, so the
+    basis also carries `confidence_base` (the panel's agreement before caps); the recomputation
+    is `min(confidence_base, cap for each cap that fired)` over M-AGG's cap table.
+  - **Amends TC-CONSOLE-117 (#1054):** the review queue now serves each item's stored
+    `confidence` with its band and basis (FR-CONSOLE-107/110); TC-CONSOLE-117 asserted no
+    `confidence` key and now asserts the stored figure instead.
 - **TC-CONSOLE-130: Confirmed by you keeps the AI's confidence** (FR-CONSOLE-108,
   CT-CONSOLE-68).
   - **Level / priority:** integration, P0 (RK-5).

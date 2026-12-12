@@ -3,7 +3,7 @@ action and skip (TC-CONSOLE-118). Rung 3, over HTTP.
 
 | Case | What is asserted |
 |---|---|
-| TC-CONSOLE-117 (FR-CONSOLE-91, CT-CONSOLE-58) | `GET /api/v1/review-queue?budget_minutes=30`: the five header numbers equal `build_queue(run_id, 30, record=False)`'s on the same store; `entries` are `built.shown` in the service's order (the group first, then items with `rank_score` non-increasing, an order that is NOT the submission order); the group's size, three samples and shared band; per item: full name (not the ref), question and line labels, `proposed_band` (the stored band), `panel` (each grader's verdict band, under a grader name), `why_flagged` (exactly the service's reasons, in the four teacher phrases, no float), the stored feedback sentence, quotes, `est_seconds`, the package's levels, `revision` (the stored panel depth); no `confidence` key anywhere; budgets 0, 481 and a word refused 400 naming 1…480, 1 and 480 served; two GETs write no `shown_at` (and a `record=True` build does — the control); two random-arm cells and the open draw's seats are in no entry and out of `flagged_total`; deterministic lines never reach the queue (on the validity store, which has MCQ lines) |
+| TC-CONSOLE-117 (FR-CONSOLE-91, CT-CONSOLE-58) | `GET /api/v1/review-queue?budget_minutes=30`: the five header numbers equal `build_queue(run_id, 30, record=False)`'s on the same store; `entries` are `built.shown` in the service's order (the group first, then items with `rank_score` non-increasing, an order that is NOT the submission order); the group's size, three samples and shared band; per item: full name (not the ref), question and line labels, `proposed_band` (the stored band), `panel` (each grader's verdict band, under a grader name), `why_flagged` (exactly the service's reasons, in the four teacher phrases, no float), the stored feedback sentence, quotes, `est_seconds`, the package's levels, `revision` (the stored panel depth); each item's stored `confidence` with its band and basis (amended by #1054, FR-CONSOLE-107/110 — it once asserted no `confidence` key); budgets 0, 481 and a word refused 400 naming 1…480, 1 and 480 served; two GETs write no `shown_at` (and a `record=True` build does — the control); two random-arm cells and the open draw's seats are in no entry and out of `flagged_total`; deterministic lines never reach the queue (on the validity store, which has MCQ lines) |
 | TC-CONSOLE-118 (FR-CONSOLE-92; CT-REVIEW-13/15) | `review group action` at the proposed band writes one `accept` label per member and says *n answers marked*; at another band with one member escalated between read and action (`judge_count` 1 → 3, the stored version), that member is refused by full name and every other member gets one `edit` label; `review action` with `decision = 'skip'` writes no label, the cell stays `provisional_unreviewed` and is in the next build and the next read |
 
 **World.** ENG7 graded by the console's own `start run` (`tests/support/eng7_console.py`), shaped
@@ -215,7 +215,17 @@ def test_tc_console_117_the_built_queue_is_served_as_the_service_builds_it(
                                     built_items[(entry["submission_id"], entry["criterion_id"])],
                                     questions, refs, names, cells)
         assert not problems, "per-item fields:\n  " + "\n  ".join(problems)
-        assert "confidence" not in set(_keys(document)), "a confidence figure is served"
+        # Amended by #1054 (FR-CONSOLE-107/110): the queue now serves each answer's confidence
+        # beside its band and basis — the stored figure, unchanged — where it once served none.
+        # The ranking and `why_flagged` still carry no figure (the reasons arm above).
+        for entry in items + group["sample"]:
+            stored = cells[(entry["submission_id"], entry["criterion_id"])]
+            if stored.get("confidence") is None:
+                assert entry["confidence"] is None and entry["confidence_band"] is None, entry
+            else:
+                assert entry["confidence"] == pytest.approx(float(stored["confidence"])), entry
+                assert entry["confidence_band"] in {"high", "medium", "low"}, entry
+            assert "confidence_basis" in entry, entry
         assert any("reading uncertain" in e["why_flagged"] for e in items) and any(
             "reading uncertain" not in e["why_flagged"] for e in items), (
             "fixture: why_flagged does not vary, so the reasons arm proves little")

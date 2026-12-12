@@ -175,6 +175,9 @@ CALIBRATION_DIFFERENCES_READ = "calibration differences"
 CALIBRATION_QUESTIONS_READ = "calibration questions"
 RESULTS_SCREEN_READ = "results screen"
 STUDENT_DETAIL_READ = "student detail"
+#: FR-CONSOLE-106/109 (#1054): the answer-level AI decisions, and the grades by question.
+AI_DECISIONS_READ = "ai decisions"
+QUESTION_RESULTS_READ = "results by question"
 SYSTEM_STATUS_READ = "system status"
 #: The agreement shown (FR-CONSOLE-80/84, #881): one run's validity read, and a test version's
 #: cumulative record. Reads of figures M-STATS stored; the validity read settles a
