@@ -1,0 +1,121 @@
+/* Review the draft (`/package/review`, FR-UI-83). Token values only (NFR-UI-02). */
+
+/* Two columns: the checklist rail ("Before you approve") beside the content. */
+.review-layout {
+  display: grid;
+  grid-template-columns: 20rem minmax(0, 1fr);
+  column-gap: var(--space-6);
+  align-items: start;
+}
+
+/* The rail stays in view below the sticky top bar, so Approve is always reachable. */
+.review-rail {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  max-height: calc(100vh - var(--space-16) - var(--space-8));
+  overflow-y: auto;
+  padding: var(--space-4);
+  position: sticky;
+  top: calc(var(--space-16) + var(--space-4));
+}
+
+.review-rail h2 {
+  font-size: var(--font-size-lg);
+  margin: 0 0 var(--space-2);
+}
+
+.review-rail .rail-open {
+  font-weight: 600;
+  margin: 0 0 var(--space-4);
+}
+
+/* The whole package, once, inside the rail: no second box. */
+.review-rail .summary-section {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  max-width: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+
+.review-rail .summary-section h3 {
+  font-size: var(--font-size-md);
+  margin: 0 0 var(--space-2);
+}
+
+.review-rail .summary-line > strong {
+  min-width: 0;
+}
+
+/* The approve control sits at the rail's foot and stays there while the rail scrolls. */
+.review-rail .approve-section {
+  background-color: var(--color-surface);
+  border: none;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  box-shadow: none;
+  bottom: calc(var(--space-4) * -1);
+  margin: 0;
+  max-width: none;
+  padding: var(--space-4) 0;
+  position: sticky;
+}
+
+.review-content .gaps-section,
+.review-content .outline,
+.review-content .redraft-section {
+  max-width: none;
+}
+
+/* One collapsible group per question. */
+.review-question > summary {
+  align-items: baseline;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+
+.review-question > summary h3 {
+  display: inline;
+  margin: 0;
+}
+
+.review-question[open] > summary {
+  margin: 0 0 var(--space-3);
+}
+
+.review-question .rubric-matrix {
+  margin: 0 0 var(--space-3);
+}
+
+.review-point {
+  border: none;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  margin: 0;
+  padding: var(--space-3) 0 0;
+}
+
+.review-point h3 {
+  font-size: var(--font-size-sm);
+}
+
+.answer-line {
+  width: 100%;
+}
+
+@media (max-width: 1023px) {
+  .review-layout {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-6);
+  }
+
+  .review-rail {
+    max-height: none;
+    position: static;
+  }
+}

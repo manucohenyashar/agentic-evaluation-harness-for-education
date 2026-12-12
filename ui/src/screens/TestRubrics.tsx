@@ -68,18 +68,34 @@ function rubricMeta(rubric: TestRubric): string {
  * question has several, and the parts of a composite point numbered under it.
  */
 export function rubricName(question: TestRubricQuestion, rubric: TestRubric): string {
-  const title = questionTitle(question);
-  const parent = rubric.component_of ?? "";
+  return positionName(
+    questionTitle(question),
+    question.rubrics.map((r) => ({ id: r.criterion_id, parent: r.component_of ?? "" })),
+    rubric.criterion_id,
+  );
+}
+
+/**
+ * The position-naming rule itself, over any question's grading points (`points` are that
+ * one question's points in order, each with the composite it is a part of, or ""). Shared by
+ * Test & rubrics and the draft review, so a point reads the same name on both screens.
+ */
+export function positionName(
+  title: string,
+  points: { id: string; parent: string }[],
+  id: string,
+): string {
+  const point = points.find((p) => p.id === id);
+  const parent = point?.parent ?? "";
   if (parent !== "") {
-    const siblings = question.rubrics.filter((r) => (r.component_of ?? "") === parent);
-    return `${title}, part ${siblings.indexOf(rubric) + 1}`;
+    const siblings = points.filter((p) => p.parent === parent);
+    return `${title}, part ${siblings.findIndex((p) => p.id === id) + 1}`;
   }
-  const hasParts = question.rubrics.some((r) => (r.component_of ?? "") === rubric.criterion_id);
-  if (hasParts) {
+  if (points.some((p) => p.parent === id)) {
     return `${title}, whole question`;
   }
-  const tops = question.rubrics.filter((r) => (r.component_of ?? "") === "");
-  return tops.length > 1 ? `${title}, part ${tops.indexOf(rubric) + 1}` : title;
+  const tops = points.filter((p) => p.parent === "");
+  return tops.length > 1 ? `${title}, part ${tops.findIndex((p) => p.id === id) + 1}` : title;
 }
 
 /** A question's leveled grading points as matrix rows, levels ordered low → high. */

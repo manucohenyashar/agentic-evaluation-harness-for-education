@@ -6,6 +6,8 @@ import {
   type AuthoringDraftDoc,
   type DraftPlaceholder,
   type PackageSummary,
+  type SummaryPiece,
+  type SummaryQuestion,
 } from "../api";
 import { scoringModelLabel } from "../components/Agreement";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
@@ -23,7 +25,6 @@ import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
 import {
   checkField,
-  criterionLabel,
   FORMAT_FREE_TEXT,
   type FieldSpec,
   entryFieldLabel,
@@ -33,6 +34,9 @@ import {
   questionTypeLabel,
 } from "../wizard/vocabulary";
 import { plural } from "../components/ui/format";
+import { RubricMatrix, type RubricRow } from "../components/ui/Data";
+import { positionName } from "./TestRubrics";
+import "../styles/screens/review-draft.css";
 
 /**
  * The review screen (FR-UI-12, FR-AUTHOR-31): the draft as the teacher reads it — the
@@ -166,15 +170,93 @@ function ListedScoringLines({ draft }: { draft: NonNullable<AuthoringDraftDoc["d
       {listed.length === 1 ? "One more grading point's" : `${listed.length} more grading points'`}{" "}
       marking was chosen automatically and stays as shown:{" "}
       {listed
-        .map((criterion) => `${criterionLabel(criterion.id)} (${(scoringModelLabel(criterion.scoring) ?? "").toLowerCase()})`)
+        .map((criterion) => `${draftPointName(draft, criterion)} (${(scoringModelLabel(criterion.scoring) ?? "").toLowerCase()})`)
         .join(", ")}
       .
     </p>
   );
 }
 
-/** The draft outline: the questions and grading points in order, each with its own
- * missing pieces highlighted inline, and the grade table's pieces under it. */
+/** A draft question's teacher title: "Question n" from its id when the id is numbered,
+ * else from its place in the draft — never the raw id (CLR-ID). */
+function draftQuestionTitle(draft: NonNullable<AuthoringDraftDoc["draft"]>, questionId: string): string {
+  const labelled = questionLabel(questionId);
+  if (labelled !== questionId.trim()) {
+    return labelled;
+  }
+  const index = draft.items.findIndex((question) => question.id === questionId);
+  return index >= 0 ? `Question ${index + 1}` : "A question";
+}
+
+/** A draft grading point's teacher name — the same position rule Test & rubrics uses
+ * ("Question 1", "Question 1, part 2", "Question 1, whole question"), so a point reads one
+ * name on both screens. A point not yet linked to a question is numbered in the draft. */
+export function draftPointName(
+  draft: NonNullable<AuthoringDraftDoc["draft"]>,
+  criterion: DraftCriterion,
+): string {
+  if (criterion.question === "") {
+    return `Grading point ${draft.criteria.indexOf(criterion) + 1}`;
+  }
+  const points = draft.criteria
+    .filter((point) => point.question === criterion.question)
+    .map((point) => ({ id: point.id, parent: point.component_of ?? "" }));
+  return positionName(draftQuestionTitle(draft, criterion.question), points, criterion.id);
+}
+
+/** One grading point inside its question's group: its name, points, how it is marked (and
+ * the Change control, FR-UI-54), its answer key, the descriptor lint's notes and the
+ * missing pieces that stand on it. Its levels are in the question's RubricMatrix. */
+function CriterionEntry({
+  draft,
+  criterion,
+  index,
+  choice,
+  onChoose,
+}: {
+  draft: NonNullable<AuthoringDraftDoc["draft"]>;
+  criterion: DraftCriterion;
+  index: number;
+  choice: string | null;
+  onChoose: (criterionId: string, model: string) => void;
+}) {
+  const notes = criterion.score_levels.filter(
+    (band) => band.note !== undefined && band.note !== null && band.note !== "",
+  );
+  return (
+    <div className="outline-entry review-point" data-criterion={criterion.id}>
+      <h3>{draftPointName(draft, criterion)}</h3>
+      {criterion.points !== null && (
+        <p className="outline-meta" data-field="criterion-points">{plural(criterion.points, "point")}</p>
+      )}
+      <ScoringModelLine criterion={criterion} choice={choice} onChoose={onChoose} />
+      {criterion.key !== undefined && criterion.key !== null && (
+        <p className="outline-meta" data-field="answer-key">
+          Answer key: {Array.isArray(criterion.key) ? criterion.key.join(", ") : criterion.key}
+        </p>
+      )}
+      {notes.map((band) => (
+        <p key={band.name} className="descriptor-note">
+          <span className="placeholder-chip">Note</span> {band.name}: {band.note}
+        </p>
+      ))}
+      {draft.placeholders
+        .map((placeholder, order) => ({ placeholder, order }))
+        .filter(({ placeholder }) => {
+          const entry = placeholderEntry(placeholder.location);
+          return entry !== null && entry.kind === "criterion" && entry.index === index;
+        })
+        .map(({ placeholder, order }) => (
+          <PlaceholderMark key={order} placeholder={placeholder} items={draft.items} />
+        ))}
+    </div>
+  );
+}
+
+/** The draft (FR-UI-83): one collapsible group per question — its text, type, points,
+ * options, expected answer and missing pieces, then its grading points' levels as one
+ * RubricMatrix and each point's own line. A group opens by itself when something in it
+ * waits on the teacher (a missing piece, or a marking choice to confirm). */
 function DraftOutline({
   draft,
   scoringChoices,
@@ -184,88 +266,97 @@ function DraftOutline({
   scoringChoices: Record<string, string>;
   onChooseScoring: (criterionId: string, model: string) => void;
 }) {
+  const marksOn = (kind: string, index: number): boolean =>
+    draft.placeholders.some((placeholder) => {
+      const entry = placeholderEntry(placeholder.location);
+      return entry !== null && entry.kind === kind && entry.index === index;
+    });
+  const groups: { key: string; title: string; questionIndex: number | null }[] = [
+    ...draft.items.map((question, index) => ({
+      key: question.id,
+      title: draftQuestionTitle(draft, question.id),
+      questionIndex: index,
+    })),
+  ];
+  if (draft.criteria.some((criterion) => criterion.question === "")) {
+    groups.push({ key: "", title: "Not yet linked to a question", questionIndex: null });
+  }
   return (
     <div className="outline">
       <h2>The draft</h2>
-      {draft.items.map((question, index) => (
-        <div key={question.id} className="outline-entry">
-          <h3>{questionLabel(question.id)}</h3>
-          <p className="outline-text">
-            {question.text === "" ? "(no question text yet)" : question.text}
-          </p>
-          <p className="outline-meta">
-            {questionTypeLabel(question.type)}
-            {question.points !== null ? `, ${plural(question.points, "point")}` : ""}
-          </p>
-          {question.options.length > 0 && (
-            <ul className="outline-options">
-              {question.options.map((letter) => (
-                <li key={letter}>
-                  {letter}. {question.option_labels?.[letter] ?? ""}
-                </li>
-              ))}
-            </ul>
-          )}
-          {question.model_answer !== null && question.model_answer !== "" && (
-            <p className="outline-answer">
-              Expected answer: {question.model_answer}
-            </p>
-          )}
-          {draft.placeholders
-            .map((placeholder, order) => ({ placeholder, order }))
-            .filter(({ placeholder }) => {
-              const entry = placeholderEntry(placeholder.location);
-              return entry !== null && entry.kind === "question" &&
-                entry.index === index;
-            })
-            .map(({ placeholder, order }) => (
-              <PlaceholderMark key={order} placeholder={placeholder} items={draft.items} />
+      {groups.map((group) => {
+        const question = group.questionIndex !== null ? draft.items[group.questionIndex] ?? null : null;
+        const points = draft.criteria
+          .map((criterion, index) => ({ criterion, index }))
+          .filter(({ criterion }) => criterion.question === group.key);
+        const rows: RubricRow[] = points
+          .filter(({ criterion }) => criterion.score_levels.length > 0)
+          .map(({ criterion }) => ({
+            id: criterion.id,
+            name: draftPointName(draft, criterion),
+            levels: [...criterion.score_levels]
+              .sort((a, b) => (a.points ?? 0) - (b.points ?? 0))
+              .map((band) => ({ name: band.name, points: band.points, descriptor: band.descriptor })),
+          }));
+        const waiting =
+          (group.questionIndex !== null && marksOn("question", group.questionIndex)) ||
+          points.some(({ criterion, index }) =>
+            marksOn("criterion", index) ||
+            (criterion.chosen_automatically === true && criterion.confirm === "ask"));
+        return (
+          <details key={group.key} className="outline-entry review-question" open={waiting}>
+            <summary>
+              <h3>{group.title}</h3>
+              {question !== null && (
+                <span className="outline-meta" data-field="question-meta">
+                  {questionTypeLabel(question.type)}
+                  {question.points !== null ? `, ${plural(question.points, "point")}` : ""}
+                </span>
+              )}
+            </summary>
+            {question !== null && (
+              <>
+                <p className="outline-text" data-field="question-text">
+                  {question.text === "" ? "(no question text yet)" : question.text}
+                </p>
+                {question.options.length > 0 && (
+                  <ul className="outline-options">
+                    {question.options.map((letter) => (
+                      <li key={letter}>
+                        {letter}. {question.option_labels?.[letter] ?? ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {question.model_answer !== null && question.model_answer !== "" && (
+                  <p className="outline-answer">Expected answer: {question.model_answer}</p>
+                )}
+                {draft.placeholders
+                  .map((placeholder, order) => ({ placeholder, order }))
+                  .filter(({ placeholder }) => {
+                    const entry = placeholderEntry(placeholder.location);
+                    return entry !== null && entry.kind === "question" &&
+                      entry.index === group.questionIndex;
+                  })
+                  .map(({ placeholder, order }) => (
+                    <PlaceholderMark key={order} placeholder={placeholder} items={draft.items} />
+                  ))}
+              </>
+            )}
+            {rows.length > 0 && <RubricMatrix rows={rows} />}
+            {points.map(({ criterion, index }) => (
+              <CriterionEntry
+                key={criterion.id}
+                draft={draft}
+                criterion={criterion}
+                index={index}
+                choice={scoringChoices[criterion.id] ?? null}
+                onChoose={onChooseScoring}
+              />
             ))}
-        </div>
-      ))}
-      {draft.criteria.map((criterion, index) => (
-        <div key={criterion.id} className="outline-entry">
-          <h3>{criterionLabel(criterion.id)}</h3>
-          <p className="outline-meta">
-            Grades {criterion.question === "" ? "no question yet" : questionLabel(criterion.question)}
-            {criterion.points !== null ? `, ${plural(criterion.points, "point")}` : ""}
-          </p>
-          <ScoringModelLine
-            criterion={criterion}
-            choice={scoringChoices[criterion.id] ?? null}
-            onChoose={onChooseScoring}
-          />
-          {criterion.key !== undefined && criterion.key !== null && (
-            <p className="outline-meta">
-              Answer key: {Array.isArray(criterion.key) ? criterion.key.join(", ") : criterion.key}
-            </p>
-          )}
-          {criterion.score_levels.length > 0 && (
-            <ul className="outline-options">
-              {criterion.score_levels.map((band) => (
-                <li key={band.name}>
-                  {band.name} ({plural(band.points, "point")}){band.descriptor !== "" ? ` — ${band.descriptor}` : ""}
-                  {band.note !== undefined && band.note !== null && band.note !== "" && (
-                    <p className="descriptor-note">
-                      <span className="placeholder-chip">Note</span> {band.note}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {draft.placeholders
-            .map((placeholder, order) => ({ placeholder, order }))
-            .filter(({ placeholder }) => {
-              const entry = placeholderEntry(placeholder.location);
-              return entry !== null && entry.kind === "criterion" &&
-                entry.index === index;
-            })
-            .map(({ placeholder, order }) => (
-              <PlaceholderMark key={order} placeholder={placeholder} items={draft.items} />
-            ))}
-        </div>
-      ))}
+          </details>
+        );
+      })}
       {draft.placeholders
         .map((placeholder, order) => ({ placeholder, order }))
         .filter(({ placeholder }) => placeholderEntry(placeholder.location) === null)
@@ -346,6 +437,9 @@ function AnswerForm({
       )}
       {spec.kind === "whole_number" ? (
         <input {...control} type="text" className="whole-number-input" placeholder="e.g. 6" />
+      ) : spec.kind === "text" && (spec.maxLength ?? Number.POSITIVE_INFINITY) <= SINGLE_LINE_MAX ? (
+        // VI-215: a short value (the approver's name, 1–80 characters) is one line.
+        <input {...control} type="text" className="answer-line" />
       ) : (
         <textarea {...control} />
       )}
@@ -369,6 +463,9 @@ function AnswerForm({
 /** The answer's one definition (FR-UI-36, FR-AUTHOR-31): the kind and limits the read
  * serves beside the gap, so the format line and the field's check say the same range the
  * server re-checks. A gap the read gives no kind for is free text. */
+/** A text answer up to this many characters is a single-line input (VI-215). */
+const SINGLE_LINE_MAX = 120;
+
 function answerSpec(placeholder: DraftPlaceholder): FieldSpec {
   const hint = (placeholder.answer_hint ?? "").replace(/\.\s*$/, "");
   if (
@@ -425,16 +522,16 @@ function PackageSummaryView({ summary }: { summary: PackageSummary }) {
   );
   return (
     <section aria-label="The whole package" className="summary-section">
-      <h2>The whole package</h2>
+      <h3>The whole package</h3>
       <p className="summary-line">
-        <strong>Test</strong> <SummaryValue piece={summary.test} />
+        <strong>Test</strong> <span data-field="test-name"><SummaryValue piece={summary.test} /></span>
       </p>
       <p className="summary-line">
-        <strong>Approved by</strong> <SummaryValue piece={summary.approver} />
+        <strong>Approved by</strong> <span data-field="approver"><SummaryValue piece={summary.approver} /></span>
       </p>
       {passRow ? (
         <p className="summary-line">
-          <strong>Passing score</strong> {String(passRow.lowest_total)} of {summary.grades.max}
+          <strong>Passing score</strong> <span data-field="passing-score">{String(passRow.lowest_total)} of {summary.grades.max}</span>
           {passRow.source === "your answer" && <span className="summary-source"> (your answer)</span>}
         </p>
       ) : summary.grades.rows.length > 0 ? (
@@ -484,14 +581,15 @@ function PackageSummaryView({ summary }: { summary: PackageSummary }) {
           {summary.questions.map((question) => (
             <li key={question.number}>
               {question.number}.{" "}
-              {question.rubric.length === 0
+              {scoredLines(question.rubric).length === 0
                 ? "No grading point yet"
-                : question.rubric.map((line, index) => (
+                : scoredLines(question.rubric).map((line, index) => (
                     <span key={line.criterion_id}>
                       {index > 0 && "; "}
                       {line.correct_option !== undefined && (
                         <SummaryValue piece={line.correct_option} />
                       )}
+                      {line.correct_option !== undefined && line.levels !== undefined && ", "}
                       {line.levels !== undefined && (
                         <SummaryValue piece={line.levels} />
                       )}
@@ -503,6 +601,16 @@ function PackageSummaryView({ summary }: { summary: PackageSummary }) {
       </div>
     </section>
   );
+}
+
+/** The rubric lines that say something (VI-082): a composite line is marked through its
+ * parts and carries neither a correct option nor levels of its own, so listing it gave the
+ * "Q1. ;" summary. Only lines with a value of their own are read out. */
+function scoredLines(rubric: SummaryQuestion["rubric"]): SummaryQuestion["rubric"] {
+  const said = (piece: SummaryPiece | undefined): boolean =>
+    piece !== undefined && piece.value !== null && piece.value !== undefined &&
+    !(Array.isArray(piece.value) && piece.value.length === 0) && piece.value !== "";
+  return rubric.filter((line) => said(line.correct_option) || said(line.levels));
 }
 
 /** Score levels as the summary carries them — `[{name, points, descriptor}]` — read as
@@ -593,100 +701,111 @@ export function ReviewDraft({ packageId }: { packageId: string | null }) {
                 </p>
               </div>
             )}
-            <DraftOutline
-              draft={draft}
-              scoringChoices={scoringChoices}
-              onChooseScoring={chooseScoring}
-            />
-            <ListedScoringLines draft={draft} />
-            <section aria-label="Questions to answer" className="gaps-section">
-              <h2>A few questions before you approve</h2>
-              {current === null && gaps.length === 0 ? (
-                <p>None — the draft is ready to approve.</p>
-              ) : current === null ? (
-                <>
-                  {/* Every standing question waits on another answer first: each names
-                      itself in its own served words and opens once its wait clears (the
-                      read's next poll). No input here — the answer's range is not known
-                      yet, which the question's own hint says. */}
-                  {waiting.map((gap) => (
-                    <div key={gap.item_id} className="answer-form">
-                      <label>{gap.question}</label>
-                      <p className="answer-supply">{gap.answer_hint}</p>
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <>
+            <div className="review-layout">
+              <aside className="review-rail" aria-label="Before you approve">
+                <h2>Before you approve</h2>
+                <p className="rail-open" data-field="open-questions">
+                  {gaps.length === 0
+                    ? "No open questions"
+                    : `${plural(gaps.length, "open question")}`}
+                </p>
+                {draft.summary !== undefined && <PackageSummaryView summary={draft.summary} />}
+                <section aria-label="Approval" className="approve-section">
+                  {published !== null ? (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => navigate(published.next.route)}
+                    >
+                      {published.next.label}
+                    </button>
+                  ) : gaps.length > 0 ? (
+                    <>
+                      <button type="button" className="button button-primary" disabled>
+                        Approve the package
+                      </button>
+                      <DisabledReason
+                        reason={`The package cannot be approved yet. ${missingPiecesLabel(gaps.length)} still stand in the draft. Answer them under A few questions before you approve, then approve.`}
+                      />
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => approve(draft)}
+                    >
+                      Approve the package
+                    </button>
+                  )}
+                </section>
+              </aside>
+              <div className="review-content">
+                <section aria-label="Questions to answer" className="gaps-section">
+                  <h2>A few questions before you approve</h2>
+                  {current === null && gaps.length === 0 ? (
+                    <p>None — the draft is ready to approve.</p>
+                  ) : current === null ? (
+                    <>
+                      {/* Every standing question waits on another answer first: each names
+                          itself in its own served words and opens once its wait clears (the
+                          read's next poll). No input here — the answer's range is not known
+                          yet, which the question's own hint says. */}
+                      {waiting.map((gap) => (
+                        <div key={gap.item_id} className="answer-form">
+                          <label>{gap.question}</label>
+                          <p className="answer-supply">{gap.answer_hint}</p>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        Question {answerable.indexOf(current) + 1} of {answerable.length}.
+                      </p>
+                      <AnswerForm
+                        key={current.item_id}
+                        placeholder={current}
+                        draft={draft}
+                        onDone={(result) => {
+                          action.finish(result);
+                          // The answer either landed (the read's next poll asks the next
+                          // question) or was not accepted (the console's own wording says
+                          // so) — either way the form closes.
+                        }}
+                      />
+                    </>
+                  )}
+                </section>
+                <ListedScoringLines draft={draft} />
+                <DraftOutline
+                  draft={draft}
+                  scoringChoices={scoringChoices}
+                  onChooseScoring={chooseScoring}
+                />
+                <section aria-label="Start again" className="redraft-section">
+                  <h2>Not what you meant?</h2>
                   <p>
-                    Question {answerable.indexOf(current) + 1} of {answerable.length}.
+                    You can make the draft again from your documents. The answers you
+                    already gave are kept where the content still matches, and you will be
+                    asked to confirm the kept ones.
                   </p>
-                  <AnswerForm
-                    key={current.item_id}
-                    placeholder={current}
-                    draft={draft}
-                    onDone={(result) => {
-                      action.finish(result);
-                      // The answer either landed (the read's next poll asks the next
-                      // question) or was not accepted (the console's own wording says
-                      // so) — either way the form closes.
-                    }}
-                  />
-                </>
-              )}
-            </section>
-            {draft.summary !== undefined && <PackageSummaryView summary={draft.summary} />}
-            <section aria-label="Approval" className="approve-section">
-              <h2>Approve the package</h2>
-              {published !== null ? (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => navigate(published.next.route)}
-                >
-                  {published.next.label}
-                </button>
-              ) : gaps.length > 0 ? (
-                <>
-                  <button type="button" className="button button-primary" disabled>
-                    Approve the package
-                  </button>
-                  <DisabledReason
-                    reason={`The package cannot be approved yet. ${missingPiecesLabel(gaps.length)} still stand in the draft. Answer them under A few questions above, then approve.`}
-                  />
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => approve(draft)}
-                >
-                  Approve the package
-                </button>
-              )}
-            </section>
-            <section aria-label="Start again" className="redraft-section">
-              <h2>Not what you meant?</h2>
-              <p>
-                You can make the draft again from your documents. The answers you
-                already gave are kept where the content still matches, and you will be
-                asked to confirm the kept ones.
-              </p>
-              <button
-                type="button"
-                className="button"
-                onClick={() => navigate("/package/author")}
-              >
-                Re-draft from my documents
-              </button>{" "}
-              <a
-                href="#/package/edit"
-                onClick={() => navigate("/package/edit")}
-                className="stage-action"
-              >
-                Edit the draft instead
-              </a>
-            </section>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => navigate("/package/author")}
+                  >
+                    Re-draft from my documents
+                  </button>{" "}
+                  <a
+                    href="#/package/edit"
+                    onClick={() => navigate("/package/edit")}
+                    className="stage-action"
+                  >
+                    Edit the draft instead
+                  </a>
+                </section>
+              </div>
+            </div>
             {action.pending !== null && (
               <ConfirmDialog
                 pending={action.pending}
