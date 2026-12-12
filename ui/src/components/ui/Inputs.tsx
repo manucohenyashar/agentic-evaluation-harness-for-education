@@ -154,6 +154,7 @@ export function ChoiceCards({
   value,
   onChange,
   locked = false,
+  describedBy,
 }: {
   name: string;
   legend: string;
@@ -161,6 +162,8 @@ export function ChoiceCards({
   value: string | null;
   onChange: (value: string) => void;
   locked?: boolean;
+  /** The id of the group's format line (FR-UI-36), linked from every radio. */
+  describedBy?: string;
 }) {
   return (
     <div className="choice-cards" role="radiogroup" aria-label={legend}>
@@ -179,6 +182,7 @@ export function ChoiceCards({
             name={name}
             value={choice.value}
             checked={value === choice.value}
+            aria-describedby={describedBy}
             onChange={() => onChange(choice.value)}
           />
           {choice.icon !== undefined && <span className="choice-icon" aria-hidden="true">{choice.icon}</span>}
