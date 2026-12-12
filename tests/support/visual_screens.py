@@ -1,18 +1,25 @@
-"""What the T14 screen cases share (`console_visual_test_plan.md` §3.5, §3.6 and §6's T14,
-issue #1093: TC-UI-86…90, TC-REG-34…36).
+"""What the Daymark screen cases share.
 
-The cases read the VIS world (`visual_world`) through the console's own reads: the results
-screen, one student's detail, the review queue, the configuration, the status and past
-tests. This module holds the four things they have in common and nothing else:
+Two groups of helpers, kept together because the browser cases import one module:
 
-* `open_route` — a fragment route with its query, waited for by its level-1 heading.
-* `mint_provisional_grade` — the §2.4 case the seeded world does not hold: "one provisional
-  total with a range". The seed's four grades come back final, so a case that needs the
-  provisional row (TC-UI-87's VI-123 table, TC-REG-34) mints a new revision through the
-  ledger's own append-only rule (FR-GRADE-12) rather than editing the delivered one.
-* `seed_narrative` — one narrative row, because the seeded world runs no M-SYNTH pass and
-  every student's detail therefore has no feedback paragraph for TC-UI-89's 72 ch measure.
-* the small read and formatting helpers the oracles compare against.
+* The VIS-world helpers for T14 (#1093: TC-UI-86…90, TC-REG-34…36). They read the VIS world
+  (`visual_world`) through the console's own reads: the results screen, one student's detail,
+  the review queue, the configuration, the status and past tests. `open_route` opens a
+  fragment route; `mint_provisional_grade` mints the missing "provisional total with a range"
+  row through the ledger's append-only rule (FR-GRADE-12); `seed_narrative` writes the one
+  narrative row the seeded world lacks for TC-UI-89's 72 ch measure; the rest are the small
+  read and formatting helpers the oracles compare against.
+* The PS9 served world for T12 (#1091: TC-UI-80…84, TC-E2E-25). `served_ps9` is the PS9
+  parking drill's world: the six shipped physics sheets read through the real intake, three
+  parked (a doubled tick, a wrong test, a missing name), behind a loopback console. `card`
+  and `open_parked` are the two DOM conventions those cases read.
+
+Nothing here stubs the console's API: the reads and the actions are the shipped ones, and the
+oracle is the console's own answer. The PS9 intake's page transport is
+`verify_sample_materials.ScriptedReader` — the existing PS9 world's deterministic reader, used
+because the repo holds no `RecordedFixtureProvider` recording for the PS9 sample PDFs; the
+plan's isolation rule names the recorded provider as the only double, so this choice is
+disclosed as a plan-versus-fixture gap rather than presented as a recording.
 
 Everything is **test data and pure formatting**. No case here changes the console.
 """
@@ -20,10 +27,19 @@ Everything is **test data and pure formatting**. No case here changes the consol
 from __future__ import annotations
 
 import math
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
 from tests.support import spa, visual_world as vw
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PS9_CLASS = "class-ps9"
+SAMPLE_SPEC = REPO_ROOT / "docs" / "live-tests" / "config" / "ps9-forces-01.package.toml"
+SAMPLES = REPO_ROOT / "docs" / "live-tests" / "sample-materials"
 
 
 def open_route(page: Any, origin: str, route: str, **query: str) -> str:
@@ -168,8 +184,89 @@ def ch_count(page: Any, handle: Any) -> float:
         }"""))
 
 
+# --- the PS9 parking world (T12, #1091) -------------------------------------------------------
+
+@contextmanager
+def served_ps9(root: Path, monkeypatch: Any) -> Iterator[dict[str, Any]]:
+    """The PS9 parking world behind a loopback console.
+
+    Yields `{"origin", "port", "store", "data_dir", "ids"}`; `ids` maps each sheet's stem
+    (`S9-001-strong`, …) to its submission id. The three parked sheets are `S9-004` (doubled
+    tick), `S9-005` (another test's answers) and `S9-006` (no name).
+    """
+    import pytest
+
+    pytest.importorskip("pypdfium2")
+    from aeh.console import serve_console
+    from aeh.ingest import Ingestor, PdfiumRasterizer, PypdfSanitizer, ResidencySlot
+    from aeh.orch.cohorts import RosterEntry, create_cohort
+    from aeh.pipeline.packages import build_package, read_package_spec
+    from aeh.pkg import PackageCatalog
+    from aeh.prov import SamplingParams
+    from aeh.store import open_store
+
+    for name in ("HARNESS_PROFILE", "HARNESS_FIXTURE_DIR", "CONSOLE_BIND", "CONSOLE_PORT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.syspath_prepend(str(SAMPLES))
+    import build_sample_materials as sm
+    import verify_sample_materials as v
+
+    store = open_store(root / "data")
+    server = None
+    try:
+        built = build_package(store, read_package_spec(SAMPLE_SPEC))
+        catalog = PackageCatalog(store.package(built.package_id), package_id=built.package_id,
+                                 blobs=store.blobs())
+        create_cohort(store, PS9_CLASS, "synthetic",
+                      [RosterEntry(full_name=sheet["name"], student_ref=sheet["student"])
+                       for sheet in sm.PHYSICS_SHEETS])
+        files, reader, blobs = sm.build_all(), v.ScriptedReader(), store.blobs()
+        ingestor = Ingestor(store.cohort(PS9_CLASS), blobs, reader, v.TRANSCRIBER,
+                            SamplingParams(temperature=0.0), PdfiumRasterizer(),
+                            residency=ResidencySlot.for_policy(("transcriber",)),
+                            sanitizer=PypdfSanitizer())
+        paper = blobs.put(files[f"{sm.PHYSICS_ID}/01-test-paper.pdf"])
+        reader.stage(paper, [v.assessment_transcript(sm.PHYSICS_ID)])
+        ingestor.ingest_document([paper], kind="assessment", order_hint=[paper])
+        ids = {}
+        for sheet in sm.PHYSICS_SHEETS:
+            blob = blobs.put(files[f"{sm.PHYSICS_ID}/answer-sheets/{sheet['stem']}.pdf"])
+            reader.stage(blob, [v.sheet_transcript(sheet)])
+            ids[sheet["stem"]] = ingestor.ingest_submission(
+                [blob], PS9_CLASS, built.package_version, order_hint=[blob],
+                filenames={blob: sheet["stem"] + ".pdf"},
+                package_catalog=catalog).submission_id
+        server = serve_console(store=store)
+        host, port = server.socket.getsockname()[:2]
+        yield {"origin": f"http://{host}:{port}", "port": port, "store": store,
+               "data_dir": root / "data", "ids": ids}
+    finally:
+        if server is not None:
+            server.terminate()
+        try:
+            store.close()
+        except Exception as error:  # noqa: BLE001 — teardown after the assertions
+            if "can only be used in that same thread" not in str(error):
+                raise
+        for name in ("build_sample_materials", "verify_sample_materials"):
+            sys.modules.pop(name, None)
+
+
+def card(page: Any, marker: str) -> Any:
+    """The one parked card whose own text names `marker` (a student's name, or the unmatched
+    sentence the read words for a paper with no name)."""
+    return page.locator("li.parked-card").filter(has_text=marker).first
+
+
+def open_parked(page: Any, origin: str) -> None:
+    """Open Parked for the PS9 class and wait for its heading."""
+    page.goto(f"{origin}/#/parked?class={PS9_CLASS}", wait_until="networkidle")
+    spa.wait_for_screen(page)
+
+
 __all__ = [
-    "band_counts", "ch_count", "confidence_pct", "median", "mint_provisional_grade",
-    "open_route", "read", "results", "review_queue", "seed_narrative",
-    "line_confidences", "student_detail", "students_by_name", "visible_lines",
+    "band_counts", "card", "ch_count", "confidence_pct", "line_confidences", "median",
+    "mint_provisional_grade", "open_parked", "open_route", "PS9_CLASS", "read", "results",
+    "review_queue", "SAMPLES", "SAMPLE_SPEC", "seed_narrative", "served_ps9",
+    "student_detail", "students_by_name", "visible_lines",
 ]
