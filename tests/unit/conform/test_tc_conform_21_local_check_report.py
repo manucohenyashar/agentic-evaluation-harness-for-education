@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 
 from aeh.conform.agreement import GRADER_CONSISTENCY_NOTE
-from aeh.conform.local_check import SMOKE_DISCLAIMER, LocalCheckResult, format_report
+from aeh.conform.local_check import SMOKE_DISCLAIMER
 from tests.support import local_smoke
 
 #: Every report heading FR-CONFORM-21 names, in the order `format_report` prints them. The
@@ -95,7 +95,12 @@ def test_tc_conform_21_has_exactly_the_frs_fields_beside_kappa_and_ordinal_alpha
     assert re.search(r"^Cited share: \d+ of \d+ surviving verdicts cited \([\d.]+ %\)$",
                      report, re.M), report
     assert "Wall clock: " in report and "Wall clock: n/a" not in report
-    assert re.search(r"^Peak memory: .+$", report, re.M)
+    # A figure when the platform lets it be read, and the stated reason when it does not —
+    # never a bare "n/a" line standing in for the measurement.
+    if result.peak_memory_bytes is not None:
+        assert re.search(r"^Peak memory: \d+ MiB \(", report, re.M), report
+    else:
+        assert f"Peak memory: {result.memory_note}" in report, report
 
     # Band agreement: exact *and* adjacent, with κ and ordinal α beside them, per banded line
     # (CT-CONFORM-18), each measured on four pairs — not a "n/a" line standing in for a figure.
@@ -112,16 +117,22 @@ def test_tc_conform_21_has_exactly_the_frs_fields_beside_kappa_and_ordinal_alpha
     assert "kappa n/a" not in report and "ordinal alpha n/a" not in report
 
 
-def test_tc_conform_21_a_report_without_the_hardware_gate_disclaimer_fails_the_census() -> None:
-    """The negative half: the census is not satisfied by a report that merely ran. Removing the
-    disclaimer (the report's last line) must be detected, or the first test proves nothing."""
-    result = LocalCheckResult(config_path="c.toml", data_dir="d", base_url="http://local/v1")
-    result.stage("decision engine", "ok", "held off for the smoke")
-    result.disclaimer = ""
-    report = format_report(result)
+def test_tc_conform_21_a_report_without_the_hardware_gate_disclaimer_fails_the_census(
+        tmp_path, monkeypatch) -> None:
+    """The negative half: the census is not satisfied by a report that merely ran.
 
-    assert DISCLAIMER_MARKER not in report
-    assert "hardware-gate disclaimer" in _census(report)
-    # And the unmodified report is not missing it: the check discriminates the two.
-    result.disclaimer = SMOKE_DISCLAIMER
-    assert "hardware-gate disclaimer" not in _census(format_report(result))
+    The report is a real one, otherwise complete, so the disclaimer's absence is the *only*
+    thing the census can be reporting: a hand-built half-empty result would fail the census
+    for its missing fields too, and prove only that *some* check exists. Each field's own
+    check is then discriminated the same way — drop its heading, and the census names it.
+    """
+    _result, report, _stub = local_smoke.run(
+        tmp_path, monkeypatch, panel_bands=local_smoke.panel_bands())
+    assert _census(report) == [], _census(report)
+
+    damaged = report.replace(SMOKE_DISCLAIMER, "", 1)
+    assert DISCLAIMER_MARKER not in damaged
+    assert _census(damaged) == ["hardware-gate disclaimer"], _census(damaged)
+
+    for name, heading in REQUIRED_FIELDS:
+        assert _census(report.replace(heading, "", 1)) == [name], name

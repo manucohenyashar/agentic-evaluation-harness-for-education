@@ -43,5 +43,17 @@ def test_tc_e2e_22_record_dash_writes_fixtures_flocal_by_default(tmp_path, monke
     assert capture["run_status"] == "complete"
     assert capture["recordings"] == result.recorded["recordings"]
     assert (destination / "edge-local.toml").exists()
-    assert len(list((destination / "recordings").glob("*.json"))) == result.recorded["recordings"]
+    recordings = sorted((destination / "recordings").glob("*.json"))
+    assert len(recordings) == result.recorded["recordings"]
     assert "Recordings:" in report and str(destination) in report
+
+    # OQ-6: every recording names the build that answered it, so the capture a later run
+    # replays says which weights produced it — and the judge leg is in there, not just the
+    # page reads.
+    roles: set[str] = set()
+    for path in recordings:
+        model_ref = json.loads(path.read_text(encoding="utf-8"))["request"]["model_ref"]
+        assert model_ref["build_id"] and "@sha256:" in model_ref["build_id"], path
+        assert model_ref["quantization"] and model_ref["provider"] == "local", path
+        roles.add(model_ref["role"])
+    assert {"transcriber", "judge"} <= roles, roles
