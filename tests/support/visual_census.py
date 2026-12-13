@@ -253,7 +253,7 @@ STATES = frozenset({"vis", "stopped_run", "paused_run", "running_run", "ps9", "d
                     "support_open", "ai_calls_tab", "search_chip", "issues_present",
                     "examples_files",
                     "students_tab", "downloads_tab", "answer_keys", "paper_available",
-                    "question_selected", "not_final"})
+                    "question_selected", "not_final", "finished_run"})
 
 #: Delta §5.1, transcribed route by route (data-dependent names as patterns).
 ACTIONS: tuple[Action, ...] = (
@@ -277,7 +277,7 @@ ACTIONS: tuple[Action, ...] = (
     # /
     _a("/", HERO_ACTION, LINK | BUTTON, "N"),  # the hero's primary: the next stage's action
     _a("*", r"Stage \d: .+", LINK, "N"),
-    _a("/", r"Open parked", LINK, "N", when="ps9"),
+    _a("/", r"Open (the )?parked( page)?", LINK, "N", when="ps9"),
     _a("/", r"See all", LINK, "N"),
     _a("/", r"\d+ (to review|parked)", LINK, "N"),
     # /class
@@ -285,20 +285,27 @@ ACTIONS: tuple[Action, ...] = (
     _a("/class", r"Make the class", BUTTON, "A", kept=True, when="dialog"),
     _a("/class", r"Cancel", BUTTON, "D", when="dialog"),
     _a("/class", r"Import a class list", BUTTON, "D", when="dialog"),
-    _a("/class", r"Add students", BUTTON, "A"),
+    # "Add students" opens its form; **Add them** posts `add students` (delta §5.1 writes the
+    # pair as one A control; the T18 walk found the confirm as the control that acts).
+    _a("/class", r"Add students", BUTTON, "D"),
+    _a("/class", r"Add them", BUTTON, "A", when="dialog"),
+    _a("/class", r"Students to add, one per line", INPUT, "input", when="dialog"),
     _a("/class", r"Correct name|Take off list|Delete class", BUTTON, "D"),
     _a("/class", r"More actions for .+", BUTTON, "D"),
     _a("/class", r"Work with class .+", BUTTON, "N"),
     _a("/class", r"Student|Paper|Lowest confidence", BUTTON, "V"),
     _a("/class", r"Class name", INPUT, "input", kept=True, when="dialog"),
     _a("/class", r"One student per line", INPUT, "input", kept=True, when="dialog"),
-    _a("/class", r".*made-up practice work.*", INPUT, "input", kept=True, when="dialog"),
+    # The three consent ChoiceCards (the plans' "made-up practice work" card is the locked one).
+    _a("/class", r".*(made-up practice work|their guardians agreed|without that agreement).*",
+       INPUT, "input", kept=True, when="dialog"),
     _a("/class", r"(All|With paper|No paper|Low confidence)( \d+)?", VIEW, "V"),
     # /package
     _a("/package", r"New test", BUTTON, "D"),
     _a("/package", r"From (your )?documents|Empty|Import (a )?file", BUTTON, "D"),
     _a("/package", r"More actions for .+", BUTTON, "D"),
     _a("/package", r"Import the test", BUTTON, "D", kept=True),
+    _a("/package", r"Test file", INPUT | BUTTON, "input"),
     _a("/package", r"Import", BUTTON, "A", when="dialog"),
     _a("/package", r"See the questions and rubrics", LINK, "N", kept=True),
     _a("/package", r"Mark examples", LINK, "N", kept=True),
@@ -310,6 +317,7 @@ ACTIONS: tuple[Action, ...] = (
     _a("/package/examples", r"Check my examples", BUTTON, "A", when="examples_files"),
     _a("/package/examples", r"Skip this step", BUTTON, "A", kept=True),
     _a("/package/examples", r"Answer sheets", INPUT | BUTTON, "A"),
+    _a("/package/examples", r"Test paper", INPUT | BUTTON, "A"),
     _a("/package/examples", r"(Made-up practice papers|My students' real work.*)", INPUT,
        "input"),
     # /package/view
@@ -348,7 +356,8 @@ ACTIONS: tuple[Action, ...] = (
     _a("/package/edit", r"authoring screen", LINK, "N"),
     # /papers
     _a("/papers", r"Test version", INPUT, "V", kept=True),
-    _a("/papers", r"Test paper|Replace", INPUT | BUTTON, "A", kept=True),
+    _a("/papers", r"Test paper|Replace|Wrong test paper\? Replace it", INPUT | BUTTON, "A",
+       kept=True),
     _a("/papers", r"Answer sheets", INPUT | BUTTON, "A", kept=True),
     _a("/papers", r"Browse files", BUTTON, "A"),
     _a("/papers", r"Read the papers", BUTTON, "D", kept=True),
@@ -356,10 +365,14 @@ ACTIONS: tuple[Action, ...] = (
     _a("/papers", r"Give to another student|Remove paper", BUTTON, "D"),
     _a("/papers", r"More actions for .+", BUTTON, "D"),
     _a("/papers", r"Student", BUTTON, "V"),
-    _a("/papers", r"Assign it", LINK, "N", when="ps9"),
+    _a("/papers", r"Papers not filed under a student( \(\d+\))?", BUTTON | LINK, "D",
+       when="ps9"),
+    _a("/papers", r"open the parked papers", LINK, "N", when="ps9"),
     _a("/papers", r"Go to grading", LINK, "N", when="papers_ready"),
     # /parked
     _a("/parked", r"(Open|Zoom|Close)( the)?( scanned)? page.*|Zoom (in|out)", BUTTON, "D",
+       when="ps9"),
+    _a("/parked", r"Why a paper is parked|What to write in the note", BUTTON, "D",
        when="ps9"),
     _a("/parked", r"Upload (a )?(page|replacement)", BUTTON, "A", when="ps9"),
     _a("/parked", r"This paper belongs to", INPUT, "V", kept=True, when="ps9"),
@@ -381,21 +394,26 @@ ACTIONS: tuple[Action, ...] = (
     _a("/monitor", r"Mark the sample", LINK | BUTTON, "N", kept=True, when="blind_open"),
     _a("/monitor", r"Skip and see results", LINK | BUTTON, "N", kept=True,
        when="blind_open"),
-    _a("/monitor", r"Check a few whole grades|See the results", LINK | BUTTON, "N"),
+    # The finished run's hand-over links (the stopped run shows its own controls instead).
+    _a("/monitor", r"Check a few whole grades|See the results", LINK | BUTTON, "N",
+       when="finished_run"),
     _a("/monitor", r"Home", LINK, "N"),
     # /jobs
     _a("/jobs", r"Details|Grade again", BUTTON | LINK, "D"),
     # /logs
     _a("/logs", r"AI decisions|Run log|AI calls", VIEW, "V"),
     _a("/logs", r"This run|This test|This term", VIEW, "V"),
-    _a("/logs", r"Search.*", INPUT, "V"),
+    _a("/logs", r"Search.*|Filter the records", INPUT, "V"),
+    _a("/logs", r"Which calls.*", VIEW | INPUT, "V", when="ai_calls_tab"),
     _a("/logs", r"Remove .+", BUTTON, "V", when="search_chip"),  # a search chip's ✕
     _a("/logs", r".+ \d+", VIEW, "V"),  # lenses carry their count
     _a("/logs", ANSWER_NAME, VIEW, "V"),  # map squares and rows name their answer
     _a("/logs", r"Open the paper", BUTTON, "D"),
     _a("/logs", r"Change the grade", BUTTON, "D"),
     _a("/logs", r"For support", BUTTON, "D"),
-    _a("/logs", r"Copy for support", BUTTON, "A", when="support_open"),
+    # The Run log tab's own copy control is always on that tab (the AI decisions "For support"
+    # disclosure carries the same name, so the entry is not state-gated).
+    _a("/logs", r"Copy for support", BUTTON, "A"),
     _a("/logs", r"Copy JSON", BUTTON, "A", kept=True, when="ai_calls_tab"),
     _a("/logs", r"Load more", BUTTON, "V"),
     # /issues
@@ -427,8 +445,12 @@ ACTIONS: tuple[Action, ...] = (
     _a("/results", r"Review \d+ answers?", LINK, "N", when="review_open"),
     _a("/results", r"Show them", BUTTON, "V"),
     _a("/results", r"Whole-grade sample", BUTTON | LINK, "N"),
-    _a("/results", r"(All|Pass|Fail|Flagged|Low confidence)( \d+)?|Sort.*|Find a student",
+    # The filter controls the Students tab renders: the chips and the two scope selects, the
+    # search box (its label wraps its format line), and the sortable column headers.
+    _a("/results", r"(All|Pass|Fail|Flagged|Low confidence)( \d+)?|Sort.*|Find a student.*|"
+                   r"Score level.*|Flag.*|Student|Total|Grade|Lowest confidence|Q\d+",
        VIEW | INPUT, "V", when="students_tab"),
+    _a("/results", r"More actions for .+", BUTTON, "D", when="students_tab"),
     _a("/results", r"[A-Z][a-z]+ [A-Z][a-z]+", LINK, "N", when="students_tab"),  # a student's full name
     _a("/results", r"Change a final grade", BUTTON, "D", when="students_tab"),
     _a("/results", r"Download report", FILE, "F", when="students_tab"),
@@ -438,7 +460,10 @@ ACTIONS: tuple[Action, ...] = (
     _a("/results", r"Marks file \(CSV\)", FILE, "F", kept=True),
     _a("/results", r"Marks spreadsheet \(Excel\)", FILE, "F", when="downloads_tab"),
     _a("/results", r"Grades with confidence \(CSV\)", FILE, "F", when="downloads_tab"),
-    _a("/results", r"Student report.*", FILE, "F", when="downloads_tab"),
+    _a("/results", r"Student for the report.*", VIEW | INPUT, "V", when="downloads_tab"),
+    _a("/results", r"Student report.*|The chosen student's report \(PDF\)", FILE, "F",
+       when="downloads_tab"),
+    _a("/results", r"The test and its rubrics", LINK, "N", when="downloads_tab"),
     _a("/results", r"The test and its grading guide \(PDF\)", FILE, "F", when="downloads_tab"),
     _a("/results", r"Backup of the test", FILE, "F", when="downloads_tab"),
     _a("/results", r"Marks version", INPUT, "V"),
