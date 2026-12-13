@@ -10,7 +10,7 @@ dependency story is merged (#763, #764, #765, #766, #768, #771): **written ahead
 implementation, no** — these cases are expected green.
 
 **The DOM contract.** The redesigned bundle renders the wizard home (`section.wizard`, no
-level-1 heading — the stepper is `ol[aria-label="The nine stages"]`) and the secondary screens
+level-1 heading — the stepper is `ol[aria-label="The eight stages"]`) and the secondary screens
 (each a `main` h1 named by `Screen title=`). The contract these cases read is the ui/src source
 (`ui/src/screens/*`, `ui/src/wizard/*`); the old hub vocabulary in `tests/support/spa.py`
 (`HUB_DESTINATIONS`) names the pre-redesign hub, so this suite navigates by the fragment's own
@@ -142,15 +142,15 @@ pytestmark = [pytest.mark.browser, pytest.mark.integration]
 ACTION_URL_MARK = "/api/v1/actions/"
 
 #: The wizard's stepper locator — the redesigned home has no level-1 heading; its rows are
-#: `ol[aria-label="The nine stages"] > li.stage` (`ui/src/wizard/WizardHome.tsx`).
-_STEPS = 'ol[aria-label="The nine stages"] li.stage'
+#: `ol[aria-label="The eight stages"] > li.stage` (`ui/src/wizard/WizardHome.tsx`).
+_STEPS = 'ol[aria-label="The eight stages"] li.stage'
 
 #: The route -> level-1-heading map of the screens the transitions case times (`TC-UI-21`);
 #: the titles are the `Screen title=` values in `ui/src/screens/*`.
 ROUTE_TITLES: dict[str, str] = {
     "/class": "Set up a class",
     "/papers": "Load papers",
-    # Stage 8 opens the review queue, not Results; stage 9 owns Results' Downloads view.
+    # Stage 8 opens the review queue; export is the Results screen's own button.
     "/review": "Review queue",
     "/results": "Results",
     "/settings": "Settings",
@@ -496,7 +496,7 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
     the class; (b) a draft with placeholders reads stage 3 needs-attention naming the count (the
     recorded AF-09 draft's four — the `TC-CONSOLE-64` reconcile); (c) a mid-run reads stage 7
     in progress with the criterion-batch counts; (d) a graded, published run reads stage 8 done,
-    stage 9 queued with the export as its action, NEXT the export, and IMPACT the impact read's
+    no export stage (Results owns the button), NEXT the all-done line, IMPACT the impact read's
     own regrading sentence."""
     _require_bundle()
 
@@ -505,9 +505,9 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
         with spa.spa_page(served.origin) as (page, log):
             problems: list[str] = []
             _goto(page, served.origin, "/")
-            if page.locator(_STEPS).count() != 9:
+            if page.locator(_STEPS).count() != 8:
                 problems.append(f"arm (a): the stepper shows "
-                                f"{page.locator(_STEPS).count()} stages, not the nine")
+                                f"{page.locator(_STEPS).count()} stages, not the eight")
             first = _stage(page, 1).locator("a.stage-row")
             name = first.get_attribute("aria-label") or ""
             if name != "Stage 1: Create the class, Not started":
@@ -579,8 +579,8 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
             problems += _egress_problems(log, "arm (c)")
             _fail_with(problems)
 
-    # (d) graded, finalized, published: stages 7/8 done, stage 9 queued with the export action,
-    # NEXT the export, IMPACT the impact read's own sentence.
+    # (d) graded, finalized, published: stages 7/8 done (export is Results' button, not a
+    # stage), NEXT the all-done sentence, IMPACT the impact read's own sentence.
     def _seed_finished(store):
         _seed_finished.world = _finished_published_world(store)
         return _seed_finished.world.run_id
@@ -601,17 +601,13 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
             if stage8.locator("span.badge").inner_text() != "Done":
                 problems.append(f"arm (d): stage 8's badge reads "
                                 f"{stage8.locator('span.badge').inner_text()!r}, not Done")
-            stage9 = _stage(page, 9)
-            if stage9.locator("span.badge").inner_text() != "Queued":
-                problems.append(f"arm (d): stage 9's badge reads "
-                                f"{stage9.locator('span.badge').inner_text()!r}, not Queued")
-            action = stage9.locator("span.stage-action").inner_text()
-            if action.replace("Next action:", "").strip() != "Export the results":
-                problems.append(f"arm (d): stage 9's action reads {action!r}, not the export")
+            stage8_detail = stage8.locator("span.stage-detail").inner_text()
+            if stage8_detail != "Every grade is final — export from Results.":
+                problems.append(f"arm (d): stage 8's detail reads {stage8_detail!r}, not the "
+                                "export pointer")
             next_line = page.locator("p.wizard-next").inner_text()
-            if next_line != "Next: Export the results.":
-                problems.append(f"arm (d): NEXT reads {next_line!r}, not 'Next: Export the "
-                                f"results.'")
+            if next_line != "Next: All eight stages are done.":
+                problems.append(f"arm (d): NEXT reads {next_line!r}, not the all-done sentence")
             impact_line = page.locator("p.wizard-impact").inner_text()
             if impact_line != f"Impact: {detail}":
                 problems.append(f"arm (d): IMPACT reads {impact_line!r}, not the impact read's "

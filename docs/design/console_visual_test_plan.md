@@ -416,7 +416,7 @@ The routes are the 24 routes of CT-UI-16. Widths are 1440×900 unless stated oth
   - **Level / priority:** browser, P1.
   - **Expected:**
     - The sidebar's item list (text and order) is identical on all 24 routes.
-    - The order is: Home; Grading day (9 stages); Records (Results, Past tests, Test &
+    - The order is: Home; Grading day (8 stages); Records (Results, Past tests, Test &
       rubrics); Operations (Parked, Issues, Jobs, Logs); footer (Settings, System status,
       Manuals & help).
     - Every item's y position is the same on every route, within 1 px.
@@ -427,7 +427,7 @@ The routes are the 24 routes of CT-UI-16. Widths are 1440×900 unless stated oth
       equals the open issues, Review equals the review-queue length. A count of 0 shows no
       badge.
     - `nav[aria-label="Console navigation"]`, the "Screens"/"More" lists and
-      `ol[aria-label="The nine stages"]` all exist.
+      `ol[aria-label="The eight stages"]` all exist.
 - **TC-UI-69: page widths and alignment** (FR-UI-74).
   - **Level / priority:** browser, P1.
   - **Expected:**
@@ -472,7 +472,7 @@ The routes are the 24 routes of CT-UI-16. Widths are 1440×900 unless stated oth
 - **TC-UI-72: the flow graph** (FR-UI-77, FR-UI-09).
   - **Level / priority:** browser, P0.
   - **Expected:**
-    - **Structure:** `ol[aria-label="The nine stages"] > li.stage` occurs 9 times. Each `li`
+    - **Structure:** `ol[aria-label="The eight stages"] > li.stage` occurs 8 times. Each `li`
       holds `a.stage-row[aria-label^="Stage N:"]`, `span.badge`, `span.stage-detail` and
       `span.stage-action`, as before.
     - **Placement:** stages 1 and 2–4 sit in different grid rows of the Prepare column, and
@@ -966,7 +966,7 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
   - **Level / priority:** browser, P1.
   - **Expected:**
     - `nav[aria-label="Destinations"]` (or the labelled group) is inside the sidebar and holds
-      nine links, whose text equals TC-UI-02's expected list.
+      eight links, whose text equals TC-UI-02's expected list.
     - Home has no "Go to" card.
   - **Amends:** TC-UI-02.
 

@@ -630,6 +630,7 @@ ACTIONS: tuple[Action, ...] = (
     _a("/review", r"Open (the )?paper", BUTTON, "D", when="paper_available"),
     # /results
     _a("/results", r"Overview|Students|Questions|Downloads", VIEW, "V"),
+    _a("/results", r"Export the results", BUTTON, "V"),
     _a("/results", r"Review \d+ answers?", LINK, "N", when="review_open"),
     _a("/results", r"Show them", BUTTON, "V"),
     _a("/results", r"Whole-grade sample", BUTTON | LINK, "N"),

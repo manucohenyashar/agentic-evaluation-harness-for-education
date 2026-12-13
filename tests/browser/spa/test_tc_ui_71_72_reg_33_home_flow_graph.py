@@ -1,4 +1,4 @@
-"""T10 (#1089) — the home dashboard and the nine-stage flow graph.
+"""T10 (#1089) — the home dashboard and the eight-stage flow graph.
 Test plan `docs/design/console_visual_test_plan.md` §3.4 and §3.16 (T10), delta FR-UI-76 /
 FR-UI-77 (which amends FR-UI-02 and FR-UI-09).
 
@@ -102,12 +102,11 @@ READY_WAIT_S = float(os.environ.get("HARNESS_UI_READ_WAIT_S", "20"))
 # its five-student roster) at earlier stages; only the run's own data is absent.
 STAMP = clarity_world.STAMP
 #: The graph's edges (FR-UI-77): Prepare's two lanes join at 5, then the run runs in order.
-EDGES = ((1, 5), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9))
-#: The nine stages in the flow list's order (derivation.ts's `STAGE_LABELS`).
+EDGES = ((1, 5), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8))
+#: The eight stages in the flow list's order (derivation.ts's `STAGE_LABELS`).
 STAGES = (
     "Create the class", "Create the test package", "Review the draft", "Approve the package",
     "Upload the papers", "Reading the papers", "Start the grading run", "Review the results",
-    "Export the results",
 )
 #: The legend's wording for each state (`stageStateLabel`).
 BADGE = {"done": "Done", "in_progress": "In progress", "not_started": "Not started",
@@ -439,7 +438,7 @@ _HOME_PROBE = r"""
     links: [...tile.querySelectorAll('a')].map((a) => ({text: text(a), href: a.getAttribute('href')})),
   }));
   const activity = document.querySelector('.home-activity');
-  const ol = document.querySelector('.flow-graph > ol[aria-label="The nine stages"]');
+  const ol = document.querySelector('.flow-graph > ol[aria-label="The eight stages"]');
   const rows = ol ? [...ol.querySelectorAll(':scope > li.stage')].map((li, index) => {
     const r = li.getBoundingClientRect();
     const a = li.querySelector('a.stage-row');
@@ -539,7 +538,7 @@ def _open(page: Any, origin: str, motion: str = "reduce") -> dict[str, Any]:
     TC-UI-107); the Running row asks for motion explicitly."""
     page.emulate_media(reduced_motion=motion)
     page.goto(f"{origin}/#{HOME}", wait_until="networkidle")
-    page.locator('.flow-graph > ol[aria-label="The nine stages"] > li.stage').first.wait_for(
+    page.locator('.flow-graph > ol[aria-label="The eight stages"] > li.stage').first.wait_for(
         state="visible", timeout=spa.STEP_TIMEOUT_MS)
     _settle(page)
     probe = page.evaluate(_HOME_PROBE)
@@ -634,8 +633,8 @@ def _home_problems(state: str, probe: dict[str, Any], served: dict[str, Any],
     problems += bugs
 
     rows = probe["rows"]
-    if len(rows) != 9:
-        return problems + [f"{state}: the flow graph lists {len(rows)} stage(s), not 9"]
+    if len(rows) != 8:
+        return problems + [f"{state}: the flow graph lists {len(rows)} stage(s), not 8"]
     open_rows = [row for row in rows if _state_of(row) != "done"]
     first = next((row for row in open_rows if row["hasAction"]), None) or (
         open_rows[0] if open_rows else None)
@@ -781,7 +780,7 @@ def test_tc_ui_71_the_home_dashboard_in_each_of_the_four_states(worlds, variants
             def settled(found: dict[str, Any], state: str = state) -> bool:
                 tiles = {tile["label"]: tile["value"] for tile in found["tiles"]}
                 expected = EXPECTED_TILES[state]
-                return (len(found["rows"]) == 9 and set(tiles) == set(expected)
+                return (len(found["rows"]) == 8 and set(tiles) == set(expected)
                         and all(tiles[label] != DASH for label in expected
                                 if expected[label] != DASH)
                         and (not EXPECTED_ACTIVITY[state] or found["activity"]["events"])
@@ -802,8 +801,8 @@ def test_tc_ui_71_the_home_dashboard_in_each_of_the_four_states(worlds, variants
 def _structure_problems(probe: dict[str, Any], where: str) -> list[str]:
     problems: list[str] = []
     rows = probe["rows"]
-    if len(rows) != 9:
-        return [f"{where}: ol[aria-label='The nine stages'] > li.stage lists {len(rows)}, not 9"]
+    if len(rows) != 8:
+        return [f"{where}: ol[aria-label='The eight stages'] > li.stage lists {len(rows)}, not 8"]
     for row in rows:
         number = row["index"]
         if not (row["aria"] or "").startswith(f"Stage {number}: "):
@@ -1030,7 +1029,7 @@ def test_tc_ui_72_the_flow_graph_structure_placement_and_state_table(worlds, var
         problems += [f"run finished @1280: {problem}"
                      for problem in _state_row_problems("done", probe)]
         links = page.locator(".flow-graph").get_by_role("link", name=_FOCUSABLE_STAGE_LINKS)
-        if links.count() != 9:
+        if links.count() != 8:
             problems.append(f"run finished @1280: the graph exposes {links.count()} stage "
                             f"link(s) to assistive technology, want 9")
         problems += [f"run finished @1280: uncaught page error {error!r}"
@@ -1203,11 +1202,11 @@ def test_t10_negative_each_home_and_graph_check_can_fail():
 
     def fake(*, solid: tuple[int, int] | None = None,
              drop: int | None = None) -> dict[str, Any]:
-        states = {number: "done" for number in range(1, 10)}
+        states = {number: "done" for number in range(1, 9)}
         states[5], states[9] = "in_progress", "not_started"
         rows = [{"index": number, "classes": ["stage", f"stage-{states[number]}"]
                  + (["is-current"] if number == 5 else []), "x": 100.0 * (number - 1),
-                 "y": 0.0, "width": 80.0, "height": 40.0} for number in range(1, 10)]
+                 "y": 0.0, "width": 80.0, "height": 40.0} for number in range(1, 9)]
         edges = []
         for position, (source, target) in enumerate(EDGES):
             if position == drop:

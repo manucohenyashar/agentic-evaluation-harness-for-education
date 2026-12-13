@@ -118,7 +118,7 @@ def _goto(page: Any, origin: str, path: str) -> str:
     route = path.split("?", 1)[0]
     page.goto(f"{origin}#{path}", wait_until="domcontentloaded")
     if route in ("", "/"):
-        page.locator('ol[aria-label="The nine stages"] li.stage').first.wait_for(
+        page.locator('ol[aria-label="The eight stages"] li.stage').first.wait_for(
             state="visible", timeout=spa.STEP_TIMEOUT_MS)
         page.wait_for_load_state("networkidle")
         return ""

@@ -189,7 +189,7 @@ export function App() {
     reads.impact.retry();
   };
 
-  // A stage route may carry its own query (stage 9 is `#/results?tab=downloads`), so build the
+  // A route may carry its own query (Results' Downloads view is `#/results?tab=downloads`), so build the
   // params from that query and merge the selection's keys in — never append a second `?`.
   const stageHref = useMemo(
     () => (stageRoute: string) => {

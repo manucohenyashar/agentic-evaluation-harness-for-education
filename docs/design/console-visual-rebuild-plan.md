@@ -393,7 +393,7 @@ These come from the existing tests and requirements. Breaking one turns the gate
    - If a work package truly needs a library, it must add the SEC-14 inventory entry in the same change and justify it in the design delta.
    - No screen imports a vendor primitive directly (NFR-UI-02). Wrap everything in `ui/src/components/ui/`.
 5. **Pinned DOM.** Each work package keeps these, or changes them together with a paired `type:test` that updates the tests:
-   - `main h1` on every screen. The wizard home is the exception: tests wait for `ol[aria-label="The nine stages"] li.stage` ×9, `a.stage-row` with `aria-label="Stage N: …"`, `span.badge`, `span.stage-detail`, `span.stage-action`, `p.wizard-next` and `p.wizard-impact`.
+   - `main h1` on every screen. The wizard home is the exception: tests wait for `ol[aria-label="The eight stages"] li.stage` ×8, `a.stage-row` with `aria-label="Stage N: …"`, `span.badge`, `span.stage-detail`, `span.stage-action`, `p.wizard-next` and `p.wizard-impact`.
    - The "Destinations" navigation (TC-UI-02) and `nav[aria-label="Console navigation"]` with its "Screens" and "More" lists.
    - Confirmations as `role=dialog` / `alertdialog`, with the confirm button named after the action and a cancel control matching cancel|back|keep|close or Escape.
    - Element ids such as `#papers-version`, `#papers-test`, `#papers-sheets`, `#run-version`, `#answer-value`, `#switcher-*`, `#export-revision`, `#import-backup`, and the editor ids.
@@ -623,7 +623,7 @@ Every screen uses these. None imports a vendor primitive directly. Each componen
 
 **Sidebar** (240 px; collapsible to a 64 px icon rail; state kept per viewer in `localStorage`, wrapped in try/catch):
 
-- **Group "Grading day":** the 9 stages as a **vertical mini-stepper** with labels, a status icon, and a connecting line (G-CONT). It replaces the unlabeled number strip. The current screen's stage shows an indicator bar and a `brandSubtle` fill. Keeps `ol[aria-label="The nine stages"]` and `aria-label="Stage N: …"`.
+- **Group "Grading day":** the 8 stages as a **vertical mini-stepper** with labels, a status icon, and a connecting line (G-CONT). It replaces the unlabeled number strip. The current screen's stage shows an indicator bar and a `brandSubtle` fill. Keeps `ol[aria-label="The eight stages"]` and `aria-label="Stage N: …"`.
 - **Group "Records":** Results, Past tests, Test & rubrics.
 - **Group "Operations"** (collapsed by default, with a count badge when non-zero): Parked (count), Issues (count), Jobs, Logs.
 - **Footer:** Settings, System status, Manuals & help.
@@ -645,7 +645,7 @@ Every screen uses these. None imports a vendor primitive directly. Each componen
 
 ## B.6 The workflow as a directed graph (WP-05, home)
 
-The nine stages have real structure. Prepare has two **parallel tracks**: Class (1) and Test package (2 → 3 → 4). They **merge** at Upload papers (5, which needs both a class and a published test). Then Read (6) → Grade (7) → Review (8) → Export (9).
+The eight stages have real structure. Prepare has two **parallel tracks**: Class (1) and Test package (2 → 3 → 4). They **merge** at Upload papers (5, which needs both a class and a published test). Then Read (6) → Grade (7) → Review (8). Export is the Results screen's button, not a node.
 
 Render it as a left-to-right **DAG**:
 
@@ -656,7 +656,7 @@ Render it as a left-to-right **DAG**:
 - **Edges:** solid `secondary` when satisfied, dashed `line` when pending, `highlight` (amber) glow on the edge into the current node.
 - **The current node** is raised (`shadow.md`) with a 2 px brand ring and a small amber "You are here" flag.
 - **Done nodes:** teal check. **Blocked:** warning icon with a reason tooltip. **Running:** animated ring (reduced-motion aware).
-- **A11y:** the `ol[aria-label="The nine stages"]` **is** the graph. Every node is an `li.stage > a.stage-row`, placed by CSS grid (`grid-row` / `grid-column` per stage), so screen readers and tests read an ordinary nine-item list. **Only the edges `<svg>` is `aria-hidden`** (decorative).
+- **A11y:** the `ol[aria-label="The eight stages"]` **is** the graph. Every node is an `li.stage > a.stage-row`, placed by CSS grid (`grid-row` / `grid-column` per stage), so screen readers and tests read an ordinary eight-item list. **Only the edges `<svg>` is `aria-hidden`** (decorative).
 - **Dependencies** (checked against `wizard/derivation.ts`): stage 5 gates on a class with a roster (stage 1). The Papers screen also needs a published test version (stage 4, via `#papers-version`). Stages 6–9 follow the run. If the design delta finds another gate, correct the lanes there.
 - **Responsive:** at < 1024 px the graph turns 90° (top-to-bottom, lanes stack); at < 640 px it becomes the vertical stepper.
 
@@ -668,7 +668,7 @@ Render it as a left-to-right **DAG**:
 4. **FlowGraph.**
 5. **Stat tiles row** (4): Students on the list · Papers read · Graded (with the provisional count) · Needs you (review items + parked, linked). In the cloud profile, add Spend this run.
 6. **Recent activity:** the last 5 events from the logs as a `Timeline`, with "See all".
-7. **Remove the "Go to" card** (navigation lives in the sidebar). *But* TC-UI-02 requires a "Destinations" nav with nine links and specific text. Either keep a compact "Quick links" row of 9 `IconButton`s labelled for screen readers, or move the "Destinations" landmark to the sidebar group in the paired test issue. The design delta (step 1) decides.
+7. **Remove the "Go to" card** (navigation lives in the sidebar). *But* TC-UI-02 requires a "Destinations" nav with eight links and specific text. Either keep a compact "Quick links" row of 8 `IconButton`s labelled for screen readers, or move the "Destinations" landmark to the sidebar group in the paired test issue. The design delta (step 1) decides.
 
 Fix the stale-data bugs while doing this: stage 4 offers no action when Done; "last run: none yet" reads the context; a Queued glyph is not a pause icon (VI-042).
 
@@ -775,7 +775,7 @@ Format for each work package:
 **WP-05 Home dashboard + FlowGraph**
 - **Goal:** the home renders B.6:
   - next-step hero with one primary
-  - DAG of nine stages in four phases with parallel Prepare lanes
+  - DAG of eight stages in four phases with parallel Prepare lanes
   - stat tiles and recent activity
   - stale-state bugs fixed
 - **Closes:** VI-025 (with 04), 029, 040–046, 209.

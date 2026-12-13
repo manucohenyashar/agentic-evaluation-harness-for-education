@@ -1,9 +1,10 @@
 /**
- * The nine stages as a directed graph (FR-UI-77, rebuild plan B.6). The ordered list *is* the
- * graph: nine `li.stage > a.stage-row`, placed by CSS grid into four phase columns (Prepare ·
+ * The eight stages as a directed graph (FR-UI-77, rebuild plan B.6). The ordered list *is* the
+ * graph: eight `li.stage > a.stage-row`, placed by CSS grid into four phase columns (Prepare ·
  * Read · Grade · Deliver). Prepare runs two lanes, Class (1) and Test (2 → 3 → 4), and they
- * join at Upload the papers (5). A screen reader and the tests read an ordinary nine-item
- * list; only the edges `<svg>` is decorative (`aria-hidden`).
+ * join at Upload the papers (5). Export is the Results screen's button, not a node. A screen
+ * reader and the tests read an ordinary eight-item list; only the edges `<svg>` is decorative
+ * (`aria-hidden`).
  *
  * Edges are measured from the laid-out nodes, so the same paths follow the graph when it turns
  * top-to-bottom below 1024 px; below 640 px it is a plain vertical stepper and the edges hide.
@@ -26,7 +27,6 @@ export const FLOW_EDGES: ReadonlyArray<readonly [number, number]> = [
   [5, 6],
   [6, 7],
   [7, 8],
-  [8, 9],
 ];
 
 /** The four phases, in column order, and the stages each holds. */
@@ -130,7 +130,7 @@ export function FlowGraph({
           <path key={edge.key} d={edge.d} className={`flow-edge flow-edge-${edge.tone}`} />
         ))}
       </svg>
-      <ol className="steps flow-nodes" aria-label="The nine stages">
+      <ol className="steps flow-nodes" aria-label="The eight stages">
         {rows.map((row) => {
           const target = row.actionRoute ?? STAGE_ROUTES[row.index - 1] ?? "/";
           const here = row.index === current;

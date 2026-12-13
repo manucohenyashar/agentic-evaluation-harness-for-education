@@ -119,23 +119,22 @@ The console cannot be opened to the network, by design. If a teacher at another 
 The console is called **Daymark**. Every screen shares one shell, so the same things are in the same places wherever you are:
 
 * **The top bar** carries the brand, three switchers — **Class**, **Test package** and **Grading run** — the job indicator, **Help**, and a **⋯** menu holding Settings, System status, Logs and About. Choosing a class, test or run changes what every screen reads; the address keeps the choice, so a bookmark opens the same view.
-* **The left pane** has **Home**, then **Grading day** (the nine stages as a vertical stepper, each with its own state: *Done*, *In progress*, *Not started*, *Needs attention*), then **Records** (Results, Past tests, Test & rubrics), then **Operations** (Parked, Issues, Jobs, Logs; the group starts collapsed — click **Operations** to open it), and finally Settings, System status and Manuals & help.
+* **The left pane** has **Home**, then **Grading day** (the eight stages as a vertical stepper, each with its own state: *Done*, *In progress*, *Not started*, *Needs attention*), then **Records** (Results, Past tests, Test & rubrics), then **Operations** (Parked, Issues, Jobs, Logs; the group starts collapsed — click **Operations** to open it), and finally Settings, System status and Manuals & help.
 
-The nine stages, in the words the console uses:
+The eight stages, in the words the console uses:
 
 | # | Stage | Where it happens |
 |---|---|---|
-| 1 | Create the class | The Classes screen (section 5.0) |
-| 2 | Create the test package | The package screens (section 5.1) |
-| 3 | Review the draft | The draft review screen (section 5.1) |
-| 4 | Approve the package | The draft review screen's approve control (section 5.1) |
-| 5 | Upload the papers | The Load papers screen (section 5.2) |
-| 6 | Reading the papers | Load papers reads what you upload (section 5.2) |
-| 7 | Start the grading run | The run screens (section 5.2) |
+| 1 | Create the class | The **Set up a class** screen (section 5.0) |
+| 2 | Create the test package | **Set up a test package** and the package screens (section 5.1) |
+| 3 | Review the draft | The **Review the draft** screen (section 5.1) |
+| 4 | Approve the package | The **Review the draft** screen's approve control (section 5.1) |
+| 5 | Upload the papers | The **Load papers** screen (section 5.2) |
+| 6 | Reading the papers | **Load papers** reads what you upload (section 5.2) |
+| 7 | Start the grading run | **Start a run**, then **Monitor run** (section 5.2) |
 | 8 | Review the results | The **Review queue** screen (section 5.3) |
-| 9 | Export the results | The **Results** screen, on its **Downloads** tab (section 5.3) |
 
-Stage 8 and stage 9 go to different places on purpose: stage 8 opens the review queue, stage 9 opens Results on Downloads, and **Records → Results** opens Results on Overview. **Parked** is stage 5's neighbourhood: papers the system could not place wait there. **Logs** is under **Operations**: open the group to reach the run's AI decisions, run log and AI calls.
+Export is not a stage: **Results** carries an **Export the results** button (and the **Downloads** tab) once the grades are final. **Records → Results** opens the Results overview. **Parked** is stage 5's neighbourhood: papers the system could not place wait there. **Logs** is under **Operations**: open the group to reach the run's AI decisions, run log and AI calls.
 
 ### 4.1 The screen map
 
@@ -143,7 +142,7 @@ The SPA's addresses carry a `#`. Replace `{...}` with your own IDs. The current 
 
 | Screen | Address | Who | What it does |
 |---|---|---|---|
-| Home | `/#/` | Teacher | Your grading day: the next step, the nine stages as a flow graph, the counts and recent activity |
+| Home | `/#/` | Teacher | Your grading day: the next step, the eight stages as a flow graph, the counts and recent activity |
 | Set up a class | `/#/class` | Teacher | Every class and its students by name, with who has no paper yet; make a class (typed list or a class list file), add late students, correct a name, take a student off the list, delete a class |
 | Set up a test package | `/#/package` | Teacher | The setup draft's steps, which ones block publishing, and the **Publish** control; for each published test, **Mark examples** and its record, *How well this test has been marked so far* |
 | Test & rubrics | `/#/package/view` | Teacher | The published test, read-only: each question with its wording and answer choices, every grading point with its levels, points and descriptions, and how the marks become a grade — for a test built here or loaded from a backup |
@@ -269,7 +268,7 @@ Reviewing the results is optional; the review screen is not an action queue, and
 5. **Check a few whole grades** (optional) at `/#/results/whole-grade`, reached from Monitor's *Marking finished.* banner once no blind sample is waiting — finished, skipped or never drawn (**Check a few whole grades**), or from the **Whole-grade sample** button on Results. It shows 10 to 15 students' complete results — feedback first, then the total and grade, then each question's points and each line's level — *drawn from the answers the system accepted on its own, not the ones you reviewed*, and asks one question: *"Do these look like grades you would have given?"* **Yes, they do** records the answer; **Open a student** opens the student chosen in the list beside it; **Skip** states its cost on the screen: *"Skipping means nobody has read a whole paper's result end to end; the grades are delivered either way."* Neither answer changes a mark or counts as evidence of agreement. A run with too few grades accepted on their own draws fewer, and says so.
 6. **Finalize.** On `/#/results`, a student whose unchecked answers could move their grade across a boundary shows a range instead of a grade — *"Total grade: 62–71 (B–C) until 3 answers are checked"* (in points when the test has no grade boundaries) — on Results and on their own page; the *Flag* filter's **Could move a grade** lists them. The **Approve all grades** confirmation counts what it accepts: *"Approve all grades for <class> — <test>? <n> answers you have not checked will be accepted as the AI graded them; <k> of them could move a student's grade. You can still change a grade afterward; the change is recorded."* Approving settles each grade at what the AI's marks add up to. The control stamps the run as delivered behind its confirmation (**Approve all**), naming you (the console has no accounts, so the recorded name is the console's operator label). If the package declared a review window, finalizing inside the window leaves the grades *provisional*; the system settles them when the window ends.
 7. **Change a grade.** From the results screen or the student's own screen, use the grade control. For a grade not yet final, the console records a review action; changing a finalized grade requires **a reason**, creates a new revision and keeps the original. The student's screen shows the amendment history, including the reason and actor when recorded.
-8. **Download.** The **Download the results** panel on `/#/results` saves the marks as a spreadsheet (`.xlsx`) or a CSV file, one student's report as a PDF, and the test itself as a readable PDF and as its backup file. *Marks version* 1 is every student's marks as first given; version 2 lists only the students whose final mark was changed. The same screen corrects a multiple-choice **answer key** found wrong after the run (the question's marks are worked out again for the class) and sets the **review window** (hours the grades stay open before finalizing settles them).
+8. **Export and download.** Once the grades are final, **Results** carries an **Export the results** button; it opens the **Downloads** tab. The **Download the results** panel there saves the marks as a spreadsheet (`.xlsx`) or a CSV file, one student's report as a PDF, and the test itself as a readable PDF and as its backup file. *Marks version* 1 is every student's marks as first given; version 2 lists only the students whose final mark was changed. The same screen corrects a multiple-choice **answer key** found wrong after the run (the question's marks are worked out again for the class) and sets the **review window** (hours the grades stay open before finalizing settles them).
 9. **Read the results.** `/#/results` shows each student's grade (or range, step 6), class distribution, per-criterion statistics and the lines most students missed; it does not show a multiple-choice distractor breakdown. Students are listed by name; the search box finds a student by name. Click a name to open that student's own page, where each line's feedback comes before its band. Results, the student's page, the whole-grade sample and the review queue each end with one line naming what produced the grades: *"Marked with <test> version <n> · settings <where it ran> · graders <how many>"* — for example *settings an online AI service* or *settings on this computer, nothing sent out*, and *graders three AI graders* — read from the settings the run was started with, so an older test opened from Past tests names what marked it then.
 10. **Answer a question about an earlier test.** Open **Past tests** (`/#/past`). Every test graded before is listed newest first, with its class, the test version, the date and how many students were graded; choose a class to narrow the list. Each test's record — the blind answers its classes have collected — is shown there too. Type a student's name to see that student in every past test, with their total — click a line to open their page for that test, or a test to open its results. The top bar's *Grading run* switcher names each run the same way (class · test · date), the selected class's runs first.
 

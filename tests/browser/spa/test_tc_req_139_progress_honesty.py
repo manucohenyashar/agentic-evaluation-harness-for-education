@@ -16,7 +16,7 @@ surfaces that render progress:
 - the wizard's grading row (stage 7), whose detail is the read's `Grading points: D of T done.`;
 - the monitor's Progress panel, M-ORCH's own grouped report (`done`/`in flight`/`pending`/
   `quarantined`);
-- the jobs table's run row, whose Progress cell is the server's own counts ("12 of 40",
+- the jobs table's run row, whose Progress cell is the server's own counts ("12 of 40 grading steps",
   `Jobs.tsx`'s stated contract).
 
 **Bound to the store, not to the reads.** "Matches the store's facts" is asserted against
@@ -67,7 +67,7 @@ pytestmark = [pytest.mark.browser, pytest.mark.integration]
 ACTION_URL_MARK = "/api/v1/actions/"
 
 #: The wizard's stepper locator — the redesigned home has no level-1 heading (`WizardHome.tsx`).
-_STEPS = 'ol[aria-label="The nine stages"] li.stage'
+_STEPS = 'ol[aria-label="The eight stages"] li.stage'
 
 #: The percentage ban, RS-05's first dishonest unit: a figure the ledger never ratified.
 _PERCENTAGE = re.compile(r"\d+\s*%")
@@ -354,7 +354,8 @@ def _snapshot(served: Served, page: Any, log: spa.SpaLog, stage: str,
             f"{where}: the jobs read's progress {progress!r} is not the store's — the ledger "
             f"holds {counts['done']} done of {counts['total']} grading points")
     expected_cell = (
-        f"{int(progress['done'] or 0)} of {int(progress['total'])}"
+        # VI-224: the one unit, "grading steps", on Monitor, Jobs and Logs alike.
+        f"{int(progress['done'] or 0)} of {int(progress['total'])} grading steps"
         if progress["done"] is not None and progress["total"] is not None
         else (progress["current"] or "—"))
 

@@ -5,14 +5,14 @@ a seeded store state whose derived wizard states are asserted exactly (spans rea
 UI arms are TC-UI-08's, this is the derivation-matrix completeness case at rung 3)."*
 
 Design delta §3.3.4: *"States derive from data, not from clicks: the derivation table below
-is the contract between the reads and the stepper."* The table's nine rows are the contract;
-this case seeds each row's store state and asserts the wizard's nine stage rows **exactly** —
+is the contract between the reads and the stepper."* The table's eight rows are the contract;
+this case seeds each row's store state and asserts the wizard's eight stage rows **exactly** —
 state, detail line and next action, against `ui/src/wizard/derivation.ts`'s shipped rules.
 "Exactly" is the oracle: a *looser* assertion (state only) would stay green when a detail
 invented a count no read supplied (`CT-UI-08`) or an action named a route the stage cannot
 honor — the derivation's words are part of the design's contract, not decoration.
 
-**The seven worlds.** §3.3.4's nine rows share states (row 4's "a published version exists"
+**The seven worlds.** §3.3.4's eight rows share states (row 4's "a published version exists"
 is one state for two seeds: published-with-draft and published-final), so the matrix needs
 seven seeded store states to cover **every row** — each row's state as the shipped
 derivation derives it, exactly. Coverage is per *row*, not per arm: a few sibling arms are
@@ -27,7 +27,7 @@ this case does not claim to carry it:
 | bare | 1 | a class ledger with two roster students; nothing else exists |
 | draft-missing | 2, 3 | the class, a package, and a draft carrying two `<<PLACEHOLDER: …>>` sentinels |
 | draft-ready | 3 | the draft with every piece filled — zero sentinels |
-| finished | 4, 5, 6, 7, 8, 9 | graded, finalized, published, nothing left to finalize (the exporting stage) |
+| finished | 4, 5, 6, 7, 8 | graded, finalized, published, nothing left to finalize (the exporting stage) |
 | midrun | 5, 7 | a running run with one grading point still pending |
 | reviewing | 8 | a complete run whose grades are not final (the reviewing stage) |
 | parked | 5, 6 | the midrun with one paper parked |
@@ -90,8 +90,8 @@ pytestmark = [pytest.mark.browser, pytest.mark.integration]
 ACTION_URL_MARK = "/api/v1/actions/"
 
 #: The wizard's stepper locator — the redesigned home has no level-1 heading; its rows are
-#: `ol[aria-label="The nine stages"] > li.stage` (`ui/src/wizard/WizardHome.tsx`).
-_STEPS = 'ol[aria-label="The nine stages"] li.stage'
+#: `ol[aria-label="The eight stages"] > li.stage` (`ui/src/wizard/WizardHome.tsx`).
+_STEPS = 'ol[aria-label="The eight stages"] li.stage'
 
 #: The wizard home's route prefix: every world is reached by explicit selection.
 _HOME = "/"
@@ -124,13 +124,13 @@ def _route(world: str) -> str:
 
 # --- the expected vectors ---------------------------------------------------------------------------
 #
-# Each world's nine stage rows, exactly as `derivation.ts` derives them and `WizardHome`
+# Each world's eight stage rows, exactly as `derivation.ts` derives them and `WizardHome`
 # renders them: `(state, detail, action-or-None)` per row, in stage order. The badge's text
 # for each state is `stageStateLabel`'s mapping (asserted beside the class below).
 
 
 def _vec(*rows: tuple[str, str, str | None]) -> tuple[tuple[str, str, str | None], ...]:
-    assert len(rows) == 9, f"a world's vector names {len(rows)} of the 9 stages"
+    assert len(rows) == 8, f"a world's vector names {len(rows)} of the 8 stages"
     return rows
 
 
@@ -138,7 +138,6 @@ NO_RUN_TAIL: tuple[tuple[str, str, str | None], ...] = (
     ("not_started", "", None),   # 6 reading
     ("not_started", "No grading run has started.", "Start the run"),   # 7
     ("not_started", "", None),   # 8 review
-    ("not_started", "", None),   # 9 export
 )
 
 EXPECTED: dict[str, tuple[tuple[str, str, str | None], ...]] = {
@@ -169,8 +168,8 @@ EXPECTED: dict[str, tuple[tuple[str, str, str | None], ...]] = {
         ("not_started", "No papers are uploaded yet.", "Upload the papers"),
         *NO_RUN_TAIL,
     ),
-    # Rows 4-9, the finished arm of each: published, every paper read, the run finished,
-    # every grade final, the export the one thing left.
+    # Rows 4-8, the finished arm of each: published, every paper read, the run finished,
+    # every grade final, and export pointed at from Results (no export stage).
     "finished": _vec(
         ("done", "3 students.", None),
         ("done", "", None),
@@ -179,8 +178,7 @@ EXPECTED: dict[str, tuple[tuple[str, str, str | None], ...]] = {
         ("done", "3 papers uploaded for 3 students.", None),
         ("done", "Every paper was read; none are parked.", None),
         ("done", "The run finished.", None),
-        ("done", "Every grade is final.", None),
-        ("queued", "The grades are final — the export can run.", "Export the results"),
+        ("done", "Every grade is final — export from Results.", None),
     ),
     # Rows 5 and 7's in-flight arms: the papers are in, the run is grading one point short.
     "midrun": _vec(
@@ -191,7 +189,6 @@ EXPECTED: dict[str, tuple[tuple[str, str, str | None], ...]] = {
         ("done", "5 papers uploaded for 5 students.", None),
         ("done", "Every paper was read; none are parked.", None),
         ("in_progress", "PROGRESS", None),   # replaced with the jobs read's own figures
-        ("not_started", "", None),
         ("not_started", "", None),
     ),
     # Row 8's other arm: the run is complete, the grades are not final yet.
@@ -204,7 +201,6 @@ EXPECTED: dict[str, tuple[tuple[str, str, str | None], ...]] = {
         ("done", "Every paper was read; none are parked.", None),
         ("done", "The run finished.", None),
         ("in_progress", "The grades need review before they are final.", "Review results"),
-        ("not_started", "", None),
     ),
     # Rows 5-6's needs-attention arms: a paper is parked.
     "parked": _vec(
@@ -215,7 +211,6 @@ EXPECTED: dict[str, tuple[tuple[str, str, str | None], ...]] = {
         ("needs_attention", "1 paper is parked.", "Open the parked page"),
         ("needs_attention", "1 paper is parked.", "Open the parked page"),
         ("in_progress", "PROGRESS", None),   # replaced with the jobs read's own figures
-        ("not_started", "", None),
         ("not_started", "", None),
     ),
 }
@@ -471,11 +466,11 @@ def _goto_home(page: Any, origin: str, query: str) -> None:
 
 
 def _rendered_rows(page: Any) -> list[tuple[str, str, str | None]]:
-    """The nine stage rows as rendered: `(state, badge text, detail, action)` — the class
+    """The eight stage rows as rendered: `(state, badge text, detail, action)` — the class
     names the state, the badge the legend's label, the detail and action spans the words."""
     rows: list[tuple[str, str, str | None]] = []
     steps = page.locator(_STEPS)
-    for index in range(9):
+    for index in range(8):
         row = steps.nth(index)
         classes = str(row.get_attribute("class") or "").split()
         state = next((c.removeprefix("stage-") for c in classes
@@ -495,7 +490,7 @@ def _rendered_rows(page: Any) -> list[tuple[str, str, str | None]]:
 
 def _assert_world(page: Any, log: spa.SpaLog, served: Served, world: str,
                   problems: list[str]) -> None:
-    """One world, asserted exactly: the rendered nine rows against the world's vector, the
+    """One world, asserted exactly: the rendered eight rows against the world's vector, the
     context read's wizard rows and run stage against the derivation's server half."""
     where = f"{world} ({_route(world)})"
     _goto_home(page, served.origin, _route(world)[len(_HOME):])
@@ -533,7 +528,7 @@ def _assert_world(page: Any, log: spa.SpaLog, served: Served, world: str,
             actual = rendered if rendered is not None else _rendered_rows(page)
             diff = "\n".join(
                 f"  stage {index + 1}: expected {expected[index]!r}, rendered {actual[index]!r}"
-                for index in range(9)
+                for index in range(8)
                 if actual[index] != [(f"{s}|{_badge(s)}", d, a) for s, d, a in expected][index])
             problems.append(
                 f"{where}: the wizard's rows do not derive the seeded state exactly:\n{diff}")
@@ -584,7 +579,7 @@ def _badge(state: str) -> str:
 def test_tc_req_137_every_derivation_row_asserts_its_exact_wizard_states(
         tmp_data_dir, network_guard, monkeypatch):
     """`TC-REQ-137` — every §3.3.4 row's seeded store state derives exactly the wizard's
-    nine stage rows, on the reads and on the rendered stepper both."""
+    eight stage rows, on the reads and on the rendered stepper both."""
     _require_bundle()
     problems: list[str] = []
 

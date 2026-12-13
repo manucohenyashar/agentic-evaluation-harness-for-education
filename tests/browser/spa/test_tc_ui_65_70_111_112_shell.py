@@ -64,7 +64,7 @@ FOOTER = ["Settings", "System status", "Manuals & help"]
 
 
 def stage_labels() -> list[str]:
-    """The nine stage labels, read from `STAGE_LABELS` in `ui/src/wizard/vocabulary.ts`."""
+    """The eight stage labels, read from `STAGE_LABELS` in `ui/src/wizard/vocabulary.ts`."""
     text = VOCABULARY.read_text(encoding="utf-8")
     block = re.search(r"STAGE_LABELS[^=]*=\s*\[(.*?)\]", text, re.S)
     assert block, "STAGE_LABELS not found in vocabulary.ts"
@@ -268,7 +268,7 @@ _SIDEBAR_PROBE = """() => {
   const opsOpen = !document.getElementById('side-operations').hidden;
   return {rows, opsOpen,
     lists: ['nav[aria-label="Console navigation"]', 'ul[aria-label="Screens"]',
-            'ul[aria-label="More"]', 'ol[aria-label="The nine stages"]']
+            'ul[aria-label="More"]', 'ol[aria-label="The eight stages"]']
       .filter(sel => !nav.matches(sel) && !nav.querySelector(sel))};
 }"""
 
@@ -301,16 +301,14 @@ def test_tc_ui_68_the_sidebar_is_the_same_on_every_route(served):
             if i == 0:
                 if side["opsOpen"]:
                     problems.append("Operations is open on first load")
-                # The three left-pane names are three destinations, not one (the review's
-                # finding): stage 8 opens the review queue, stage 9 opens Results on
-                # Downloads, and Records → Results opens Results on Overview.
+                # The last stage is the review; export is Results' own button, so the left
+                # pane names one review stage and one Results record.
                 hrefs = {row["text"]: (row["href"] or "") for row in side["rows"]}
                 if not hrefs.get("Review the results", "").startswith("#/review"):
                     problems.append(f"stage 8 links to {hrefs.get('Review the results')!r}, "
                                     "not the review queue")
-                if "tab=downloads" not in hrefs.get("Export the results", ""):
-                    problems.append(f"stage 9 links to "
-                                    f"{hrefs.get('Export the results')!r}, not Downloads")
+                if "Export the results" in hrefs:
+                    problems.append("the left pane still carries an Export the results stage")
                 results = hrefs.get("Results", "")
                 if not results.startswith("#/results") or "tab=downloads" in results:
                     problems.append(f"Records → Results links to {results!r}, not the "
@@ -482,9 +480,9 @@ def test_tc_ui_112_destinations_is_the_sidebar_grading_day_group(served):
         else:
             links = group.get_by_role("link")
             names = [n.strip() for n in group.locator("a .strip-label").all_inner_texts()]
-            if links.count() != 9 or names != labels:
+            if links.count() != 8 or names != labels:
                 problems.append(f"Destinations holds {links.count()} link(s) {names}, "
-                                f"want the nine stages {labels}")
+                                f"want the eight stages {labels}")
         if re.search(r"\bGo to\b", spa.main_text(page)):
             problems.append("the home still carries a 'Go to' card")
         if page.locator('main nav[aria-label="Destinations"]').count():

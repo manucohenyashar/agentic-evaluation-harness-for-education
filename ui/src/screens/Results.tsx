@@ -498,7 +498,7 @@ export function Results() {
   const raiseToast = useToast();
   const [remount, setRemount] = useState(0);
   const [tab, setTab] = useState<ResultsTab>(initialTab);
-  // The address is the tab's truth: the left pane's stage 9 links to `?tab=downloads`, and a
+  // The address is the tab's truth: Results' own Export button links to `?tab=downloads`, and a
   // click on that link while Results is already mounted must still open Downloads.
   useEffect(() => {
     const follow = (): void => setTab(initialTab());
@@ -591,7 +591,7 @@ export function Results() {
       return;
     }
     setTab(next as ResultsTab);
-    // Keep the address in step with the visible tab: the left pane's stage 9 names Results'
+    // Keep the address in step with the visible tab: Results' own Export button names the
     // Downloads view, and it can only be the active item when the address says so.
     navigate(next === "overview" ? "/results" : `/results?tab=${next}`);
   };
@@ -1032,6 +1032,14 @@ function FinalGradesBanner({ doc, onApproveAll, settings }: {
         {/* FR-UI-49: a few whole grades read end to end, offered here as from Monitor. */}
         <button type="button" className="button" onClick={() => navigate(WHOLE_GRADE_ROUTE)}>
           Whole-grade sample
+        </button>{" "}
+        {/* Export is a Results control, not a stage: the merged stage ends here. */}
+        <button
+          type="button"
+          className="button"
+          onClick={() => navigate("/results?tab=downloads")}
+        >
+          Export the results
         </button>{" "}
         {settings}
       </p>

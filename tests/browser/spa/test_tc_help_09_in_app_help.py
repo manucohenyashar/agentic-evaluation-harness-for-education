@@ -157,7 +157,7 @@ def _visit_every_documented_screen(page, origin: str) -> list[str]:
         page.goto(f"{origin}#{target}", wait_until="domcontentloaded")
         if target == "/":
             try:
-                page.locator('ol[aria-label="The nine stages"] li.stage').first.wait_for(
+                page.locator('ol[aria-label="The eight stages"] li.stage').first.wait_for(
                     state="visible", timeout=spa.STEP_TIMEOUT_MS)
             except Exception:
                 problems.append(f"{route}: the wizard home did not render")

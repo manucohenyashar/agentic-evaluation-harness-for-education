@@ -4,7 +4,7 @@
  *   2. the next-step hero — the console's NEXT line (`p.wizard-next`) and the one primary
  *      button on the page, named after the next stage's action;
  *   3. the impact callout (`p.wizard-impact`), a warning, only when there is something to say;
- *   4. the FlowGraph — the nine stages as their real dependency graph (FR-UI-77);
+ *   4. the FlowGraph — the eight stages as their real dependency graph (FR-UI-77);
  *   5. four stat tiles: Students, Papers read, Graded (provisional), Needs you;
  *   6. recent activity, the run's newest five log events.
  *
@@ -106,7 +106,11 @@ export function WizardHome({ rows, next, impact, stageHref, failed, retry, paper
       {impact !== null && (
         <p className="wizard-line wizard-impact home-impact" data-field="home.impact">
           <TriangleAlert size={16} aria-hidden="true" />
-          <span className="wizard-line-label">Impact:</span> {impact}
+          {/* One inline wrapper: the flex parent would otherwise put a newline between the
+           * label and the sentence in the accessible/visible text. */}
+          <span className="wizard-impact-text">
+            <span className="wizard-line-label">Impact:</span> {impact}
+          </span>
         </p>
       )}
 

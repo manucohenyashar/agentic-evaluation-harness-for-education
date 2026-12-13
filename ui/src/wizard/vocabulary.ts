@@ -9,7 +9,9 @@
 import type { StageState } from "../api";
 import { formatMoney } from "../components/ui/format";
 
-/** The nine stages, in the wizard's order — the stepper's rows and every NEXT line's subject. */
+/** The eight stages, in the wizard's order — the stepper's rows and every NEXT line's subject.
+ * Export is not a stage: it is the Results screen's own button, beside the review that settles
+ * the grades. */
 export const STAGE_LABELS: readonly string[] = [
   "Create the class",
   "Create the test package",
@@ -19,7 +21,6 @@ export const STAGE_LABELS: readonly string[] = [
   "Reading the papers",
   "Start the grading run",
   "Review the results",
-  "Export the results",
 ];
 
 /**

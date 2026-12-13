@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CircleDot, Copy, Flag, Search, TriangleAlert } from "lucide-react";
+import { CircleDot, Copy, Flag, Search, TriangleAlert, X } from "lucide-react";
 import type { AiCallBlock, AiCallDisplay, AiCallRow, AiCallSection, AiCallsDoc, JobsDoc, LogsDoc }
   from "../api";
 import { Screen } from "../components/Screen";
@@ -140,6 +140,17 @@ function termsOf(query: string): string[] {
   return query.trim().split(/\s+/).filter((term) => term.length >= 2);
 }
 
+/** The time alone for a call's left rail (the mockup's time column); the full recorded
+ * timestamp stays in the expanded Call details. */
+function clockOf(at: string | null): string {
+  if (at === null || at === "") return "time not recorded";
+  const time = Date.parse(at);
+  if (Number.isNaN(time)) return at;
+  return new Date(time).toLocaleTimeString(undefined, {
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  });
+}
+
 /**
  * The page's calls over time: twelve equal time buckets with a bar per bucket, drawn from the
  * records' own timestamps. A page with no readable time renders nothing rather than a
@@ -220,18 +231,31 @@ function partText(sections: AiCallSection[], part: string): string {
     .join("\n\n");
 }
 
-/** One block (FR-UI-58): a fact as a labeled line, a quoted text whose own line layout
- * stays literal, or pretty JSON exactly as the read serialized it. */
-function DisplayBlock({ block }: { block: AiCallBlock }) {
-  if (block.kind === "field") {
-    return <p className="ai-call-field">{block.label}: {block.value}</p>;
-  }
+/** The field blocks of a section as one two-column key–value table (the mockup's record
+ * shape), and the remaining blocks below it. */
+function SectionBlocks({ blocks }: { blocks: AiCallBlock[] }) {
+  const fields = blocks.filter((block) => block.kind === "field");
+  const rest = blocks.filter((block) => block.kind !== "field");
   return (
     <>
-      {block.label !== null && <p className="ai-call-block-label">{block.label}</p>}
-      <pre className="ai-call-verbatim">
-        {block.kind === "body" ? block.body : block.json}
-      </pre>
+      {fields.length > 0 && (
+        <dl className="ai-call-facts">
+          {fields.map((block, index) => (
+            <div key={index} className="ai-call-fact">
+              <dt>{(block as Extract<AiCallBlock, { kind: "field" }>).label}</dt>
+              <dd>{(block as Extract<AiCallBlock, { kind: "field" }>).value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {rest.map((block, index) => (
+        <div key={index} className="ai-call-block">
+          {block.label !== null && <p className="ai-call-block-label">{block.label}</p>}
+          <pre className="ai-call-verbatim">
+            {block.kind === "body" ? block.body : block.json}
+          </pre>
+        </div>
+      ))}
     </>
   );
 }
@@ -252,7 +276,7 @@ function DisplaySection({ section }: { section: AiCallSection }) {
       </h5>
       {absent !== null
         ? <p className="step-note">{absent}</p>
-        : section.blocks.map((block, index) => <DisplayBlock key={index} block={block} />)}
+        : <SectionBlocks blocks={section.blocks} />}
     </section>
   );
 }
@@ -268,7 +292,7 @@ function SectionPanel({ section }: { section: AiCallSection }) {
         {mark !== null && <span className="step-note">{mark}</span>}
       </h4>
       {section.state === "shown"
-        ? section.blocks.map((block, index) => <DisplayBlock key={index} block={block} />)
+        ? <SectionBlocks blocks={section.blocks} />
         : <p className="step-note">{ABSENT_WORDS[section.state] ?? section.state}</p>}
     </section>
   );
@@ -393,6 +417,7 @@ function AiCallRowView({ item, terms }: { item: AiCallRow; terms: string[] }) {
     <li className={`ai-call-row ai-call-${item.kind}`}>
       <details>
         <summary>
+          <span className="ai-call-when">{clockOf(item.at)}</span>
           <span className="ai-call-summary-main">
             <span className="ai-call-kind">{item.kind_label}</span>{" "}
             <strong className="ai-call-head">
@@ -401,8 +426,6 @@ function AiCallRowView({ item, terms }: { item: AiCallRow; terms: string[] }) {
           </span>
           <span className="ai-call-meta">
             <span>{item.model ?? "no model recorded"}</span>
-            <span aria-hidden="true">·</span>
-            <ShortTimestamp value={item.at} missing="time not recorded" />
             <span aria-hidden="true">·</span>
             <span>{item.latency_ms === null ? "—" : durationLabel(item.latency_ms / 1000)}</span>
             <span aria-hidden="true">·</span>
@@ -426,11 +449,13 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
   const [kind, setKind] = useState("");
   const [query, setQuery] = useState("");
   const [model, setModel] = useState("");
+  const [kindFacet, setKindFacet] = useState("");
   const student = params?.get("student") ?? undefined;
   const questionId = params?.get("question") ?? params?.get("question_id") ?? undefined;
   useEffect(() => {
     setPage(1);
     setModel("");
+    setKindFacet("");
   }, [runId, student, questionId, kind]);
   const read = useScreenRead<AiCallsDoc>(
     runId === null ? null : "/api/v1/ai-calls",
@@ -462,12 +487,30 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
           ? hay.includes(needle)
           : terms.every((term) => hay.includes(term.toLowerCase()));
       });
-  const shown = model === "" ? searched : searched.filter((item) => (item.model ?? "") === model);
-  const models = new Map<string, number>();
+  const kinds = new Map<string, number>();
   for (const item of searched) {
+    kinds.set(item.kind_label, (kinds.get(item.kind_label) ?? 0) + 1);
+  }
+  const kindFiltered = kindFacet === ""
+    ? searched
+    : searched.filter((item) => item.kind_label === kindFacet);
+  const models = new Map<string, number>();
+  for (const item of kindFiltered) {
     const name = item.model ?? "no model recorded";
     models.set(name, (models.get(name) ?? 0) + 1);
   }
+  const shown = model === "" ? kindFiltered : kindFiltered.filter((item) => (item.model ?? "") === model);
+  const groups = new Map<string, AiCallRow[]>();
+  for (const item of shown) {
+    const list = groups.get(item.kind_label);
+    if (list === undefined) groups.set(item.kind_label, [item]);
+    else list.push(item);
+  }
+  const removeTerm = (term: string): void => {
+    setQuery(terms.filter((entry) => entry !== term).join(" "));
+    setModel("");
+    setKindFacet("");
+  };
   return (
     <div className="logs-tab-body">
       <ReadAlert error={read.error} retry={read.retry} />
@@ -492,6 +535,7 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
               // A new search can leave the chosen model with no rows; clear it so the
               // filter never hides every call with no visible way back.
               setModel("");
+              setKindFacet("");
             }}
           />
         </span>
@@ -521,55 +565,104 @@ function AiCallsTab({ runId, params }: { runId: string | null; params: URLSearch
         </p>
       </form>
 
-      {models.size > 0 && (
-        <div className="logs-facets" role="group" aria-label="Filter by model">
-          {[...models.entries()]
-            .sort((left, right) => right[1] - left[1])
-            .map(([name, count]) => (
-              <Facet
-                key={name}
-                label={name}
-                count={count}
-                active={model === name}
-                onToggle={() => setModel((current) => (current === name ? "" : name))}
-              />
-            ))}
+      {terms.length > 0 && (
+        <div className="logs-chips" role="group" aria-label="We searched for">
+          <span className="logs-chips-lead">We searched for:</span>
+          {terms.map((term) => (
+            <span key={term} className="logs-chip">
+              <span>{term}</span>
+              <IconButton label={`Remove ${term}`} onClick={() => removeTerm(term)}>
+                <X size={12} aria-hidden="true" />
+              </IconButton>
+            </span>
+          ))}
         </div>
       )}
 
-      {read.data !== null && (
-        <TimeHistogram
-          stamps={shown.map((item) => item.at)}
-          caption="These calls over time"
-        />
-      )}
+      <div className="logs-split">
+        <aside className="logs-rail" aria-label="Refine the calls">
+          <h2 className="logs-rail-title">Refine by</h2>
+          <fieldset className="logs-facet-group">
+            <legend>Kind</legend>
+            {[...kinds.entries()]
+              .sort((left, right) => right[1] - left[1])
+              .map(([name, count]) => (
+                <Facet
+                  key={name}
+                  label={name}
+                  count={count}
+                  active={kindFacet === name}
+                  onToggle={() => {
+                    setKindFacet((current) => (current === name ? "" : name));
+                    // The chosen model may have no call of the new kind; clear it so the
+                    // filter never hides every call with no visible way back.
+                    setModel("");
+                  }}
+                />
+              ))}
+            {kinds.size === 0 && <p className="logs-rail-note">No call of any kind on this page.</p>}
+          </fieldset>
+          <fieldset className="logs-facet-group">
+            <legend>Model</legend>
+            {[...models.entries()]
+              .sort((left, right) => right[1] - left[1])
+              .map(([name, count]) => (
+                <Facet
+                  key={name}
+                  label={name}
+                  count={count}
+                  active={model === name}
+                  onToggle={() => setModel((current) => (current === name ? "" : name))}
+                />
+              ))}
+            {models.size === 0 && <p className="logs-rail-note">No model on this page.</p>}
+          </fieldset>
+          <p className="logs-rail-note">Counts are for the calls on this page.</p>
+        </aside>
 
-      {read.data !== null && shown.length === 0 ? (
-        <p>No AI call matches this view.</p>
-      ) : read.data !== null ? (
-        <ul className="ai-calls-list">
-          {shown.map((item) => (
-            <AiCallRowView key={`${item.call_id ?? ""}-${item.attempt ?? 0}`} item={item}
-              terms={terms} />
-          ))}
-        </ul>
-      ) : null}
-      {read.data !== null && (
-        <p className="logs-pages">
-          {read.data.items.length} call{read.data.items.length === 1 ? "" : "s"} on this page
-          of {read.data.total}.
-          {read.data.more && (
-            <button type="button" className="button" onClick={() => setPage(page + 1)}>
-              Show the next page
-            </button>
+        <div className="logs-results">
+          {read.data !== null && (
+            <TimeHistogram
+              stamps={shown.map((item) => item.at)}
+              caption="These calls over time"
+            />
           )}
-          {page > 1 && (
-            <button type="button" className="button" onClick={() => setPage(1)}>
-              Back to the first page
-            </button>
+
+          {read.data !== null && shown.length === 0 ? (
+            <p>No AI call matches this view.</p>
+          ) : (
+            [...groups.entries()].map(([label, rows]) => (
+              <section key={label} className="ai-call-group">
+                <h3 className="ai-call-group-head">
+                  {label} <span>{plural(rows.length, "call")}</span>
+                </h3>
+                <ul className="ai-calls-list">
+                  {rows.map((item) => (
+                    <AiCallRowView key={`${item.call_id ?? ""}-${item.attempt ?? 0}`} item={item}
+                      terms={terms} />
+                  ))}
+                </ul>
+              </section>
+            ))
           )}
-        </p>
-      )}
+          {read.data !== null && (
+            <p className="logs-pages">
+              {read.data.items.length} call{read.data.items.length === 1 ? "" : "s"} on this page
+              of {read.data.total}.
+              {read.data.more && (
+                <button type="button" className="button" onClick={() => setPage(page + 1)}>
+                  Show the next page
+                </button>
+              )}
+              {page > 1 && (
+                <button type="button" className="button" onClick={() => setPage(1)}>
+                  Back to the first page
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

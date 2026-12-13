@@ -77,7 +77,7 @@
 .flow-nodes {
   column-gap: var(--space-3);
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .flow-phases {
@@ -96,12 +96,12 @@
 .flow-phase-prepare { grid-column: 1 / span 3; }
 .flow-phase-read { grid-column: 4 / span 2; }
 .flow-phase-grade { grid-column: 6 / span 1; }
-.flow-phase-deliver { grid-column: 7 / span 2; }
+.flow-phase-deliver { grid-column: 7 / span 1; }
 
 .flow-nodes {
   grid-template-areas:
-    "s1 .  .  s5 s6 s7 s8 s9"
-    "s2 s3 s4 s5 s6 s7 s8 s9";
+    "s1 .  .  s5 s6 s7 s8"
+    "s2 s3 s4 s5 s6 s7 s8";
   list-style: none;
   margin: 0;
   padding: 0;
@@ -118,13 +118,11 @@
 .flow-s6 { grid-area: s6; }
 .flow-s7 { grid-area: s7; }
 .flow-s8 { grid-area: s8; }
-.flow-s9 { grid-area: s9; }
 
 .flow-s5,
 .flow-s6,
 .flow-s7,
-.flow-s8,
-.flow-s9 {
+.flow-s8 {
   align-self: center;
 }
 
@@ -281,8 +279,7 @@
       "s5 s5"
       "s6 s6"
       "s7 s7"
-      "s8 s8"
-      "s9 s9";
+      "s8 s8";
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

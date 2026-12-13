@@ -33,11 +33,8 @@ export const STAGE_ROUTES: readonly string[] = [
   WIZARD_ROUTES.papers,
   WIZARD_ROUTES.run,
   WIZARD_ROUTES.run,
-  // Stage 8 is the review, not the results page: it opens the review queue. Stage 9 is the
-  // export, so it opens Results on its Downloads tab. Records → Results stays the overview.
-  // Three names, three distinct destinations (the left pane no longer duplicates itself).
+  // The last stage is the review; export is the Results screen's own button, not a stage.
   WIZARD_ROUTES.review,
-  WIZARD_ROUTES.downloads,
 ];
 
 export interface Selection {
@@ -187,7 +184,7 @@ function countWord(count: number, singular: string, plural: string): string {
 }
 
 /**
- * The nine stages, derived. `supplemental` may be partial: the package stages need only the
+ * The eight stages, derived. `supplemental` may be partial: the package stages need only the
  * context, the paper stages need the papers and park reads, and the run stages read the run
  * (and, for the grading detail, the jobs read). Where a read is absent the derivation says
  * what the context alone establishes and no more.
@@ -424,7 +421,9 @@ export function deriveWizard(
     rows.push({ index: 7, label: STAGE_LABELS[6] ?? "Start the grading run", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.run });
   }
 
-  // --- stage 8: the review window over the finished run --------------------------------------------
+  // --- stage 8: the review that settles the grades, with export on Results -------------------------
+  // There is no export history read yet, so export is not a stage state: the Results screen
+  // carries the button, and this stage is done once the run is final.
   {
     let state: StageState = "not_started";
     let detail = "";
@@ -432,7 +431,7 @@ export function deriveWizard(
     if (run !== null && run.state === "complete") {
       if (run.stage === "exporting") {
         state = "done";
-        detail = "Every grade is final.";
+        detail = "Every grade is final — export from Results.";
       } else if (run.stage === "reviewing") {
         state = "in_progress";
         detail = "The grades need review before they are final.";
@@ -440,21 +439,6 @@ export function deriveWizard(
       }
     }
     rows.push({ index: 8, label: STAGE_LABELS[7] ?? "Review the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.review });
-  }
-
-  // --- stage 9: the export -------------------------------------------------------------------------
-  // The done arm needs an export history, which no read carries yet; until one exists the
-  // stage reads only what the run's own stage says (never a done the data does not back).
-  {
-    let state: StageState = "not_started";
-    let detail = "";
-    let action: string | null = null;
-    if (run !== null && run.stage === "exporting") {
-      state = "queued";
-      detail = "The grades are final — the export can run.";
-      action = "Export the results";
-    }
-    rows.push({ index: 9, label: STAGE_LABELS[8] ?? "Export the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.downloads });
   }
 
   // VI-042 / TC-REG-33: a Done stage offers no action, whichever arm built it.
@@ -473,7 +457,7 @@ export function nextRow(rows: StageRow[]): StageRow | null {
  * reads as its name alone. */
 export function nextLine(rows: StageRow[]): string {
   const first = nextRow(rows);
-  if (first === null) return "All nine stages are done.";
+  if (first === null) return "All eight stages are done.";
   const action =
     first.action === null || first.action.toLowerCase() === first.label.toLowerCase()
       ? null

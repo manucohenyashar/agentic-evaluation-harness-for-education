@@ -1,5 +1,5 @@
 /**
- * The sidebar (FR-UI-73, amends FR-CONSOLE-47): Home, then **Grading day** (the nine stages as
+ * The sidebar (FR-UI-73, amends FR-CONSOLE-47): Home, then **Grading day** (the eight stages as
  * a labelled vertical mini-stepper with status icons and a connecting line), **Records**,
  * **Operations** (collapsed by default, with count badges) and the footer. The structure is
  * identical on every route — no item moves between screens — and the current screen's item
@@ -76,7 +76,7 @@ export interface SidebarProps {
   /** The derived stages, or null while the context read has not landed. */
   rows: StageRow[] | null;
   route: string;
-  /** The view a route carries in its query (Results' `tab`), so stage 9 can own Downloads. */
+  /** The view a route carries in its query (Results' `tab`), so Downloads can own the view. */
   tab?: string | null;
   /** Builds a stage link with the current selection threaded through the address. */
   stageHref: (stageRoute: string) => string;
@@ -170,10 +170,10 @@ export function Sidebar({ rows, route, tab = null, stageHref, counts = {} }: Sid
       </a>
 
       {/* ADR-72: the home's old "Go to" card is gone; its "Destinations" landmark is this
-       * group, whose nine stage links reach every lifecycle screen. */}
+       * group, whose eight stage links reach every lifecycle screen. */}
       <nav className="side-destinations" aria-label="Destinations">
       <p className="side-group" id="side-grading-day">Grading day</p>
-      <ol className="strip" aria-label="The nine stages">
+      <ol className="strip" aria-label="The eight stages">
         {STAGE_ROUTES.map((stageRoute, offset) => {
           const index = offset + 1;
           const row = rows?.[offset] ?? null;

@@ -342,7 +342,7 @@ def open_hub(page: Any, origin: str) -> Any:
 
 #: The screen route(s) each hub destination opens. Since the Daymark rebuild (FR-UI-76, ADR-72)
 #: the home has no card per destination: the destinations are the sidebar's links — the
-#: "Destinations" group's nine stages first, then Records and the footer — plus the home's own
+#: "Destinations" group's eight stages first, then Records and the footer — plus the home's own
 #: "Needs you" link to the review queue. Monitor has no link of its own any more; the run stage
 #: (whose screen hands over to Monitor once a run starts) is its way in.
 HUB_ROUTES: dict[str, tuple[str, ...]] = {

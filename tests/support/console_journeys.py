@@ -209,7 +209,7 @@ STUDENT_NAMES = ("Amara Okafor", "Ben Whitfield", "Chen Wei")
 RUN_TIMEOUT_S = float(os.environ.get("HARNESS_JOURNEY_RUN_TIMEOUT_S", "1200"))
 DRAFT_TIMEOUT_S = float(os.environ.get("HARNESS_JOURNEY_DRAFT_TIMEOUT_S", "300"))
 
-_STEPS = 'ol[aria-label="The nine stages"] li.stage'
+_STEPS = 'ol[aria-label="The eight stages"] li.stage'
 
 #: The hub's map, as the rebuilt SPA renders it: one stage of the wizard stepper per
 #: lifecycle step, in journey order. The card-grid helpers in `spa` describe the
@@ -224,7 +224,6 @@ HUB_STAGE_LABELS: tuple[str, ...] = (
     "Reading the papers",
     "Start the grading run",
     "Review the results",
-    "Export the results",
 )
 
 #: TC-CONSOLE-74's forbidden vocabulary, as the visited set of a journey meets it:
@@ -1023,7 +1022,7 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             # journey never served (CT-PROV-15's no-egress rule, applied to the SPA).
             served_origins = {urlsplit(origin).netloc}
             # -- hub ------------------------------------------------------------------
-            # The hub's map is the nine-stage wizard itself: every lifecycle step the
+            # The hub's map is the eight-stage wizard itself: every lifecycle step the
             # journey walks renders as one stage of the stepper, in order (see
             # HUB_STAGE_LABELS for why the card-grid helpers are not the oracle).
             spa.open_hub(page, origin)
@@ -1589,16 +1588,11 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             # -- the wizard's last flips ---------------------------------------------------
             _goto(page, f"/?class={spec.cohort_id}&run={run_id}")
             _badge_becomes(page, 8, "Done", "after the finalize")
-            stage9 = _stage(page, 9)
-            _badge_becomes(page, 9, "Queued", "before the exports")
-            assert _badge(page, 9) == "Queued", (
-                f"{label}: stage 9 reads {_badge(page, 9)!r}; the export stands "
-                "queued until the teacher takes it")
-            action = stage9.locator("span.stage-action").inner_text()
-            assert action.replace("Next action:", "").strip() == "Export the results", (
-                f"{label}: stage 9's action reads {action!r}, not the export")
+            detail = _stage(page, 8).locator("span.stage-detail").inner_text()
+            assert detail == "Every grade is final — export from Results.", (
+                f"{label}: stage 8's detail reads {detail!r}, not the export pointer")
             next_line = page.locator("p.wizard-next").inner_text()
-            assert next_line == "Next: Export the results.", (
+            assert next_line == "Next: All eight stages are done.", (
                 f"{label}: NEXT reads {next_line!r}")
 
             # -- the raw-vocabulary scan over every visited screen ------------------------
