@@ -30,8 +30,12 @@ Three rules shape it:
 - **Composed here, not through the console.** The run is the pipeline's own composition
   (`ingest_files`, `Orchestrator.create_run` / `start`, `run_to_completion`) with the provider
   passed in, because a recording must see every reply and the console resolves its own
-  provider. The console's run start and reading job on `edge-local` are exercised by the
-  recorded twin instead (`HARNESS_FIXTURE_DIR` on `edge-local`, `aeh.pipeline.runtime`).
+  provider. The run's manifest is pinned in the same composition, as a Start command would
+  (`FR-ORCH-52`): a `judge-prompt/7` run extracts question-scoped and reads its admitted
+  revision from that manifest, so a run that is created and started directly without one
+  quarantines every extract. The console's run start and reading job on `edge-local` are
+  exercised by the recorded twin instead (`HARNESS_FIXTURE_DIR` on `edge-local`,
+  `aeh.pipeline.runtime`).
 - **The provider is M-PROV's.** It is built by `aeh.prov.provider_for` from the transcriber's
   model reference; the HTTP transport is a parameter (the command passes nothing and gets the
   real one; a unit test passes a stub), so this module holds no HTTP client (CT-PROV-15).
@@ -310,6 +314,23 @@ def _read_sheets(store: Any, run_config: Any, cohort_id: str, version: str,
             "per_sheet": per_sheet}
 
 
+def _pin_manifest(store: Any, cohort_id: str, run_id: str) -> None:
+    """Pin the run's manifest, as a Start command's `_adopt` does (FR-ORCH-52).
+
+    A `judge-prompt/7` run extracts each answer question-scoped, and that path reads the
+    admitted revision from the run manifest (`pinned_document`). This smoke creates and
+    starts its run directly, with no command to pin it, so without this every extract
+    quarantines with "The grading run has no pinned answer for this paper" and the run
+    reports no grades. There are no units yet, so this is the `frozen` manifest a Start
+    writes, not the `legacy` one a run planned under an older build gets.
+    """
+    from aeh.orch.run_manifest import freeze_manifest
+
+    with store.cohort(cohort_id).transaction() as tx:
+        freeze_manifest(tx.execute, run_id,
+                        datetime.now(timezone.utc).isoformat(timespec="microseconds"))
+
+
 def _grade(store: Any, config: Mapping[str, Any], run_config: Any, cohort_id: str,
            version: str, provider: Any) -> tuple[str, str]:
     """`aeh run`'s composition (`pipeline.cli._run_command`) for a new run, with this provider."""
@@ -327,6 +348,7 @@ def _grade(store: Any, config: Mapping[str, Any], run_config: Any, cohort_id: st
         cohort_id, version, run_config, orch_knobs=resolve_orch_knobs(config),
         escalation_refs=tuple((judge_refs or {}).values()))
     if orchestrator.run_handle(run_id).status == "pending":
+        _pin_manifest(store, cohort_id, run_id)
         orchestrator.start(run_id)
     result = run_to_completion(store, run_id, provider=provider, run_config=run_config,
                                decision_provider=decision_provider, judge_refs=judge_refs,
