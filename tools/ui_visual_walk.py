@@ -95,13 +95,22 @@ METRIC_JS = r"""
 class Walk:
     """One browser session against one origin, recording into one directory."""
 
-    def __init__(self, origin: str, outdir: Path, viewport: dict[str, int]) -> None:
+    def __init__(self, origin: str, outdir: Path, viewport: dict[str, int],
+                 class_name: str = "eng7-class") -> None:
         self.origin = origin.rstrip("/")
         self.out = outdir
         self.out.mkdir(parents=True, exist_ok=True)
         self.viewport = viewport
+        self.class_name = class_name
         self.metrics: dict[str, dict[str, Any]] = {}
+        #: The steps that failed. The walk is best-effort for the optional captures, but a
+        #: failed class, package, papers or run is not a pass: the process exits non-zero.
+        self.failures: list[str] = []
         self.log_file = (self.out / "walk.log").open("a", encoding="utf-8")
+
+    def fail(self, what: str) -> None:
+        if what not in self.failures:
+            self.failures.append(what)
 
     # --- logging / the console's own HTTP reads ------------------------------------------------
 
@@ -170,21 +179,33 @@ class Walk:
         return any(item.get("cohort_id") == name
                    for item in self.get("/api/v1/context").get("classes", []))
 
+    def _open_new_class_dialog(self, page: Any) -> Any:
+        """Return the New-class dialog, opening it first only when it is not already open.
+
+        A fresh console auto-opens the dialog (`ClassSetup`'s empty state); a console with
+        classes shows the master/detail screen, where the form is behind "New class". Clicking
+        the toolbar button while the modal is open times out because the modal makes it inert,
+        so the open dialog is detected first.
+        """
+        dialog = page.get_by_role("dialog").filter(has_text="Class name")
+        if dialog.count() == 0:
+            new_class = page.get_by_role("button", name="New class")
+            if new_class.count():
+                new_class.first.click()
+                time.sleep(0.5)
+            dialog = page.get_by_role("dialog").filter(has_text="Class name")
+        return dialog.last
+
     def ensure_class(self, page: Any, name: str) -> bool:
         if self.has_class(name):
             return True
         self.log(f"making the class {name}")
         self.go(page, "#/class", "01-class-empty")
-        # A console that already has a class shows the master/detail screen; its form lives
-        # behind "New class". A fresh console opens on the form itself.
-        new_class = page.get_by_role("button", name="New class")
-        if new_class.count():
-            new_class.first.click()
-            time.sleep(0.5)
-        page.get_by_label("Class name").fill(name)
-        page.locator('input[name="consent"][value="synthetic"]').check()
-        page.get_by_label("One student per line").fill("\n".join(STUDENTS))
-        page.get_by_role("button", name="Make the class").click()
+        dialog = self._open_new_class_dialog(page)
+        dialog.get_by_label("Class name").fill(name)
+        dialog.locator('input[name="consent"][value="synthetic"]').check()
+        dialog.get_by_label("One student per line").fill("\n".join(STUDENTS))
+        dialog.get_by_role("button", name="Make the class").click()
         # The console's own context read is the authoritative signal: the "is ready" banner is
         # a toast outside `main` and may have gone before the next poll.
         return self.wait(lambda: self.has_class(name), "the class to be ready", 60)
@@ -251,7 +272,7 @@ class Walk:
         return ok and draft.get("package_id") == "ENG7-READ-01"
 
     def read_papers(self, page: Any, version: str) -> None:
-        self.go(page, "#/papers?class=eng7-class", "20-papers-empty")
+        self.go(page, f"#/papers?class={self.class_name}", "20-papers-empty")
         self.wait(lambda: page.locator("#papers-version option").count() > 0,
                   "the published test on Papers", 60)
         page.locator("#papers-version").select_option(value=version)
@@ -273,7 +294,7 @@ class Walk:
         self.shot(page, "23-papers-done")
 
     def start_run(self, page: Any, version: str) -> str | None:
-        self.go(page, "#/run?class=eng7-class", "30-run-start")
+        self.go(page, f"#/run?class={self.class_name}", "30-run-start")
         self.wait(lambda: page.locator("#run-version option").count() > 0, "the test version", 60)
         page.locator("#run-version").select_option(value=version)
         time.sleep(1)
@@ -304,9 +325,9 @@ class Walk:
             time.sleep(60)
             tick += 1
             if tick in (2, 6):
-                self.go(page, f"#/monitor?class=eng7-class&run={run_id}",
+                self.go(page, f"#/monitor?class={self.class_name}&run={run_id}",
                         f"33-monitor-progress-{tick}")
-        self.go(page, f"#/monitor?class=eng7-class&run={run_id}", "34-monitor-done")
+        self.go(page, f"#/monitor?class={self.class_name}&run={run_id}", "34-monitor-done")
 
     def ensure_class_from_file(self, page: Any, name: str, roster: Path) -> bool:
         """Create a class from a roster CSV (`walk_extra.py`'s PS9 class)."""
@@ -314,17 +335,14 @@ class Walk:
             return True
         self.log(f"making the class {name} from {roster.name}")
         self.go(page, "#/class", f"70-class-{name}")
-        new_class = page.get_by_role("button", name="New class")
-        if new_class.count():
-            new_class.first.click()
-            time.sleep(0.5)
-        page.get_by_label("Class name").fill(name)
-        page.locator('input[name="consent"][value="synthetic"]').check()
-        page.get_by_role("button", name="Import a class list").click()
-        page.get_by_label("Class list file").set_input_files(str(roster))
+        dialog = self._open_new_class_dialog(page)
+        dialog.get_by_label("Class name").fill(name)
+        dialog.locator('input[name="consent"][value="synthetic"]').check()
+        dialog.get_by_role("button", name="Import a class list").click()
+        dialog.get_by_label("Class list file").set_input_files(str(roster))
         time.sleep(1)
         self.shot(page, f"71-class-{name}-import")
-        page.get_by_role("button", name="Make the class").click()
+        dialog.get_by_role("button", name="Make the class").click()
         return self.wait(lambda: self.has_class(name), f"the class {name}", 60)
 
     def ps9_drill(self, page: Any) -> None:
@@ -364,7 +382,7 @@ class Walk:
         self.go(page, "#/parked?class=ps9-class", "77-parked")
 
     def after_run(self, page: Any, run_id: str | None) -> None:
-        query = f"?class=eng7-class&run={run_id}" if run_id else ""
+        query = f"?class={self.class_name}&run={run_id}" if run_id else ""
         self.go(page, "#/review/blind" + query, "40-blind-sample")
         if run_id:
             try:
@@ -383,7 +401,8 @@ class Walk:
                 ("#/settings" + query, "47-settings"),
                 ("#/status" + query, "48-status"),
                 ("#/help" + query, "49-help"),
-                ("#/package/examples?class=eng7-class&package=ENG7-READ-01", "50-mark-examples"),
+                (f"#/package/examples?class={self.class_name}&package=ENG7-READ-01",
+                 "50-mark-examples"),
                 ("#/past" + query, "50b-past"),
                 ("#/" + query, "51-home-done")):
             self.go(page, fragment, name)
@@ -394,9 +413,17 @@ class Walk:
             self.shot(page, "53-student-detail")
         except Exception as error:  # noqa: BLE001
             self.log(f"student detail: {error}")
+        try:
+            self.go(page, "#/" + query, "53b-home-for-help")
+            page.get_by_role("button", name="Help").first.click()
+            time.sleep(1)
+            self.shot(page, "54-help-panel", full=False)
+        except Exception as error:  # noqa: BLE001
+            self.log(f"help panel: {error}")
 
     def phone(self, browser: Any, run_id: str | None) -> None:
-        query = f"?class=eng7-class&run={run_id}" if run_id else "?class=eng7-class"
+        query = (f"?class={self.class_name}&run={run_id}" if run_id
+                 else f"?class={self.class_name}")
         context = browser.new_context(viewport={"width": 390, "height": 844})
         page = context.new_page()
         page.set_default_timeout(15_000)
@@ -435,6 +462,7 @@ def _step(walk: Walk, name: str):
             try:
                 return function(*args, **kwargs)
             except Exception:  # noqa: BLE001 - the walk continues and records the failure
+                walk.fail(name)
                 walk.log(f"STEP {name} FAILED\n{traceback.format_exc()}")
                 return None
         return run
@@ -459,7 +487,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--headful", action="store_true")
     args = parser.parse_args(argv)
 
-    walk = Walk(args.origin, args.outdir, {"width": args.width, "height": args.height})
+    walk = Walk(args.origin, args.outdir, {"width": args.width, "height": args.height},
+                class_name=args.class_name)
     with sync_playwright() as driver:
         browser = None
         for channel in ("msedge", "chrome"):
@@ -478,6 +507,8 @@ def main(argv: list[str] | None = None) -> int:
             walk.go(page, "#/", "00-home-empty")
             ok = _step(walk, "class")(walk.ensure_class)(page, args.class_name)
             walk.log(f"class ok={ok}")
+            if ok is not True:
+                walk.fail("class")
             walk.go(page, "#/", "02-home-after-class")
             version = walk.published_version()
             if not version:
@@ -492,23 +523,32 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             for fragment, name in (("#/package", "15-package"),
                                    ("#/package/view", "16-test-and-rubrics"),
-                                   ("#/class?class=eng7-class", "17-class-after-package")):
+                                   (f"#/class?class={args.class_name}",
+                                    "17-class-after-package")):
                 walk.go(page, fragment, name)
             if args.skip_run:
                 walk.log("SKIP RUN: stopping after the loaded-papers screens are reachable")
-                return 0
+                return 1 if walk.failures else 0
             sheets = walk.get(f"/api/v1/papers?cohort_id={args.class_name}").get("sheets") or []
             if len(sheets) < len(STUDENTS):
                 _step(walk, "papers")(walk.read_papers)(page, version)
+                sheets = walk.get(f"/api/v1/papers?cohort_id={args.class_name}").get("sheets") or []
+                if len(sheets) < len(STUDENTS):
+                    walk.fail("papers")
             run_jobs = [job for job in walk.jobs() if job.get("kind") == "run"]
             run_id = run_jobs[0]["job_id"] if run_jobs else _step(walk, "run")(
                 walk.start_run)(page, version)
-            if run_id:
+            if not run_id:
+                walk.fail("run")
+            else:
                 _step(walk, "monitor")(walk.wait_for_run)(page, run_id)
                 _step(walk, "after-run")(walk.after_run)(page, run_id)
             if args.ps9:
                 _step(walk, "ps9")(walk.ps9_drill)(page)
             _step(walk, "phone")(walk.phone)(browser, run_id)
+            if walk.failures:
+                walk.log("WALK FAILED: " + ", ".join(walk.failures))
+                return 1
             walk.log("WALK DONE")
             return 0
         finally:

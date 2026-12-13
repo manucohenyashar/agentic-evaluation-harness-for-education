@@ -3,10 +3,11 @@ TC-UI-62, TC-UI-63 and TC-UI-64's text census (`console_visual_test_plan.md` §3
 
 * **TC-UI-60** — the semantic classes the suites read each still render on some route, with
   the Help drawer open and a toast raised (the two that need an interaction).
-* **TC-UI-61** — one visible primary per `main`/`section`/`dialog`/`aside`; every disabled
-  primary in `brandDisabled` with an `aria-describedby` whose text is directly beneath it;
-  button heights 32/40/48, and ≥ 44 px at 390 px. **Negative:** the Review draft's Approve is
-  disabled with its reason.
+* **TC-UI-61** — one visible primary per region (the nearest of `main`/`section`/`article`/
+  `aside`/`dialog`/`form`/`li`/`tr`, so a review card or table row is its own region); every
+  disabled primary in `brandDisabled` with an `aria-describedby` whose text is directly beneath
+  it; button heights 32/40/48, and ≥ 44 px at 390 px. **Negative:** the Review draft's Approve
+  is disabled with its reason.
 * **TC-UI-62** — every confirmation is modal: `dialog[open]`, `:modal`, the `scrim` backdrop,
   focus inside, Tab wrapping, Esc returning focus, the action-named confirm, the danger
   variant naming its consequence, and no inline card. **Adversarial (RK-7):** Enter on the page
@@ -163,9 +164,19 @@ _PRIMARY_PROBE = """() => {
               descBelow: !!(dr && dr.top >= r.bottom - 1 && dr.top - r.bottom <= 24 &&
                             dr.left < r.right && dr.right > r.left)};
     });
-  const regions = [...document.querySelectorAll('main, section, dialog, aside')].map((el) => ({
-    tag: el.tagName.toLowerCase(), label: el.getAttribute('aria-label') || '',
-    n: [...el.querySelectorAll('.button-primary')].filter(visible).length}));
+  const regions = (() => {
+    // The nearest enclosing region, so a review card or a table row is its own region and the
+    // per-row primaries (FR-UI-90, FR-UI-97) are one each. TC-UI-61 defines the boundary set.
+    const counts = new Map();
+    for (const el of document.querySelectorAll('.button-primary')) {
+      if (!visible(el)) continue;
+      const region = el.closest('main, section, article, aside, dialog, form, li, tr');
+      counts.set(region, (counts.get(region) || 0) + 1);
+    }
+    return [...counts.entries()].map(([el, n]) => ({
+      tag: el ? el.tagName.toLowerCase() : 'document',
+      label: el ? (el.getAttribute('aria-label') || '') : '', n}));
+  })();
   const buttons = [...document.querySelectorAll('button, a.button, .button-primary')]
     .filter(visible).map((el) => ({text: el.innerText.trim().slice(0, 40),
       h: el.getBoundingClientRect().height,

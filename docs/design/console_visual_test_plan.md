@@ -316,8 +316,11 @@ The routes are the 24 routes of CT-UI-16. Widths are 1440×900 unless stated oth
 - **TC-UI-61: one primary per region, and a disabled primary shows its reason** (FR-UI-67).
   - **Level / priority:** browser census, P0.
   - **Expected:**
-    - On every route, every `main`, `section`, `dialog` and `aside` has at most one visible
-      `.button-primary`.
+    - On every route, every region has at most one visible `.button-primary`. A **region** is
+      the nearest of `main`, `section`, `article`, `aside`, `dialog`, `form`, `li` or `tr`
+      enclosing the control — so a review card or a table row is its own region. That is what
+      makes the review queue's per-item Accept (FR-UI-90) and the questions table's per-row
+      Accept (FR-UI-97) one primary each, rather than eight in `main`.
     - Every disabled primary has the primary shape (background `brandDisabled`).
     - Every disabled primary has an `aria-describedby` that points to non-empty visible text
       directly below it.

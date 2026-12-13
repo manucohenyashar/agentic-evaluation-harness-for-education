@@ -150,16 +150,22 @@ STYLE_PROBE_JS = """(tokens) => {
 #: queue renders one primary per `<article>`, the questions table one per `<li>`.
 PRIMARY_REGION_SELECTOR = "main, section, article, aside, dialog, form, li, tr"
 
-#: Returns `{regions: [{tag, label, count, texts}], controls: n}` for the visible primaries,
-#: grouped by their nearest region. Attribute the control to the region, never to every ancestor.
+#: Returns `{regions: [{tag, label, count, texts}], controls: n, main_buttons: n}` for the
+#: visible primaries, grouped by their nearest region, plus the screen's own visible controls.
+#: Attribute the control to the region, never to every ancestor. The control count is scoped to
+#: `main` (the screen), not the document: the shell's sidebar links are always there, so a
+#: document-wide count cannot notice a screen that rendered blank.
 COLLECT_PRIMARIES_JS = """(regionSelector) => {
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  const byRegion = new Map();
+  const main = document.querySelector('main') || document.body;
   let controls = 0;
-  for (const el of document.querySelectorAll('button, a[href], input, select, textarea')) {
+  for (const el of main.querySelectorAll('button, a[href], input, select, textarea')) {
     if (visible(el)) controls += 1;
   }
+  let mainButtons = 0;
+  for (const el of main.querySelectorAll('button')) if (visible(el)) mainButtons += 1;
+  const byRegion = new Map();
   for (const el of document.querySelectorAll('.button-primary')) {
     if (!visible(el)) continue;
     const region = el.closest(regionSelector);
@@ -175,7 +181,7 @@ COLLECT_PRIMARIES_JS = """(regionSelector) => {
       texts,
     });
   }
-  return {regions, controls};
+  return {regions, controls, main_buttons: mainButtons};
 }"""
 
 

@@ -29,8 +29,8 @@ with the shipped ENG7 draft (the budget is 2): `DraftOutline` opens every group 
 scoring confirmation. `tests/browser/spa/test_tc_ui_73_79_setup_screens.py::
 test_tc_ui_78_the_review_rail_gate_and_the_whole_package` records the same figure on the same
 product defect. The arm reports the measurement; it is never weakened to pass. Likewise
-`/package/view` and `/package/review` overflow horizontally by 19 px at exactly 768 px (the
-RubricMatrix's desktop layout at the `md` boundary); those arms report it.
+`/package/view` overflows horizontally by 19 px at exactly 768 px (the RubricMatrix's desktop
+layout at the `md` boundary); that arm reports it.
 
 Markers: `browser` and `integration` (it needs a loopback socket and a headless browser, so it
 is outside the fast tier). Isolation: two VIS worlds on real stores behind loopback consoles —
@@ -150,9 +150,11 @@ def test_nfr_ui_09_the_page_height_budgets_hold(budget_world, tmp_path):
             if screens > limit:
                 problems.append(f"{route}: {screens:.2f} screens, over the {limit}-screen "
                                 f"budget")
-    (tmp_path / "page-heights.json").write_text(
+    report = tmp_path / "page-heights.json"
+    report.write_text(
         json.dumps({"budgets": vc.PAGE_HEIGHT_BUDGETS, "measured": measured}, indent=1),
         encoding="utf-8")
+    print(f"page heights: {report}")
     assert not problems, (
         "NFR-UI-09 page-height budgets (measured " + json.dumps(measured) + "):\n  "
         + "\n  ".join(problems))
@@ -186,22 +188,26 @@ def test_nfr_ui_09_at_most_one_primary_per_region_on_every_route(served):
 
 
 def test_nfr_ui_09_every_route_shows_controls_and_records_its_button_count(served, tmp_path):
-    """The per-route "buttons visible" metric. The floor is one visible interactive control
-    (a proved-blank screen has none); the count itself is recorded for the human re-score —
-    freezing an exact number would pin every later, legitimate row action."""
+    """The per-route "buttons visible" metric. The count is recorded for the human re-score,
+    not frozen (a later, legitimate row action must not fail the gate). The floor is that the
+    screen rendered: `main` is never blank. Three read-only routes legitimately show no control
+    at all in `main` — `/package/view`'s published test, `/issues` with nothing wrong, and
+    `/parked` with nothing parked — so a "≥ 1 button" floor would be about their empty states,
+    which TC-UI-110 owns, not about this census."""
     counts: dict[str, dict[str, int]] = {}
     problems: list[str] = []
     with spa.spa_page(served["origin"], viewport=BUDGET) as (page, _log):
         for route in vc.ROUTES:
             _open(page, served["origin"], route, served["world"])
             facts = page.evaluate(vc.COLLECT_PRIMARIES_JS, vc.PRIMARY_REGION_SELECTOR)
-            counts[route] = {
-                "controls": facts["controls"],
-                "buttons": page.locator("main button:visible").count(),
-            }
-            if facts["controls"] < 1:
-                problems.append(f"{route}: no visible interactive control")
-    (tmp_path / "button-counts.json").write_text(json.dumps(counts, indent=1), encoding="utf-8")
+            counts[route] = {"controls": facts["controls"],
+                             "buttons": facts["main_buttons"]}
+            if not page.locator("main").inner_text().strip():
+                problems.append(f"{route}: main rendered nothing")
+    report = tmp_path / "button-counts.json"
+    report.write_text(json.dumps(counts, indent=1), encoding="utf-8")
+    print(f"button counts: {report}")
+    assert set(counts) == set(vc.ROUTES), "the census skipped a route"
     assert not problems, "NFR-UI-09 buttons visible per route:\n  " + "\n  ".join(problems)
 
 
