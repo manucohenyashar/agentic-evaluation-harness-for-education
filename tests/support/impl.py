@@ -2428,6 +2428,21 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
             "test_tc_live_req_09_worker_exit_is_not_presented_as_running",
         ),
     ),
+    # TS-184 (#982): the unverified required-evidence arm is written ahead of the aggregate
+    # hook's accepted-verdict citation check (#998's behavior). The probe is the case itself:
+    # it runs with no marker filter and resolves the moment the console read stops calling the
+    # cell final.
+    "#998 evidence gating (TS-184 REQ-09 unverified arm)": (
+        "command",
+        "python -c \"import subprocess, sys; "
+        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
+        "'tests/integration/console/test_tc_live_req_09_run_supervision.py"
+        "::test_tc_live_req_09_unverified_required_evidence_is_not_final'], "
+        "capture_output=True, text=True); "
+        "sys.exit(0 if p.returncode == 0 else 1)\"",
+        ("tests/integration/console/test_tc_live_req_09_run_supervision.py::"
+         "test_tc_live_req_09_unverified_required_evidence_is_not_final",),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:

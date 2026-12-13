@@ -391,6 +391,7 @@ def _drive_jev(world: Any) -> None:
     assert result.status == "complete", result.pause_reason
 
 
+@pytest.mark.writtenahead
 def test_tc_live_req_09_unverified_required_evidence_is_not_final(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
