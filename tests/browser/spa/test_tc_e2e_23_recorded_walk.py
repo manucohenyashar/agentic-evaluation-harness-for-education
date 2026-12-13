@@ -67,8 +67,9 @@ session asserts its request log carries no foreign origin (`spa.SpaLog.foreign_r
   through the UI is not the walk's subject.
 * "Inside 1280×720 without scrolling" is checked as the row's principal element being
   inside the viewport. Several routes are taller than 720 px by design (Results 957 px —
-  reported by TC-UI-87); the later must-sees are asserted *rendered* and the overflow is
-  reported, never silently treated as a fold pass.
+  reported by TC-UI-87); the later must-sees are asserted *rendered* and any that sit
+  outside the 1280×720 fold are printed at the end as `RECORDED WALK OVERFLOWS` (`-s`),
+  never silently treated as a fold pass.
 
 **Written ahead of implementation: no** — every dependency (#1079's harness, #1097, #1098)
 is merged, so the case carries neither ``writtenahead`` nor a ``WRITTEN_AHEAD_BLOCKERS``
@@ -79,6 +80,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 import time
 from contextlib import contextmanager
@@ -97,6 +99,11 @@ from tests.support import visual_screens as vs
 pytestmark = [pytest.mark.browser, pytest.mark.integration]
 
 FOLD = {"width": 1280, "height": 720}
+#: Must-see texts that render correctly but sit outside the 1280×720 fold. Printed at the end
+#: as `RECORDED WALK OVERFLOWS` — the routes are taller than the fold by design (Results is
+#: 957 px, TC-UI-87), so the walk reports the overflow instead of pretending the text is on
+#: the first screen.
+FOLD_OVERFLOWS: list[dict[str, Any]] = []
 REPO = Path(__file__).resolve().parents[3]
 SAMPLES = REPO / "docs" / "live-tests" / "sample-materials" / "pdf" / "ENG7-READ-01"
 BACKUP = REPO / "docs" / "live-tests" / "config" / "eng7-read-01.aehpkg"
@@ -156,6 +163,9 @@ def _must_see(page: Any, text: str, *, fold: bool = False) -> None:
     assert box is not None, f"the must-see text {text!r} rendered with no box"
     if fold:
         assert _inside(box), f"the must-see {text!r} is outside 1280×720: {box}"
+    elif not _inside(box):
+        FOLD_OVERFLOWS.append({"text": text, "box": {key: round(value, 1)
+                                                     for key, value in box.items()}})
 
 
 def _clean(page: Any, log: spa.SpaLog) -> None:
@@ -850,6 +860,7 @@ def _row_8_downloads(page: Any, origin: str, port: int, cohort: str, run: str) -
 def test_tc_e2e_23_the_recorded_walk(route: str, tmp_path: Path,
                                      monkeypatch: pytest.MonkeyPatch) -> None:
     """Delta §8's rows in order, with each row's "Must see" texts, at 1280×720, no egress."""
+    FOLD_OVERFLOWS.clear()
     if route == "author":
         # Rows 0, 2A, 2A′ and 3 on a fresh console: nothing is published until 2A′.
         with _fresh_console(tmp_path / "author", monkeypatch) as author:
@@ -895,3 +906,4 @@ def test_tc_e2e_23_the_recorded_walk(route: str, tmp_path: Path,
             _row_7e_how_was_this_graded(page, origin, port, cohort, run)
             _row_8_downloads(page, origin, port, cohort, run)
             _clean(page, log)
+    print("RECORDED WALK OVERFLOWS " + json.dumps(FOLD_OVERFLOWS, sort_keys=True))
