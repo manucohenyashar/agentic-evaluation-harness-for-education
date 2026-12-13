@@ -65,12 +65,14 @@ VALIDITY_SCREEN_ROUTES: tuple[str, ...] = ("/past", "/results/whole-grade")
 MIN_SCREEN_MAP_ROWS = 10
 
 #: The r2 screens whose name→address mapping the help must carry (FR-HELP-09's claims).
+#: Keyed by the titles the rebuilt console ships (`ui/src/screens/*.tsx`): the help's screen
+#: map names the screen the teacher will see, not the pre-rebuild label.
 EXPECTED_SCREEN_ROUTES: dict[str, str] = {
     "Review queue": "/review",
     "Whole-grade sample": "/results/whole-grade",
     "Results": "/results",
-    "Run monitor": "/monitor",
-    "Help": "/help",
+    "Monitor run": "/monitor",
+    "Manuals & help": "/help",
 }
 
 #: Five of FR-HELP-09's six explanations. Each atom: a phrase tuple; one alternative must

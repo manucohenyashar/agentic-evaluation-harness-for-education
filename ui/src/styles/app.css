@@ -2141,69 +2141,6 @@ html {
   border-color: var(--color-line);
 }
 
-.ai-calls-list,
-.ai-call-row {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.ai-call-row details {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-sm) var(--space-md);
-  margin: 0 0 var(--space-sm);
-  max-width: 48rem;
-}
-
-.ai-call-row summary {
-  cursor: pointer;
-}
-
-.ai-call-kind {
-  font-weight: 700;
-}
-
-.ai-call-panel {
-  margin: var(--space-sm) 0 0;
-}
-
-.ai-call-panel h4 {
-  margin: 0 0 var(--space-xs);
-}
-
-.ai-call-verbatim {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: var(--font-size-sm);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-sm);
-  margin: 0 0 var(--space-xs);
-}
-
-/* The display's labeled sections (FR-UI-58): each section's heading and its labeled
- * facts in the page's own type; the quoted bodies and JSON blocks keep the verbatim
- * panel's monospace and pre-wrap so multiline text keeps its recorded line layout. */
-.ai-call-section {
-  margin: 0 0 var(--space-sm);
-}
-
-.ai-call-section h5 {
-  margin: 0 0 var(--space-xs);
-}
-
-.ai-call-field,
-.ai-call-block-label {
-  margin: 0 0 var(--space-xs);
-}
-
-.ai-call-block-label {
-  font-weight: 700;
-}
-
 /* FR-UI-48 / CT-UI-12: every band shown sits inside its level control. */
 .band-control {
   margin: var(--space-xs) 0 0;

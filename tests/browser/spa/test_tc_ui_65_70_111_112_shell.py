@@ -260,6 +260,7 @@ _SIDEBAR_PROBE = """() => {
     const r = a.getBoundingClientRect();
     const label = a.querySelector('.side-link-label, .strip-label');
     return {text: (label ? label.textContent : a.textContent).trim(), y: r.top,
+            href: a.getAttribute('href'),
             visible: r.height > 0, active: a.getAttribute('aria-current') === 'page',
             weight: getComputedStyle(a).fontWeight,
             badge: (a.querySelector('.count-badge') || {}).textContent || null};
@@ -297,8 +298,23 @@ def test_tc_ui_68_the_sidebar_is_the_same_on_every_route(served):
                 problems.append(f"{route}: {len(active)} active sidebar item(s), want exactly one")
             elif active[0]["weight"] != "600":
                 problems.append(f"{route}: the active item weighs {active[0]['weight']}, not 600")
-            if i == 0 and side["opsOpen"]:
-                problems.append("Operations is open on first load")
+            if i == 0:
+                if side["opsOpen"]:
+                    problems.append("Operations is open on first load")
+                # The three left-pane names are three destinations, not one (the review's
+                # finding): stage 8 opens the review queue, stage 9 opens Results on
+                # Downloads, and Records → Results opens Results on Overview.
+                hrefs = {row["text"]: (row["href"] or "") for row in side["rows"]}
+                if not hrefs.get("Review the results", "").startswith("#/review"):
+                    problems.append(f"stage 8 links to {hrefs.get('Review the results')!r}, "
+                                    "not the review queue")
+                if "tab=downloads" not in hrefs.get("Export the results", ""):
+                    problems.append(f"stage 9 links to "
+                                    f"{hrefs.get('Export the results')!r}, not Downloads")
+                results = hrefs.get("Results", "")
+                if not results.startswith("#/results") or "tab=downloads" in results:
+                    problems.append(f"Records → Results links to {results!r}, not the "
+                                    "Results overview")
             for row in side["rows"]:
                 if row["text"] == "Parked" and parked_n is not None:
                     shown = int(row["badge"]) if row["badge"] else 0

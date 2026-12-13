@@ -86,6 +86,31 @@ export function plural(
   return `${shown} ${Number(count) === 1 ? noun : (pluralNoun ?? `${noun}s`)}`;
 }
 
+/** A search term with its regular-expression characters quoted, so it matches literally. */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Text with the reader's own search words marked (`<mark>`), the rest plain. Terms shorter
+ * than two characters are ignored so a one-letter query does not mark half the page.
+ */
+export function Highlighted({ text, terms }: { text: string; terms: string[] }) {
+  const clean = terms.map((term) => term.trim()).filter((term) => term.length >= 2);
+  if (clean.length === 0 || text === "") return <>{text}</>;
+  const pattern = new RegExp(`(${clean.map(escapeRegExp).join("|")})`, "gi");
+  const wanted = new Set(clean.map((term) => term.toLowerCase()));
+  return (
+    <>
+      {text.split(pattern).map((part, index) =>
+        wanted.has(part.toLowerCase())
+          ? <mark key={index}>{part}</mark>
+          : <span key={index}>{part}</span>,
+      )}
+    </>
+  );
+}
+
 /** A money figure as text, in the one format. */
 export function MoneyText({ amount, className }: { amount: number | string | null | undefined; className?: string }) {
   return <span className={className ? `money ${className}` : "money"}>{formatMoney(amount)}</span>;

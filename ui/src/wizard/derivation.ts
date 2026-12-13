@@ -15,24 +15,29 @@ import { STAGE_LABELS } from "./vocabulary";
 export const WIZARD_ROUTES = {
   class: "/class",
   package: "/package",
-  review: "/package/review",
+  review: "/review",
+  packageReview: "/package/review",
   papers: "/papers",
   run: "/run",
   parked: "/parked",
   results: "/results",
+  downloads: "/results?tab=downloads",
 } as const;
 
 /** Where each stage's row leads when it names no more specific action. */
 export const STAGE_ROUTES: readonly string[] = [
   WIZARD_ROUTES.class,
   WIZARD_ROUTES.package,
-  WIZARD_ROUTES.review,
-  WIZARD_ROUTES.review,
+  WIZARD_ROUTES.packageReview,
+  WIZARD_ROUTES.packageReview,
   WIZARD_ROUTES.papers,
   WIZARD_ROUTES.run,
   WIZARD_ROUTES.run,
-  WIZARD_ROUTES.results,
-  WIZARD_ROUTES.results,
+  // Stage 8 is the review, not the results page: it opens the review queue. Stage 9 is the
+  // export, so it opens Results on its Downloads tab. Records → Results stays the overview.
+  // Three names, three distinct destinations (the left pane no longer duplicates itself).
+  WIZARD_ROUTES.review,
+  WIZARD_ROUTES.downloads,
 ];
 
 export interface Selection {
@@ -261,7 +266,7 @@ export function deriveWizard(
       detail = row.detail;
       if (state !== "done" && pkg.draft_missing_pieces !== null) action = "Review the draft";
     }
-    rows.push({ index: 3, label: STAGE_LABELS[2] ?? "Review the draft", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.review });
+    rows.push({ index: 3, label: STAGE_LABELS[2] ?? "Review the draft", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.packageReview });
   }
 
   // --- stage 4: a published version exists --------------------------------------------------------
@@ -279,7 +284,7 @@ export function deriveWizard(
       state = "not_started";
       detail = pkg === null ? "" : "Nothing is published yet.";
     }
-    rows.push({ index: 4, label: STAGE_LABELS[3] ?? "Approve the package", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.review });
+    rows.push({ index: 4, label: STAGE_LABELS[3] ?? "Approve the package", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.packageReview });
   }
 
   // --- stage 5: one paper per roster student, none parked -----------------------------------------
@@ -434,7 +439,7 @@ export function deriveWizard(
         action = "Review results";
       }
     }
-    rows.push({ index: 8, label: STAGE_LABELS[7] ?? "Review the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.results });
+    rows.push({ index: 8, label: STAGE_LABELS[7] ?? "Review the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.review });
   }
 
   // --- stage 9: the export -------------------------------------------------------------------------
@@ -449,7 +454,7 @@ export function deriveWizard(
       detail = "The grades are final — the export can run.";
       action = "Export the results";
     }
-    rows.push({ index: 9, label: STAGE_LABELS[8] ?? "Export the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.results });
+    rows.push({ index: 9, label: STAGE_LABELS[8] ?? "Export the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.downloads });
   }
 
   // VI-042 / TC-REG-33: a Done stage offers no action, whichever arm built it.

@@ -76,13 +76,16 @@ export interface SidebarProps {
   /** The derived stages, or null while the context read has not landed. */
   rows: StageRow[] | null;
   route: string;
+  /** The view a route carries in its query (Results' `tab`), so stage 9 can own Downloads. */
+  tab?: string | null;
   /** Builds a stage link with the current selection threaded through the address. */
   stageHref: (stageRoute: string) => string;
   /** Count badges for the Operations items, by path; zero or absent shows none. */
   counts?: Partial<Record<string, number>>;
 }
 
-/** The screen a route belongs to in the sidebar: nested screens light their parent. */
+/** The screen a route belongs to in the sidebar: every Results view lights Records → Results
+ * (the sidebar has no separate entry for the nested views). */
 function activePath(route: string): string {
   if (route.startsWith("/results")) return "/results";
   return route;
@@ -132,12 +135,15 @@ function NavLink({
   );
 }
 
-export function Sidebar({ rows, route, stageHref, counts = {} }: SidebarProps) {
-  const active = activePath(route);
+export function Sidebar({ rows, route, tab = null, stageHref, counts = {} }: SidebarProps) {
+  // Stage 9 owns Results' Downloads view; Records → Results owns every other Results view.
+  // Without this split the two entries name the same place and both light up.
+  const exportView = route === "/results" && tab === "downloads";
+  const active = exportView ? "" : activePath(route);
   // Exactly one item is active: a Records, Operations or footer link wins; otherwise the
   // first stage whose screen this is (stages 3/4, 6/7 and 8/9 share a screen).
   const linked = [...RECORD_LINKS, ...OPERATION_LINKS, ...FOOTER_LINKS].some((link) => link.path === active);
-  const activeStage = route === "/" || linked ? -1 : stageFor(route);
+  const activeStage = exportView ? 8 : route === "/" || linked ? -1 : stageFor(route);
   const inOperations = OPERATION_LINKS.some((link) => link.path === active);
   const [operationsOpen, setOperationsOpen] = useState<boolean>(readOpen);
   // The group never opens by itself on its own routes: that would push the footer down and

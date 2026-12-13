@@ -1,11 +1,11 @@
-# Operating the Grading System: A Tutorial for Operators and Teachers
+# Using the Daymark console: a tutorial for teachers and operators
 
 *For people who are comfortable with a web browser and can follow a recipe in a terminal window, but are not programmers.*
 
-This tutorial walks through the whole life of one test in the grading system: create the class, make the test package from your own documents, upload the papers, let the system grade them, review the result, finalize the grades, and tidy up. It is written for the first live teacher test, so every step says **who** does it, **what you will see**, and **what to type**.
+This tutorial walks through the whole life of one test in Daymark, the grading console: create the class, make the test package from your own documents, upload the papers, let the system grade them, review the result, finalize the grades, and tidy up. It is written for the first live teacher test, so every step says **who** does it, **what you will see**, and **what to type**. Terms are explained where they first appear.
 
 > ### Read this box first
-> Everything in this tutorial describes the console **as it is shipped today**. The console's main surface is a **single-page web app (the SPA)** that opens at the address the console prints. In it you can: make a class from a typed list or a class list file; draft a test package from your own documents (PDF, DOCX or TXT), preview what the system understood, watch the draft being made, answer the draft's open questions, edit it, and approve it into a published package; upload the test paper and the answer sheets and have them read through the five intake checks; start, pause and resume grading runs; mark a few example papers so the system can check it reads the rubric your way; mark the blind sample without seeing the system's marks and read how closely the marking matched yours; work the review queue; finalize the batch; amend a finalized grade with a recorded reason; read every result; and download the marks, a student's report and the test itself. **What still needs the terminal:** starting the console itself, with its key and settings (section 3.1). The terminal commands (`aeh cohort create`, `aeh ingest`, `aeh run`, `aeh results export`) remain for scripting and debugging. Every remaining gap, with proof, is in [`docs/live-tests/02-live-readiness-and-blockers.md`](../live-tests/02-live-readiness-and-blockers.md), and this tutorial's section 6 lists them in one place.
+> Everything in this tutorial describes the console **as it is shipped today**. The console's main surface is a **single-page web application (the SPA)** called Daymark, which opens at the address the console prints. In it you can: make a class from a typed list or a class list file; draft a test package from your own documents (PDF, DOCX or TXT), preview what the system understood, watch the draft being made, answer the draft's open questions, edit it, and approve it into a published package; upload the test paper and the answer sheets and have them read through the five intake checks; start, pause and resume grading runs; mark a few example papers so the system can check it reads the rubric your way; mark the blind sample without seeing the system's marks and read how closely the marking matched yours; work the review queue; finalize the batch; amend a finalized grade with a recorded reason; read every result; and download the marks, a student's report and the test itself. **What still needs the terminal:** starting the console itself, with its key and settings (section 3.1). The terminal commands (`aeh cohort create`, `aeh ingest`, `aeh run`, `aeh results export`) remain for scripting and debugging. Every remaining gap, with proof, is in [`docs/live-tests/02-live-readiness-and-blockers.md`](../live-tests/02-live-readiness-and-blockers.md), and this tutorial's section 6 lists them in one place.
 >
 > Runs grade through OpenRouter under the `dev-ci` profile, with data retention governed by the operator's OpenRouter account privacy settings (the system does not request it); setting `HARNESS_FIXTURE_DIR` switches to recorded replays instead (offline rehearsal). The console refuses the `cloud-hosted` profile on purpose. The **practice data** in section 2 lets you rehearse everything the console can do, spending no money and sending nothing anywhere.
 
@@ -116,7 +116,10 @@ The console cannot be opened to the network, by design. If a teacher at another 
 
 ## 4. How the console works
 
-The console's home page is a **wizard**: nine stages, in order, each with its own state (*Done*, *In progress*, *Not started*, *Needs attention*). A step strip keeps the stages visible, and the secondary sidebar links to operator and teacher screens.
+The console is called **Daymark**. Every screen shares one shell, so the same things are in the same places wherever you are:
+
+* **The top bar** carries the brand, three switchers — **Class**, **Test package** and **Grading run** — the job indicator, **Help**, and a **⋯** menu holding Settings, System status, Logs and About. Choosing a class, test or run changes what every screen reads; the address keeps the choice, so a bookmark opens the same view.
+* **The left pane** has **Home**, then **Grading day** (the nine stages as a vertical stepper, each with its own state: *Done*, *In progress*, *Not started*, *Needs attention*), then **Records** (Results, Past tests, Test & rubrics), then **Operations** (Parked, Issues, Jobs, Logs; the group starts collapsed — click **Operations** to open it), and finally Settings, System status and Manuals & help.
 
 The nine stages, in the words the console uses:
 
@@ -129,10 +132,10 @@ The nine stages, in the words the console uses:
 | 5 | Upload the papers | The Load papers screen (section 5.2) |
 | 6 | Reading the papers | Load papers reads what you upload (section 5.2) |
 | 7 | Start the grading run | The run screens (section 5.2) |
-| 8 | Review the results | The review and results screens (section 5.3) |
-| 9 | Export the results | The Results screen's downloads (section 5.3) |
+| 8 | Review the results | The **Review queue** screen (section 5.3) |
+| 9 | Export the results | The **Results** screen, on its **Downloads** tab (section 5.3) |
 
-Beneath the stage strip, a fixed sidebar links every screen by name — **Set up a class, Set up a test package, Test & rubrics, Load papers, Start a run, Monitor run, Review, Results** — and the secondary screens: **Parked, Jobs, Issues, Logs, Settings, System status, Manuals & help**. **Parked** is stage 5's neighbourhood: papers the system could not place wait there.
+Stage 8 and stage 9 go to different places on purpose: stage 8 opens the review queue, stage 9 opens Results on Downloads, and **Records → Results** opens Results on Overview. **Parked** is stage 5's neighbourhood: papers the system could not place wait there. **Logs** is under **Operations**: open the group to reach the run's AI decisions, run log and AI calls.
 
 ### 4.1 The screen map
 
@@ -140,7 +143,7 @@ The SPA's addresses carry a `#`. Replace `{...}` with your own IDs. The current 
 
 | Screen | Address | Who | What it does |
 |---|---|---|---|
-| Wizard home | `/#/` | Teacher | The nine stages, each with its state, and the next action for each |
+| Home | `/#/` | Teacher | Your grading day: the next step, the nine stages as a flow graph, the counts and recent activity |
 | Set up a class | `/#/class` | Teacher | Every class and its students by name, with who has no paper yet; make a class (typed list or a class list file), add late students, correct a name, take a student off the list, delete a class |
 | Set up a test package | `/#/package` | Teacher | The setup draft's steps, which ones block publishing, and the **Publish** control; for each published test, **Mark examples** and its record, *How well this test has been marked so far* |
 | Test & rubrics | `/#/package/view` | Teacher | The published test, read-only: each question with its wording and answer choices, every grading point with its levels, points and descriptions, and how the marks become a grade — for a test built here or loaded from a backup |
@@ -150,20 +153,21 @@ The SPA's addresses carry a `#`. Replace `{...}` with your own IDs. The current 
 | Edit the draft | `/#/package/edit` | Teacher | Add, edit, reorder and delete questions and grading points |
 | Load papers | `/#/papers` | Teacher/Operator | Upload the test paper and the answer sheets, read them through the five checks, and see each student's paper; give a paper to the right student, remove a paper, replace the wrong test paper |
 | Start a run | `/#/run` | Teacher/Operator | Start a new grading run for the selected class and test version, priced, behind a confirmation |
-| Run monitor | `/#/monitor` | Operator | The run's status and pause reason beside the orchestrator's own progress counts, and while answers are marked, where the run is (*Marking · question … line … of … · grader … of …*); it refreshes itself. When marking finishes: **Mark the sample** or **Skip and see results**; once no sample is waiting, **Check a few whole grades** or **See the results** |
+| Monitor run | `/#/monitor` | Operator | The run's status and pause reason beside the orchestrator's own progress counts, and while answers are marked, where the run is (*Marking · question … line … of … · grader … of …*); it refreshes itself. When marking finishes: **Mark the sample** or **Skip and see results**; once no sample is waiting, **Check a few whole grades** or **See the results** |
 | Review queue | `/#/review` | Teacher | The flagged answers worth your time for the minutes you have, in groups and one by one, with **Apply to all**, **Accept**, **Change** and **Skip** |
 | Whole-grade sample | `/#/results/whole-grade` | Teacher | 10 to 15 students' complete grades, read end to end as each student will receive them; **Yes, they do**, **Open a student** or **Skip** |
 | Blind sample | `/#/review/blind` | Teacher | The answers drawn for the blind sample, each with that question's own levels and nothing the system decided; **Finish** or skip, then your marks beside the system's |
 | Results | `/#/results` | Teacher | Every student's grade, or its range while unchecked answers could move it (filter: *Could move a grade*); *How closely the marking matched yours*; the finalize control; the **Whole-grade sample** button; the amend form; the downloads (marks spreadsheet and CSV, a student's report, the test as a PDF and its backup); correcting an answer key; the review window |
-| One student | `/#/results/students/{submission-id}` | Teacher | The narrative feedback first, then each line's band (or the grade's range), and the amend form |
+| Grades by question | `/#/results/questions` | Teacher | One question at a time: every student's answer with its quoted evidence, the level each grader chose and how sure it was, and the final level; filter to the disputed or low-confidence answers |
+| Student | `/#/results/students/{submission-id}` | Teacher | The narrative feedback first, then each line's band (or the grade's range), the evidence quoted, and the amend form |
 | Past tests | `/#/past` | Teacher | Every test graded before, newest first, with its class, test and date; find a student by name across all of them; each test's record |
 | Parked | `/#/parked` | Operator | Each parked paper with its reason, and the mark as scanned where the reading kept a picture of it; give it to a student, release or close it, keep one of two papers for one student, with a recorded note |
 | Jobs | `/#/jobs` | Operator | Each job’s state, start time to the second, progress, elapsed time, cost, and recovery guidance when needed |
 | Issues | `/#/issues` | Teacher | The run's findings that need a person, by severity |
-| Logs | `/#/logs` | Engineer | The run's stage records, paged |
+| Logs | `/#/logs` | Teacher/Engineer | Three tabs over the run in focus: **AI decisions** (the answer-level view, which opens first), **Run log** (the run's stage records as a timeline) and **AI calls** (each model call, with the exact question and answer) |
 | Settings | `/#/settings` | Teacher/Engineer | The configuration as it stands; the editable subset as guided forms |
-| System status | `/#/status` | Operator | Whether the store, the provider and the services behind the screens are answering; how the graders themselves measure up (the Jev block, the consistency check, the validation checks) |
-| Help | `/#/help` | Everyone | The four manuals and the question box, which answers from them with citations |
+| System status | `/#/status` | Operator | Whether the store, the provider and the services behind the screens are answering; how the graders themselves measure up (the decision model's block, the consistency check, the validation checks) |
+| Manuals & help | `/#/help` | Everyone | The five manuals as readable pages, and a question box that answers from them with citations |
 
 **A second, quieter surface also exists.** The console still serves the older server-rendered pages S1–S14 at plain addresses (`/packages`, `/runs/{run}/rollup`, and so on — the full list is section 8). They are operator/audit pages, separate from the teacher-facing SPA. Some legacy grade pages render generic band controls, but they do not provide the SPA's guided workflows; this tutorial's steps happen in the SPA unless stated otherwise.
 
@@ -199,7 +203,7 @@ Everything here happens on the package screens, and **drafting needs a configure
    * **Every level must say what earns it.** A judged line's level with no description is an open question — *"What earns '<level>' on <question>? Say what the answer does, not how good it is."* — and the draft cannot be approved until each is answered. A description that leans on words such as *good*, *excellent*, *correct* or *clearly* gets a **Note** suggesting what the answer *does* instead; the note never blocks.
    * **How each line will be marked.** Each judged line reads *Marked as a simple check* (present or not; one grader decides unless graders disagree) or *Marked as an overall judgement* (three graders from the start; harder to accept without you), with *(chosen automatically)* when the system chose. Up to six such lines offer **Change** with the two choices; the rest are listed as staying as shown. A choice you make reads *(your choice)* and is kept when you approve.
 5. **Approve.** When no question remains, the review screen's **Approve** control publishes the draft. Approval goes through the same package build gate `aeh package build` uses — a draft that would refuse is refused here too, with the reason, and nothing is written.
-6. **Mark a few examples (optional).** Try the marking guide before the system marks a whole class. [Use the ready-made practice files and teacher marks](../live-tests/05-console-teacher-walk.md#rubric-clarity-rehearsal-optional).
+6. **Mark a few examples (optional).** Try the marking guide before the system marks a whole class. The ready-made practice files and teacher marks are linked in `docs/live-tests/05-console-teacher-walk.md`, under **Rubric clarity rehearsal**.
    1. In **Set up a test package**, click **Mark examples** beside your published test.
    2. In **Test paper**, choose the file with the questions if asked. In **Answer sheets**, choose filled-in copies with no teacher marks on them. If using the practice files, choose **Made-up practice papers**. Click **Upload the examples**.
    3. Click **Mark this paper**, choose a level for each answer, and click **Save my marks for this paper**. Repeat for each paper. Keep the reference marks on screen beside the console; do not upload them.
@@ -218,7 +222,7 @@ A second route to a published package also exists: `/#/package` shows the setup 
 
 **Reading the scans in.** Open **Load papers** (`/#/papers`) with the class selected. Choose the published test version the papers answer, the **test paper** (once per class — every answer sheet is checked against it) and the **answer sheets**, one PDF per student, each carrying the test name and the student's name or ID. The files you chose are listed; **Read the papers** asks for a confirmation (the pages go to the page reader in the console's settings) and then sends them. The console reads them on its own worker — you can leave the page — and a progress bar shows each file's outcome; the same work is on **Jobs** as *Reading the papers*. Every sheet goes through the five intake checks; a sheet that fails one waits on the Parked screen. Sending the same file again skips it, and a **rescan** of a student whose paper is already in (a sharper scan, the pages in the right order) is parked as *a second paper for that student* — never graded beside the first — so a student is never graded twice (5.4 says how to keep the right one). This is the same reading `aeh ingest` does from the terminal (deployment tutorial, section 8.3).
 
-Page reading uses optical character recognition (OCR). Logs show the page text in reading order, with spacing and layout, rather than the reader’s internal tags. New runs using `judge-prompt/6` send the current question and just its answer, not the whole paper. Older runs keep their pinned settings, and their Logs still identify previously sent full pages. The original page reading and citation records remain available through authorized audit reads.
+Page reading uses optical character recognition (OCR). Logs show the page text in reading order, with spacing and layout, rather than the reader’s internal tags. New runs using `judge-prompt/6` or later send the current question and just its answer, not the whole paper. Older runs keep their pinned settings, and their Logs still identify previously sent full pages. The original page reading and citation records remain available through authorized audit reads.
 
 **The reading cost limit.** The confirmation before reading states the estimated cost (or that local models cost nothing). Reading stops at the reading cost limit — the run cost limit, unless the operator has set a separate reading limit — with the sentence *"Reading paused at the reading cost limit of …: the … file(s) read so far cost …. … file(s) wait unread. Press Resume to read up to … more; papers already read are kept and are not read again."* on **Load papers** and on **Jobs**. **Resume** carries on from the next unread file.
 
@@ -291,10 +295,10 @@ Every decision asks for a confirmation before it is sent, and is recorded with y
 * **Past tests** — every test graded before, by class, test and date; find a student by name across them (5.3, step 10).
 * **Jobs** — background work with its state, progress, start time, elapsed time, and cost so far. Run controls appear when the current run permits them. Pause and Stop keep the run resumable; Cancel ends it. Job and log timestamps show a short date and local time to the second. A missing start time is not guessed. A completed run that awards no grades stays Done and asks you to double-check Results and any parked papers. This is different from a paper earning zero points.
 * **Issues** — the run's findings that need a person: second-opinion notes are labelled *Information*, every other known source *Needs attention*, with the words beside the icon, not colour alone.
-* **Logs** — the run's stage records, paged; the page size is a knob (deployment tutorial, section 10).
+* **Logs** (under **Operations**) — three tabs over the run in focus: **AI decisions** opens first and shows one row per answer with the rubric level, the evidence and each grader's vote; **Run log** is the stage-by-stage timeline; **AI calls** is the exact question and answer for every model call, behind its kind filter. Search and the counted filters narrow what is shown; **Copy for support** copies the visible records, and a call's **Copy JSON** copies the complete recorded call (with a warning that it may contain the student's work). The page size is a knob (deployment tutorial, section 10). The AI-call tutorial walks this page in detail.
 * **Settings** — the configuration as it stands, every setting with its teacher label. The editable subset is guided forms behind their confirmation; everything else is read-only, which is the truth. A secret's row says whether one is configured and never shows a value, and no key name from the configuration file appears anywhere on the page.
-* **System status** — whether the store, the model provider and the services behind the screens are answering, and how the graders themselves measure up against the teachers' blind marks. The **Jev** block says whether Jev's answers are final (*"Jev's answers are final when it is confident and one judge agrees (on)"* or *(off)*) and either *"Evidence so far: <k> of <n> blind answers needed."* or, once there are enough, each question's agreement beyond chance for Jev's answers beside the judges' alone — with a warning naming any question where Jev agreed less well. (Jev is the decision engine reached through OpenRouter's `typesafe/jev-latest` alias; deployment tutorial, section 7.5.) The **Consistency check** appears after the marking models change: the marked examples are marked again and the screen says how many moved to a different level — it compares the system with its own earlier marks, not with yours. **Validation checks** say when they last ran (after a test was published or the marking models changed), or that they were not run because they would cost more than the run cost limit. Nothing here is a percentage; below its minimum a figure reads *too few* with the count.
-* **Help** — the four manuals (this tutorial, the teacher guide, the deployment tutorial and the test-day plan, served from the console itself), and a question box that answers from them with citations.
+* **System status** — whether the store, the model provider and the services behind the screens are answering, and how the graders themselves measure up against the teachers' blind marks. The **decision model** block says whether its answers are final (*"the decision model's answers are final when it is confident and one judge agrees (on)"* or *(off)*) and either *"Evidence so far: <k> of <n> blind answers needed."* or, once there are enough, each question's agreement beyond chance for the decision model's answers beside the judges' alone — with a warning naming any question where it agreed less well. (The decision engine is reached through OpenRouter's decision-model alias; the deployment tutorial, section 7.5, names the technical setting.) The **Consistency check** appears after the marking models change: the marked examples are marked again and the screen says how many moved to a different level — it compares the system with its own earlier marks, not with yours. **Validation checks** say when they last ran (after a test was published or the marking models changed), or that they were not run because they would cost more than the run cost limit. Nothing here is a percentage; below its minimum a figure reads *too few* with the count.
+* **Manuals & help** — the five manuals (this tutorial, the teacher guide, the AI-call tutorial, the deployment tutorial and the test-day plan, served from the console itself), each rendered as a readable page with a contents list, and a question box that answers from them with citations.
 
 ---
 
@@ -417,14 +421,16 @@ Every message below is the system's real wording.
 
 With the practice folder from section 2 and the console running:
 
-1. Open the wizard home. Confirm the class and package stages reflect the practice data and the run's stage shows *Done*.
+1. Open **Home**. Confirm the class and package stages reflect the practice data and the run's stage shows *Done*.
 2. Open `/#/review`. Type a number of minutes and press **Go**; read the header's numbers and the flagged answers shown.
 3. Accept, change or skip one answer (or apply a group's level to all), and read the outcome the screen shows.
 4. Open `/#/results`. Find a student, open their screen, and read the narrative and bands.
 5. Press **Approve all grades** on the results screen. Read the outcome the screen shows.
 6. Amend one final grade with a real band name and a reason, then open the student's screen again and read the revision back.
 7. Open `/#/review/blind`. Confirm each drawn answer offers that question's own levels, with nothing preselected and no system mark shown, and that *"N of M marked"* counts your choices.
-8. Open `/#/parked` (the practice folder has none — the screen says so) and `/#/jobs` (it has the run, with its cost and run controls).
-9. Press Ctrl-C. Start the console again under the same profile. Everything is still there, and the finalized run remains settled.
+8. Open **Operations** in the left pane, then **Parked** (the practice folder has none — the screen says so) and **Jobs** (it has the run, with its cost and run controls).
+9. Under **Operations**, open **Logs**. Read the **AI decisions** tab, switch to **Run log**, then to **AI calls**, and open one call to read its question and answer.
+10. Open **Manuals & help**. Each manual card opens a formatted page with a contents list — start with the teacher guide.
+11. Press Ctrl-C. Start the console again under the same profile. Everything is still there, and the finalized run remains settled.
 
-If all nine work, you can operate the console as it ships today — and section 6 is the honest list of what still needs the terminal.
+If all eleven work, you can operate the console as it ships today — and section 6 is the honest list of what still needs the terminal.

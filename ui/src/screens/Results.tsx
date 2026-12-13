@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { ResultCriterion, ResultsScreen as ResultsDoc, ResultStudent } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
@@ -498,6 +498,13 @@ export function Results() {
   const raiseToast = useToast();
   const [remount, setRemount] = useState(0);
   const [tab, setTab] = useState<ResultsTab>(initialTab);
+  // The address is the tab's truth: the left pane's stage 9 links to `?tab=downloads`, and a
+  // click on that link while Results is already mounted must still open Downloads.
+  useEffect(() => {
+    const follow = (): void => setTab(initialTab());
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   const [search, setSearch] = useState("");
   const [levelFilter, setLevelFilter] = useState("");
   const [flagFilter, setFlagFilter] = useState("");
@@ -584,6 +591,9 @@ export function Results() {
       return;
     }
     setTab(next as ResultsTab);
+    // Keep the address in step with the visible tab: the left pane's stage 9 names Results'
+    // Downloads view, and it can only be the active item when the address says so.
+    navigate(next === "overview" ? "/results" : `/results?tab=${next}`);
   };
 
   return (

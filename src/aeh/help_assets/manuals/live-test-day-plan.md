@@ -44,15 +44,15 @@ All must be true. Each line is a checkable goal, listed in 02.
 
 - [ ] A written privacy decision authorizes the selected synthetic or consented test materials for the OpenRouter account whose privacy settings govern data retention (the operator sets them; the system does not request zero retention); that account setting does not replace school approval.
 - [ ] A real, throw-away call to OpenRouter succeeds for each configured model, and the exact model names are checked against the service.
-- [ ] The teacher can make a class marked *made-up practice work* on the Classes screen (typed or from `config/eng7-roster.txt`) and sees its students listed.
+- [ ] The teacher can make a class marked *made-up practice work* on **Set up a class** (typed or from `config/eng7-roster.txt`) and sees its students listed.
 - [ ] Parked-paper handling is understood: the SPA shows each reason, gives a nameless paper to its student, releases or closes the others, and records every decision with its note.
 - [ ] Scans uploaded on the Papers inbox are read, and the intake statuses match the expected sample outcomes (`aeh ingest` reads the same way from a terminal).
-- [ ] `aeh run` under `dev-ci` with a key really calls OpenRouter, and the printed summary names the provider. The 2026-10-12 run was not a clean pass: citation refusals left grades provisional, and the Jev decision engine failed before dispatch. The citation refusal's cause was fixed after that run (quote-anchored citations, #918); a fresh live pass has not been recorded.
+- [ ] `aeh run` under `dev-ci` with a key really calls OpenRouter, and the printed summary names the provider. The 2026-10-12 run was not a clean pass: citation refusals left grades provisional, and the decision model failed before dispatch. The citation refusal's cause was fixed after that run (quote-anchored citations, #918); a fresh live pass has not been recorded.
 - [ ] An OpenRouter spending limit is set and `HARNESS_COST_CEILING` is configured. The Jobs screen shows job cost so far; use OpenRouter's dashboard for the actual account spend.
 - [ ] Both packages (`PS9-FORCES-01`, `ENG7-READ-01`) are published from `config/ps9-forces-01.package.toml` and `config/eng7-read-01.package.toml`, with keys C, B, C and B for Q1, Q2, Q3 and Q5a, and the English package carrying one line of each rubric method (C1 evidence checklist with items C1a/C1b, C2 bands, C3 the teacher's own words).
 - [ ] A backup of an empty data folder exists, so "start again" is one copy.
 
-**Stage 1 passed when** the privacy and spend safeguards are approved, the sample materials pass their current intake check, and the console path (class, papers, run) has been rehearsed. This gate does not certify grade accuracy, resolve the live citation/Jev findings, or mean the teacher has passed a user acceptance test without a terminal.
+**Stage 1 passed when** the privacy and spend safeguards are approved, the sample materials pass their current intake check, and the console path (class, papers, run) has been rehearsed. This gate does not certify grade accuracy, resolve the live citation/decision-model findings, or mean the teacher has passed a user acceptance test without a terminal.
 
 ## Stage 2: Test day
 
@@ -68,7 +68,7 @@ All must be true. Each line is a checkable goal, listed in 02.
 ### Rules for the day
 
 1. **Only the synthetic sample sheets.** No real student paper goes in. `HARNESS_ALLOW_REMOTE_REAL_WORK` stays unset.
-2. **The ceiling is a stop.** The Jobs screen shows each job's estimated cost so far; watch the *actual* spend on OpenRouter's dashboard (the console's number is an estimate against the ceiling, not the bill). If it reaches half the ceiling before the physics run finishes, pause and look. Do not raise the ceiling mid-run.
+2. **The ceiling is a stop.** The **Jobs** screen shows each job's estimated cost so far; watch the *actual* spend on OpenRouter's dashboard (the console's number is an estimate against the ceiling, not the bill). If it reaches half the ceiling before the physics run finishes, pause and look. Do not raise the ceiling mid-run.
 3. **Do not fix what you see.** Record it. A fix mid-test makes the result about the fix.
 4. **If something is surprising, stop and write it down before touching anything.**
 5. **No numbers typed anywhere.** Marks are bands. If the teacher asks "can I just type 7", the answer is no, and that question goes on the record sheet.
@@ -78,10 +78,10 @@ All must be true. Each line is a checkable goal, listed in 02.
 | When | What | Who | Tag |
 |---|---|---|---|
 | Day before the test | Machine checks (Stage 0 list). Confirm the key is in the terminal that will start the console. Fresh data folder. | Operator | |
-| Test day, 09:00 | Operator runs `check_config.py` and confirms `ACCEPTED`, starts the console with the approved config and settings ([05, step 0](05-console-teacher-walk.md#step-0-start-the-console-operator-the-one-terminal-step)), and opens the console address printed in the terminal. The teacher makes the physics class on the Classes screen ([05, step 1](05-console-teacher-walk.md#step-1-the-class-teacher)). | Operator + teacher | |
+| Test day, 09:00 | Operator runs `check_config.py` and confirms `ACCEPTED`, starts the console with the approved config and settings ([05, step 0](05-console-teacher-walk.md#step-0-start-the-console-operator-the-one-terminal-step)), and opens the console address printed in the terminal. The teacher makes the physics class on **Set up a class** ([05, step 1](05-console-teacher-walk.md#step-1-the-class-teacher)). | Operator + teacher | |
 | 09:15 | Teacher authors the package from the test, model answer and rubric in `/#/package/author`; reviews/edits the draft and approves it. Confirm the resulting published package version. For a prebuilt sample package, use the documented spec path instead. | Teacher + operator | |
 | 09:30 | Read the test paper and the six physics sheets on `/#/papers` ([05, step 3](05-console-teacher-walk.md#step-3-reading-the-papers-teacher-or-operator)); watch the reading job's progress there or on `/#/jobs`. | Operator | |
-| 09:50 | Confirm the expected three parked items — Dalia Haddad (S9-004), Elif Demir (S9-005), Farah Nasser (S9-006) — and their reasons on the SPA Parked screen. | Operator | |
+| 09:50 | Confirm the expected three parked items — Dalia Haddad (S9-004), Elif Demir (S9-005), Farah Nasser (S9-006) — and their reasons on the **Parked** screen. | Operator | |
 | 10:00 | **Parked-paper drill** ([05, step 3](05-console-teacher-walk.md#the-physics-class-the-parking-drill)). Dalia Haddad (S9-004): write the tick you read in the note and release it; correct the mark on the student's result if needed. Elif Demir (S9-005): close it, noting which test it is, and upload it on the right class. Farah Nasser (S9-006): *This paper belongs to* → Farah Nasser → **Give it to this student**. Each decision is recorded with your note. | Operator | |
 | 10:20 | **Start the run** from `/#/run` and confirm the priced preview. Watch `/#/monitor` or `/#/jobs`; note the start time and job cost shown. | Operator | |
 | 10:25 | **Recovery drill (if the run can safely be interrupted).** To test interruption recovery, stop the console with Ctrl-C while a run is running, then restart under the same profile; confirm that interrupted run resumes without repeated or missing work. This does not test recovery of an intentional pause: queue Resume in Jobs before stopping, and recovery resumes that paused run only if the request is still unapplied. `aeh recover` also reclaims leases and settles completed runs' ungraded or non-final grades. Recovery does not start pending runs or override an operator pause. Record each pause/resume cycle separately. | Operator | |
@@ -247,4 +247,4 @@ Ask these in this order, and write the answers in their words.
 
 ## If you have to stop
 
-Pause the run — from the SPA's Jobs screen, or the `pause-resume` action with `state=paused` — then press Ctrl-C, and write down what you saw. By design nothing is lost: the work already done is stored, and the run continues when the console is started again under the same profile. Restarting under a different profile leaves the run paused, with the refusal recorded. A run from the command line that exits with **3** has not completed (paused, or stopped for another reason; read the status it printed), and **1** means an error.
+Pause the run — from the **Jobs** screen, or the `pause-resume` action with `state=paused` — then press Ctrl-C, and write down what you saw. By design nothing is lost: the work already done is stored, and the run continues when the console is started again under the same profile. Restarting under a different profile leaves the run paused, with the refusal recorded. A run from the command line that exits with **3** has not completed (paused, or stopped for another reason; read the status it printed), and **1** means an error.

@@ -150,6 +150,8 @@ _STEPS = 'ol[aria-label="The nine stages"] li.stage'
 ROUTE_TITLES: dict[str, str] = {
     "/class": "Set up a class",
     "/papers": "Load papers",
+    # Stage 8 opens the review queue, not Results; stage 9 owns Results' Downloads view.
+    "/review": "Review queue",
     "/results": "Results",
     "/settings": "Settings",
     "/jobs": "Jobs",

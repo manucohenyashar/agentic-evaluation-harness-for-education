@@ -8,11 +8,11 @@ import "../styles/screens/help.css";
 /** The one line under each manual card. The manuals themselves are the packaged files the
  * server lists; the line names what each one covers in the teacher's words. */
 const MANUAL_LINES: Record<string, string> = {
-  "teacher-guide": "How grading works, step by step, and what to review.",
-  "console-operating-tutorial": "Operating the console, screen by screen.",
-  "logs-tutorial": "Reading the record of the assistant's calls.",
-  "deployment-tutorial": "Setting up and running the console.",
-  "live-test-day-plan": "What to do on the day of a live test.",
+  "teacher-guide": "How grading works, in plain words. Start here.",
+  "console-operating-tutorial": "Every screen of this console, step by step.",
+  "logs-tutorial": "How to read the AI calls behind a grade.",
+  "deployment-tutorial": "Setting up and running the console (for the operator).",
+  "live-test-day-plan": "What to do on the day of a live test (for the operator).",
 };
 
 const MANUAL_ICONS = [BookOpen, ScrollText, ListChecks, Server, CalendarCheck];
@@ -204,6 +204,9 @@ export function ManualsIndex({ attempt = 0 }: { attempt?: number }) {
   return (
     <section className="manuals-index" aria-label="The manuals">
       <h2>The manuals</h2>
+      <p className="manual-hint">
+        Start with the teacher guide; the operating tutorial walks the console screen by screen.
+      </p>
       <ul className="manual-cards">
         {manuals.manuals.map((manual) => {
           const Icon = manualIcon(manual.manual_id);

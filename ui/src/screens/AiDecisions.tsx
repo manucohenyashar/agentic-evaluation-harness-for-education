@@ -32,6 +32,7 @@ import {
   ConfidenceSwatch,
   ConfidenceText,
   Dialog,
+  Highlighted,
   IconButton,
   SegmentedControl,
   StatusPill,
@@ -245,27 +246,6 @@ function chipLabel(chip: AiDecisionChip): string {
     default:
       return chip.value;
   }
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** The quote with the search's own words marked (`mark`), the rest as plain text. */
-function Highlighted({ text, terms }: { text: string; terms: string[] }) {
-  const clean = terms.map((term) => term.trim()).filter((term) => term.length >= 2);
-  if (clean.length === 0 || text === "") return <>{text}</>;
-  const pattern = new RegExp(`(${clean.map(escapeRegExp).join("|")})`, "gi");
-  const wanted = new Set(clean.map((term) => term.toLowerCase()));
-  return (
-    <>
-      {text.split(pattern).map((part, index) =>
-        wanted.has(part.toLowerCase())
-          ? <mark key={index}>{part}</mark>
-          : <span key={index}>{part}</span>,
-      )}
-    </>
-  );
 }
 
 /** The search terms worth marking inside a quote: the free text and the named student or

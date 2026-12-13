@@ -12,6 +12,10 @@ manuals from one origin, so a section's element id is the anchor the read payloa
 verbatim, and the manual's id rides in the path: a citation is
 `/manuals/{manual_id}#{anchor}`. Two pages therefore share the convention — this renderer
 owns the target side, the SPA builds the href side — and both quote it in their docstrings.
+
+Presentation. A manual is for a teacher to read, so its source Markdown is rendered as real
+headings, lists, tables and code (`aeh.console.manual_markdown`) instead of escaped plain
+text. The `data-role` markers stay on the same elements the citation rule and the tests read.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from html import escape
 
 from .html import _page
 from .help_read import MANUAL_ID_PARAM
+from .manual_markdown import render_markdown
 
 _LIBRARY_TITLE = "Manuals"
 _MANUAL_TITLE_TEMPLATE = "Manual: {title}"
@@ -45,11 +50,30 @@ def manuals_library_html() -> str:
         )
         quoted = escape(manual.manual_id, quote=True)
         sections.append(
-            f'<section data-role="manual-listing" data-manual="{quoted}">'
-            f"<h2>{escape(manual.title)}</h2>"
-            f'<ul data-role="manual-toc">{links}</ul></section>'
+            f'<section class="manual-card" data-role="manual-listing" data-manual="{quoted}">'
+            f'<h2><a href="/manuals/{quoted}">{escape(manual.title)}</a></h2>'
+            f'<ul class="manual-card-toc" data-role="manual-toc">{links}</ul></section>'
         )
-    return _page(_LIBRARY_TITLE, "".join(sections))
+    return _page(
+        _LIBRARY_TITLE,
+        '<main class="manual-library" data-role="manual-library">'
+        '<p class="manual-lede">Every manual the console ships. Start with the teacher guide; '
+        "the operating tutorial walks each screen, and the operator manuals cover setup and "
+        "the live-test day.</p>"
+        f'{"".join(sections)}</main>',
+        body_class="manual-body manual-library-body",
+    )
+
+
+def _manual_head() -> str:
+    return (
+        '<header class="manual-head">'
+        '<nav class="manual-nav" aria-label="Manual navigation">'
+        '<a href="/">← Back to the console</a>'
+        '<a href="/manuals">All manuals</a>'
+        "</nav>"
+        "</header>"
+    )
 
 
 def manual_page_html(manual_id: str) -> str | None:
@@ -65,13 +89,24 @@ def manual_page_html(manual_id: str) -> str | None:
             for entry in manual.toc
         )
         sections = "".join(
-            f'<section data-role="manual-section" id="{escape(s.anchor)}">'
-            f"<h2>{escape(s.heading)}</h2>"
-            f'<div data-role="manual-text">{escape(s.text)}</div></section>'
+            f'<section class="manual-section" data-role="manual-section" '
+            f'id="{escape(s.anchor)}">'
+            f"<h{min(6, max(2, s.level))}>{escape(s.heading)}</h{min(6, max(2, s.level))}>"
+            f'<div class="manual-text" data-role="manual-text">{render_markdown(s.text)}</div>'
+            "</section>"
             for s in manual.sections
         )
         title = _MANUAL_TITLE_TEMPLATE.format(title=manual.title)
-        return _page(title, f'<nav data-role="manual-toc"><ul>{toc}</ul></nav>{sections}')
+        return _page(
+            title,
+            '<main class="manual-page" data-role="manual-page">'
+            f"{_manual_head()}"
+            f'<nav class="manual-toc" data-role="manual-toc" aria-label="On this page">'
+            f"<h2>On this page</h2><ol>{toc}</ol></nav>"
+            f'<article class="manual-article">{sections}</article>'
+            "</main>",
+            body_class="manual-body manual-page-body",
+        )
     return None
 
 

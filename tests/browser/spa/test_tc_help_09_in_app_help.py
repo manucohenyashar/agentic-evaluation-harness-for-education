@@ -105,6 +105,34 @@ def _open_help_centre(page, origin: str) -> list[str]:
     return problems
 
 
+#: What a readable manual page carries: real document elements, and no leftover Markdown
+#: markers in the visible text. The manuals are rewritten in Markdown and rendered by
+#: `aeh.console.manual_markdown`; an escaped-blob regression loses every count below.
+_MANUAL_MARKUP = """() => ({
+  headings: document.querySelectorAll(
+    '[data-role="manual-section"] h2, [data-role="manual-section"] h3,' +
+    '[data-role="manual-section"] h4').length,
+  lists: document.querySelectorAll(
+    '[data-role="manual-text"] ul, [data-role="manual-text"] ol').length,
+  tables: document.querySelectorAll('[data-role="manual-text"] table').length,
+  code: document.querySelectorAll('[data-role="manual-text"] pre.manual-code').length,
+  text: document.body.innerText,
+})"""
+
+
+def _manual_formatting_problems(page, where: str) -> list[str]:
+    probe = page.evaluate(_MANUAL_MARKUP)
+    problems: list[str] = []
+    for key, what in (("headings", "no rendered heading"), ("lists", "no rendered list"),
+                      ("tables", "no rendered table"), ("code", "no rendered code block")):
+        if probe[key] == 0:
+            problems.append(f"{where}: {what}")
+    for marker in ("## ", "|---", "```"):
+        if marker in probe["text"]:
+            problems.append(f"{where}: leftover Markdown marker {marker!r} is visible")
+    return problems
+
+
 def _follow_manual_link(page, origin: str, title: str) -> tuple[str, str]:
     """The href the help centre carries for `title`, then the text that href serves.
 
@@ -172,6 +200,7 @@ def test_tc_help_09_the_in_app_help_routes_serve_the_r2_help_and_every_named_scr
                         text, census.OPERATING_TUTORIAL_TOPIC_ATOMS)]
                 problems += [f"{where}: {problem}"
                              for problem in census.problems_with_footer(text)]
+                problems += _manual_formatting_problems(page, where)
                 problems += _health(page, log, where)
 
             problems += _visit_every_documented_screen(page, origin)

@@ -189,20 +189,21 @@ export function App() {
     reads.impact.retry();
   };
 
-  const threadedQuery = useMemo(() => {
-    const params = new URLSearchParams();
-    for (const key of SELECTION_KEYS) {
-      const value = address.params.get(key);
-      if (value !== null) {
-        params.set(key, value);
-      }
-    }
-    const query = params.toString();
-    return query === "" ? "" : `?${query}`;
-  }, [address]);
+  // A stage route may carry its own query (stage 9 is `#/results?tab=downloads`), so build the
+  // params from that query and merge the selection's keys in — never append a second `?`.
   const stageHref = useMemo(
-    () => (stageRoute: string) => `#${stageRoute}${threadedQuery}`,
-    [threadedQuery],
+    () => (stageRoute: string) => {
+      const mark = stageRoute.indexOf("?");
+      const base = mark === -1 ? stageRoute : stageRoute.slice(0, mark);
+      const params = new URLSearchParams(mark === -1 ? "" : stageRoute.slice(mark + 1));
+      for (const key of SELECTION_KEYS) {
+        const value = address.params.get(key);
+        if (value !== null) params.set(key, value);
+      }
+      const query = params.toString();
+      return `#${base}${query === "" ? "" : `?${query}`}`;
+    },
+    [address],
   );
 
   /** One navigation: set the fragment, keeping the selection threaded through it. A
@@ -321,6 +322,7 @@ export function App() {
     <Sidebar
       rows={context === null ? null : rows}
       route={address.path}
+      tab={address.params.get("tab")}
       stageHref={stageHref}
       counts={counts}
     />
