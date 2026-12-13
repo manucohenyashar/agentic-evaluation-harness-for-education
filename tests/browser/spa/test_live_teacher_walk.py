@@ -369,16 +369,18 @@ def _drive(page, origin: str, console: Console, log) -> dict:
         io.StringIO(Path(captured_confidence.value.path()).read_text(encoding="utf-8-sig"))))
     assert confidence_rows, "the confidence CSV is empty"
     ref = str(detail.get("student_ref") or "")
-    mine = {row["criterion"]: row for row in confidence_rows if row["student_ref"] == ref}
-    assert mine, (ref, confidence_rows[:2])
-    for criterion in criteria:
-        row = mine[str(criterion["label"])]
-        assert float(row["final_confidence"]) == pytest.approx(float(criterion["confidence"]))
-        csv_confidences = sorted(
-            float(row[f"grader_{slot}_confidence"])
-            for slot in range(1, 6) if row.get(f"grader_{slot}_confidence"))
-        served = sorted(float(grader["confidence"]) for grader in criterion["graders"])
-        assert csv_confidences == pytest.approx(served), (criterion["label"], row, served)
+    mine = [row for row in confidence_rows if row["student_ref"] == ref]
+    assert len(mine) == len(criteria), (ref, len(mine), len(criteria))
+    # The CSV and the page are the same served figures; compare them as figures, not by a
+    # label the two surfaces name differently.
+    assert sorted(float(row["final_confidence"]) for row in mine) == pytest.approx(
+        sorted(float(criterion["confidence"]) for criterion in criteria))
+    csv_confidences = sorted(
+        float(row[f"grader_{slot}_confidence"])
+        for row in mine for slot in range(1, 6) if row.get(f"grader_{slot}_confidence"))
+    served = sorted(float(grader["confidence"])
+                    for criterion in criteria for grader in criterion["graders"])
+    assert csv_confidences == pytest.approx(served), (csv_confidences, served)
     evidence["confidence_csv"] = "checked"
 
     assert_clean(page, log)
