@@ -91,6 +91,9 @@ STEPS: dict[str, str] = {
     "run": "/run",
     "run-confirm": "/run",
     "results": "/results",
+    "results-downloads": "/results",
+    "queue": "/review",
+    "student": "/results/students/{submission_id}",
 }
 
 ONE_VISIBLE = "one-visible"
@@ -138,6 +141,16 @@ WALK_LOCATOR_STEPS: dict[WalkLocator, tuple[Expect, ...]] = {
     _key("locator", "'#export-revision'"): (Expect("results", "page", ONE_VISIBLE),),
     _key("get_by_role", "'link'", "name='Marks file (CSV)'"):
         (Expect("results", "page", ONE_VISIBLE),),
+    _key("get_by_role", "'link'", "name='Grades with confidence (CSV)'"):
+        (Expect("results-downloads", "page", ONE_VISIBLE),),
+    _key("locator", "'.review-item'"): (Expect("queue", "page", SOME_ATTACHED),),
+    _key("locator", "'.review-item [data-grader-level]'"):
+        (Expect("queue", "page", SOME_ATTACHED),),
+    _key("locator", "'.review-item [data-final-level]'"):
+        (Expect("queue", "page", SOME_ATTACHED),),
+    _key("locator", "'[data-field=\"student.criteria\"] [data-grader-level]'"):
+        (Expect("student", "page", SOME_ATTACHED),),
+    _key("locator", "'[data-final-level]'"): (Expect("student", "page", SOME_ATTACHED),),
 }
 
 
