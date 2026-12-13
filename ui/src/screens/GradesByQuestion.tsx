@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { performAction, type ActionResult, type TestRubricsDoc } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import { fetchRead, performAction, type ActionResult, type TestRubricsDoc } from "../api";
 import { isRefused } from "../components/Outcome";
 import { useToast } from "../state/StateDisplay";
 import { GradeFooter } from "../components/GradeFooter";
@@ -189,6 +189,37 @@ export function GradesByQuestion() {
     selection.packageId === null ? null : "/api/v1/packages/test",
     selection.packageId === null ? undefined : { package: selection.packageId },
   );
+  // NFR-UI-12: the read pages at HARNESS_UI_PAGE_SIZE (100 by default). "Load more" appends
+  // the next cursor's page, so a term's 2,000-row question is reachable without re-reading.
+  const [extraRows, setExtraRows] = useState<AnswerRow[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const raiseToast = useToast();
+  useEffect(() => {
+    setExtraRows([]);
+    setCursor(read.data?.next_cursor ?? null);
+  }, [read.data]);
+  const rows = useMemo(
+    () => [...(read.data?.rows ?? []), ...extraRows],
+    [read.data, extraRows]);
+  const loadMore = (): void => {
+    if (cursor === null || loadingMore) return;
+    setLoadingMore(true);
+    void fetchRead<QuestionsDoc>("/api/v1/results/questions", undefined, {
+      ...params, cursor,
+    })
+      .then((next) => {
+        setExtraRows((previous) => [...previous, ...next.rows]);
+        setCursor(next.next_cursor);
+      })
+      .catch((failure: unknown) => {
+        raiseToast({
+          kind: "failure",
+          text: failure instanceof Error ? failure.message : String(failure),
+        });
+      })
+      .finally(() => setLoadingMore(false));
+  };
 
   return (
     <ReadScreen title="Grades by question" subtitle="Each answer's level, votes and confidence." read={read}>
@@ -265,11 +296,11 @@ export function GradesByQuestion() {
                         </button>
                       ))}
                     </div>
-                    {doc.rows.length === 0 ? (
+                    {rows.length === 0 ? (
                       <p className="hub-state">No answers match this filter.</p>
                     ) : (
                       <ol className="answer-rows" aria-label="Answers" data-field="questions.rows">
-                        {doc.rows.map((row, index) => {
+                        {rows.map((row, index) => {
                           const held = row.hidden_until_blind === true;
                           const status = statusOf(row);
                           const part = partOf.get(row.criterion_id) ?? "";
@@ -331,6 +362,14 @@ export function GradesByQuestion() {
                           );
                         })}
                       </ol>
+                    )}
+                    {cursor !== null && (
+                      <p className="answer-load-more">
+                        <button type="button" className="button" onClick={loadMore}
+                          disabled={loadingMore} aria-busy={loadingMore}>
+                          Load more
+                        </button>
+                      </p>
                     )}
                   </div>
                   <aside className="questions-rubric" aria-label="Your rubric">

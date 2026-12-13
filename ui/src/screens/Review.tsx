@@ -267,7 +267,7 @@ function BudgetForm({
         onChange={(event) => setValue(event.target.value)}
       />{" "}
       <span>minutes</span>{" "}
-      <button type="submit" className="button button-primary">
+      <button type="submit" className="button">
         Go
       </button>
       <FormatLine id={ids.formatId} spec={spec} />

@@ -1566,6 +1566,11 @@ html {
     animation: none;
     scroll-behavior: auto;
   }
+
+  /* `.spin` carries class specificity, so the universal reset above does not beat it. */
+  .spin {
+    animation: none;
+  }
 }
 
 /* At phone width the sidebar stacks above the screen and its strip runs across. */

@@ -845,7 +845,7 @@ dialog.drawer[open] {
   border: 0;
   column-gap: var(--space-md);
   display: grid;
-  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
   margin: 0;
   padding: 0;
 }
@@ -856,6 +856,7 @@ dialog.drawer[open] {
 
 .rubric-levels {
   column-gap: var(--space-xs);
+  min-width: 0;
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
@@ -863,6 +864,7 @@ dialog.drawer[open] {
 
 .rubric-cell {
   border: 1px solid var(--color-line);
+  min-width: 0;
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;

@@ -659,3 +659,11 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
 }
+
+/* Phone: the whole-run map is a desktop overview; 12 px answer squares are not a touch
+ * target, so it gives way to the grouped rows (NFR-UI-09's 44 px rule). */
+@media (max-width: 767px) {
+  .overview-map {
+    display: none;
+  }
+}

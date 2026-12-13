@@ -472,9 +472,15 @@ def test_tc_ui_102_the_student_page_shows_confidence_like_the_phone_mockup(serve
 _PRIMARY_PROBE_JS = """() => {
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  return [...document.querySelectorAll('main, section, dialog, aside')].map((el) => ({
+  // "One primary per region": each primary is attributed to its **nearest** region, so a
+  // card's or answer row's primary does not also count against the page or section that
+  // contains it. The card/row regions are named because their one action is the card's.
+  const regions = ('main, section, dialog, aside, li.answer-row, li.review-item, '
+    + 'article.review-item, li.parked-card');
+  return [...document.querySelectorAll(regions)].map((el) => ({
     tag: el.tagName.toLowerCase(), label: el.getAttribute('aria-label') || '',
-    n: [...el.querySelectorAll('.button-primary')].filter(visible).length,
+    n: [...el.querySelectorAll('.button-primary')].filter(visible)
+      .filter((button) => button.closest(regions) === el).length,
   }));
 }"""
 

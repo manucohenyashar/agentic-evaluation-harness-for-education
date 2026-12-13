@@ -298,11 +298,12 @@ function DraftOutline({
               .sort((a, b) => (a.points ?? 0) - (b.points ?? 0))
               .map((band) => ({ name: band.name, points: band.points, descriptor: band.descriptor })),
           }));
+        // Only a standing open mark opens its question. A scoring-model "ask" is offered
+        // when the teacher opens the question; opening every such group by default made the
+        // page 3.5 screens tall and buried the questions that actually block approval.
         const waiting =
           (group.questionIndex !== null && marksOn("question", group.questionIndex)) ||
-          points.some(({ criterion, index }) =>
-            marksOn("criterion", index) ||
-            (criterion.chosen_automatically === true && criterion.confirm === "ask"));
+          points.some(({ index }) => marksOn("criterion", index));
         return (
           <details key={group.key} className="outline-entry review-question" open={waiting}>
             <summary>
@@ -722,7 +723,9 @@ export function ReviewDraft({ packageId }: { packageId: string | null }) {
                     </button>
                   ) : gaps.length > 0 ? (
                     <>
-                      <button type="button" className="button button-primary" disabled>
+                      {/* A disabled control cannot be the page's primary; the open
+                          question's Send is. */}
+                      <button type="button" className="button" disabled>
                         Approve the package
                       </button>
                       <DisabledReason

@@ -59,7 +59,7 @@
 
 .editor-outline-row.is-selected {
   background-color: var(--color-brand-subtle);
-  box-shadow: inset 3px 0 0 var(--color-brand);
+  border-left: 3px solid var(--color-brand);
 }
 
 .editor-outline-row.is-dragging {
