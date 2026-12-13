@@ -40,7 +40,7 @@ from typing import Any, Iterator
 
 import pytest
 
-from tests.support import spa
+from tests.support import spa, visual_census as vc
 from tests.support.console_security_vocabulary import (
     editable_band_controls,
     numeric_score_entry_fields,
@@ -363,47 +363,9 @@ def test_tc_ui_03_adv_15_the_spa_blind_sample_shows_no_decision_band_or_confiden
 
 # --- TC-UI-04 — tokens, focus, contrast, fonts ------------------------------------------------------
 
-_STYLE_PROBE = """(tokens) => {
-  const probe = document.createElement('div');
-  document.body.appendChild(probe);
-  const norm = (prop, value) => { probe.style.cssText = ''; probe.style[prop] = value;
-                                   return getComputedStyle(probe)[prop]; };
-  const allowed = {
-    color: new Set(Object.values(tokens.color).map(v => norm('color', v))),
-    fontSize: new Set(Object.values(tokens.fontSize).map(v => norm('fontSize', v))),
-    space: new Set(Object.values(tokens.space).map(v => norm('paddingTop', v))),
-    radius: new Set(Object.values(tokens.radius).map(v => norm('borderTopLeftRadius', v))),
-    shadow: new Set(Object.values(tokens.shadow).map(v => norm('boxShadow', v))),
-  };
-  probe.remove();
-  const clear = new Set(['rgba(0, 0, 0, 0)', 'transparent']);
-  const out = [];
-  const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
-                            return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden'; };
-  for (const el of document.body.querySelectorAll('*')) {
-    if (!visible(el) || ['SCRIPT', 'STYLE', 'svg', 'path'].includes(el.tagName)) continue;
-    const cs = getComputedStyle(el);
-    const where = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
-                  (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ').join('.') : '');
-    const check = (cat, prop, value, extra) => {
-      if (!allowed[cat].has(value) && !(extra || []).includes(value) && !clear.has(value))
-        out.push(`${where} ${prop}: ${value} is not a ${cat} token`);
-    };
-    check('color', 'color', cs.color);
-    check('color', 'background-color', cs.backgroundColor);
-    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
-      if (parseFloat(cs['border' + side + 'Width']) > 0)
-        check('color', 'border-' + side.toLowerCase() + '-color', cs['border' + side + 'Color']);
-      check('space', 'padding-' + side.toLowerCase(), cs['padding' + side], ['0px']);
-    }
-    for (const gap of ['rowGap', 'columnGap']) check('space', gap, cs[gap], ['0px', 'normal']);
-    check('fontSize', 'font-size', cs.fontSize);
-    for (const corner of ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'])
-      check('radius', 'border-radius', cs['border' + corner + 'Radius'], ['0px']);
-    check('shadow', 'box-shadow', cs.boxShadow, ['none']);
-  }
-  return out;
-}"""
+#: The one NFR-UI-02 probe, in `tests/support/visual_census.py` so WP-22's census uses the
+#: identical rules (a second copy would be two definitions of "on-token").
+_STYLE_PROBE = vc.STYLE_PROBE_JS
 
 _CONTRAST_PROBE = """() => {
   const parse = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return [255,255,255,1];

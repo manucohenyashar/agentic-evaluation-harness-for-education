@@ -166,10 +166,9 @@ SPA_BUNDLE_TOLERANCE = 0.30
 
 #: The rebuild re-anchors the weight budget (NFR-UI-11, TC-UI-105). The Daymark rebuild
 #: deliberately adds the design system, the shared kit and the per-screen layouts, so the
-#: pre-rebuild `af211bd6` bound is permanently behind it. Measured after the first three
-#: screen stories landed on `console-visual-audit` (student detail, Start a run, Monitor);
-#: WP-22 (#1079) owns the final budget and records the shipped bundle's own baseline. Until
-#: then the same ±30% discipline applies around this anchor, so an unintended weight jump
-#: still fails the gate.
-SPA_BUNDLE_REBUILT_BASELINE_COMMIT = "cd8a2957"
-SPA_BUNDLE_REBUILT_BASELINE_BYTES = 786_304
+#: pre-rebuild `af211bd6` bound is permanently behind it. WP-22 (#1079) measured the **final
+#: shipped bundle** at `afa0fe04` and records that size here as the budget; the same ±30%
+#: discipline still applies, so an unintended weight jump fails the gate. Regenerate this only
+#: with the reviewer named for TC-UI-105 and a stated reason, never to make a red case green.
+SPA_BUNDLE_REBUILT_BASELINE_COMMIT = "afa0fe04"
+SPA_BUNDLE_REBUILT_BASELINE_BYTES = 863_174

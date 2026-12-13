@@ -291,10 +291,9 @@ def test_tc_ui_105_bundle_within_thirty_percent_of_af211bd6():
 
     The Daymark rebuild deliberately adds the design system, the shared kit and the
     per-screen layouts, so the pre-rebuild `af211bd6` bound cannot hold the shipped bundle.
-    The test keeps the same ±30% discipline around `SPA_BUNDLE_REBUILT_BASELINE_BYTES`, the
-    size measured after the first three screen stories landed; WP-22 (#1079) owns the final
-    budget and records the shipped bundle's own baseline. An unintended weight jump still
-    fails the gate.
+    The test keeps the same ±30% discipline around `SPA_BUNDLE_REBUILT_BASELINE_BYTES`, which
+    WP-22 (#1079) recorded from the final shipped bundle at `afa0fe04`. An unintended weight
+    jump still fails the gate.
     """
     size = sum(p.stat().st_size for p in spa.BUNDLE_DIR.rglob("*") if p.is_file())
     base = getattr(baselines, "SPA_BUNDLE_REBUILT_BASELINE_BYTES",

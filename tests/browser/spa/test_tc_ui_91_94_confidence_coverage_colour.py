@@ -479,76 +479,22 @@ def test_tc_ui_92_intercepted_band_proves_the_ui_holds_no_threshold(served):
 
 
 # --- TC-UI-94 ----------------------------------------------------------------------------------
+#
+# The probes live in `tests/support/visual_census.py`, shared with WP-22's census (#1079) so the
+# two cases cannot drift into two definitions of the colour rule.
 
 
 def _distinct_conf_values() -> list[str]:
-    """The conf colour values no other token shares.
-
-    `tokens.json` aliases four conf values onto other roles (`confHigh` = `secondary`,
-    `confTrack` = `line`, `confMed` = `chart3`, `confLowInk` = `danger`), so an RGB match on
-    those cannot tell a confidence element from a neutral one. The distinctive values are the
-    oracle: a `conf` colour on one of these outside a component is unambiguously drift."""
-    table = vc.token_table()["color"]
-    shared = {value for name, value in table.items() if not name.startswith("conf")}
-    return [value for name, value in table.items()
-            if name.startswith("conf") and value not in shared]
-
-
-#: Elements whose computed colours equal a distinctive conf value and which sit outside the
-#: four confidence components. Border colours are read only for sides with a real width.
-CONF_PROBE_JS = r"""
-(confValues) => {
-  const norm = (value) => { const probe = document.createElement('div');
-    document.body.appendChild(probe); probe.style.color = value;
-    const computed = getComputedStyle(probe).color; probe.remove(); return computed; };
-  const conf = new Set(confValues.map(norm));
-  const out = [];
-  for (const el of document.querySelectorAll('body *')) {
-    const cs = getComputedStyle(el);
-    const props = ['color', 'backgroundColor'];
-    for (const side of ['Top', 'Right', 'Bottom', 'Left'])
-      if (parseFloat(cs['border' + side + 'Width']) > 0) props.push('border' + side + 'Color');
-    const hits = props.filter((prop) => conf.has(cs[prop]));
-    if (!hits.length) continue;
-    if (!el.closest('.conf, .conf-t, .conf-sw, .conf-dist'))
-      out.push({tag: el.tagName.toLowerCase(), cls: String(el.className),
-                props: hits, text: (el.innerText || '').trim().slice(0, 40)});
-  }
-  return out;
-}
-"""
-
-#: Elements inside a level chip, vote dot, score bar or Q cell whose computed colours are
-#: neither an `lv*` value nor a neutral token's value.
-LV_PROBE_JS = r"""
-(allowedValues) => {
-  const norm = (value) => { const probe = document.createElement('div');
-    document.body.appendChild(probe); probe.style.color = value;
-    const computed = getComputedStyle(probe).color; probe.remove(); return computed; };
-  const allowed = new Set(allowedValues.map(norm));
-  allowed.add('rgba(0, 0, 0, 0)');
-  const out = [];
-  for (const cell of document.querySelectorAll('.lv-chip, .lv-cell, .vote-dots, .score-bar')) {
-    for (const el of [cell, ...cell.querySelectorAll('*')]) {
-      const cs = getComputedStyle(el);
-      const props = ['color', 'backgroundColor'];
-      for (const side of ['Top', 'Right', 'Bottom', 'Left'])
-        if (parseFloat(cs['border' + side + 'Width']) > 0) props.push('border' + side + 'Color');
-      for (const prop of props) if (!allowed.has(cs[prop]))
-        out.push({cls: String(el.className), prop, value: cs[prop],
-                  text: (el.innerText || '').trim().slice(0, 40)});
-    }
-  }
-  return out;
-}
-"""
+    """The conf colour values no other token shares (see `visual_census.distinct_conf_values`)."""
+    return vc.distinct_conf_values()
 
 
 def _neutral_colour_values() -> list[str]:
-    table = vc.token_table()["color"]
-    neutral = ("bg", "surface", "surfaceRaised", "surfaceSunken", "ink", "inkSoft", "muted",
-               "line", "lineStrong", "brandInk")
-    return [table[name] for name in neutral]
+    return vc.neutral_colour_values()
+
+
+CONF_PROBE_JS = vc.CONF_PROBE_JS
+LV_PROBE_JS = vc.LV_PROBE_JS
 
 
 def test_tc_ui_94_conf_colours_only_inside_the_confidence_components(served):

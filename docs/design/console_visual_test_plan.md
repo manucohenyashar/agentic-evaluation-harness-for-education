@@ -316,8 +316,11 @@ The routes are the 24 routes of CT-UI-16. Widths are 1440×900 unless stated oth
 - **TC-UI-61: one primary per region, and a disabled primary shows its reason** (FR-UI-67).
   - **Level / priority:** browser census, P0.
   - **Expected:**
-    - On every route, every `main`, `section`, `dialog` and `aside` has at most one visible
-      `.button-primary`.
+    - On every route, every region has at most one visible `.button-primary`. A **region** is
+      the nearest of `main`, `section`, `article`, `aside`, `dialog`, `form`, `li` or `tr`
+      enclosing the control — so a review card or a table row is its own region. That is what
+      makes the review queue's per-item Accept (FR-UI-90) and the questions table's per-row
+      Accept (FR-UI-97) one primary each, rather than eight in `main`.
     - Every disabled primary has the primary shape (background `brandDisabled`).
     - Every disabled primary has an `aria-describedby` that points to non-empty visible text
       directly below it.
@@ -912,9 +915,9 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - The built bundle's total size is within ±30% of the weight anchor recorded in
       `tests/support/baselines.py`. The pre-rebuild anchor is `af211bd6`; the Daymark
       rebuild deliberately adds the design system, the shared kit and the per-screen
-      layouts, so the budget is re-anchored to `SPA_BUNDLE_REBUILT_BASELINE_BYTES`
-      (measured after the first three screen stories). WP-22 records the final shipped
-      bundle's own baseline and keeps the same ±30% discipline around it.
+      layouts, so the budget is re-anchored to `SPA_BUNDLE_REBUILT_BASELINE_BYTES`, which
+      WP-22 records from the final shipped bundle at `afa0fe04` and holds under the same
+      ±30% discipline.
     - `ui/package.json` dependencies equal `DECLARED_SPA_DEPENDENCIES` (SEC-14).
 - **TC-UI-106: scale** (NFR-UI-12).
   - **Level / priority:** performance, P2.

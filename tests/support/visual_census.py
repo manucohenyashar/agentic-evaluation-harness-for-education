@@ -41,6 +41,19 @@ ROUTES: tuple[str, ...] = (
 WIDTHS: tuple[int, ...] = (320, 390, 768, 1280, 1440)
 VIEWPORT_HEIGHT = 900
 
+#: NFR-UI-09, the measurable budgets (WP-22's census). Header at 1280 px, the page heights at
+#: 1440×900. The state each named row needs is noted: Home, Results Overview and the two draft
+#: screens read the VIS world; Class needs its second class; Author its three files.
+HEADER_MAX_PX = 64
+PAGE_HEIGHT_BUDGETS: dict[str, float] = {
+    "/": 1.3,                 # Home
+    "/results": 1.2,          # Results · Overview
+    "/package/edit": 1.5,     # Editor (a draft)
+    "/package/review": 2.0,   # Review draft (a draft)
+    "/class": 1.2,            # Class (two classes)
+    "/package/author": 1.5,   # Author (three files)
+}
+
 
 def route_widths() -> list[tuple[str, int]]:
     """Every (route, width) pair, routes outermost — the loop the censuses share."""
@@ -81,6 +94,180 @@ def colour_tokens(table: dict[str, dict[str, str]] | None = None) -> dict[str, t
         except ValueError:
             continue  # an rgba() scrim or similar: not a solid colour
     return out
+
+
+# --- NFR-UI-09 / FR-UI-67: the measurable budgets ----------------------------------------------
+
+#: NFR-UI-02's probe (TC-UI-04), shared so WP-22's census and the hub suite cannot drift into
+#: two definitions of "on-token". Every visible element's colour, background, border colour,
+#: padding, gap, font size, radius and shadow must equal a token value. Values are normalised by
+#: the browser, so `#1a1a1a` and `rgb(26, 26, 26)` compare equal; `0px`/`none`/transparent are
+#: allowed where a property is legitimately absent.
+STYLE_PROBE_JS = """(tokens) => {
+  const probe = document.createElement('div');
+  document.body.appendChild(probe);
+  const norm = (prop, value) => { probe.style.cssText = ''; probe.style[prop] = value;
+                                   return getComputedStyle(probe)[prop]; };
+  const allowed = {
+    color: new Set(Object.values(tokens.color).map(v => norm('color', v))),
+    fontSize: new Set(Object.values(tokens.fontSize).map(v => norm('fontSize', v))),
+    space: new Set(Object.values(tokens.space).map(v => norm('paddingTop', v))),
+    radius: new Set(Object.values(tokens.radius).map(v => norm('borderTopLeftRadius', v))),
+    shadow: new Set(Object.values(tokens.shadow).map(v => norm('boxShadow', v))),
+  };
+  probe.remove();
+  const clear = new Set(['rgba(0, 0, 0, 0)', 'transparent']);
+  const out = [];
+  const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+                            return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden'; };
+  for (const el of document.body.querySelectorAll('*')) {
+    if (!visible(el) || ['SCRIPT', 'STYLE', 'svg', 'path'].includes(el.tagName)) continue;
+    const cs = getComputedStyle(el);
+    const where = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+                  (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ').join('.') : '');
+    const check = (cat, prop, value, extra) => {
+      if (!allowed[cat].has(value) && !(extra || []).includes(value) && !clear.has(value))
+        out.push(`${where} ${prop}: ${value} is not a ${cat} token`);
+    };
+    check('color', 'color', cs.color);
+    check('color', 'background-color', cs.backgroundColor);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      if (parseFloat(cs['border' + side + 'Width']) > 0)
+        check('color', 'border-' + side.toLowerCase() + '-color', cs['border' + side + 'Color']);
+      check('space', 'padding-' + side.toLowerCase(), cs['padding' + side], ['0px']);
+    }
+    for (const gap of ['rowGap', 'columnGap']) check('space', gap, cs[gap], ['0px', 'normal']);
+    check('fontSize', 'font-size', cs.fontSize);
+    for (const corner of ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'])
+      check('radius', 'border-radius', cs['border' + corner + 'Radius'], ['0px']);
+    check('shadow', 'box-shadow', cs.boxShadow, ['none']);
+  }
+  return out;
+}"""
+
+#: FR-UI-67's region boundaries. The nearest enclosing one is a control's region, so a table
+#: row or a card is its own region rather than sharing `main` with every other row: the review
+#: queue renders one primary per `<article>`, the questions table one per `<li>`.
+PRIMARY_REGION_SELECTOR = "main, section, article, aside, dialog, form, li, tr"
+
+#: Returns `{regions: [{tag, label, count, texts}], controls: n, main_buttons: n}` for the
+#: visible primaries, grouped by their nearest region, plus the screen's own visible controls.
+#: Attribute the control to the region, never to every ancestor. The control count is scoped to
+#: `main` (the screen), not the document: the shell's sidebar links are always there, so a
+#: document-wide count cannot notice a screen that rendered blank.
+COLLECT_PRIMARIES_JS = """(regionSelector) => {
+  const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const main = document.querySelector('main') || document.body;
+  let controls = 0;
+  for (const el of main.querySelectorAll('button, a[href], input, select, textarea')) {
+    if (visible(el)) controls += 1;
+  }
+  let mainButtons = 0;
+  for (const el of main.querySelectorAll('button')) if (visible(el)) mainButtons += 1;
+  const byRegion = new Map();
+  for (const el of document.querySelectorAll('.button-primary')) {
+    if (!visible(el)) continue;
+    const region = el.closest(regionSelector);
+    if (!byRegion.has(region)) byRegion.set(region, []);
+    byRegion.get(region).push((el.innerText || el.getAttribute('aria-label') || '').trim());
+  }
+  const regions = [];
+  for (const [el, texts] of byRegion) {
+    regions.push({
+      tag: el ? el.tagName.toLowerCase() : null,
+      label: el ? (el.getAttribute('aria-label') || '') : '',
+      count: texts.length,
+      texts,
+    });
+  }
+  return {regions, controls, main_buttons: mainButtons};
+}"""
+
+
+def primary_problems(facts: dict[str, Any], where: str) -> list[str]:
+    """FR-UI-67: at most one visible `.button-primary` in each region (empty list = clean)."""
+    return [
+        f"{where}: {region['tag'] or 'the document'}"
+        f"{'[' + region['label'] + ']' if region['label'] else ''} holds "
+        f"{region['count']} visible primaries: {region['texts']!r}"
+        for region in facts["regions"] if region["count"] > 1
+    ]
+
+
+# --- the confidence colour rule (B.7b, TC-UI-94) ------------------------------------------------
+
+
+def distinct_conf_values(table: dict[str, dict[str, str]] | None = None) -> list[str]:
+    """The `conf*` token values no other token shares.
+
+    The token table aliases several names (`confHigh` = `secondary`, `confLowInk` = `danger`,
+    `confMed` = `chart3`), so a probe over *every* `conf*` value would report neutral and level
+    elements painted with the shared value. Comparing only the distinctive values is the
+    unambiguous oracle: a `conf` colour on one of these outside a component is drift."""
+    table = token_table() if table is None else table
+    colours = table["color"]
+    shared = {value for name, value in colours.items() if not name.startswith("conf")}
+    return [value for name, value in colours.items()
+            if name.startswith("conf") and value not in shared]
+
+
+def neutral_colour_values(table: dict[str, dict[str, str]] | None = None) -> list[str]:
+    """The neutral token values a level encoding may use besides its own `lv*` value."""
+    table = token_table() if table is None else table
+    neutral = ("bg", "surface", "surfaceRaised", "surfaceSunken", "ink", "inkSoft", "muted",
+               "line", "lineStrong", "brandInk")
+    return [table["color"][name] for name in neutral]
+
+
+#: Elements whose computed colour/background/border equals a distinctive `conf` value and which
+#: sit outside the four components. Border colours are read only for sides with a real width.
+CONF_PROBE_JS = """
+(confValues) => {
+  const norm = (value) => { const probe = document.createElement('div');
+    document.body.appendChild(probe); probe.style.color = value;
+    const computed = getComputedStyle(probe).color; probe.remove(); return computed; };
+  const conf = new Set(confValues.map(norm));
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const cs = getComputedStyle(el);
+    const props = ['color', 'backgroundColor'];
+    for (const side of ['Top', 'Right', 'Bottom', 'Left'])
+      if (parseFloat(cs['border' + side + 'Width']) > 0) props.push('border' + side + 'Color');
+    const hits = props.filter((prop) => conf.has(cs[prop]));
+    if (!hits.length) continue;
+    if (!el.closest('.conf, .conf-t, .conf-sw, .conf-dist'))
+      out.push({tag: el.tagName.toLowerCase(), cls: String(el.className),
+                props: hits, text: (el.innerText || '').trim().slice(0, 40)});
+  }
+  return out;
+}
+"""
+
+#: Elements inside a level chip, vote dot, score bar or Q cell whose computed colours are neither
+#: an `lv*` value nor a neutral token's value.
+LV_PROBE_JS = """
+(allowedValues) => {
+  const norm = (value) => { const probe = document.createElement('div');
+    document.body.appendChild(probe); probe.style.color = value;
+    const computed = getComputedStyle(probe).color; probe.remove(); return computed; };
+  const allowed = new Set(allowedValues.map(norm));
+  allowed.add('rgba(0, 0, 0, 0)');
+  const out = [];
+  for (const cell of document.querySelectorAll('.lv-chip, .lv-cell, .vote-dots, .score-bar')) {
+    for (const el of [cell, ...cell.querySelectorAll('*')]) {
+      const cs = getComputedStyle(el);
+      const props = ['color', 'backgroundColor'];
+      for (const side of ['Top', 'Right', 'Bottom', 'Left'])
+        if (parseFloat(cs['border' + side + 'Width']) > 0) props.push('border' + side + 'Color');
+      for (const prop of props) if (!allowed.has(cs[prop]))
+        out.push({cls: String(el.className), prop, value: cs[prop],
+                  text: (el.innerText || '').trim().slice(0, 40)});
+    }
+  }
+  return out;
+}
+"""
 
 
 # --- the field inventory (delta §4) ------------------------------------------------------------
@@ -959,10 +1146,13 @@ def blind_response_problems(body: Any, *, seat_keys: tuple[str, ...]) -> list[st
 __all__ = [
     "ACTIONS", "Action", "BLIND_CENSUS_JS", "BLIND_CONF_TOKEN_NAMES", "BLIND_FORBIDDEN_CLASSES",
     "BLIND_FORBIDDEN_FIELDS", "BLIND_FORBIDDEN_WORDS", "BLIND_SEATS_FIELDS",
-    "CONTROL_SELECTOR", "COLLECT_CONTROLS_JS", "COLLECT_HOOKS_JS", "CensusReport", "Control",
-    "DELTA", "EXPAND_ALL_JS", "FIELDS", "FieldRow", "HookSnapshot", "NOT_BUILT", "ROUTES",
-    "STATES", "STRIP_HOOKS_JS", "TOKENS_FILE", "WIDTHS", "WIDTH_VALUES", "action_census",
-    "blind_census_args", "blind_census_problems", "blind_colour_values",
+    "COLLECT_PRIMARIES_JS", "CONTROL_SELECTOR", "COLLECT_CONTROLS_JS", "COLLECT_HOOKS_JS",
+    "CONF_PROBE_JS", "CensusReport", "Control",
+    "DELTA", "EXPAND_ALL_JS", "FIELDS", "FieldRow", "HEADER_MAX_PX", "HookSnapshot",
+    "LV_PROBE_JS", "NOT_BUILT", "PAGE_HEIGHT_BUDGETS", "PRIMARY_REGION_SELECTOR", "ROUTES",
+    "STATES", "STRIP_HOOKS_JS", "STYLE_PROBE_JS", "TOKENS_FILE", "WIDTHS", "WIDTH_VALUES",
+    "action_census", "blind_census_args", "blind_census_problems", "blind_colour_values",
     "blind_response_problems", "colour_tokens", "concrete", "delta_field_rows", "delta_routes",
-    "hex_to_rgb", "hook_census", "kept_names", "route_widths", "snapshot_from", "token_table",
+    "distinct_conf_values", "hex_to_rgb", "hook_census", "kept_names", "neutral_colour_values",
+    "primary_problems", "route_widths", "snapshot_from", "token_table",
 ]

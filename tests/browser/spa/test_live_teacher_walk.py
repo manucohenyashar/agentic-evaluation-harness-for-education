@@ -132,11 +132,20 @@ def _action(port: int, slug: str, body: dict) -> dict:
 
 def _wait(predicate, what: str, *, timeout: float = 120.0) -> None:
     deadline = time.monotonic() + timeout
+    last: BaseException | None = None
     while time.monotonic() < deadline:
-        if predicate():
-            return
+        try:
+            if predicate():
+                return
+        except (OSError, json.JSONDecodeError) as error:
+            # A poll may race the console's own writes (the shell polls `/api/v1/context`
+            # while an action commits): a transient socket/HTTP/JSON error is retried, and a
+            # persistent one still fails the case when the deadline passes. An `AssertionError`
+            # from a predicate is a real failure and is not caught.
+            last = error
         time.sleep(1.0)
-    raise AssertionError(f"Timed out after {timeout:.0f}s waiting for {what}")
+    naming = f" (last transient error: {last!r})" if last is not None else ""
+    raise AssertionError(f"Timed out after {timeout:.0f}s waiting for {what}{naming}")
 
 
 def _draft(port: int) -> dict:
@@ -181,7 +190,12 @@ def _drive(page, origin: str, console: Console, log) -> dict:
     page.locator('input[name="consent"][value="synthetic"]').check()
     page.get_by_label("One student per line").fill("\n".join(STUDENTS))
     page.get_by_role("button", name="Make the class").click()
-    _wait(lambda: "eng7-class is ready" in spa.main_text(page), "the class to be ready")
+    # The rebuilt console announces success in a toast outside `main` (FR-UI-14's one message
+    # tier), so the console's own context read is the authoritative "the class exists" signal —
+    # and a stronger one than the sentence was.
+    _wait(lambda: any(item.get("cohort_id") == "eng7-class"
+                      for item in _get(console.port, "/api/v1/context").get("classes", [])),
+          "the class to be ready")
 
     # Route A: the test's own documents.
     page.goto(origin + "/#/package/author")
