@@ -37,8 +37,9 @@ ROUTES: tuple[str, ...] = (
     # ADR-68: grades by question and past tests become routes of their own.
     "/results/questions", "/past",
 )
-#: The widths every responsive census walks (FR-UI-100, NFR-UI-09's header budget at 1280).
-WIDTHS: tuple[int, ...] = (320, 390, 768, 1280, 1440)
+#: The widths every responsive census walks (FR-UI-100's own list: 320, 390, 768, 1024,
+#: 1280 and 1440; NFR-UI-09's header budget is measured at 1280).
+WIDTHS: tuple[int, ...] = (320, 390, 768, 1024, 1280, 1440)
 VIEWPORT_HEIGHT = 900
 
 #: NFR-UI-09, the measurable budgets (WP-22's census). Header at 1280 px, the page heights at
