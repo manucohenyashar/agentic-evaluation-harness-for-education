@@ -13,6 +13,8 @@ A missing credential or browser is reported as not run. Never paste the key anyw
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import queue
@@ -316,6 +318,69 @@ def _drive(page, origin: str, console: Console, log) -> dict:
     rows = [line for line in Path(csv_path).read_text(encoding="utf-8-sig").splitlines()
             if line.strip()]
     assert len(rows) >= 5, rows[:3]
+
+    # TC-E2E-24: confidence on every grader and final grade, on one student page and on the
+    # review queue, and the confidence CSV equal to that page.
+    submission_id = str(strong["submission_id"])
+    page.goto(origin + f"/#/results/students/{submission_id}?run={run_id}")
+    spa.wait_for_screen(page)
+    detail = _get(console.port, f"/api/v1/results/student-detail?run_id={run_id}"
+                                f"&submission_id={submission_id}")
+    criteria = detail["criteria"]
+    assert criteria, detail
+    for criterion in criteria:
+        assert criterion.get("confidence") is not None, criterion
+        for grader in criterion["graders"]:
+            assert grader.get("confidence") is not None, grader
+    assert "<unresolved>" not in page.content()
+    graders = page.locator('[data-field="student.criteria"] [data-grader-level]')
+    assert graders.count() == sum(len(c["graders"]) for c in criteria), (
+        graders.count(), sum(len(c["graders"]) for c in criteria))
+    for index in range(graders.count()):
+        assert "%" in graders.nth(index).inner_text(), graders.nth(index).inner_text()
+    finals = page.locator("[data-final-level]")
+    assert finals.count() == len(criteria), (finals.count(), len(criteria))
+    for index in range(finals.count()):
+        assert "%" in finals.nth(index).inner_text(), finals.nth(index).inner_text()
+    evidence["student_confidence"] = "checked"
+
+    # The review queue, when the run left anything for the teacher.
+    page.goto(origin + f"/#/review?run={run_id}")
+    spa.wait_for_screen(page)
+    review_items = page.locator(".review-item")
+    if review_items.count() > 0:
+        queue_graders = page.locator(".review-item [data-grader-level]")
+        for index in range(queue_graders.count()):
+            assert "%" in queue_graders.nth(index).inner_text(), queue_graders.nth(index).inner_text()
+        queue_finals = page.locator(".review-item [data-final-level]")
+        assert queue_finals.count() >= review_items.count()
+        for index in range(queue_finals.count()):
+            assert "%" in queue_finals.nth(index).inner_text(), queue_finals.nth(index).inner_text()
+        evidence["review_queue"] = "checked"
+    else:
+        evidence["review_queue"] = "not run (the run left no queued answers)"
+
+    # The confidence CSV equals the student page's served figures.
+    page.goto(origin + f"/#/results?tab=downloads&class=eng7-class&run={run_id}")
+    spa.wait_for_screen(page)
+    with page.expect_download(timeout=30000) as captured_confidence:
+        page.get_by_role("link", name="Grades with confidence (CSV)").click()
+    confidence_rows = list(csv.DictReader(
+        io.StringIO(Path(captured_confidence.value.path()).read_text(encoding="utf-8-sig"))))
+    assert confidence_rows, "the confidence CSV is empty"
+    ref = str(detail.get("student_ref") or "")
+    mine = {row["criterion"]: row for row in confidence_rows if row["student_ref"] == ref}
+    assert mine, (ref, confidence_rows[:2])
+    for criterion in criteria:
+        row = mine[str(criterion["label"])]
+        assert float(row["final_confidence"]) == pytest.approx(float(criterion["confidence"]))
+        csv_confidences = sorted(
+            float(row[f"grader_{slot}_confidence"])
+            for slot in range(1, 6) if row.get(f"grader_{slot}_confidence"))
+        served = sorted(float(grader["confidence"]) for grader in criterion["graders"])
+        assert csv_confidences == pytest.approx(served), (criterion["label"], row, served)
+    evidence["confidence_csv"] = "checked"
+
     assert_clean(page, log)
     return evidence
 
