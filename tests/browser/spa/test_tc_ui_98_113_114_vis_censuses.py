@@ -11,19 +11,16 @@ of `console_visual_test_plan.md` (§3.7, §3.11).
   constants of `visual_world`: the Amara case's 88/64/81, the final 58% Low with its basis,
   and "Confirmed by you" after the accept. The **stale-run check** switches to rA1: every
   Results total becomes rA1's, and none of rA2's stays.
-* **TC-UI-98, the action census** (FR-UI-98). On every route, with collapsible regions and
-  ⋯ menus opened, every control matches a `visual_census.ACTIONS` entry. Every always-shown
-  entry is found on its route, and no delta §5.3 not-built control appears.
-
 **No longer written ahead.** The AI decisions route and the confidence hooks landed with
 #1072, which resolved the bundle probe; the marker and its `WRITTEN_AHEAD_BLOCKERS` entry are
 gone. The cases are still red on the screens whose hook inventory #1077 completes, which is
 why they are `browser` + `integration` and outside the fast tier.
 
-Not covered here: the stopped-run, paused-run and PS9 legs of TC-UI-98. `action_census`
-takes the states that were shown, but this VIS world shows none of them. The plan's leg for
-them comes with the screen story that builds those controls. That story adds a world and a
-`states=` argument; the census and inventory need no change.
+**TC-UI-98 moved.** T1's censuses read the inventory's data; the full action census (every
+route, every menu and tab, the stopped run and the PS9 world) is T18's case, in
+`test_tc_ui_98_99_108_every_button.py`, which opens the disclosures this read-only walk does
+not. Keeping a second, narrower copy here would let a dropped control pass one suite and fail
+the other.
 
 Markers: `browser` and `integration`. Isolation: the VIS world on a real store behind one
 loopback console, with zero egress. The teacher's two actions are applied through the
@@ -179,27 +176,3 @@ def test_tc_ui_113_stale_run_switch_shows_only_ra1_values(served):
         main = page.locator("main").inner_text()
         assert vw.AMARA_CASE["basis"] not in main
 
-
-# --- TC-UI-98 ----------------------------------------------------------------------------------
-
-
-def _collect(page: Any, route: str) -> list[vc.Control]:
-    page.evaluate(vc.EXPAND_ALL_JS)
-    raw = list(page.evaluate(vc.COLLECT_CONTROLS_JS, vc.CONTROL_SELECTOR))
-    menus = page.locator("main [aria-haspopup]:visible, header [aria-haspopup]:visible")
-    for index in range(menus.count()):
-        menus.nth(index).click()
-        raw += page.evaluate(vc.COLLECT_CONTROLS_JS, "[role=menu] [role=menuitem]")
-        page.keyboard.press("Escape")
-    seen = {(c["role"], c["name"]) for c in raw}
-    return [vc.Control(route, role, name) for role, name in sorted(seen)]
-
-
-def test_tc_ui_98_every_control_is_listed_and_every_entry_is_found(served):
-    found: list[vc.Control] = []
-    with spa.spa_page(served["origin"], viewport=VIEWPORT) as (page, _log):
-        for route in vc.ROUTES:
-            _open(page, served["origin"], route, served["world"])
-            found += _collect(page, route)
-    report = vc.action_census(found, walked=vc.ROUTES, states=("vis",))
-    assert report.clean, "TC-UI-98:\n" + report.describe()

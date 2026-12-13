@@ -294,6 +294,7 @@ class SpaLog:
 
 @contextmanager
 def spa_page(origin: str, viewport: dict[str, int] | None = None,
+             permissions: tuple[str, ...] = (),
              ) -> Iterator[tuple[Any, SpaLog]]:
     """One browser context on the console's origin, recording requests, page errors, console
     messages and unhandled rejections. `viewport` pins the context's viewport (the censuses
@@ -320,7 +321,8 @@ def spa_page(origin: str, viewport: dict[str, int] | None = None,
         if browser is None:
             pytest.skip("E6 unavailable: no Chromium-family browser launched: " + "; ".join(reasons))
         try:
-            context = browser.new_context(viewport=viewport)
+            context = browser.new_context(viewport=viewport,
+                                          permissions=list(permissions) or None)
             context.add_init_script(_INIT_SCRIPT)
             log = SpaLog(origin=origin)
             context.on("request", lambda request: log.requests.append(request.url))
