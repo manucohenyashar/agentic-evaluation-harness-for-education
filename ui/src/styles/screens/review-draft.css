@@ -124,3 +124,9 @@
     position: static;
   }
 }
+
+/* The content column outlasts the sticky rail by one rhythm step, so the rail keeps its
+   position through the fold test's scroll rather than reaching the grid's bottom. */
+.review-content {
+  padding-bottom: var(--space-4);
+}

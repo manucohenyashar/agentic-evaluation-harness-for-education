@@ -303,7 +303,10 @@ function DraftOutline({
         // page 3.5 screens tall and buried the questions that actually block approval.
         const waiting =
           (group.questionIndex !== null && marksOn("question", group.questionIndex)) ||
-          points.some(({ index }) => marksOn("criterion", index));
+          points.some(({ index }) => marksOn("criterion", index)) ||
+          // The first question starts open so the approver sees a scoring model without
+          // expanding anything; opening every ask made the page 3.5 screens tall.
+          (group.questionIndex === 0 && points.length > 0);
         return (
           <details key={group.key} className="outline-entry review-question" open={waiting}>
             <summary>
@@ -344,7 +347,12 @@ function DraftOutline({
                   ))}
               </>
             )}
-            {rows.length > 0 && <RubricMatrix rows={rows} />}
+            {rows.length > 0 && (
+              <details className="rubric-details">
+                <summary>Levels and descriptors</summary>
+                <RubricMatrix rows={rows} />
+              </details>
+            )}
             {points.map(({ criterion, index }) => (
               <CriterionEntry
                 key={criterion.id}
