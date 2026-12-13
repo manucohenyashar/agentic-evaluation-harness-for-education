@@ -2442,6 +2442,23 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if p.returncode == 0 else 1)\"",
         ("tests/integration/console/test_tc_live_req_09_run_supervision.py::"
          "test_tc_live_req_09_unverified_required_evidence_is_not_final",),
+    # TS-182 (#980): two blank-isolation arms still differ from the current #996 behavior.
+    # Each probe is the case itself, with no marker filter, so it resolves when the behavior
+    # and the case agree.
+    "#996 blank isolation (TS-182 remaining arms)": (
+        "command",
+        "python -c \"import subprocess, sys; "
+        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
+        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
+        "::test_tc_live_pipe_02_score_and_unit_completion_commit_together', "
+        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
+        "::test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete'], "
+        "capture_output=True, text=True); "
+        "sys.exit(0 if p.returncode == 0 else 1)\"",
+        ("tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+         "test_tc_live_pipe_02_score_and_unit_completion_commit_together",
+         "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+         "test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete"),
     ),
 }
 

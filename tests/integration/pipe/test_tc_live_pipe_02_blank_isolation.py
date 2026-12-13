@@ -212,6 +212,7 @@ def test_tc_live_pipe_02_an_all_blank_paper_makes_no_grading_or_feedback_call(
     assert all(float(row["points"]) == 0.0 for row in scores[:2]), scores
 
 
+@pytest.mark.writtenahead
 def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -241,6 +242,7 @@ def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
         "a score survived although its unit's completion rolled back")
 
 
+@pytest.mark.writtenahead
 def test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
