@@ -2429,16 +2429,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
         ("tests/artifact/test_tc_ui_60_kit_rule.py",),
     ),
-    "#1087 kit colour and shadow — TC-UI-60's screen stylesheets are token-only": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/artifact/test_tc_ui_60_kit_rule.py"
-        "::test_tc_ui_60_no_screen_stylesheet_has_a_literal_colour_or_shadow'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
-        ("tests/artifact/test_tc_ui_60_kit_rule.py",),
-    ),
     "#1087 money grouping — TC-UI-64's four-figure money case": (
         "command",
         "python -c \"import subprocess, sys; "

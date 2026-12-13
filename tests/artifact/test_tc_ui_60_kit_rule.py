@@ -143,7 +143,6 @@ def test_tc_ui_60_no_screen_stylesheet_has_a_literal_px():
         f"few: {problems[:8]}")
 
 
-@pytest.mark.writtenahead
 def test_tc_ui_60_no_screen_stylesheet_has_a_literal_colour_or_shadow():
     problems = literal_colour_problems() + literal_shadow_problems()
     assert not problems, (
