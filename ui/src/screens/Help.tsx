@@ -63,6 +63,8 @@ export function QaPanel({ context, compact = false, suggestions = [] }: {
   const [question, setQuestion] = useState("");
   const [state, setState] = useState<AskState>({ kind: "idle" });
   const questionId = useId();
+  const askReasonId = useId();
+  const askDisabled = state.kind === "waiting" || !question.trim();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -114,9 +116,15 @@ export function QaPanel({ context, compact = false, suggestions = [] }: {
           placeholder="e.g. What is the blind sample in the review queue for?"
         />
         <FormatLine id={formatIdFor(questionId)} spec="A question in your own words" />
-        <button type="submit" disabled={state.kind === "waiting" || !question.trim()}>
+        <button type="submit" disabled={askDisabled}
+          aria-describedby={askDisabled ? askReasonId : undefined}>
           Ask the assistant
         </button>
+        {askDisabled && (
+          <span id={askReasonId} className="disabled-reason">
+            Type a question; the assistant answers with the manual sections it checked.
+          </span>
+        )}
       </form>
       <div className="qa-answer" aria-live="polite">
         {state.kind === "waiting" && <p>Waiting for the answer…</p>}

@@ -508,7 +508,13 @@ function ClassDetail({
   ];
 
   const classItems: MenuItem[] = [
-    { label: "Delete class", danger: true, disabled: !deletable, onSelect: () => setDeleting(true) },
+    {
+      label: "Delete class", danger: true, disabled: !deletable,
+      reason: deletable
+        ? undefined
+        : "A class can be deleted only after its papers and grades are removed.",
+      onSelect: () => setDeleting(true),
+    },
   ];
 
   return (

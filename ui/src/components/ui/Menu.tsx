@@ -27,6 +27,8 @@ export interface MenuItem {
   /** A destructive item: listed last, after a divider, in red. */
   danger?: boolean;
   disabled?: boolean;
+  /** Why a disabled item cannot be used, linked to it by `aria-describedby`. */
+  reason?: string;
 }
 
 export function Menu({
@@ -163,6 +165,8 @@ export function Menu({
                 role="menuitem"
                 tabIndex={-1}
                 disabled={item.disabled}
+                aria-describedby={item.reason !== undefined
+                  ? `${menuId}-reason-${index}` : undefined}
                 className={`button menu-item${item.danger ? " menu-item-danger" : ""}`}
                 onClick={() => {
                   close();
@@ -171,6 +175,11 @@ export function Menu({
               >
                 {item.label}
               </button>
+              {item.reason !== undefined && (
+                <span id={`${menuId}-reason-${index}`} className="disabled-reason">
+                  {item.reason}
+                </span>
+              )}
             </span>
           ))}
         </div>,

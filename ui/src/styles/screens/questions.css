@@ -169,3 +169,9 @@
     min-height: 44px;
   }
 }
+
+/* NFR-UI-14: the keyboard-selected answer row is visible, never colour alone. */
+.answer-row.is-selected {
+  outline: 0.125rem solid var(--color-brand);
+  outline-offset: 0.125rem;
+}

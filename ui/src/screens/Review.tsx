@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from "react";
+import { useContext, useId, useRef, useState } from "react";
 import {
   performAction,
   type ActionResult,
@@ -402,6 +402,7 @@ function ItemCard({
   onLanded: () => void;
 }) {
   const [chosen, setChosen] = useState(item.proposed_band);
+  const changeReasonId = useId();
   const { busy, post } = useQueueAction(onLanded);
   const name = studentLabel(item, shared, "this student");
   const changed = chosen !== item.proposed_band;
@@ -465,6 +466,7 @@ function ItemCard({
         <BusyButton
           busy={busy}
           disabled={!changed}
+          aria-describedby={changeReasonId}
           onClick={() =>
             post("review action", { ...body, decision: "edit", new_band: chosen },
               () => `${name}'s answer is marked ${chosen}, changed from ${item.proposed_band}.`,
@@ -484,6 +486,7 @@ function ItemCard({
           Skip for now
         </BusyButton>{" "}
         <DisabledReason
+          id={changeReasonId}
           reason={changed
             ? "You chose another level: press Change to mark it, or choose the proposed level to accept."
             : "Choose another level above to change it."}

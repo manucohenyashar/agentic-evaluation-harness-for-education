@@ -305,6 +305,7 @@ export function Settings() {
                           type="button"
                           className={`settings-tab${active === section.id ? " settings-tab-active" : ""}`}
                           aria-current={active === section.id ? "true" : undefined}
+                          aria-selected={active === section.id}
                           onClick={() => {
                             setActive(section.id);
                             document.getElementById(`settings-${section.id}`)?.scrollIntoView({

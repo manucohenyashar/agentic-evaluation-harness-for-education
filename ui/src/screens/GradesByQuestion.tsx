@@ -4,7 +4,7 @@ import { isRefused } from "../components/Outcome";
 import { useToast } from "../state/StateDisplay";
 import { GradeFooter } from "../components/GradeFooter";
 import { ReadScreen } from "../components/ReadScreen";
-import { Card, ConfidenceMeter, ConfidenceText, StatusPill, Tabs, VoteDots, type Tone } from "../components/ui";
+import { Card, ConfidenceMeter, ConfidenceText, Dialog, StatusPill, Tabs, VoteDots, type Tone } from "../components/ui";
 import { useNavigate } from "../navigate";
 import { useRunParams, useSelection } from "../selection";
 import { studentName } from "../studentNames";
@@ -194,10 +194,14 @@ export function GradesByQuestion() {
   const [extraRows, setExtraRows] = useState<AnswerRow[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // NFR-UI-14: J/K move the row selection and Enter opens the answer's detail panel.
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [detailRow, setDetailRow] = useState<AnswerRow | null>(null);
   const raiseToast = useToast();
   useEffect(() => {
     setExtraRows([]);
     setCursor(read.data?.next_cursor ?? null);
+    setSelectedIndex(0);
   }, [read.data]);
   const rows = useMemo(
     () => [...(read.data?.rows ?? []), ...extraRows],
@@ -299,7 +303,23 @@ export function GradesByQuestion() {
                     {rows.length === 0 ? (
                       <p className="hub-state">No answers match this filter.</p>
                     ) : (
-                      <ol className="answer-rows" aria-label="Answers" data-field="questions.rows">
+                      <ol className="answer-rows" aria-label="Answers" data-field="questions.rows"
+                        onKeyDown={(event) => {
+                          if (event.key === "j" || event.key === "J") {
+                            event.preventDefault();
+                            setSelectedIndex((current) =>
+                              Math.min(rows.length - 1, current + 1));
+                          } else if (event.key === "k" || event.key === "K") {
+                            event.preventDefault();
+                            setSelectedIndex((current) => Math.max(0, current - 1));
+                          } else if (event.key === "Enter") {
+                            const row = rows[selectedIndex];
+                            if (row !== undefined) {
+                              event.preventDefault();
+                              setDetailRow(row);
+                            }
+                          }
+                        }}>
                         {rows.map((row, index) => {
                           const held = row.hidden_until_blind === true;
                           const status = statusOf(row);
@@ -309,9 +329,11 @@ export function GradesByQuestion() {
                           return (
                             <li
                               key={`${row.submission_id}-${row.criterion_id}`}
-                              className="answer-row"
+                              className={`answer-row${index === selectedIndex ? " is-selected" : ""}`}
                               data-field="questions.answer"
                               data-final-level={held ? "" : (row.criterion_band ?? "")}
+                              tabIndex={0}
+                              aria-selected={index === selectedIndex}
                             >
                               <div className="answer-who" data-field="questions.student">
                                 {showNames ? studentName(row) : `Student ${index + 1}`}
@@ -362,6 +384,26 @@ export function GradesByQuestion() {
                           );
                         })}
                       </ol>
+                    )}
+                    {detailRow !== null && (
+                      <Dialog title="How this answer was graded"
+                        onCancel={() => setDetailRow(null)}>
+                        <p>
+                          {detailRow.full_name ?? "This student"} · {detailRow.question_id ?? ""} ·
+                          {" "}{detailRow.criterion_band ?? "no level"}
+                        </p>
+                        {(detailRow.quotes ?? []).length > 0 && (
+                          <ul>
+                            {(detailRow.quotes ?? []).map((quote) => (
+                              <li key={quote}><blockquote>“{quote}”</blockquote></li>
+                            ))}
+                          </ul>
+                        )}
+                        <p className="step-note">
+                          Each grader’s level and confidence are on the row; this panel is the
+                          keyboard route to them.
+                        </p>
+                      </Dialog>
                     )}
                     {cursor !== null && (
                       <p className="answer-load-more">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   fetchJob,
   fileToBase64,
@@ -353,6 +353,7 @@ function UploadExamples({
   busy: boolean;
   onJob: (jobId: string) => void;
 }) {
+  const uploadReasonId = useId();
   const upload = useReportedAction();
   const [files, setFiles] = useState<File[]>([]);
   const [testPaper, setTestPaper] = useState<File | null>(null);
@@ -467,13 +468,14 @@ function UploadExamples({
             className="button button-primary"
             busy={upload.busy}
             disabled={reason !== null}
+            aria-describedby={reason !== null ? uploadReasonId : undefined}
             onClick={() => {
               void send();
             }}
           >
             Upload the examples
           </BusyButton>
-          <DisabledReason reason={reason} />
+          <DisabledReason id={uploadReasonId} reason={reason} />
         </div>
       </div>
     </section>

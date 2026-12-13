@@ -164,7 +164,8 @@ function ToastItem({ entry, paused, onDismiss, onDone }: {
   }, [paused, key, onDone]);
   const Glyph = toast.kind === "success" ? CircleCheck : CircleX;
   return (
-    <div className={`toast toast-${toast.kind}${toast.outcome ? " toast-outcome" : ""}`}>
+    <div className={`toast toast-${toast.kind}${toast.outcome ? " toast-outcome" : ""}`}
+      data-outcome={toast.outcome ? (toast.outcome.refused ? "refused" : "done") : undefined}>
       <Glyph size={16} aria-hidden="true" />
       {toast.outcome ? <OutcomeText outcome={toast.outcome} /> : <span>{toast.text}</span>}
       <button
