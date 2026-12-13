@@ -216,7 +216,6 @@ def test_tc_live_req_09_resume_after_worker_exit_through_the_console(
 # --- CT-PIPE-18 / CT-ORCH-36 consumer: the console must not lie --------------------------------
 
 
-@pytest.mark.writtenahead
 def test_tc_live_req_09_finishing_is_not_presented_as_ready(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -270,7 +269,6 @@ def test_tc_live_req_09_finishing_is_not_presented_as_ready(
         "the console does not present the run as complete once its results are ready")
 
 
-@pytest.mark.writtenahead
 def test_tc_live_req_09_worker_exit_is_not_presented_as_running(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:

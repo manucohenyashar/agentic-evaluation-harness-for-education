@@ -2406,28 +2406,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
          "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
     ),
-    # --- TS-184 (#982), the M-CONSOLE -> M-PIPE real pair --------------------------------
-    #
-    # TC-LIVE-REQ-09's two console-read arms wait on #1001 (accurate run reads and lifecycle
-    # actions). A `symbol` key cannot name the five enumerated operations (they are URL slugs,
-    # not Python names) and keying on `aeh.console` reads resolved today, so the probe is the
-    # route table itself — the same probe TS-177 C-64 uses. Both arms run today and fail on
-    # the console read's own assertion (the required red behavior), so this is the gate that
-    # tells a reader to unmark them, not a `require()`.
-    "#1001 accurate run reads (TS-184 REQ-09)": (
-        "command",
-        "python -c \"from aeh.console.api import API_ROUTES; "
-        "paths = {r.path for r in API_ROUTES}; "
-        "assert {'/api/v1/actions/pause-run', '/api/v1/actions/resume-run', "
-        "'/api/v1/actions/stop-run', '/api/v1/actions/cancel-run', "
-        "'/api/v1/actions/delete-run'} <= paths\"",
-        (
-            "tests/integration/console/test_tc_live_req_09_run_supervision.py::"
-            "test_tc_live_req_09_finishing_is_not_presented_as_ready",
-            "tests/integration/console/test_tc_live_req_09_run_supervision.py::"
-            "test_tc_live_req_09_worker_exit_is_not_presented_as_running",
-        ),
-    ),
     # TS-184 (#982): the unverified required-evidence arm is written ahead of the aggregate
     # hook's accepted-verdict citation check (#998's behavior). The probe is the case itself:
     # it runs with no marker filter and resolves the moment the console read stops calling the
@@ -2442,6 +2420,7 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if p.returncode == 0 else 1)\"",
         ("tests/integration/console/test_tc_live_req_09_run_supervision.py::"
          "test_tc_live_req_09_unverified_required_evidence_is_not_final",),
+    ),
     # TS-182 (#980): two blank-isolation arms still differ from the current #996 behavior.
     # Each probe is the case itself, with no marker filter, so it resolves when the behavior
     # and the case agree.
