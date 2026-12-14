@@ -232,8 +232,14 @@ export function GradesByQuestion() {
         const levels = Object.keys(doc.distribution);
         const total = Object.values(doc.distribution).reduce((a, b) => a + b, 0);
         const rubricQuestion = rubric.data?.questions.find((q) => q.question_id === active);
+        // An `evidence_sum` composite is a grouping record (its points are its aspects'),
+        // not a grading part: it carries no score levels. The results read therefore lists
+        // only the aspects, so the rubric beside the rows must do the same — otherwise the
+        // composite appears as an empty "Part 1" and every real part shifts by one.
+        const rubricParts = (rubricQuestion?.rubrics ?? [])
+          .filter((line) => line.score_levels.length > 0);
         const partOf = new Map<string, string>();
-        (rubricQuestion?.rubrics ?? []).forEach((line, i, all) => {
+        rubricParts.forEach((line, i, all) => {
           partOf.set(line.criterion_id, all.length > 1 ? `Part ${i + 1}` : "");
         });
         const chips = [
@@ -371,7 +377,7 @@ export function GradesByQuestion() {
                                     <AnswerActions
                                       row={row}
                                       runId={doc.run_id ?? ""}
-                                      levels={rubricQuestion?.rubrics
+                                      levels={rubricParts
                                         .find((line) => line.criterion_id === row.criterion_id)
                                         ?.score_levels.map((level) => level.name)
                                         ?? levelNames}
@@ -416,12 +422,12 @@ export function GradesByQuestion() {
                   </div>
                   <aside className="questions-rubric" aria-label="Your rubric">
                     <Card title="Your rubric">
-                      {rubricQuestion === undefined || rubricQuestion.rubrics.length === 0 ? (
+                      {rubricQuestion === undefined || rubricParts.length === 0 ? (
                         <p className="q-muted">The rubric for this question is not available.</p>
                       ) : (
-                        rubricQuestion.rubrics.map((line, i) => (
+                        rubricParts.map((line, i) => (
                           <div key={line.criterion_id} className="rubric-part" data-field="questions.rubric">
-                            {rubricQuestion.rubrics.length > 1 && <h3>Part {i + 1}</h3>}
+                            {rubricParts.length > 1 && <h3>Part {i + 1}</h3>}
                             <ul>
                               {line.score_levels.map((level) => (
                                 <li key={level.name}>

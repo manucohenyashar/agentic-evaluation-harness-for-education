@@ -90,6 +90,10 @@ h3 {
  * gets the field box; a radio and a checkbox are drawn from tokens — the round radio is
  * `radius.full`, not the user agent's 50 %.
  */
+/* A button does not inherit its font from the page by default; without this, every
+ * non-`.button` control (menu triggers, icon buttons, the blind sample's cards) renders in
+ * the user agent's Arial while the rest of the screen is Inter. */
+button,
 input,
 select,
 textarea {
@@ -103,6 +107,33 @@ select {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   padding: var(--space-xs) var(--space-sm);
+}
+
+/* A visible native file input is a file name plus the user agent's own button. The button
+ * takes the kit's plain-button shape; a dropzone's clipped input (`.visually-hidden`) is
+ * excluded, because its styled "Browse files" button is the control. */
+input[type="file"]:not(.visually-hidden) {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  max-width: 100%;
+}
+
+input[type="file"]:not(.visually-hidden)::file-selector-button {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  cursor: pointer;
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  margin-right: var(--space-sm);
+  padding: var(--space-xs) var(--space-3);
+}
+
+input[type="file"]:not(.visually-hidden)::file-selector-button:hover {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
 }
 
 input[type="radio"],

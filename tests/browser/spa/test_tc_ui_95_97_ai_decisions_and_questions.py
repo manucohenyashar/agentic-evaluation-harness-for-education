@@ -975,6 +975,23 @@ def test_tc_ui_97_student_names_and_your_rubric_and_the_deep_link(served):
             for level in question["rubrics"][0]["score_levels"]]
         assert panels.first.locator("li").all_inner_texts() == expected_levels, (
             panels.first.locator("li").all_inner_texts())
+
+        # 4. Q1's `evidence_sum` composite is a grouping record, not a grading part: the
+        # package read carries it with no score levels, and it must not appear as an empty
+        # "Part 1" that shifts its two real aspects to Parts 2 and 3.
+        page.locator('[role=tab]').filter(has_text="Q1").first.click()
+        page.wait_for_function(
+            "() => { const tab = document.querySelector('[role=tab][aria-selected=true]');"
+            " return tab !== null && tab.textContent.startsWith('Q1'); }")
+        q1_panels = page.locator(
+            'aside.questions-rubric [data-field="questions.rubric"]')
+        assert q1_panels.count() == 2, (
+            f"Q1 renders {q1_panels.count()} rubric parts; its composite is not a part")
+        assert page.locator("aside.questions-rubric h3").all_inner_texts() == [
+            "Part 1", "Part 2"]
+        for index in range(q1_panels.count()):
+            assert q1_panels.nth(index).locator("li").count() > 0, (
+                f"Q1 part {index + 1} is empty")
         assert not log.foreign_requests(), log.foreign_requests()
 
 
