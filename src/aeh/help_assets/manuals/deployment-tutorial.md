@@ -190,7 +190,8 @@ You pass one file with `--config`. It can hold a section for each profile, so on
 | Setting | What it means | Needed for |
 |---|---|---|
 | `HARNESS_PROFILE` | Which mode: `edge-local`, `cloud-hosted` or `dev-ci`. No default. | All |
-| `prompt_template_v` | The version of the wording given to the judges. Use `judge-prompt/7`, as the shipped files do: the judge, escalation and Jev prompts are then read from `docs/grading/` (or the folder `HARNESS_GRADING_PROMPTS_DIR` names), and a run refuses to start if they cannot be read. | All |
+| `prompt_template_v` | The version of the wording given to the judges. Use `judge-prompt/7`, as the shipped files do: the judge, escalation and Jev prompts are then read from `docs/prompts/` (or the folder `HARNESS_GRADING_PROMPTS_DIR` names), and a run refuses to start if they cannot be read. | All |
+| `HARNESS_PROMPT_DOCS_DIR` | The folder holding the other editable prompt documents: authoring, setup, extraction, synthesis, the help assistant, the ingest analysis calls, the legacy judge contracts, calibration and the conformance probe. Default: the checkout's `docs/prompts/`, else the copy packaged in the install. When set, it must hold every document the process loads. | All |
 | `HARNESS_DECISION_ENGINE` | `off` or `jev`. Default: `jev` on `cloud-hosted` and `dev-ci`, `off` on `edge-local`. `off` means the page reader and the judges do all the grading. | All |
 | `HARNESS_JEV_CONFIDENCE_THRESHOLD` | Jev's confidence bar, 0.50 up to (not including) 1.00. Default 0.80 (0.85 for `openjev-small`). Also settable as `decision_confidence_threshold` in the profile's section of the config file; the environment wins. | All, with Jev on |
 | `HARNESS_QA_MODEL` | The help assistant's model: a pinned OpenRouter build (`vendor/model@2026-09-01`). Default: the first judge. Ignored on `edge-local`, where the assistant is always the first judge. | `cloud-hosted`, `dev-ci` |

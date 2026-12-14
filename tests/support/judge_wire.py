@@ -1,6 +1,6 @@
 """Reading a judge request off the wire, in either prompt contract, for stand-in transports.
 
-The shipped live configs run `judge-prompt/7` (prompts from `docs/grading`), while recorded and
+The shipped live configs run `judge-prompt/7` (prompts from `docs/prompts`), while recorded and
 fixture worlds keep their earlier versions. Stand-in OpenRouter transports answer both:
 
 - before `/7`: the judge request carries `criterion` (`criterion_id: ...`), `bands`

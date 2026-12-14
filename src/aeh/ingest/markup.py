@@ -41,6 +41,6 @@ SUPERSEDED_PREFIX = "~~superseded-by"
 PAGE_BREAK = "<!-- page break -->"
 
 
-#: The transcription instruction now lives in `docs/grading/ocr-prompt.md` and is read
+#: The transcription instruction now lives in `docs/prompts/ocr-prompt.md` and is read
 #: through `aeh.ocr_prompts` at the start of each logical operation (`FR-INGEST-45`). The
 #: region-marker protocol above is its parser side and moves only with it.

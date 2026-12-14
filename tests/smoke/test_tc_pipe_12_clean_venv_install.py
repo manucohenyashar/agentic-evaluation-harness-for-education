@@ -93,9 +93,10 @@ def clean_venv(tmp_path_factory) -> _Venv:
     """A fresh venv with `pip install <copy of the package>` and no other argument."""
     base = tmp_path_factory.mktemp("tc_pipe_12")
     source = base / "source"
+    prompt_documents = [str(path.relative_to(REPO_ROOT))
+                        for path in sorted((REPO_ROOT / "docs" / "prompts").glob("*.md"))]
     for relative in ["pyproject.toml", "setup.py", "MANIFEST.in",
-                     "docs/grading/ocr-prompt.md",
-                     "docs/grading/ocr-authoring-prompt.md", *_source_files("src")]:
+                     *prompt_documents, *_source_files("src")]:
         target = source / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO_ROOT / relative, target)
@@ -142,6 +143,11 @@ def test_tc_pipe_12_pip_install_dot_alone_yields_the_command_and_all_four_librar
         assert (package / "ocr_prompts" / prompt).is_file(), (
             f"the editable {prompt} is not in the installed package — an installed, "
             "offline reader could not load its OCR instruction")
+    for source in sorted((REPO_ROOT / "docs" / "prompts").glob("*.md")):
+        assert (package / "prompts" / source.name).is_file(), (
+            f"the editable {source.name} is not in the installed package at "
+            f"{package / 'prompts'} — an installed, offline caller could not load its "
+            "instruction")
 
     probe = clean_venv.python_c(
         "import importlib, json, sys\n"

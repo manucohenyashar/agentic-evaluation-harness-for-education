@@ -36,7 +36,7 @@ LOGGER = logging.getLogger("aeh.author")
 #: request key covers the payload, so a changed prompt misses loudly instead of replaying.
 AUTHOR_TRANSCRIBE_TEMPLATE_V = "aeh-author/transcribe/1"
 
-#: The transcription instruction now lives in `docs/grading/ocr-authoring-prompt.md`
+#: The transcription instruction now lives in `docs/prompts/ocr-authoring-prompt.md`
 #: (`FR-AUTHOR-40`). `AUTHOR_TRANSCRIBE_TEMPLATE_V` remains the unchanged baseline's
 #: identity; an edited instruction gets a digest-derived version from `aeh.ocr_prompts`.
 

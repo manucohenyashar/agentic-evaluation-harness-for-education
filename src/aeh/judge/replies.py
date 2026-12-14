@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from aeh.integ import answer_regions, clear_of_region_markup, relocate_span, verify_span
+from aeh.prompt_docs import load_prompt
 from aeh.prov import MalformedResponseError, PromptPayload, json_from_reply
 from aeh.setup import SETUP_MAGNITUDE_PHRASES
 
@@ -425,15 +426,11 @@ _ASSESSMENT_AMENDMENT_FIELD = "evidence_rules_amendment"
 
 #: The amendment's text — a static correction to the evidence ground rules, saying what
 #: the contract requires of `evidence_assessment` and nothing about the particular unit.
-_AMENDMENT_TEXT = (
-    "Correction to the ground rules, because the previous reply was refused: the"
-    " evidence_assessment field must be an inventory that references evidence — cite"
-    " the spans that support the band you chose (by their text or their byte offsets)"
-    " or state the band condition that holds. An assessment that only grades the work"
-    " in overall terms, naming no span and no band condition, is refused under the"
-    " response contract. Reply again with JSON only, all five keys in this order: "
-    + ", ".join(REPLY_FIELDS) + "."
-)
+#: The wording lives in `docs/prompts/judge-legacy-prompts.md`; the field list is generated
+#: from `REPLY_FIELDS` so the amendment can never name a different order than the parser.
+_AMENDMENT_PREFIX = load_prompt(
+    "judge-legacy-prompts.md", heading="Assessment amendment")
+_AMENDMENT_TEXT = _AMENDMENT_PREFIX + ", ".join(REPLY_FIELDS) + "."
 
 
 def _amended_payload(payload: PromptPayload) -> PromptPayload:

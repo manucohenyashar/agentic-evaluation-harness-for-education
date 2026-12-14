@@ -1,7 +1,7 @@
-"""The `judge-prompt/7` request contract: prompts from `docs/grading`, and their replies.
+"""The `judge-prompt/7` request contract: prompts from `docs/prompts`, and their replies.
 
 A run whose frozen `prompt_template_v` is `GRADING_PROMPT_VERSION` sends the prompts written in
-`docs/grading/*.md` (read by `grading_prompts`). Every earlier version renders exactly as
+`docs/prompts/*.md` (read by `grading_prompts`). Every earlier version renders exactly as
 before, byte for byte, so recorded fixtures keyed on those prompts keep replaying.
 
 Panel and escalation judges get three messages: the doc's system prompt (as a `system` message),

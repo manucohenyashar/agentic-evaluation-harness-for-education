@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from aeh.prompt_docs import load_prompt
+
 from .errors import (
     CalibrationError,
     InsufficientPopulation,
@@ -35,6 +37,10 @@ from .rosters import (
     _next_timestamp,
     _roster_from_store,
 )
+
+
+#: The off-panel construction task; the wording lives in `docs/prompts/calib-prompts.md`.
+_CONSTRUCTION_TASK = load_prompt("calib-prompts.md", heading="Off-panel construction")
 
 
 # --- the two guardrail gates (#139, FR-CALIB-08/-11, §6.5–§6.7) -------------------------------------
@@ -412,9 +418,7 @@ def _construct_through_provider(provider: Any, off_panel: "OffPanelModelRef", r0
     out: list[_ConstructionAttempt] = []
     for angle in angles:
         payload = PromptPayload(fields=(
-            ("task", "construct a student response on which the two rubric versions would "
-                     "assign different scores; answer JSON {response, divergence_note}, with "
-                     "response null when no such response exists"),
+            ("task", _CONSTRUCTION_TASK),
             ("r0", r0), ("r1", r1), ("angle", angle),
         ))
         try:

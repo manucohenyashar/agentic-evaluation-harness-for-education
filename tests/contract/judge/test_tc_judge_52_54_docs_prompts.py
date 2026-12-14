@@ -1,4 +1,4 @@
-"""TC-JUDGE-52..54: `judge-prompt/7` sends the prompts written in `docs/grading`.
+"""TC-JUDGE-52..54: `judge-prompt/7` sends the prompts written in `docs/prompts`.
 
 - TC-JUDGE-52: the panel judge, escalation judge and Jev prompts are the docs' text, an edit to
   a doc changes what is sent, a doc the code cannot fill is refused at load, and the earlier
@@ -48,7 +48,7 @@ from aeh.judge.results import ScoringResult
 from aeh.prov import Decision, MalformedResponseError, NoulAnswer, ScoreAnswer
 from aeh.prov.live import _field_message
 
-DOCS = Path(__file__).resolve().parents[3] / "docs" / "grading"
+DOCS = Path(__file__).resolve().parents[3] / "docs" / "prompts"
 
 
 def _request(text: str = "The speed is 30 km/h because 60 / 2 = 30.",

@@ -92,7 +92,7 @@ class ScoringWorker:
 
     _layout = False
     _question_only = False
-    #: `judge-prompt/7`: prompts read from `docs/grading` (`docs_prompts`).
+    #: `judge-prompt/7`: prompts read from `docs/prompts` (`docs_prompts`).
     _docs = False
     #: The arm is an escalation seat past the panel: it gets the escalation judge's prompt.
     _escalation = False

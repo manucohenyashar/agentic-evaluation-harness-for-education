@@ -130,7 +130,7 @@ HEADINGS: dict[str, str] = {
 _JEV_KEY_LABELS: dict[str, str] = {
     "band": "Band",
     "evidence_sufficient": "Evidence sufficient",
-    # `judge-prompt/7` (docs/grading/jev-prompt.md).
+    # `judge-prompt/7` (docs/prompts/jev-prompt.md).
     "attempted": "Readable attempt",
     "addressed_to_marker": "Text addressed to the marker",
 }

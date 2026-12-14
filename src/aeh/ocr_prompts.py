@@ -1,13 +1,13 @@
 """The two editable OCR instructions, read from the grading prompt documents.
 
-`docs/grading/ocr-prompt.md` owns the examination/submission page reader's instruction and
-`docs/grading/ocr-authoring-prompt.md` owns the teacher-document scan reader's instruction.
+`docs/prompts/ocr-prompt.md` owns the examination/submission page reader's instruction and
+`docs/prompts/ocr-authoring-prompt.md` owns the teacher-document scan reader's instruction.
 Each file carries the instruction in one fenced ``text`` block under ``## System prompt``;
 editing that block changes what the next operation sends, without a code change.
 
 Resolution order is deliberate. An explicit ``HARNESS_GRADING_PROMPTS_DIR`` selects a
 directory and fails rather than falling back when the file is unusable. Otherwise a source
-checkout's ``docs/grading`` wins over the copy packaged in the wheel, so editing the checkout
+checkout's ``docs/prompts`` wins over the copy packaged in the wheel, so editing the checkout
 takes effect without reinstalling. The packaged copy is for installed deployments with no
 checkout beside them. All three are offline reads.
 
@@ -77,13 +77,13 @@ def _configured_directory() -> Path | None:
 
 
 def _checkout_directory(filename: str) -> Path | None:
-    """The checkout's ``docs/grading`` when it is the current tree or the working directory."""
-    beside = Path(__file__).resolve().parents[2] / "docs" / "grading"
+    """The checkout's ``docs/prompts`` when it is the current tree or the working directory."""
+    beside = Path(__file__).resolve().parents[2] / "docs" / "prompts"
     if (beside / filename).is_file():
         return beside
     working = Path.cwd()
     if (working / "pyproject.toml").is_file():
-        candidate = working / "docs" / "grading"
+        candidate = working / "docs" / "prompts"
         if (candidate / filename).is_file():
             return candidate
     return None

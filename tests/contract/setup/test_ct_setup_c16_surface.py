@@ -122,8 +122,9 @@ def test_tc_setup_c16_no_downstream_import_in_the_module_graph(repo_root):
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             imported.add(node.module)
     aeh_imports = {name for name in imported if name == "aeh" or name.startswith("aeh.")}
-    # The store boundary and NOTHING downstream of publication.
-    boundary = {"aeh.ingest", "aeh.pkg", "aeh.prov"}
+    # The store boundary, plus the stdlib-only prompt-document reader: it only reads the
+    # Markdown instructions under docs/prompts and consumes none of setup's output.
+    boundary = {"aeh.ingest", "aeh.pkg", "aeh.prov", "aeh.prompt_docs"}
     assert aeh_imports == boundary, (
         f"aeh.setup imports outside the store boundary: "
         f"{sorted(aeh_imports - boundary)} — a post-publish consumer or a "

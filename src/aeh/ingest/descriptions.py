@@ -8,6 +8,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from aeh.prompt_docs import load_prompt
+
 from .errors import IngestError
 from .schema import INGEST_STATEMENTS
 
@@ -48,11 +50,8 @@ def _tokens(text: str) -> set[str]:
 # descriptions of different things do not agree merely by sharing no numbers. The floor is
 # the env knob below; production default 0.35.
 
-SECOND_DESCRIPTION_PROMPT = (
-    "Describe the graphic in this image crop factually and neutrally: what is drawn, every "
-    "label, every number with its unit, and how the parts relate. Do not evaluate, grade or "
-    "judge correctness. Reply with the description only."
-)
+SECOND_DESCRIPTION_PROMPT = load_prompt(
+    "ingest-prompts.md", heading="Second description")
 
 
 SECOND_DESCRIPTION_PROMPT_VERSION = "second-description-v1"

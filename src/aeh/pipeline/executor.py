@@ -68,7 +68,7 @@ class ProductionStageExecutor:
         from aeh.ingest.layout_text import GRADING_PROMPT_VERSION
 
         if getattr(run_config, "prompt_template_v", None) == GRADING_PROMPT_VERSION:
-            # `judge-prompt/7` reads its prompts from `docs/grading`: an unreadable or
+            # `judge-prompt/7` reads its prompts from `docs/prompts`: an unreadable or
             # malformed prompt file refuses the run here, naming the file, before any unit runs.
             from aeh.judge.grading_prompts import grading_prompts
 
@@ -223,7 +223,7 @@ class ProductionStageExecutor:
         if unit.stage == STAGE_SCORE:
             judge = self.judge_for(unit.judge)
             # A seat past the panel is an escalation judge: on `judge-prompt/7` it gets the
-            # escalation prompt (`docs/grading/escalation-judge-prompt.md`).
+            # escalation prompt (`docs/prompts/escalation-judge-prompt.md`).
             worker = ScoringWorker(self._store, governed, judge,
                                    decision_provider=self._decision_provider,
                                    run_config=self._run_config,

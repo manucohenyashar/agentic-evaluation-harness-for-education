@@ -12,7 +12,7 @@ from .markup import PAGE_BREAK, REGION_CLOSE, REGION_OPEN, UNTRUSTED_CLOSE, UNTR
 LAYOUT_PROMPT_VERSION = "judge-prompt/5"
 SCOPED_PROMPT_VERSION = "judge-prompt/6"
 #: `judge-prompt/7`: `/6`'s scoped page-text reading, with the grading prompts read from
-#: `docs/grading` (`aeh.judge.docs_prompts`).
+#: `docs/prompts` (`aeh.judge.docs_prompts`).
 GRADING_PROMPT_VERSION = "judge-prompt/7"
 #: The versions that read the answer scoped to its question.
 SCOPED_PROMPT_VERSIONS = (SCOPED_PROMPT_VERSION, GRADING_PROMPT_VERSION)

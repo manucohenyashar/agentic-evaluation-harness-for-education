@@ -1,6 +1,6 @@
-"""The grading prompts, read from `docs/grading/*.md` — the one place they are written.
+"""The grading prompts, read from `docs/prompts/*.md` — the one place they are written.
 
-`docs/grading/llm-judge-prompt.md`, `escalation-judge-prompt.md` and `jev-prompt.md` own the
+`docs/prompts/llm-judge-prompt.md`, `escalation-judge-prompt.md` and `jev-prompt.md` own the
 wording of every grading prompt a `judge-prompt/7` run sends: the panel judges' system prompt
 and per-criterion message, the escalation judges' system prompt, and Jev's preamble, state
 template and question texts. Tuning a prompt is an edit to those files and nothing else.
@@ -13,7 +13,7 @@ its header and omits a section whose value is empty, as the docs ask. A header t
 not know is refused when the files are loaded — at run start, never mid-run — so a template
 edit that the code cannot honour fails loudly instead of being sent half-filled.
 
-Location: `HARNESS_GRADING_PROMPTS_DIR` when set, else the repository's `docs/grading` (found
+Location: `HARNESS_GRADING_PROMPTS_DIR` when set, else the repository's `docs/prompts` (found
 from this file). The prompts are read once per process and cached, so one run never mixes two
 versions of a prompt; restart the console to pick up an edit. `GradingPrompts.digest` names the
 exact text a process used.
@@ -321,16 +321,16 @@ class GradingPrompts:
 
 
 def default_directory() -> Path:
-    """`HARNESS_GRADING_PROMPTS_DIR`, else the repository's `docs/grading` beside this source
-    tree, else `docs/grading` under the working directory (an installed, non-editable copy of
+    """`HARNESS_GRADING_PROMPTS_DIR`, else the repository's `docs/prompts` beside this source
+    tree, else `docs/prompts` under the working directory (an installed, non-editable copy of
     the package has no repository beside it; the console is launched from the checkout)."""
     configured = os.environ.get(GRADING_PROMPTS_DIR_ENV, "").strip()
     if configured:
         return Path(configured)
-    beside = Path(__file__).resolve().parents[3] / "docs" / "grading"
+    beside = Path(__file__).resolve().parents[3] / "docs" / "prompts"
     if (beside / LLM_JUDGE_FILE).is_file():
         return beside
-    return Path.cwd() / "docs" / "grading"
+    return Path.cwd() / "docs" / "prompts"
 
 
 def load_grading_prompts(directory: Path | str | None = None) -> GradingPrompts:

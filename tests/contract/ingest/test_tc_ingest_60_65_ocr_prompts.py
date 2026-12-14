@@ -62,7 +62,7 @@ def test_tc_ingest_60_the_checkout_prompt_is_what_is_sent(monkeypatch, tmp_path)
     """The source checkout's editable prompt wins when no override is set; the request
     carries the edited text and the same page fields, without a rebuild."""
     checkout = tmp_path / "checkout"
-    target = checkout / "docs" / "grading"
+    target = checkout / "docs" / "prompts"
     _prompt_file(target, "A instruction for the page reader")
     monkeypatch.setattr("aeh.ocr_prompts._checkout_directory",
                         lambda filename: target if (target / filename).is_file() else None)

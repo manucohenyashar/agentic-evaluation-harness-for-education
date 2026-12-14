@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from aeh.prompt_docs import load_prompt
 from aeh.prov import PromptPayload, json_from_reply
 
 from .settings import LEVEL_L1, LEVEL_L2, LOGGER, SYNTH_PROMPT_TEMPLATE_V
@@ -12,23 +13,11 @@ from .records import L1Request, L2Request
 
 # --- the fixed prompts (FR-SYNTH-01, CT-PROV-05's order contract) ---------------------------------
 
-_DIRECTIVE_L1 = (
-    "You write the per-question feedback narrative for one student's submission. "
-    "Read the question's criterion verdicts and the evidence below; compose prose "
-    "that states what the student's own work shows, anchored to the criteria and "
-    "paraphrasing the evidence. State no mark, no score, no band and no overall "
-    "quality verdict: the narrative never grades. Reply as JSON with a 'narrative' "
-    "text and a 'citations' list of the criterion ids the narrative anchors to."
-)
+#: The wording lives in `docs/prompts/synth-prompts.md`.
+_DIRECTIVE_L1 = load_prompt("synth-prompts.md", heading="L1 directive")
 
 
-_DIRECTIVE_L2 = (
-    "You write the whole-test narrative for one student's submission, from the "
-    "per-question narratives below and nothing else. Compose prose that draws the "
-    "threads of those narratives together. State no mark, no score, no band and no "
-    "overall quality verdict: the narrative never grades. Reply as JSON with a "
-    "'narrative' text and a 'citations' list of criterion ids if any are named."
-)
+_DIRECTIVE_L2 = load_prompt("synth-prompts.md", heading="L2 directive")
 
 
 def prompt_for(request: L1Request | L2Request) -> PromptPayload:

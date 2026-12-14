@@ -60,6 +60,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from aeh.prompt_docs import load_prompt
 from aeh.store import Statement
 
 from .agreement import CHANCE_CORRECTED_KEYS, GRADER_CONSISTENCY_NOTE, chance_corrected_agreement
@@ -106,8 +107,9 @@ _FIXTURE_DIR_ENV = "HARNESS_FIXTURE_DIR"
 _DECISION_ENGINE_ENV = "HARNESS_DECISION_ENGINE"
 
 #: The probe each `served_as` name gets before the run: no student text, one short reply. Its
-#: token cap is env-gated (seam 3) for a server that refuses a very small `max_tokens`.
-PROBE_TEXT = "Reply with the single word: ready."
+#: token cap is env-gated (seam 3) for a server that refuses a very small `max_tokens`. The
+#: wording lives in `docs/prompts/conformance-prompts.md`.
+PROBE_TEXT = load_prompt("conformance-prompts.md", heading="Probe")
 PROBE_MAX_TOKENS_ENV = "HARNESS_LOCAL_CHECK_PROBE_MAX_TOKENS"
 PROBE_MAX_TOKENS_DEFAULT = 8
 
