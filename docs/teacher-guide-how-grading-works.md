@@ -222,6 +222,11 @@ version in this shape and ask you to approve it.
 1. The papers are read in and the run is started (in this version: the console's Papers inbox
    reads the uploaded scans and its Start a run screen starts the run — see the operating
    tutorial; `aeh ingest` and `aeh run` do the same from a terminal).
+   **The blank test paper is needed once per class.** It is the layout reference: the console
+   learns where each question's answer areas and the student's name sit, then checks every
+   scanned sheet against it. This is separate from the documents that created the package —
+   the package holds the questions and rubric, not the class's clean form — so you may upload
+   the same blank sheet here even if the package was drafted from it.
 2. Every page is read and turned into text. Diagrams, graphs, crossings-out and corrections written
    above a line are described, not thrown away.
 3. Every paper is checked before marking: is it readable, are all the pages there, whose paper is

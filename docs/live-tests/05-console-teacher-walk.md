@@ -123,7 +123,7 @@ Use these three papers only in **Mark examples**. Do not put them in **Load pape
 Open **Load papers** (`/#/papers`).
 
 1. **Test these papers answer:** the published version (`ENG7-READ-01@…`).
-2. **The test paper in Portable Document Format (PDF):** `docs\live-tests\sample-materials\pdf\ENG7-READ-01\01-test-paper.pdf`. Needed once per class: every sheet is checked against it. (Afterwards the screen says *Already in for this class.*)
+2. **The test paper in Portable Document Format (PDF):** `docs\live-tests\sample-materials\pdf\ENG7-READ-01\01-test-paper.pdf`. Needed once per class: the console learns where each question's answer areas and the student's name sit from this blank sheet, then checks every scanned sheet against it. This is separate from the package documents, so the same sheet may be uploaded here even if it drafted the package. (Afterwards the screen says *Already in for this class.*)
 3. **Answer sheets:** select all four files in `…\ENG7-READ-01\answer-sheets\`. The list of files to read appears under the button.
 4. **Read the papers**, then **Read them** in the confirmation (it says the files go to the page reader in the console's settings).
 

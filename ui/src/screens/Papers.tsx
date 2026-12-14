@@ -645,7 +645,10 @@ export function Papers({
                           spec="One PDF file of the blank test paper"
                         />
                         <p className="step-note">
-                          Needed once for this class: every answer sheet is checked against it.
+                          Needed once for this class, even if the same blank sheet was used to
+                          create the package. The console learns where each question's answer
+                          areas and the student's name sit, then checks every scanned sheet
+                          against it.
                         </p>
                       </>
                     ) : (
