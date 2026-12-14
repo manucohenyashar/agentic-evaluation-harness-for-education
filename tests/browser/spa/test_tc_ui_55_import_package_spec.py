@@ -70,8 +70,13 @@ def test_tc_ui_55_a_package_toml_imports_as_a_readable_published_test(tmp_path, 
                 assert "ENG7-READ-01 version 1" in text
                 assert "approved by Manu" in text
                 assert "8 points in total" in text
-                assert "Question 2 · C_Q2" in text
-                assert "Full (3 point(s))" in text
+                # The rebuilt Test & rubrics names a question from its place and never shows
+                # the criterion id (CLR-ID); its levels render name and points on separate
+                # lines, not the old "Full (3 point(s))".
+                assert "Why does Tomas keep the lamp burning" in text
+                assert "C_Q2" not in text
+                assert "Full\n3 points" in text
+                assert "One overall judgement" in text
                 assert "at least 6 of 8" in text
 
                 assert_clean(page, log)

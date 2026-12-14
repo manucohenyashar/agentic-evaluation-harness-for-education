@@ -47,7 +47,7 @@ def results_student_read(app: Any, query: Any) -> dict[str, Any]:
         raise ValueError(str(refusal)) from refusal
 
 
-def results_export_read(app: Any, query: Any) -> Any:
+def results_export_read(app: Any, query: Any, console: Any = None) -> Any:
     """The school-facing export's bytes (TC-CONSOLE-57): the named revision's marks CSV,
     or one student's PDF (`student_ref`, named as the export names its PDFs — the
     `student_ref` identity column's safe form). The bytes are produced by
@@ -60,8 +60,19 @@ def results_export_read(app: Any, query: Any) -> Any:
     produced no PDF for; `GradeError` for a run or revision with no grade rows."""
     run_id = _run_id_of(query, "results export")
     fmt = str(query.get("format") or "").strip().lower()
+    if fmt == "confidence_csv":
+        # FR-GRADE-26 (ADR-70): grades with confidence, a second file beside the marks CSV.
+        from .api import FileAnswer
+        from .confidence_export import confidence_csv_bytes
+
+        try:
+            body = confidence_csv_bytes(console, app, run_id)
+        except GradeError as refusal:
+            raise ValueError(str(refusal)) from refusal
+        return FileAnswer(body, "text/csv; charset=utf-8")
     if fmt not in ("csv", "pdf"):
-        raise ValueError(f"results export format {fmt!r} is neither 'csv' nor 'pdf'")
+        raise ValueError(
+            f"results export format {fmt!r} is none of 'csv', 'pdf' or 'confidence_csv'")
     raw_revision = str(query.get("revision") or "1")
     try:
         revision = int(raw_revision)

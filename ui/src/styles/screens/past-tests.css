@@ -1,0 +1,22 @@
+/* past-tests.css: the Past tests screen (FR-CONSOLE-70, FR-UI-92, WP-19). Token-only,
+ * like the rest of the sheet; imported by the screen that renders it. */
+
+.past-filters {
+  align-items: center;
+  column-gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-md);
+  row-gap: var(--space-sm);
+}
+
+.past-filter-group {
+  column-gap: var(--space-1);
+  display: inline-flex;
+}
+
+.past-scope {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin-left: auto;
+}

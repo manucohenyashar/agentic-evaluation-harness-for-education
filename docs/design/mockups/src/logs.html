@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Jobs & logs</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.q { position: relative; }
+.qbox { height: 48px; border: 2px solid var(--brand); box-shadow: 0 0 0 4px rgba(55,48,163,.12); border-radius: var(--r-md); background: #fff; display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.tok { display: inline-flex; align-items: center; gap: 4px; height: 28px; border-radius: 6px; background: var(--brand-subtle); color: var(--brand); font-size: 13px; padding: 0 8px; white-space: nowrap; }
+.tok i { font-style: normal; color: var(--muted); }
+.tok .x { color: var(--muted); margin-left: 2px; }
+.caret { width: 2px; height: 22px; background: var(--brand); }
+.qbox .free { font-size: 15px; }
+.sugg { position: absolute; left: 0; top: 54px; width: 520px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-md); padding: 6px; z-index: 4; font-size: 14px; }
+.sugg .g { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 8px 10px 4px; }
+.sugg .o { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 6px; }
+.sugg .o.hl { background: var(--brand-subtle); }
+.sugg .o .k { margin-left: auto; color: var(--muted); font-size: 12px; }
+.lay { display: grid; grid-template-columns: 232px 1fr; gap: 24px; margin-top: 16px; }
+.facet h4 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
+.facet h4:first-child { margin-top: 0; }
+.fo { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 5px 0; }
+.cb { width: 16px; height: 16px; border-radius: 4px; border: 2px solid var(--line-strong); flex: none; }
+.cb.on { background: var(--brand); border-color: var(--brand); }
+.fo .n { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.hist { display: flex; align-items: flex-end; gap: 3px; height: 64px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
+.hist div { flex: 1; background: #c7d2fe; border-radius: 2px 2px 0 0; position: relative; }
+.hist div.sel { background: var(--brand); }
+.hist div b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--highlight); border-radius: 2px 2px 0 0; }
+.hax { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.row { display: grid; grid-template-columns: 64px 28px 128px 1fr auto; gap: 12px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.row .t { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.row .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.row .ic svg.i { width: 14px; height: 14px; }
+.row em { font-style: normal; background: #fef08a; border-radius: 3px; padding: 0 2px; }
+.row.open { background: #fbfbff; border-left: 3px solid var(--brand); padding-left: 11px; }
+.det { padding: 4px 14px 16px 118px; border-bottom: 1px solid var(--line); background: #fbfbff; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.gh { font-size: 12px; font-weight: 700; color: var(--muted); padding: 10px 14px; background: var(--sunken); border-bottom: 1px solid var(--line); }
+</style></head>
+<body data-active="logs" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Jobs &amp; logs</h1><p>Everything the console did for this run, searchable. Times are in your timezone.</p></div>
+    <div class="acts"><button class="btn tertiary" data-i="download"> Export these 12</button><button class="btn secondary" data-i="file"> Copy for support</button></div></div>
+  <div class="tabs"><span class="tab on">Run log <span class="n">422</span></span><span class="tab">Jobs <span class="n">6</span></span><span class="tab">AI calls <span class="n">311</span></span></div>
+
+  <div class="q">
+    <div class="qbox"><span data-i="search" style="color:var(--brand)"></span>
+      <span class="tok"><i>student:</i>Jonas Berg<span class="x">✕</span></span>
+      <span class="tok"><i>stage:</i>Grading, Second opinions<span class="x">✕</span></span>
+      <span class="free">evidence</span><span class="caret"></span>
+      <span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="sm muted">12 matches</span><kbd>Enter</kbd></span></div>
+    <div class="sugg">
+      <div class="g">Matching words</div>
+      <div class="o hl" data-i="search"> "evidence" in messages <span class="k">12</span></div>
+      <div class="o" data-i="list"> question: <b>Q3 — Uses evidence from the text</b><span class="k">31</span></div>
+      <div class="g">Refine by</div>
+      <div class="o" data-i="users"> grader: Grader 1 · Grader 2 · Grader 3</div>
+      <div class="o" data-i="alert"> level: Problem · Warning · Info</div>
+      <div class="o" data-i="clock"> time: last 15 min · this run · today<span class="k">Tab to complete</span></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><span class="sm muted">Saved:</span><span class="chip" data-i="alert"> Problems this run</span><span class="chip" data-i="flag"> Parked papers</span><span class="chip" data-i="users"> Grader disagreements</span><span class="chip">+ Save this search</span></div>
+
+  <div class="lay">
+    <aside class="facet">
+      <h4>Level</h4>
+      <div class="fo"><span class="cb on"></span>Info<span class="n">10</span></div>
+      <div class="fo"><span class="cb on"></span><span style="color:var(--warning)">Warning</span><span class="n">2</span></div>
+      <div class="fo"><span class="cb on"></span><span style="color:var(--danger)">Problem</span><span class="n">0</span></div>
+      <h4>Stage</h4>
+      <div class="fo"><span class="cb"></span>Reading<span class="n">3</span></div>
+      <div class="fo"><span class="cb on"></span>Grading<span class="n">7</span></div>
+      <div class="fo"><span class="cb on"></span>Second opinions<span class="n">5</span></div>
+      <div class="fo"><span class="cb"></span>Combine<span class="n">2</span></div>
+      <div class="fo"><span class="cb"></span>Feedback<span class="n">3</span></div>
+      <h4>Question</h4>
+      <div class="fo"><span class="cb"></span>Q1<span class="n">1</span></div>
+      <div class="fo"><span class="cb"></span>Q2<span class="n">3</span></div>
+      <div class="fo"><span class="cb"></span>Q3<span class="n">8</span></div>
+      <h4>Who</h4>
+      <div class="fo"><span class="cb"></span>Grader 1<span class="n">4</span></div>
+      <div class="fo"><span class="cb"></span>Grader 2<span class="n">4</span></div>
+      <div class="fo"><span class="cb"></span>Grader 3<span class="n">3</span></div>
+      <div class="fo"><span class="cb"></span>Decision model<span class="n">1</span></div>
+      <div class="fo"><span class="cb"></span>You<span class="n">0</span></div>
+    </aside>
+
+    <section>
+      <div class="card" style="padding:16px 18px;margin-bottom:16px">
+        <div style="display:flex;align-items:center;margin-bottom:8px"><b class="sm">When</b><span class="sm muted" style="margin-left:10px">Drag to zoom into a time range</span><span class="sm" style="margin-left:auto;color:var(--brand);font-weight:700">20:58 – 21:38</span></div>
+        <div class="hist">
+          <div style="height:20%"></div><div style="height:35%"></div><div style="height:60%"></div><div style="height:45%"></div><div style="height:30%"></div>
+          <div class="sel" style="height:72%"></div><div class="sel" style="height:90%"><b style="height:22%"></b></div><div class="sel" style="height:84%"></div><div class="sel" style="height:66%"><b style="height:18%"></b></div><div class="sel" style="height:58%"></div>
+          <div style="height:48%"></div><div style="height:52%"></div><div style="height:40%"></div><div style="height:30%"></div><div style="height:25%"></div><div style="height:18%"></div><div style="height:12%"></div><div style="height:8%"></div>
+        </div>
+        <div class="hax"><span>20:55</span><span>21:05</span><span>21:15</span><span>21:25</span><span>21:38</span></div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="gh">21:17 – 21:20 · Jonas Berg</div>
+        <div class="row"><span class="t">21:19:42</span><span class="ic" style="background:var(--secondary-subtle);color:var(--secondary)" data-i="check"></span><span class="pill neutral">Combine</span><span>Final level for <b>Q3 · Uses <em>evidence</em></b>: Partial (2 of 3 graders)</span><span class="muted" data-i="down"></span></div>
+        <div class="row open"><span class="t">21:18:05</span><span class="ic" style="background:var(--warning-bg);color:var(--warning)" data-i="users"></span><span class="pill warn">Second opinion</span><span>Graders disagreed on <b>Q3 · Uses <em>evidence</em></b> — sent to Grader 3</span><span class="muted" data-i="down"></span></div>
+        <div class="det">
+          <div><div class="kv"><span>Student</span><a style="color:var(--brand);font-weight:700">Jonas Berg →</a></div><div class="kv"><span>Question</span><span>Q3 — Uses evidence from the text</span></div><div class="kv"><span>Votes</span><span>Grader 1: No evidence · Grader 2: Partial</span></div></div>
+          <div><div class="kv"><span>Why</span><span style="text-align:right">The levels are two apart, above the agreement limit</span></div><div class="kv"><span>Cost of this step</span><span class="num">$0.004</span></div><div class="kv"><span>Details</span><span><a style="color:var(--brand)">Show raw record</a> · <a style="color:var(--brand)">Copy</a></span></div></div>
+        </div>
+        <div class="row"><span class="t">21:17:51</span><span class="ic" style="background:var(--info-bg);color:var(--info)" data-i="review"></span><span class="pill info">Grading</span><span>Grader 2 chose <b>Partial</b> — quote found: “<em>could not leave</em>…”</span><span class="muted" data-i="down"></span></div>
+        <div class="row"><span class="t">21:17:40</span><span class="ic" style="background:var(--info-bg);color:var(--info)" data-i="review"></span><span class="pill info">Grading</span><span>Grader 1 chose <b>No evidence</b> — no quotation from the story</span><span class="muted" data-i="down"></span></div>
+        <div class="gh">20:55 – 20:58 · Jonas Berg</div>
+        <div class="row"><span class="t">20:56:12</span><span class="ic" style="background:var(--warning-bg);color:var(--warning)" data-i="eye"></span><span class="pill warn">Reading</span><span>Page 2 read with low confidence — 3 words unclear; <em>evidence</em> for Q3 may be incomplete</span><span class="muted" data-i="down"></span></div>
+        <div style="padding:12px 14px" class="sm muted">Showing 5 of 12 · <a style="color:var(--brand);font-weight:700">Load more</a></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body></html>

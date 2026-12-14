@@ -15,24 +15,26 @@ import { STAGE_LABELS } from "./vocabulary";
 export const WIZARD_ROUTES = {
   class: "/class",
   package: "/package",
-  review: "/package/review",
+  review: "/review",
+  packageReview: "/package/review",
   papers: "/papers",
   run: "/run",
   parked: "/parked",
   results: "/results",
+  downloads: "/results?tab=downloads",
 } as const;
 
 /** Where each stage's row leads when it names no more specific action. */
 export const STAGE_ROUTES: readonly string[] = [
   WIZARD_ROUTES.class,
   WIZARD_ROUTES.package,
-  WIZARD_ROUTES.review,
-  WIZARD_ROUTES.review,
+  WIZARD_ROUTES.packageReview,
+  WIZARD_ROUTES.packageReview,
   WIZARD_ROUTES.papers,
   WIZARD_ROUTES.run,
   WIZARD_ROUTES.run,
-  WIZARD_ROUTES.results,
-  WIZARD_ROUTES.results,
+  // The last stage is the review; export is the Results screen's own button, not a stage.
+  WIZARD_ROUTES.review,
 ];
 
 export interface Selection {
@@ -112,6 +114,9 @@ export function resolveSelection(
   if (cls === null && run === null && asked.class === undefined && classes.length === 1) {
     cls = classes[0] ?? null;
   }
+  // FR-UI-72: a run of another class is never shown — the class in hand wins and its own
+  // newest run takes the focus.
+  if (run !== null && cls !== null && run.cohort_id !== cls.cohort_id) run = null;
   if (run === null && cls !== null) {
     run = newestRunFirst(context.runs.filter((r) => r.cohort_id === cls?.cohort_id))[0] ?? null;
   }
@@ -125,6 +130,24 @@ export function resolveSelection(
     packageId: pkg?.package_id ?? null,
     runId: run?.run_id ?? null,
   };
+}
+
+/**
+ * FR-UI-72: choosing a class re-resolves the test and the run to that class's newest. Pure:
+ * the same input gives the same output and nothing is mutated. An unknown class id leaves
+ * the previous selection unchanged; a class with no run has no test and no run.
+ */
+export function chooseClass(context: ContextDoc, previous: Selection, classId: string): Selection {
+  const known = ledgerEntries(context).some((entry) => entry.cohort_id === classId);
+  if (!known) return { ...previous };
+  const run = newestRunFirst(context.runs.filter((r) => r.cohort_id === classId))[0] ?? null;
+  const pkg = run === null ? null : context.packages.find((p) => p.package_id === run.package_id) ?? null;
+  return { classId, packageId: pkg?.package_id ?? null, runId: run?.run_id ?? null };
+}
+
+/** True while the package holds an open draft — the Test segment then reads "<name> · Draft". */
+export function hasOpenDraft(pkg: ContextDoc["packages"][number]): boolean {
+  return pkg.draft_missing_pieces !== null || pkg.state === "drafting" || pkg.state === "draft_ready";
 }
 
 function packageOf(context: ContextDoc, packageId: string | null): ContextDoc["packages"][number] | null {
@@ -161,7 +184,7 @@ function countWord(count: number, singular: string, plural: string): string {
 }
 
 /**
- * The nine stages, derived. `supplemental` may be partial: the package stages need only the
+ * The eight stages, derived. `supplemental` may be partial: the package stages need only the
  * context, the paper stages need the papers and park reads, and the run stages read the run
  * (and, for the grading detail, the jobs read). Where a read is absent the derivation says
  * what the context alone establishes and no more.
@@ -240,7 +263,7 @@ export function deriveWizard(
       detail = row.detail;
       if (state !== "done" && pkg.draft_missing_pieces !== null) action = "Review the draft";
     }
-    rows.push({ index: 3, label: STAGE_LABELS[2] ?? "Review the draft", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.review });
+    rows.push({ index: 3, label: STAGE_LABELS[2] ?? "Review the draft", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.packageReview });
   }
 
   // --- stage 4: a published version exists --------------------------------------------------------
@@ -258,7 +281,7 @@ export function deriveWizard(
       state = "not_started";
       detail = pkg === null ? "" : "Nothing is published yet.";
     }
-    rows.push({ index: 4, label: STAGE_LABELS[3] ?? "Approve the package", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.review });
+    rows.push({ index: 4, label: STAGE_LABELS[3] ?? "Approve the package", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.packageReview });
   }
 
   // --- stage 5: one paper per roster student, none parked -----------------------------------------
@@ -398,7 +421,9 @@ export function deriveWizard(
     rows.push({ index: 7, label: STAGE_LABELS[6] ?? "Start the grading run", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.run });
   }
 
-  // --- stage 8: the review window over the finished run --------------------------------------------
+  // --- stage 8: the review that settles the grades, with export on Results -------------------------
+  // There is no export history read yet, so export is not a stage state: the Results screen
+  // carries the button, and this stage is done once the run is final.
   {
     let state: StageState = "not_started";
     let detail = "";
@@ -406,41 +431,33 @@ export function deriveWizard(
     if (run !== null && run.state === "complete") {
       if (run.stage === "exporting") {
         state = "done";
-        detail = "Every grade is final.";
+        detail = "Every grade is final — export from Results.";
       } else if (run.stage === "reviewing") {
         state = "in_progress";
         detail = "The grades need review before they are final.";
         action = "Review results";
       }
     }
-    rows.push({ index: 8, label: STAGE_LABELS[7] ?? "Review the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.results });
+    rows.push({ index: 8, label: STAGE_LABELS[7] ?? "Review the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.review });
   }
 
-  // --- stage 9: the export -------------------------------------------------------------------------
-  // The done arm needs an export history, which no read carries yet; until one exists the
-  // stage reads only what the run's own stage says (never a done the data does not back).
-  {
-    let state: StageState = "not_started";
-    let detail = "";
-    let action: string | null = null;
-    if (run !== null && run.stage === "exporting") {
-      state = "queued";
-      detail = "The grades are final — the export can run.";
-      action = "Export the results";
-    }
-    rows.push({ index: 9, label: STAGE_LABELS[8] ?? "Export the results", state, detail, action, actionRoute: action === null ? null : WIZARD_ROUTES.results });
-  }
+  // VI-042 / TC-REG-33: a Done stage offers no action, whichever arm built it.
+  return rows.map((row) => (row.state === "done" ? { ...row, action: null, actionRoute: null } : row));
+}
 
-  return rows;
+/** FR-UI-76: the stage the next-step hero names — the earliest stage that is not done,
+ * preferring the first one that names an action. Null once every stage is done. */
+export function nextRow(rows: StageRow[]): StageRow | null {
+  const open = rows.filter((row) => row.state !== "done");
+  return open.find((row) => row.action !== null) ?? open[0] ?? null;
 }
 
 /** The stepper's one NEXT line: the earliest stage that is not done, preferring the first
  * one that names an action; a stage whose turn it is but that names no action of its own
  * reads as its name alone. */
 export function nextLine(rows: StageRow[]): string {
-  const open = rows.filter((row) => row.state !== "done");
-  const first = open.find((row) => row.action !== null) ?? open[0];
-  if (first === undefined) return "All nine stages are done.";
+  const first = nextRow(rows);
+  if (first === null) return "All eight stages are done.";
   const action =
     first.action === null || first.action.toLowerCase() === first.label.toLowerCase()
       ? null

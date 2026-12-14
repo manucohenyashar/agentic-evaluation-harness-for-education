@@ -1,10 +1,12 @@
 /**
- * Where every action's outcome shows (FR-UI-24/25): one banner fixed at the top of the
- * content area, so the answer to a click is inside the viewport whatever the scroll
- * position the click was made from. It stays until dismissed, until the next action, or
- * until the teacher moves to another screen. Each report also raises a toast, and the
- * pressed control shows a spinner and stays disabled while its request is in flight
- * (`BusyButton`).
+ * Where every action's outcome shows (FR-UI-14/24/25): one message tier per event. An
+ * action's outcome is a toast — fixed top-right, so it is inside the viewport whatever the
+ * scroll position the click was made from — carrying the whole sentence, newest on top. The
+ * control that triggered the action changes state in place for
+ * two seconds (`data-outcome="done" | "refused"`). The pressed control shows a spinner and
+ * stays disabled while its request is in flight (`BusyButton`). `.outcome-banner` is kept
+ * for persistent conditions only (the results banner, the marking-finished banner) — never
+ * for an action's outcome, and never sticky over content (VI-031).
  *
  * A refusal reads as three sentences — what happened, why, what to do next — from the
  * server's own `what`/`why`/`next_action`; the shared vocabulary supplies the fallbacks.
@@ -21,11 +23,10 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
-import { CircleCheck, CircleX, LoaderCircle, X } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { performAction, type ActionResult } from "../api";
 import { useToast } from "../state/StateDisplay";
 import {
-  OUTCOME_DISMISS,
   OUTCOME_DONE_FALLBACK,
   OUTCOME_FALLBACK_NEXT,
   OUTCOME_FALLBACK_WHAT,
@@ -120,11 +121,48 @@ export function useOutcome(): OutcomeApi {
   return useContext(OutcomeContext);
 }
 
+/** How long the triggering control shows the outcome in place (FR-UI-24). */
+const IN_PLACE_MS = 2000;
+
+/** The control the teacher last pressed: where the in-place outcome shows. */
+let lastTrigger: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  const remember = (event: Event): void => {
+    const target = event.target instanceof Element ? event.target.closest("button, a") : null;
+    if (target instanceof HTMLElement) lastTrigger = target;
+  };
+  document.addEventListener("pointerdown", remember, true);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") remember(event);
+  }, true);
+}
+
+/**
+ * The in-place half of FR-UI-24: the control that started the action — the dialog's opener
+ * once a confirmation closes, else the control pressed — carries `data-outcome` for two
+ * seconds, which the stylesheet draws as a success or refusal ring.
+ */
+function markInPlace(refused: boolean): void {
+  window.setTimeout(() => {
+    const active = document.activeElement;
+    const candidate =
+      active instanceof HTMLElement && active.matches("button, a") && active.isConnected
+        ? active
+        : lastTrigger;
+    if (candidate === null || !candidate.isConnected) return;
+    const mark = refused ? "refused" : "done";
+    candidate.dataset.outcome = mark;
+    window.setTimeout(() => {
+      if (candidate.dataset.outcome === mark) delete candidate.dataset.outcome;
+    }, IN_PLACE_MS);
+  }, 0);
+}
+
 /**
  * Holds the one current outcome for the shell. Sits inside the `ToastHost`. `route` is the
- * screen the teacher stands on: an outcome stays on the screen it was first shown on (an
- * action that moves the teacher to another screen shows its outcome there), and moving on
- * to a different screen afterwards clears it.
+ * screen the teacher stands on: moving to a different screen clears the current outcome.
+ * Each report raises its toast (unless the screen raises its own) and marks the triggering
+ * control in place.
  */
 export function OutcomeHost({ route, children }: { route: string; children: ReactNode }) {
   const toast = useToast();
@@ -143,8 +181,9 @@ export function OutcomeHost({ route, children }: { route: string; children: Reac
   const report = useCallback(
     (outcome: Outcome, options?: { toast?: boolean }) => {
       setCurrent(outcome);
+      markInPlace(outcome.refused);
       if (options?.toast !== false) {
-        toast({ kind: outcome.refused ? "failure" : "success", text: outcome.what });
+        toast({ kind: outcome.refused ? "failure" : "success", text: outcome.what, outcome });
       }
     },
     [toast],
@@ -155,49 +194,32 @@ export function OutcomeHost({ route, children }: { route: string; children: Reac
 }
 
 /**
- * The banner itself: directly under the screen's heading, sticky at the top of the
- * viewport, so it is inside the viewport wherever the click was made.
+ * An outcome as the toast's text: what happened and what to do next; a refusal adds why.
+ * The classes are the ones the screens' tests read (`p.action-outcome`, `.outcome-what`).
  */
-export function OutcomeBanner() {
-  const { current, clear } = useOutcome();
-  if (current === null) {
-    return null;
-  }
-  const Glyph = current.refused ? CircleX : CircleCheck;
+export function OutcomeText({ outcome }: { outcome: Outcome }) {
   return (
-    <div className={`outcome-banner ${current.refused ? "outcome-refused" : "outcome-done"}`}>
-      <Glyph size={18} aria-hidden="true" />
-      <p role="status" className="action-outcome">
-        {current.refused ? (
-          <>
-            <strong className="outcome-what">
-              {OUTCOME_REFUSED_PREFIX} {current.what}
-            </strong>{" "}
-            <span className="outcome-why">{current.why}</span>{" "}
-            <span className="outcome-next">{current.next}</span>
-          </>
-        ) : (
-          <>
-            <strong className="outcome-what">{current.what}</strong>
-            {current.next !== "" && (
-              <>
-                {" "}
-                <span className="outcome-next">{current.next}</span>
-              </>
-            )}
-          </>
-        )}
-      </p>
-      <button
-        type="button"
-        className="outcome-dismiss"
-        onClick={clear}
-        aria-label={OUTCOME_DISMISS}
-        title={OUTCOME_DISMISS}
-      >
-        <X size={16} aria-hidden="true" />
-      </button>
-    </div>
+    <p role="status" className="action-outcome">
+      {outcome.refused ? (
+        <>
+          <strong className="outcome-what">
+            {OUTCOME_REFUSED_PREFIX} {outcome.what}
+          </strong>{" "}
+          <span className="outcome-why">{outcome.why}</span>{" "}
+          <span className="outcome-next">{outcome.next}</span>
+        </>
+      ) : (
+        <>
+          <strong className="outcome-what">{outcome.what}</strong>
+          {outcome.next !== "" && (
+            <>
+              {" "}
+              <span className="outcome-next">{outcome.next}</span>
+            </>
+          )}
+        </>
+      )}
+    </p>
   );
 }
 

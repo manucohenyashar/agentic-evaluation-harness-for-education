@@ -54,7 +54,11 @@ def tier_p_path_for_test() -> Path:
     so `open_store` on the returned path's grandparent opens exactly this file — which
     is what lets the write audit name the file and observe every `sqlite3.connect` on
     it (`CT-CALIB-06`)."""
-    data_dir = Path(tempfile.mkdtemp(prefix="aeh-calib-tierp-"))
+    # Canonicalise the temp path: on Windows `mkdtemp` can return an 8.3 short form
+    # (`MCOHEN~1`), while the store's own opens record the long form. The write audit
+    # matches a target by its path, so a short-form seam makes the catalog's required
+    # write invisible to `TC-CALIB-C06` (nothing is wrong with the write itself).
+    data_dir = Path(tempfile.mkdtemp(prefix="aeh-calib-tierp-")).resolve()
     return data_dir / "packages" / f"{_FIXTURE_PACKAGE_ID}.pkg.sqlite"
 
 

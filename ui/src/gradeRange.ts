@@ -54,3 +54,17 @@ export function rangeText(fields: BoundaryFields, unchecked: number, max?: numbe
   }
   return `${span} points ${until}`;
 }
+
+/**
+ * FR-UI-91 / VI-123: the range as the results table shows it — only on a grade that is not
+ * final, as "Provisional (range 4–7)". A final grade never shows a range.
+ */
+export function provisionalRangeText(fields: BoundaryFields, state: string): string | null {
+  const low = fields.score_low;
+  const high = fields.score_high;
+  if (state === "final" || !fields.boundary_at_risk || low === null || low === undefined
+      || high === null || high === undefined) {
+    return null;
+  }
+  return `Provisional (range ${scoreText(low)}–${scoreText(high)})`;
+}

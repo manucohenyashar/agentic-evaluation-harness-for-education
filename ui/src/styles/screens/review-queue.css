@@ -1,0 +1,278 @@
+/* review-queue.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. */
+
+/*
+ * The review queue (FR-UI-47, NFR-UI-06): the budget line, the header and the first group fit
+ * one 1280x720 screen — the budget is one line, the sample papers sit three across, and the
+ * level choices run inline.
+ */
+.review-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-xs);
+  margin: 0 0 var(--space-sm);
+}
+
+/* FR-UI-90: the 15/30/60/custom segmented control sits on the budget line; the custom field
+ * and Go stay beside it, so the header and first group keep the fold (TC-UI-46). */
+.review-budget-label {
+  font-weight: 600;
+}
+
+.review-budget .segmented-control {
+  margin-right: var(--space-xs);
+}
+
+.review-budget input {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  padding: var(--space-xs) var(--space-sm);
+  width: 5rem;
+}
+
+.review-budget .field-format,
+.review-budget .field-invalid {
+  flex-basis: 100%;
+}
+
+.review-header {
+  margin-bottom: var(--space-xs);
+}
+
+.review-blind-link {
+  margin: 0 0 var(--space-sm);
+}
+
+.review-groups,
+.review-items {
+  list-style: none;
+  margin: 0 0 var(--space-md);
+  padding: 0;
+}
+
+.review-item-head {
+  font-size: var(--font-size-md);
+  margin: 0 0 var(--space-xs);
+}
+
+.review-pattern {
+  margin: 0 0 var(--space-xs);
+}
+
+.review-sample {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+  list-style: none;
+  margin: 0 0 var(--space-xs);
+  padding: 0;
+}
+
+.review-paper {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+}
+
+/* FR-UI-100: below 1024 px three sample papers side by side leave each card too narrow for
+ * "G1 Partial 88%" — the papers stack, each read in full. */
+@media (max-width: 63.99rem) {
+  .review-sample {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.review-paper blockquote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-style: italic;
+  margin: var(--space-xs) 0 0;
+  overflow: hidden;
+}
+
+.review-paper p {
+  margin: var(--space-xs) 0 0;
+}
+
+.review-levels {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-md);
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+}
+
+.review-levels legend {
+  font-weight: 700;
+  padding: 0;
+}
+
+.review-levels .field-format {
+  flex-basis: 100%;
+}
+
+.review-panel {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.review-feedback {
+  margin: 0 0 var(--space-xs);
+  padding: 0;
+}
+
+/* FR-UI-90/93/94: the vote dots, each grader's level with its own confidence, then the final
+ * level with the aggregate's meter and its "Based on" line. */
+.review-grades {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-xs) 0;
+}
+
+.review-grades-compact {
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-2);
+}
+
+.review-grader-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* A group's sample papers are narrow cards: a grader's own line wraps inside the card
+ * rather than running out of it. The item view sets one grader per line below `md`. */
+.review-grader {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.review-grader-name {
+  color: var(--color-ink-soft);
+}
+
+.review-grader-level {
+  font-weight: 600;
+}
+
+.review-final {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.review-final-label {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.review-final-level {
+  font-weight: 700;
+}
+
+.review-basis {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+.review-actions {
+  margin: var(--space-xs) 0;
+}
+
+.review-why {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+/*
+ * FR-UI-100 / FR-UI-93: the review queue on a phone, after `docs/design/mockups/mobile.png`'s
+ * answer layout. The order the DOM already carries is kept (student and question, feedback,
+ * quote, each grader, the final level, the level choices, the actions); only the widths and
+ * the stacking change.
+ *
+ * - each grader's level with its own confidence takes its own line, kept on one row ("G1
+ *   Partial 88% Low" one unit); only a level name longer than the card can hold wraps
+ *   inside its own line, never across graders;
+ * - the final level with its ConfidenceMeter sits on one row above them;
+ * - each level is a full-width choice row of at least 44 px, the current one marked by its
+ *   radio and a brand border as well as the tint (a shape and a word, never colour alone);
+ * - Accept is the full-width primary, with Change and Skip beneath it.
+ *
+ * Every answer the budget selected stays on the one page: what changes on a phone is each
+ * answer's own stacking, not how many the queue shows.
+ */
+@media (max-width: 47.99rem) {
+  .review-grader-list {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    row-gap: var(--space-1);
+  }
+
+  .review-grader {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .review-final {
+    width: 100%;
+  }
+
+  .review-levels {
+    flex-direction: column;
+    row-gap: var(--space-1);
+  }
+
+  .review-level {
+    align-items: center;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    column-gap: var(--space-2);
+    display: flex;
+    min-height: calc(var(--space-10) + var(--space-1));
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .review-level:has(input:checked) {
+    background-color: var(--color-brand-subtle);
+    border-color: var(--color-brand);
+  }
+
+  .review-level .review-panel {
+    margin-left: auto;
+  }
+
+  .review-actions {
+    display: flex;
+    flex-direction: column;
+    row-gap: var(--space-2);
+  }
+
+  .review-actions .button {
+    width: 100%;
+  }
+
+  .review-sample {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

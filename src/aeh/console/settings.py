@@ -186,3 +186,13 @@ REVIEW_BUDGET_METRIC = "review_budget_requested_vs_used"
 OBSERVABILITY_METRICS = frozenset(
     {RENDER_TIME_METRIC, CONTROL_ACTION_METRIC, SKIP_RATE_METRIC, REVIEW_BUDGET_METRIC}
 )
+
+
+#: FR-CONSOLE-106/109 (#1054): the page size of the answer-level reads (`/ai-decisions`,
+#: `/results/questions`). Env-gated (seam 3) and read at call time; 100 in production.
+UI_PAGE_SIZE_DEFAULT = 100
+
+
+def ui_page_size() -> int:
+    """How many rows one page of an answer-level read carries (the setting is read each time)."""
+    return max(1, _env_int("HARNESS_UI_PAGE_SIZE", UI_PAGE_SIZE_DEFAULT))

@@ -1,0 +1,101 @@
+/* author.css: author from documents (FR-UI-82, WP-09). Token-only, like the rest of the
+ * sheet; imported by the screen that renders it. */
+
+.author-routes {
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  margin: 0 0 var(--space-lg);
+}
+
+@media (max-width: 1023px) {
+  .author-routes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.route-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  margin: 0;
+  max-width: none;
+  padding: var(--space-md);
+}
+
+.route-card-recommended {
+  border-color: var(--color-brand);
+}
+
+.route-card h2 {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-xs);
+}
+
+.route-recommended {
+  background-color: var(--color-brand-subtle);
+  color: var(--color-brand);
+}
+
+.route-blurb {
+  color: var(--color-muted);
+  margin: 0 0 var(--space-md);
+}
+
+.author-files-label,
+.scratch-section label {
+  display: block;
+  font-weight: var(--font-weight-semibold);
+  margin: 0 0 var(--space-xs);
+}
+
+.scratch-section input[type="text"] {
+  display: block;
+  margin: 0 0 var(--space-xs);
+  max-width: 100%;
+}
+
+.author-actions {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: var(--space-md) 0 0;
+}
+
+/* The per-file summary: one card each, the raw text closed until asked for. */
+.preview-section .preview-file {
+  max-width: none;
+}
+
+.preview-understood {
+  color: var(--color-success);
+  font-weight: var(--font-weight-semibold);
+  margin-left: var(--space-sm);
+}
+
+.preview-raw {
+  margin: var(--space-sm) 0 0;
+}
+
+/* Extracted lines in one weight (VI-238): a heading the read found is still the
+ * student-facing text, not the console's own hierarchy. */
+.preview-section .preview-heading {
+  font-weight: var(--font-weight-regular);
+}
+
+.drafting-progress .segmented-progress {
+  margin: 0 0 var(--space-md);
+}
+
+/* The excerpt fades into the card so it reads as an opening, not the whole read. */
+.preview-excerpt {
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-ink) 50%, transparent);
+  mask-image: linear-gradient(to bottom, var(--color-ink) 50%, transparent);
+  max-height: 10rem;
+  overflow: hidden;
+}

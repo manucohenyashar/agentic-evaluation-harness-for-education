@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Parked papers</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.lay { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+.pk { display: flex; gap: 12px; padding: 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: #fff; margin-bottom: 10px; box-shadow: inset 4px 0 0 var(--highlight); }
+.pk.on { border: 2px solid var(--brand); box-shadow: inset 4px 0 0 var(--highlight), var(--sh-sm); }
+.pk .m { font-size: 12px; color: var(--muted); }
+.pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.pg { display: grid; gap: 8px; text-align: center; font-size: 13px; }
+.pg .scan { height: 300px; }
+.missing { height: 300px; border: 2px dashed var(--highlight); border-radius: 8px; background: var(--highlight-subtle); display: grid; place-items: center; color: var(--warning); font-weight: 700; }
+.opt { display: flex; gap: 14px; align-items: center; border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; }
+.opt.rec { border: 2px solid var(--brand); background: var(--brand-subtle); }
+.opt .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #fff; color: var(--brand); border: 1px solid var(--line); flex: none; }
+.opt p { font-size: 13px; color: var(--muted); line-height: 18px; }
+</style></head>
+<body data-active="parked" data-step="8" data-reviewcount="9" data-parked="2">
+<div class="page wide">
+  <div class="ph"><div><h1>Parked papers</h1><p>Papers kept out of grading until someone sorts them out. They are never marked as wrong answers.</p></div></div>
+  <div class="lay">
+    <aside>
+      <div class="sm muted" style="margin-bottom:10px;font-weight:700">2 waiting · oldest 41 minutes ago</div>
+      <div class="pk on"><span class="av" style="background:#be185d">TB</span><div><b>Tobi Bello</b><div class="sm">Missing page</div><div class="m">Page 2 of 3 not in the scan · 20:57</div></div></div>
+      <div class="pk"><span class="av" style="background:#94a3b8" data-i="file"></span><div><b>Unmatched page</b><div class="sm">Name not readable</div><div class="m">class-scan-room4.pdf · page 87 · 20:58</div></div></div>
+      <div class="empty" style="border:1px dashed var(--line);border-radius:var(--r-md);margin-top:16px"><svg class="ill" width="64" height="48" viewBox="0 0 64 48"><rect x="12" y="6" width="40" height="36" rx="4" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/><path d="M24 25l6 6 11-12" stroke="#0f766e" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Resolved today: 3 papers</div>
+    </aside>
+    <section class="grid" style="gap:20px">
+      <div class="card">
+        <div class="card-h"><span class="who"><span class="av" style="background:#be185d">TB</span>Tobi Bello</span><span class="pill warn" data-i="alert">Missing page</span><span class="sm muted" style="margin-left:auto">From class-scan-room4.pdf · pages 52–53</span></div>
+        <div class="pages">
+          <div class="pg"><div class="scan"><span class="hw" style="top:30px">Reading check 1 — Tobi Bello</span><span class="hw" style="top:78px">1. Ada lives in a village</span><span class="hw" style="top:102px">near the hills with her gran.</span></div><span>Page 1 · Question 1</span></div>
+          <div class="pg"><div class="missing"><div><div data-i="alert" style="display:flex;justify-content:center"></div>Page 2 not found<div class="xs" style="font-weight:400;margin-top:4px">Question 2 is on this page</div></div></div><span style="color:var(--warning);font-weight:700">Page 2 · Question 2</span></div>
+          <div class="pg"><div class="scan"><span class="hw" style="top:54px">3. She stays because she</span><span class="hw" style="top:78px">could not leave her gran</span><span class="hw" style="top:102px">alone with the goats.</span><span class="hl" style="left:8%;right:10%;top:76px;height:52px"></span></div><span>Page 3 · Question 3</span></div>
+        </div>
+        <div class="sm muted" style="margin-top:12px;display:flex;gap:8px;align-items:center"><span data-i="zoom"></span>Click a page to zoom · <kbd>Left</kbd> <kbd>Right</kbd> to move between pages</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>What would you like to do?</h3></div>
+        <div class="grid" style="gap:10px">
+          <div class="opt rec"><span class="ic" data-i="upload"></span><div><b>Upload page 2</b> <span class="pill info" style="margin-left:6px">Recommended</span><p>Scan or photograph the missing page. Tobi is graded in about 2 minutes; the run carries on.</p></div><button class="btn primary" style="margin-left:auto">Upload page</button></div>
+          <div class="opt"><span class="ic" data-i="check"></span><div><b>Grade without page 2</b><p>Question 2 is marked as not answered (0 of 3). You can change it later.</p></div><button class="btn secondary" style="margin-left:auto">Grade anyway</button></div>
+          <div class="opt"><span class="ic" data-i="users"></span><div><b>It belongs to someone else</b><p>Give these pages to another student on the list.</p></div><button class="btn tertiary" style="margin-left:auto">Choose student</button></div>
+        </div>
+        <div class="field" style="margin-top:16px"><label>Your note (optional)</label><span class="input phd">e.g. Tobi was absent for part of the test</span><span class="h">Up to 500 characters. Kept in the run log.</span></div>
+        <div style="display:flex;margin-top:14px"><button class="btn danger-ghost" data-i="x"> Leave out of this run…</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body></html>

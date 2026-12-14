@@ -21,6 +21,8 @@ from typing import Any, NamedTuple
 
 from .vocabulary import (
     AI_CALLS_READ,
+    AI_DECISIONS_READ,
+    QUESTION_RESULTS_READ,
     AUTHORING_DRAFT_READ,
     AUTHORING_PREVIEW_PAGE_READ,
     AUTHORING_PREVIEW_READ,
@@ -192,6 +194,10 @@ def _build_routes() -> tuple[ApiRoute, ...]:
                  CALIBRATION_QUESTIONS_READ),
         ApiRoute("GET", f"{API_PREFIX}/results/screen", None, RESULTS_SCREEN_READ),
         ApiRoute("GET", f"{API_PREFIX}/results/student-detail", None, STUDENT_DETAIL_READ),
+        # #1054 (FR-CONSOLE-106/109): the answer-level reads, paged by HARNESS_UI_PAGE_SIZE.
+        # Pure projections of stored rows; neither writes nor calls a model (ADR-73).
+        ApiRoute("GET", f"{API_PREFIX}/results/questions", None, QUESTION_RESULTS_READ),
+        ApiRoute("GET", f"{API_PREFIX}/ai-decisions", None, AI_DECISIONS_READ),
         ApiRoute("GET", f"{API_PREFIX}/system-status", None, SYSTEM_STATUS_READ),
         # #881 (FR-CONSOLE-80/84): the agreement shown — one run's validity read and a test
         # version's cumulative record. Reads of stored figures (the validity read settles a

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Create a test</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.routes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.route { border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px; display: flex; gap: 14px; background: #fff; }
+.route.sel { border: 2px solid var(--brand); background: var(--brand-subtle); }
+.route .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: #fff; border: 1px solid var(--line); color: var(--brand); flex: none; }
+.route p { font-size: 13px; line-height: 18px; color: var(--muted); }
+.lay { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: start; }
+.und { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; display: grid; gap: 10px; background: #fff; }
+.und .facts { display: flex; gap: 18px; font-size: 13px; color: var(--muted); }
+.und .facts b { color: var(--ink); }
+.fade { position: relative; max-height: 66px; overflow: hidden; font-size: 13px; line-height: 20px; color: var(--ink-soft); background: var(--sunken); border-radius: 8px; padding: 8px 12px; }
+.fade::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 32px; background: linear-gradient(transparent, var(--sunken)); }
+.seg5 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.seg5 div { height: 8px; border-radius: 999px; background: var(--sunken); }
+.seg5 .d { background: var(--secondary); } .seg5 .n { background: linear-gradient(90deg, var(--brand) 60%, var(--sunken) 60%); }
+.slab { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.slab .n { color: var(--brand); font-weight: 700; } .slab .d { color: var(--secondary); }
+</style></head>
+<body data-active="none" data-step="2" data-on="2">
+<div class="page wide">
+  <div class="bc"><a>Test packages</a> › New test</div>
+  <div class="ph"><div><h1>Create a test</h1><p>Give us your test paper, answer key and marking notes — we turn your own marking notes into a rubric for you to check, change and approve.</p></div></div>
+  <div class="routes" style="margin-bottom:20px">
+    <div class="route sel"><span class="ic" data-i="upload"></span><div><b>From your documents</b> <span class="pill info" style="margin-left:6px">Recommended</span><p>Test paper, model answers, marking scheme. PDF, Word or photos.</p></div></div>
+    <div class="route"><span class="ic" data-i="file"></span><div><b>Start empty</b><p>Write the questions and rubric yourself, one at a time.</p></div></div>
+  </div>
+  <div class="lay">
+    <section class="grid" style="gap:16px">
+      <div class="dz"><span class="big" data-i="upload"></span><div><b>Drop documents here</b><div class="sm muted">PDF, DOCX, JPG or PNG · up to 10 files · 25 MB each</div></div><button class="btn secondary" style="margin-left:auto">Browse files</button></div>
+      <div class="card" style="padding:18px">
+        <div class="card-h"><h3>What we understood</h3><span class="pill ok" data-i="check">3 of 3 files read</span></div>
+        <div class="grid" style="gap:12px">
+          <div class="und"><div style="display:flex;gap:12px;align-items:center"><span class="ficon">PDF</span><div><b>reading-check-1-paper.pdf</b><div class="xs muted">Test paper</div></div><span class="muted" style="margin-left:auto" data-i="x"></span></div>
+            <div class="facts"><span><b>3</b> pages</span><span><b>3</b> questions found</span><span><b>1</b> reading passage (640 words)</span></div>
+            <div class="fade">Reading check 1 — “The Village Road”. Read the story and answer all questions. 1. Who is the main character and where does the story take place? (2 marks) 2. Why is Ada unhappy at the start? Explain her motive… 3. Why does Ada decide to stay in the village? Use evidence from the story. (3 marks)</div>
+            <a class="sm" style="color:var(--brand);font-weight:700">Show all the text</a></div>
+          <div class="und"><div style="display:flex;gap:12px;align-items:center"><span class="ficon c">DOC</span><div><b>model-answers.docx</b><div class="xs muted">Model answers</div></div><span class="muted" style="margin-left:auto" data-i="x"></span></div>
+            <div class="facts"><span><b>2</b> pages</span><span><b>3</b> answers, matched to Q1–Q3</span></div></div>
+          <div class="und"><div style="display:flex;gap:12px;align-items:center"><span class="ficon z">JPG</span><div><b>marking-notes-photo.jpg</b><div class="xs muted">Marking notes · handwritten</div></div><span class="muted" style="margin-left:auto" data-i="x"></span></div>
+            <div class="facts"><span><b>1</b> page</span><span><b>5</b> marking points found</span></div>
+            <div class="callout warn" style="padding:10px 12px"><span data-i="alert"></span><div class="sm">2 words were hard to read. The draft asks you about them.</div></div></div>
+        </div>
+      </div>
+    </section>
+    <aside class="grid" style="gap:16px;position:sticky;top:72px">
+      <div class="card">
+        <h3>Ready to draft</h3>
+        <div class="kv"><span>Test name</span><b>Reading check 1</b></div>
+        <div class="kv"><span>Subject · grade</span><span>English · Grade 7</span></div>
+        <div class="kv"><span>Takes about</span><span>2–3 minutes</span></div>
+        <div class="kv"><span>Estimated cost</span><span class="num">$0.04</span></div>
+        <button class="btn primary lg" style="width:100%;justify-content:center;margin-top:14px">Make the draft</button>
+        <div class="xs muted" style="margin-top:8px;text-align:center">Nothing is published until you approve it.</div>
+      </div>
+      <div class="card" style="border-color:#c7d2fe">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span class="pill info" data-i="loader">Drafting</span><span class="sm muted">Earlier attempt · 1 min 12 s</span></div>
+        <div class="seg5"><div class="d"></div><div class="d"></div><div class="n"></div><div></div></div>
+        <div class="slab"><span class="d">Read files</span><span class="d">Find questions</span><span class="n">Draft rubric</span><span>Check</span></div>
+        <p class="sm" style="margin-top:12px">Writing the levels for <b>Question 3</b>…</p>
+        <button class="btn ghost sm" style="margin-top:8px;padding:0" data-i="x"> Stop drafting</button>
+      </div>
+    </aside>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,339 @@
+/* monitor.css: the monitor screen's layout (FR-UI-87, WP-15). Token-only, like the rest
+ * of the sheet. The page width is the route's fixed `default`; nothing here changes with
+ * the run's state, so the content column never jumps (VI-104). */
+
+.monitor-screen {
+  min-width: 0;
+}
+
+/* --- The status header --------------------------------------------------------------- */
+
+.monitor-status {
+  align-items: flex-start;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  column-gap: var(--space-md);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0 0 var(--space-md);
+  padding: var(--space-lg);
+}
+
+.monitor-status-main {
+  align-items: center;
+  column-gap: var(--space-lg);
+  display: flex;
+  min-width: 0;
+}
+
+.monitor-ring {
+  display: inline-flex;
+  flex: none;
+  height: 104px;
+  position: relative;
+  width: 104px;
+}
+
+.monitor-ring svg {
+  display: block;
+}
+
+.monitor-ring-track {
+  stroke: var(--color-neutral-bg);
+}
+
+.monitor-ring-fill {
+  stroke: var(--color-brand);
+}
+
+.monitor-ring-text {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  inset: 0;
+  justify-content: center;
+  position: absolute;
+  row-gap: var(--space-0_5);
+}
+
+.monitor-ring-value {
+  color: var(--color-ink);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-2xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-2xl);
+}
+
+.monitor-ring-label {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+  text-align: center;
+}
+
+.monitor-status-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  row-gap: var(--space-sm);
+}
+
+.monitor-status-line {
+  align-items: center;
+  column-gap: var(--space-sm);
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.monitor-status-summary {
+  color: var(--color-ink);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.monitor-facts {
+  column-gap: var(--space-lg);
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.monitor-fact {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-0_5);
+}
+
+.monitor-fact dt {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-xs);
+}
+
+.monitor-fact dd {
+  color: var(--color-ink);
+  font-size: var(--font-size-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-lg);
+  margin: 0;
+}
+
+.monitor-status-actions {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: flex;
+}
+
+.monitor-more {
+  align-items: center;
+  column-gap: var(--space-xs);
+  display: inline-flex;
+}
+
+/* --- The stage pipeline -------------------------------------------------------------- */
+
+.monitor-stages-card {
+  margin: 0 0 var(--space-md);
+}
+
+.monitor-stages {
+  display: grid;
+  gap: var(--space-sm);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+}
+
+.monitor-stage {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-md);
+  row-gap: var(--space-xs);
+}
+
+.monitor-stage-done {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success);
+}
+
+.monitor-stage-current {
+  background-color: var(--color-brand-subtle);
+  border-color: var(--color-brand);
+}
+
+.monitor-stage-blocked {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger);
+}
+
+.monitor-stage-head {
+  align-items: center;
+  column-gap: var(--space-xs);
+  display: flex;
+}
+
+.monitor-stage-done .monitor-stage-head {
+  color: var(--color-success);
+}
+
+.monitor-stage-current .monitor-stage-head {
+  color: var(--color-brand);
+}
+
+.monitor-stage-blocked .monitor-stage-head {
+  color: var(--color-danger);
+}
+
+.monitor-stage-label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-sm);
+}
+
+.monitor-stage-detail {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-xs);
+}
+
+.monitor-stage-track {
+  background-color: var(--color-neutral-bg);
+  border-radius: var(--radius-full);
+  display: block;
+  height: var(--space-1);
+  overflow: hidden;
+}
+
+.monitor-stage-fill {
+  background-color: var(--color-brand);
+  display: block;
+  height: 100%;
+}
+
+.monitor-stage-fill-done {
+  background-color: var(--color-success);
+}
+
+.monitor-stage-fill-blocked {
+  background-color: var(--color-danger);
+}
+
+.monitor-stage-fill-pending {
+  background-color: var(--color-neutral-bg);
+}
+
+/* --- The lower row: criteria table and progress panel --------------------------------- */
+
+.monitor-lower {
+  align-items: start;
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+}
+
+.monitor-criteria {
+  margin: 0;
+}
+
+.monitor-criteria .page-subtitle {
+  margin: 0 0 var(--space-md);
+}
+
+.monitor-criterion-label {
+  font-weight: var(--font-weight-semibold);
+}
+
+.monitor-progress {
+  margin: 0;
+}
+
+.monitor-progress-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  row-gap: var(--space-sm);
+}
+
+.monitor-progress-facts > div {
+  align-items: baseline;
+  border-bottom: 1px solid var(--color-line);
+  column-gap: var(--space-md);
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-xs) 0;
+}
+
+.monitor-progress-facts dt {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+}
+
+.monitor-progress-facts dd {
+  color: var(--color-ink);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
+}
+
+.monitor-progress .step-note {
+  margin: var(--space-md) 0 0;
+}
+
+/* --- Persistent conditions ------------------------------------------------------------ */
+
+.monitor-alert {
+  margin: 0 0 var(--space-md);
+}
+
+.monitor-diagnostic {
+  background-color: var(--color-warning-bg);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.monitor-diagnostic p {
+  margin: 0;
+}
+
+.monitor-diagnostic p + p {
+  margin-top: var(--space-xs);
+}
+
+/* --- Narrower viewports --------------------------------------------------------------- */
+
+@media (max-width: 64rem) {
+  .monitor-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .monitor-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 48rem) {
+  .monitor-status-main {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .monitor-stages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

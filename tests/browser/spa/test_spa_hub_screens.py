@@ -40,7 +40,7 @@ from typing import Any, Iterator
 
 import pytest
 
-from tests.support import spa
+from tests.support import spa, visual_census as vc
 from tests.support.console_security_vocabulary import (
     editable_band_controls,
     numeric_score_entry_fields,
@@ -168,29 +168,28 @@ def test_tc_ui_02_the_hub_shows_every_destination_with_live_state_and_no_dead_li
         problems = []
         if response is None or response.status != 200:
             problems.append(f"GET / answered {getattr(response, 'status', None)}, not the hub")
+        # Amended by TC-UI-112 (FR-UI-76, ADR-72): the home is a dashboard, not a card per
+        # destination; every destination is one click away through the sidebar (or the home's
+        # "Needs you" link for the review queue). TC-UI-112 holds the Destinations group's
+        # exact structure; here each destination must be reachable at all.
         for destination in spa.HUB_DESTINATIONS:
-            n = spa.hub_card(page, destination).count()
-            if n != 1:
-                problems.append(f"the hub has {n} card link(s) for {destination!r} "
-                                f"({spa.HUB_DESTINATIONS[destination].pattern}); FR-UI-02 wants one")
-        text = spa.main_text(page)
-        # FR-UI-23: the hub names the store's facts the teacher's way — the current test
-        # by its own name ("test: this test" for this world's internal-id package) and
-        # the last run's state ("last run: pending"), never a version id.
-        if "test: this test" not in text:
-            problems.append("the hub does not name the current test from the context "
-                            "read's live state (the package card's 'test: …' fact)")
-        if not re.search(r"last run: \S", text):
-            problems.append("the hub does not name the last run's state in its run card")
-        if not re.search(rf"\b{re.escape(s.run_status)}\b", text, re.I):
-            problems.append(f"the hub does not show the last run's status {s.run_status!r}")
-        engine_cards = [d for d in spa.HUB_DESTINATIONS
-                        if spa.hub_card(page, d).count()
-                        and re.search(r"engine", spa.hub_card(page, d).first.inner_text(), re.I)
-                        and re.search(rf"\b{s.engine}\b", spa.hub_card(page, d).first.inner_text(), re.I)]
-        if not engine_cards:
-            problems.append(f"no hub card names the engine in use ({s.engine!r}) beside the word "
-                            f"'engine'")
+            if spa.hub_card(page, destination).count() != 1:
+                problems.append(f"the hub offers no link to {destination!r} "
+                                f"(routes {spa.HUB_ROUTES[destination]}); FR-UI-02 wants one click")
+        # The live facts moved from the cards to the context breadcrumb (FR-UI-71): the
+        # current test by its own name ("this test" for this world's internal-id package) and
+        # the last run's state in the teacher's word (vocabulary.ts: pending → "Waiting"),
+        # never a version id. The engine fact left the home with the cards (FR-UI-76 lists
+        # no engine tile), so it is no longer asserted here.
+        bar = page.locator("header").first
+        bar_text = bar.inner_text() if bar.count() else ""
+        if "this test" not in bar_text:
+            problems.append("the top bar does not name the current test from the context "
+                            "read's live state")
+        run_word = {"pending": "Waiting"}.get(s.run_status, s.run_status)
+        if not re.search(rf"\b{re.escape(run_word)}\b", bar_text, re.I):
+            problems.append(f"the top bar does not show the last run's state {run_word!r} "
+                            f"(store status {s.run_status!r})")
         if not log.api_requests():
             problems.append("the hub made no /api/ request: its state cannot be live")
         problems += _health(page, log, "hub")
@@ -364,47 +363,9 @@ def test_tc_ui_03_adv_15_the_spa_blind_sample_shows_no_decision_band_or_confiden
 
 # --- TC-UI-04 — tokens, focus, contrast, fonts ------------------------------------------------------
 
-_STYLE_PROBE = """(tokens) => {
-  const probe = document.createElement('div');
-  document.body.appendChild(probe);
-  const norm = (prop, value) => { probe.style.cssText = ''; probe.style[prop] = value;
-                                   return getComputedStyle(probe)[prop]; };
-  const allowed = {
-    color: new Set(Object.values(tokens.color).map(v => norm('color', v))),
-    fontSize: new Set(Object.values(tokens.fontSize).map(v => norm('fontSize', v))),
-    space: new Set(Object.values(tokens.space).map(v => norm('paddingTop', v))),
-    radius: new Set(Object.values(tokens.radius).map(v => norm('borderTopLeftRadius', v))),
-    shadow: new Set(Object.values(tokens.shadow).map(v => norm('boxShadow', v))),
-  };
-  probe.remove();
-  const clear = new Set(['rgba(0, 0, 0, 0)', 'transparent']);
-  const out = [];
-  const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
-                            return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden'; };
-  for (const el of document.body.querySelectorAll('*')) {
-    if (!visible(el) || ['SCRIPT', 'STYLE', 'svg', 'path'].includes(el.tagName)) continue;
-    const cs = getComputedStyle(el);
-    const where = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
-                  (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ').join('.') : '');
-    const check = (cat, prop, value, extra) => {
-      if (!allowed[cat].has(value) && !(extra || []).includes(value) && !clear.has(value))
-        out.push(`${where} ${prop}: ${value} is not a ${cat} token`);
-    };
-    check('color', 'color', cs.color);
-    check('color', 'background-color', cs.backgroundColor);
-    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
-      if (parseFloat(cs['border' + side + 'Width']) > 0)
-        check('color', 'border-' + side.toLowerCase() + '-color', cs['border' + side + 'Color']);
-      check('space', 'padding-' + side.toLowerCase(), cs['padding' + side], ['0px']);
-    }
-    for (const gap of ['rowGap', 'columnGap']) check('space', gap, cs[gap], ['0px', 'normal']);
-    check('fontSize', 'font-size', cs.fontSize);
-    for (const corner of ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'])
-      check('radius', 'border-radius', cs['border' + corner + 'Radius'], ['0px']);
-    check('shadow', 'box-shadow', cs.boxShadow, ['none']);
-  }
-  return out;
-}"""
+#: The one NFR-UI-02 probe, in `tests/support/visual_census.py` so WP-22's census uses the
+#: identical rules (a second copy would be two definitions of "on-token").
+_STYLE_PROBE = vc.STYLE_PROBE_JS
 
 _CONTRAST_PROBE = """() => {
   const parse = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return [255,255,255,1];
@@ -905,12 +866,12 @@ def test_tc_ui_c05_bands_are_editable_band_controls_and_no_screen_takes_a_numeri
             # The results screen's rows (and their band controls) render when the read's
             # first response lands; a content() taken before that sees the filters'
             # level options — band-looking text with no control beside it yet. Wait for
-            # the store's own rows, bounded, before judging (this module has no
+            # the read's own tabs and tiles, bounded, before judging (this module has no
             # `_wait_for` — a bounded poll inline, recording, not hanging).
-            if destination == "results" and not page.locator(".result-row").count():
+            if destination == "results" and not page.locator(".results-tabs").count():
                 deadline = time.monotonic() + 10.0
                 while time.monotonic() < deadline and \
-                        not page.locator(".result-row").count():
+                        not page.locator(".results-tabs").count():
                     page.wait_for_timeout(250)
             html = page.content()
             problems += [f"{destination}: numeric score entry {f!r}"

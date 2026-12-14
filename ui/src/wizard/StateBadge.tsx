@@ -5,7 +5,7 @@
  * through the design tokens the stylesheet already applies (`CT-UI-04`).
  */
 
-import { CircleCheck, CircleDot, CirclePause, CircleX, Circle, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleDot, CircleX, Circle, Clock, TriangleAlert } from "lucide-react";
 import type { StageState } from "../api";
 import { entityStateLabel, entityTone, stageStateLabel, stageTone } from "./vocabulary";
 
@@ -22,7 +22,8 @@ function glyphFor(state: StageState) {
     case "needs_attention":
       return TriangleAlert;
     case "queued":
-      return CirclePause;
+      // VI-042: a queued stage waits its turn — a clock, never a pause glyph.
+      return Clock;
     default:
       return Circle;
   }

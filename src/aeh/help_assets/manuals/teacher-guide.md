@@ -1,6 +1,6 @@
-# How the Grading System Works — A Guide for Teachers
+# How Daymark grades — a guide for teachers
 
-*You do not need any technical knowledge to read this. You give the system your test documents — PDF, DOCX or TXT — in the browser.*
+*You do not need any technical knowledge to read this. You give the system your test documents — PDF (Portable Document Format), DOCX (Microsoft Word) or TXT (plain text) — in the browser.*
 
 ---
 
@@ -8,8 +8,8 @@
 
 The system can read submitted papers, assess rubric criteria, show evidence and feedback, and
 produce grades for a grading run. A teacher can review results and change a grade; changing a
-final grade requires a reason and preserves the previous revision. The teacher-facing console is
-a browser app that covers class creation, scan intake, grading, review, the blind sample,
+final grade requires a reason and preserves the previous revision. The teacher-facing console
+(Daymark) is a browser application that covers class creation, scan intake, grading, review, the blind sample,
 finalization, amendments and the downloads; a successful run does not by itself mean every
 grade is final. Results can remain provisional until finalized or until any review window has
 elapsed.
@@ -115,8 +115,8 @@ words like *good*, *excellent*, *correct* or *clearly*, the screen adds a **Note
 say what the answer *does* instead (for example *"names the law and applies it to the case"*).
 The note never blocks approval.
 
-**See the test and its rubrics at any time.** The **Test & rubrics** screen (in the sidebar,
-`/#/package/view`) shows the test the system will mark, read-only: each question with the
+**See the test and its rubrics at any time.** The **Test & rubrics** screen (under **Records**
+in the left pane, `/#/package/view`) shows the test the system will mark, read-only: each question with the
 wording and answer choices on the paper, and under it every marking line with its score
 levels, their points and their descriptions, then how the marks become a grade. It works for
 a test you built here and for one loaded from a backup file, which has no draft to review —
@@ -131,7 +131,7 @@ the way you do. You mark a handful of papers, the system marks the same papers w
 as written, and the screen shows you every place where the two of you chose a different level —
 so an unclear line in your rubric is found *before* it marks a whole class.
 
-For practice, use the rehearsal files in `docs/live-tests/05-console-teacher-walk.md`.
+[Try the ready-made practice files](live-tests/05-console-teacher-walk.md#rubric-clarity-rehearsal-optional) first.
 
 1. In **Set up a test package**, choose **Mark examples** beside your published test.
 2. In **Test paper**, choose the file with the questions if asked. In **Answer sheets**, choose filled-in papers with no teacher marks on them. For the rehearsal, choose **Made-up practice papers**. Click **Upload the examples**.
@@ -222,6 +222,11 @@ version in this shape and ask you to approve it.
 1. The papers are read in and the run is started (in this version: the console's Papers inbox
    reads the uploaded scans and its Start a run screen starts the run — see the operating
    tutorial; `aeh ingest` and `aeh run` do the same from a terminal).
+   **The blank test paper is needed once per class.** It is the layout reference: the console
+   learns where each question's answer areas and the student's name sit, then checks every
+   scanned sheet against it. This is separate from the documents that created the package —
+   the package holds the questions and rubric, not the class's clean form — so you may upload
+   the same blank sheet here even if the package was drafted from it.
 2. Every page is read and turned into text. Diagrams, graphs, crossings-out and corrections written
    above a line are described, not thrown away.
 3. Every paper is checked before marking: is it readable, are all the pages there, whose paper is
@@ -282,7 +287,7 @@ and you can still mark it afterwards. If the grades' review window ends first, t
 with the answers you marked by then.
 
 > **One thing the screens cannot hide.** The marks download on Results (the spreadsheet and the
-> CSV) carries every total, on purpose. If you open it while your sample is open, you have seen
+> CSV, comma-separated values) carries every total, on purpose. If you open it while your sample is open, you have seen
 > the marks — so finish or skip the sample first.
 
 **Why marking without seeing the system's marks matters.** Once you have seen a mark, it pulls
@@ -346,7 +351,7 @@ many marks were right. The system uses the statistic that fits the comparison:
 |---|---|---|
 | **Cohen's κ** (kappa) | The *How closely the marking matched yours* block on Results | Two markers — you and the system — one answer at a time |
 | **Quadratic weighted kappa (QWK)** | The test's detailed validation record, for ordered rubric lines | Two markers, with a one-level miss counting far less than a two-level miss |
-| **Ordinal Krippendorff's α** (alpha) | **System status**, and wherever several graders or Jev are compared | More than two markers, on ordered levels |
+| **Ordinal Krippendorff's α** (alpha) | **System status**, and wherever several graders or the decision model are compared | More than two markers, on ordered levels |
 
 All three subtract the agreement chance alone would produce. None is a percentage and none is an
 accuracy score: they say how closely the markers' levels matched, not whether the right level was
@@ -354,8 +359,8 @@ chosen. The screens show the figure to two decimals, always beside the number of
 on. The system also computes QWK for ordered lines and keeps it in the detailed validation
 record; it is not a second number on the Results block.
 
-On **System status**, the same kind of figure compares Jev's answers and the judges' against
-your blind marks. A warning that Jev agreed less well does not change its role; it is a signal
+On **System status**, the same kind of figure compares the decision model's answers and the judges' against
+your blind marks. A warning that the decision model agreed less well does not change its role; it is a signal
 to look, and the operator can turn the engine off for later runs.
 
 **Reading the number.** These are rules of thumb, not pass marks: about 0.6–0.8 is substantial
@@ -432,19 +437,52 @@ queue.
 
 While some of a student's answers are still unchecked, their grade is not settled. If checking
 those answers could move the student across a grade boundary, Results and the student's page show
-a range instead of a single figure — for example *"Total grade: 62–71 (B–C) until 3 answers are
-checked"*, or *"62–71 points until 3 answers are checked"* when the test has no grade boundaries.
-A student whose unchecked answers could not change their grade simply shows the grade. To find
+a range instead of a single figure — for example *"Total grade: 62–71 of 100 (62–71%) (B–C) until
+3 answers are checked"*, or *"62–71 points until 3 answers are checked"* when the test has no
+grade boundaries. When both ends of the range carry the same letter it is printed once — *"(B)"*,
+not *"(B–B)"*. A settled grade reads as *"Total grade: 71 / 100 (71%) — B"*: points, the percentage
+out of 100, then the letter. A student whose unchecked answers could not change their grade simply
+shows the settled figure. To find
 the students whose grade could move, choose **Could move a grade** in the *Flag* filter on
 Results; checking their answers in the review queue is the quickest way to settle them.
 
-**Approving.** **Approve all grades** on Results asks first, and the question counts what you are
-about to accept: *"Approve all grades for 10a — physics-midterm? 49 answers you have not checked
-will be accepted as the AI graded them; 7 of them could move a student's grade. You can still
-change a grade afterward; the change is recorded."* Approving accepts every unchecked answer as
-the AI marked it, so each student's grade is settled at the figure the system's own marks add up
-to — the range only showed how far that figure could have moved if you had checked. (If the test
-has a review window, the grades stay provisional until the window ends.)
+**Approving one answer.** Every question and every line on Results shows the grade's **confidence**
+(the system's own number for that line). When a question carries more than one rubric, each line
+names its rubric beside the question — for example *Q1 · C_Q1_aspect2* — so a mark, a confidence
+and a **Check** belong to a named line and not just to the question. A line still marked **Check**
+carries **Approve as graded**: it accepts exactly the figure the AI gave that line, records your
+decision on the answer, and updates the paper's total immediately — you do not have to change the
+grade to clear the check. To reject or change it, use **Change the grade** below the paper; that
+path still records your reason and keeps the original figure in the history.
+
+**What a high confidence means.** The confidence is the graders' own certainty. When the decision
+model decides a line, it is that model's confidence in the band it chose — a line it placed with
+confidence above the test's threshold is trusted. The AI log beside it also shows the **evidence
+confidence**: the strongest support the decision model found for that band among the quotations it
+read, recorded for you but never
+used to overrule the band. When a panel decides, a strict majority of the judges must report
+certainty above the threshold **and** agree on the same level; a minority — including two of
+five judges — does not settle a line. Before a line reaches your queue, the system asks the
+other AI judges configured for this test for their opinion, and only when they have all
+answered and still disagree (or the evidence itself cannot be trusted) does the line wait for
+you. "More AI judges are already reviewing this grading point" on the student's page means
+exactly that: nothing is asked of you yet. What a
+confident panel **cannot** override is a problem with the evidence itself: a quotation that does not
+match the paper, no evidence where the graders say the answer is there, a risky optical character recognition (OCR) overlap, or
+evidence described rather than extracted. Those lines stay **Check** whatever the judges said,
+because they are the cases where the system's own reading cannot be trusted. A line the graders
+place at their lowest level is the exception: *no answer* means there is nothing to quote or
+verify, so the evidence checks and the confidence caps do not apply to it. A confident panel that
+agrees the answer is empty settles it like any other answer — you are not asked to approve a zero
+the graders all agreed on.
+
+**Approving everything.** **Approve all grades** on Results asks first, and the question counts
+what you are about to accept: *"Approve all grades for 10a — physics-midterm? 49 answers you have
+not checked will be accepted as the AI graded them; 7 of them could move a student's grade. You
+can still change a grade afterward; the change is recorded."* Approving accepts every unchecked
+answer as the AI marked it, so each student's grade is settled at the figure the system's own
+marks add up to — the range only showed how far that figure could have moved if you had checked.
+(If the test has a review window, the grades stay provisional until the window ends.)
 
 ### The whole-grade sample
 
@@ -549,8 +587,9 @@ citation problems can also leave work ungraded or provisional, even when the run
 **For the class:**
 
 - **The mark distribution for every rubric line.** This is the most valuable thing the system
-  produces, and you cannot get it any other way: *"210 of 300 students missed the same step in
-  question 3."* You walk into the next lesson knowing exactly what to reteach, and to whom.
+  produces, and you cannot get it any other way: *"90 of 300 students reached the expected step
+  in question 3; the other 210 were still at the earlier level."* You walk into the next lesson
+  knowing exactly what to reteach, and to whom.
 - For multiple-choice questions, the marks are checked against your key exactly. The per-question
   answer statistics are computed, but no screen shows the wrong-option breakdown yet.
 - When you marked the blind sample: the block **"How closely the marking matched yours"** on

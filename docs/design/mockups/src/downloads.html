@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Results: downloads</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.grp { margin-bottom: 22px; }
+.grp h3 { margin-bottom: 10px; }
+.dl { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.dl:last-child { border: 0; }
+.dl p { font-size: 13px; color: var(--muted); line-height: 18px; }
+.lay { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
+</style></head>
+<body data-active="results" data-step="9" data-on="9" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Results</h1><p>English 7 · Room 4 — Reading check 1, graded 9 Dec.</p></div><div class="acts"><button class="btn secondary" data-i="more"> Grading settings</button></div></div>
+  <div class="tabs"><span class="tab">Overview</span><span class="tab">Students <span class="n">37</span></span><span class="tab">Questions</span><span class="tab on">Downloads <span class="n">6</span></span></div>
+  <div class="callout info" style="margin:18px 0 20px"><span data-i="clock"></span><div class="sm"><b>9 grades are still provisional.</b> Files made now mark them as provisional. Review them first, or download anyway.</div></div>
+  <div class="lay">
+    <section>
+      <div class="grp"><h3>Marks</h3><div class="card" style="padding:0">
+        <div class="dl"><span class="ficon c">XLS</span><div><b>Marks spreadsheet</b><p>One row per student, one column per question. Opens in Excel.</p></div><button class="btn primary sm" style="margin-left:auto" data-i="download"> Download</button></div>
+        <div class="dl"><span class="ficon c">CSV</span><div><b>Marks file (CSV)</b><p>Same data, for the school's records system.</p></div><button class="btn secondary sm" style="margin-left:auto" data-i="download"> Download</button></div></div></div>
+      <div class="grp"><h3>Reports</h3><div class="card" style="padding:0">
+        <div class="dl"><span class="ficon">PDF</span><div><b>Student reports</b><p>One page per student with feedback · 37 pages · ZIP or one PDF</p></div><button class="btn secondary sm" style="margin-left:auto" data-i="download"> Download <span data-i="down"></span></button></div>
+        <div class="dl"><span class="ficon">PDF</span><div><b>Class summary</b><p>Averages, what to reteach, agreement with your marking.</p></div><button class="btn secondary sm" style="margin-left:auto" data-i="download"> Download</button></div>
+        <div class="dl"><span class="ficon">PDF</span><div><b>Test and teacher guide</b><p>Questions, rubric and marked examples, for colleagues.</p></div><button class="btn secondary sm" style="margin-left:auto" data-i="download"> Download</button></div></div></div>
+      <div class="grp"><h3>Backup</h3><div class="card" style="padding:0">
+        <div class="dl"><span class="ficon z">ZIP</span><div><b>Test backup</b><p>Move this test to another computer, or keep it safe.</p></div><button class="btn secondary sm" style="margin-left:auto" data-i="download"> Download</button></div></div></div>
+      <div class="footer-line" data-i="info"> <span>Graded on <b>your rubric</b>: Reading check 1 v1, approved by you on 9 Dec · every grade quotes the paper · three AI graders + a decision model</span></div>
+    </section>
+    <aside class="card" style="position:sticky;top:72px">
+      <h3 style="margin-bottom:12px">Which marks?</h3>
+      <div class="field"><label>Marks version</label><span class="input">Version 3 — today 21:40 (latest) <span data-i="down" style="margin-left:auto"></span></span><span class="h">Each time grades change, a new version is kept.</span></div>
+      <div class="kv"><span>Version 2</span><span>today 21:12 · 4 grades changed by you</span></div>
+      <div class="kv"><span>Version 1</span><span>today 20:58 · first grading</span></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <div class="sm muted">Downloaded so far: Marks spreadsheet (21:42)</div>
+    </aside>
+  </div>
+</div>
+</body></html>

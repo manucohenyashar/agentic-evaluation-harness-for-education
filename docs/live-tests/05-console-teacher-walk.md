@@ -43,7 +43,7 @@ It prints `provider for runs started here: OpenRouter …` and the console's add
 
 > **No orchestration settings to export.** The shipped config file sets the second-opinion budget to 100% (a small class) and turns the random extra-grader sample off. The default judge is Jev (gate 0.80); every cell Jev does not accept above that gate goes to the three-judge panel, and a disagreement may widen it to five. The run-start banner and **Settings** show both with *"from the config file"*. An environment variable still overrides the file if you set one.
 
-**Check:** the browser shows the home page with nine stages, and the top bar says *Class: None yet*.
+**Check:** the browser shows the home page with eight stages, and the top bar says *Class: None yet*.
 
 ## Step 1: the class (teacher)
 
@@ -123,7 +123,7 @@ Use these three papers only in **Mark examples**. Do not put them in **Load pape
 Open **Load papers** (`/#/papers`).
 
 1. **Test these papers answer:** the published version (`ENG7-READ-01@…`).
-2. **The test paper in Portable Document Format (PDF):** `docs\live-tests\sample-materials\pdf\ENG7-READ-01\01-test-paper.pdf`. Needed once per class: every sheet is checked against it. (Afterwards the screen says *Already in for this class.*)
+2. **The test paper in Portable Document Format (PDF):** `docs\live-tests\sample-materials\pdf\ENG7-READ-01\01-test-paper.pdf`. Needed once per class: the console learns where each question's answer areas and the student's name sit from this blank sheet, then checks every scanned sheet against it. This is separate from the package documents, so the same sheet may be uploaded here even if it drafted the package. (Afterwards the screen says *Already in for this class.*)
 3. **Answer sheets:** select all four files in `…\ENG7-READ-01\answer-sheets\`. The list of files to read appears under the button.
 4. **Read the papers**, then **Read them** in the confirmation (it says the files go to the page reader in the console's settings).
 

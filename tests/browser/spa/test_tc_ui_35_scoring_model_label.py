@@ -45,14 +45,18 @@ def _write_draft(data_dir: Path) -> None:
 
 
 def _entry(page: Any, heading: str) -> Any:
-    return page.locator(".outline-entry").filter(
+    # A criterion entry, not the question group that contains it: both carry
+    # `.outline-entry`, so a position name ("Question 1, part 1") would match the
+    # group as well.
+    return page.locator(".review-point").filter(
         has=page.get_by_role("heading", level=3, name=heading, exact=True))
 
 
 def test_tc_ui_35_the_scoring_model_in_teacher_words(tmp_path, monkeypatch):
-    """TC-UI-35: C_Q1_aspect1 "Marked as a simple check (chosen automatically)", C_Q2 "Marked as an
-    overall judgement (chosen automatically)", the declared C_Q3 without "(chosen
-    automatically)", the composite C_Q1 without a label."""
+    """TC-UI-35: Question 1, part 1 "Marked as a simple check (chosen automatically)",
+    Question 2 "Marked as an overall judgement (chosen automatically)", the declared
+    Question 3 without "(chosen automatically)", the composite Question 1, whole question
+    without a label."""
     from aeh.console import serve_console
     from aeh.store import open_store
 
@@ -70,26 +74,34 @@ def test_tc_ui_35_the_scoring_model_in_teacher_words(tmp_path, monkeypatch):
                 page.goto(f"{origin}/#/package/review?package={PACKAGE}")
                 assert spa.wait_for_screen(page) == "Review the draft"
                 page.locator(".scoring-model").first.wait_for()
-                # The shipped package's ids are their own headings (only a bare
-                # "C<number>" id would read "Grading point <number>").
+                # The declared C_Q3 needs no confirmation, so its group is closed; open
+                # every group so each entry's heading is in the rendered tree.
+                page.evaluate(
+                    "() => document.querySelectorAll('details').forEach("
+                    "(d) => { d.open = true; })")
+                # The rebuild names a grading point by its place in the question, so the
+                # entry headings are position names, never the criterion ids (#1065).
                 expected = {
-                    "C_Q1_aspect1": "Marked as a simple check (chosen automatically)",
-                    "C_Q1_aspect2": "Marked as a simple check (chosen automatically)",
-                    "C_Q2": "Marked as an overall judgement (chosen automatically)",
-                    "C_Q3": "Marked as an overall judgement",
+                    "Question 1, part 1":
+                        "Marked as a simple check (chosen automatically)",
+                    "Question 1, part 2":
+                        "Marked as a simple check (chosen automatically)",
+                    "Question 2":
+                        "Marked as an overall judgement (chosen automatically)",
+                    "Question 3": "Marked as an overall judgement",
                 }
                 for heading, label in expected.items():
                     entry = _entry(page, heading)
                     assert entry.count() == 1, f"no single outline entry headed {heading!r}"
                     texts = entry.locator(".scoring-model").all_inner_texts()
                     assert texts == [label], f"{heading}: {texts!r} != [{label!r}]"
-                composite = _entry(page, "C_Q1")
+                composite = _entry(page, "Question 1, whole question")
                 assert composite.count() == 1
                 assert composite.locator(".scoring-model").count() == 0, (
                     "the evidence_sum composite carries a scoring label")
                 assert page.locator(".scoring-model").count() == len(expected)
                 assert "(chosen automatically)" not in \
-                    _entry(page, "C_Q3").inner_text()
+                    _entry(page, "Question 3").inner_text()
                 assert_clean(page, log)
         finally:
             server.terminate()

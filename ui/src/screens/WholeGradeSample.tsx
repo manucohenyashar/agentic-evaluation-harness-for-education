@@ -9,6 +9,7 @@ import { useNavigate } from "../navigate";
 import { useRunParams } from "../selection";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useScreenRead } from "../useScreenRead";
+import "../styles/screens/whole-grade.css";
 
 /**
  * The whole-grade sample (FR-UI-49, the HLD's S10; FR-CONSOLE-93): a few students' grades
@@ -100,7 +101,7 @@ export function WholeGradeSample() {
   const answer = useReportedAction();
   const [chosen, setChosen] = useState("");
   return (
-    <ReadScreen title="Whole-grade sample" read={read}>
+    <ReadScreen title="Whole-grade sample" subtitle="Mark one whole paper first, without the AI's marks." read={read}>
       {(doc) => {
         const shared = sharedNames(doc.students);
         const open = chosen !== "" ? chosen : (doc.students[0]?.submission_id ?? "");

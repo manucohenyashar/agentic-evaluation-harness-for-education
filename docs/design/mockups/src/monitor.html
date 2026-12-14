@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Monitor run</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.status { display: flex; align-items: center; gap: 28px; }
+.ring { width: 132px; height: 132px; flex: none; position: relative; }
+.ring svg { transform: rotate(-90deg); }
+.ring .c { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+.ring .c b { font-size: 30px; line-height: 34px; display: block; letter-spacing: -.02em; }
+.ring .c span { font-size: 12px; color: var(--muted); }
+.facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px 56px; }
+.facts .l { font-size: 13px; color: var(--muted); } .facts .v { font-size: 20px; font-weight: 700; }
+.pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+.seg { border-radius: var(--r-md); padding: 14px; border: 1px solid var(--line); background: #fff; position: relative; }
+.seg .t { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.seg .n { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.seg .bar { margin-top: 10px; }
+.seg.done { border-color: #99f6e4; background: var(--secondary-subtle); }
+.seg.done .t { color: var(--secondary); }
+.seg.now { border: 2px solid var(--brand); box-shadow: var(--sh-md); }
+.seg.now .t { color: var(--brand); }
+.seg.now .bar i { background: var(--brand); }
+.seg.wait .t { color: var(--muted); }
+.jd { display: inline-flex; gap: 4px; }
+.jd i { width: 26px; height: 8px; border-radius: 999px; background: var(--sunken); display: block; }
+.jd i.f { background: var(--secondary); } .jd i.h { background: linear-gradient(90deg, var(--brand) 55%, var(--sunken) 55%); }
+.menu { position: absolute; right: 0; top: 46px; width: 240px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-md); padding: 6px; z-index: 3; }
+.menu div { display: flex; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 6px; font-size: 14px; }
+.menu div:hover, .menu .hl { background: var(--neutral-bg); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+.menu .dz { color: var(--danger); }
+</style></head>
+<body data-active="none" data-step="7" data-run="running" data-parked="1">
+<div class="page wide">
+  <div class="bc"><a>Home</a> › Grading run</div>
+  <div class="ph"><div><h1>Grading run</h1><p>Reading check 1 · English 7 · Room 4 · started 20:58. It keeps going if you close the browser.</p></div>
+    <div class="acts" style="position:relative"><button class="btn secondary"><span data-i="clock"></span>Pause</button><button class="btn tertiary" data-i="more"> More</button>
+      <div class="menu"><div class="hl" data-i="eye"> See the run log</div><div data-i="x"> Stop after this step</div><hr><div class="dz" data-i="alert"> Cancel the run…</div></div></div></div>
+
+  <section class="card">
+    <div class="status">
+      <div class="ring"><svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="56" fill="none" stroke="#f4f2ee" stroke-width="12"/><circle cx="66" cy="66" r="56" fill="none" stroke="#3730a3" stroke-width="12" stroke-linecap="round" stroke-dasharray="351.9" stroke-dasharray="351.9" stroke-dashoffset="105"/></svg>
+        <div class="c"><div><b class="num">70%</b><span>done</span></div></div></div>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><span class="pill info" data-i="loader">Running</span><b>Grading — second opinions on Question 3</b></div>
+        <div class="facts"><span class="l">Elapsed</span><span class="l">About</span><span class="l">Cost so far</span>
+          <span class="v num">29 min</span><span class="v num">12 min left</span><span class="v num">$1.31 <span class="sm muted" style="font-weight:400">of ~$1.90</span></span></div>
+      </div>
+    </div>
+    <div class="pipe" style="margin-top:24px">
+      <div class="seg done"><div class="t" data-i="check"> Read answers</div><div class="n num">37 of 37 papers</div><div class="bar"><i style="width:100%"></i></div></div>
+      <div class="seg done"><div class="t" data-i="check"> First grading</div><div class="n num">111 of 111 steps</div><div class="bar"><i style="width:100%"></i></div></div>
+      <div class="seg now"><div class="t" data-i="loader"> Second opinions</div><div class="n num">48 of 74 steps</div><div class="bar"><i style="width:65%"></i></div></div>
+      <div class="seg wait"><div class="t" data-i="clock"> Combine</div><div class="n">Waiting</div><div class="bar"><i style="width:0"></i></div></div>
+      <div class="seg wait"><div class="t" data-i="clock"> Write feedback</div><div class="n">Waiting</div><div class="bar"><i style="width:0"></i></div></div>
+    </div>
+  </section>
+
+  <section class="grid" style="grid-template-columns: 1.5fr 1fr; margin-top:24px">
+    <div class="card"><div class="card-h"><h2>By rubric part</h2><span class="sm muted" style="margin-left:auto">Progress of each grader, per part — not per student</span></div>
+      <table><thead><tr><th>Part</th><th>Grader 1</th><th>Grader 2</th><th>Grader 3</th><th class="r">Done</th></tr></thead><tbody>
+        <tr><td><b>Q1</b> Names the main character</td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i class="f"></i></span></td><td class="r"><span class="pill ok" data-i="check">Done</span></td></tr>
+        <tr><td><b>Q1</b> Describes the setting</td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i class="f"></i></span></td><td class="r"><span class="pill ok" data-i="check">Done</span></td></tr>
+        <tr><td><b>Q2</b> Explains the motive</td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i class="f"></i></span></td><td class="r"><span class="pill ok" data-i="check">Done</span></td></tr>
+        <tr><td><b>Q3</b> Uses evidence</td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i class="h"></i></span></td><td><span class="jd"><i class="h"></i></span></td><td class="r num sm">22 of 37</td></tr>
+        <tr><td><b>Q3</b> Quotes accurately</td><td><span class="jd"><i class="f"></i></span></td><td><span class="jd"><i></i></span></td><td><span class="jd"><i></i></span></td><td class="r num sm">Queued</td></tr>
+      </tbody></table></div>
+    <div class="card"><div class="card-h"><h2>So far</h2></div>
+      <div class="kv" style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px"><span>Answers where graders agree</span><b class="num">89%</b></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px"><span>Sent for a second opinion</span><b class="num">26</b></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px"><span>Parked papers</span><b class="num" style="color:var(--warning)">1</b></div>
+      <div style="display:flex;justify-content:space-between;padding:9px 0;font-size:14px"><span>Problems</span><b class="num">None</b></div>
+      <div class="callout ok" style="margin-top:14px"><span data-i="check"></span><div>When grading ends you'll get a short sample to mark yourself, so the class statistics stay honest.</div></div>
+    </div>
+  </section>
+</div>
+</body></html>

@@ -149,3 +149,333 @@ a:focus-visible {
     color: #10161c;
   }
 }
+
+/* --- The manuals pages (FR-HELP-01) --------------------------------------------------------------
+ *
+ * A manual is read, not scanned, so the library and each manual use the Daymark palette, a
+ * reading measure, a sticky table of contents and real document typography. Every rule is
+ * scoped to `body.manual-body`: the older operator pages keep their compact table styling. */
+
+body.manual-body {
+  --manual-ink: #1c1917;
+  --manual-muted: #57534e;
+  --manual-line: #e7e5e4;
+  --manual-surface: #ffffff;
+  --manual-page: #faf9f7;
+  --manual-brand: #3730a3;
+  --manual-brand-ink: #312e81;
+  --manual-brand-subtle: #eef2ff;
+  --manual-teal: #0f766e;
+  --manual-teal-subtle: #f0fdfa;
+  background: var(--manual-page);
+  color: var(--manual-ink);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body.manual-body h1 {
+  color: var(--manual-brand-ink);
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  letter-spacing: -0.01em;
+  margin: 0 auto 1.25rem;
+  max-width: 72rem;
+}
+
+body.manual-body .manual-library,
+body.manual-body .manual-page {
+  margin: 0 auto;
+  max-width: 72rem;
+}
+
+body.manual-body .manual-lede {
+  color: var(--manual-muted);
+  font-size: 1.05rem;
+  max-width: 46rem;
+}
+
+/* The library: one card per manual, with its table of contents. */
+body.manual-body .manual-card {
+  background: var(--manual-surface);
+  border: 1px solid var(--manual-line);
+  border-radius: 12px;
+  margin: 0 0 1rem;
+  padding: 1.25rem 1.4rem;
+}
+
+body.manual-body .manual-card h2 {
+  font-size: 1.2rem;
+  margin: 0 0 0.5rem;
+}
+
+body.manual-body .manual-card h2 a {
+  color: var(--manual-brand-ink);
+  text-decoration: none;
+}
+
+body.manual-body .manual-card h2 a:hover {
+  text-decoration: underline;
+}
+
+body.manual-body .manual-card-toc {
+  columns: 2;
+  column-gap: 2rem;
+  font-size: 0.92rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+body.manual-body .manual-card-toc li {
+  break-inside: avoid;
+  margin: 0 0 0.25rem;
+}
+
+/* One manual: navigation, contents rail, article. */
+body.manual-body .manual-head {
+  grid-column: 1 / -1;
+}
+
+body.manual-body .manual-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+}
+
+body.manual-body .manual-nav a {
+  color: var(--manual-brand);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+body.manual-body .manual-nav a:hover {
+  text-decoration: underline;
+}
+
+body.manual-body .manual-page {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 17rem minmax(0, 1fr);
+}
+
+body.manual-body .manual-toc {
+  background: var(--manual-surface);
+  border: 1px solid var(--manual-line);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1rem 1.1rem;
+  position: sticky;
+  top: 1rem;
+}
+
+body.manual-body .manual-toc h2 {
+  color: var(--manual-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  margin: 0 0 0.6rem;
+  text-transform: uppercase;
+}
+
+body.manual-body .manual-toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+body.manual-body .manual-toc li {
+  margin: 0 0 0.35rem;
+}
+
+body.manual-body .manual-toc a {
+  color: var(--manual-ink);
+  text-decoration: none;
+}
+
+body.manual-body .manual-toc a:hover {
+  color: var(--manual-brand);
+  text-decoration: underline;
+}
+
+body.manual-body .manual-article {
+  background: var(--manual-surface);
+  border: 1px solid var(--manual-line);
+  border-radius: 12px;
+  padding: clamp(1.1rem, 3vw, 2.4rem);
+}
+
+/* Sections are the article's own headings, not cards inside a card. */
+body.manual-body .manual-section {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin: 0 0 2rem;
+  padding: 0;
+  scroll-margin-top: 1rem;
+}
+
+body.manual-body .manual-section h2 {
+  border-bottom: 1px solid var(--manual-line);
+  color: var(--manual-brand-ink);
+  font-size: 1.45rem;
+  margin: 0 0 0.9rem;
+  padding-bottom: 0.4rem;
+}
+
+body.manual-body .manual-section h3 {
+  color: var(--manual-ink);
+  font-size: 1.15rem;
+  margin: 1.6rem 0 0.6rem;
+}
+
+body.manual-body .manual-section h4,
+body.manual-body .manual-section h5,
+body.manual-body .manual-section h6 {
+  color: var(--manual-ink);
+  font-size: 1rem;
+  margin: 1.3rem 0 0.5rem;
+}
+
+body.manual-body .manual-text {
+  font-size: 1rem;
+  line-height: 1.65;
+  max-width: 72ch;
+}
+
+body.manual-body .manual-text p {
+  margin: 0 0 0.85rem;
+}
+
+body.manual-body .manual-text ul,
+body.manual-body .manual-text ol {
+  margin: 0 0 0.9rem;
+  padding-left: 1.4rem;
+}
+
+body.manual-body .manual-text li {
+  margin: 0 0 0.3rem;
+}
+
+body.manual-body .manual-text blockquote {
+  background: var(--manual-brand-subtle);
+  border-left: 4px solid var(--manual-brand);
+  border-radius: 0 8px 8px 0;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+}
+
+body.manual-body .manual-text blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+body.manual-body .manual-text code {
+  background: var(--manual-page);
+  border: 1px solid var(--manual-line);
+  border-radius: 4px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.3em;
+}
+
+body.manual-body .manual-text pre.manual-code {
+  background: #1e1b4b;
+  border-radius: 8px;
+  color: #e0e7ff;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  margin: 0 0 1rem;
+  overflow-x: auto;
+  padding: 0.85rem 1rem;
+  white-space: pre;
+}
+
+body.manual-body .manual-text pre.manual-code code {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: 0;
+}
+
+body.manual-body .manual-table {
+  margin: 0 0 1rem;
+  overflow-x: auto;
+}
+
+body.manual-body .manual-text table {
+  border-collapse: collapse;
+  font-size: 0.94rem;
+  width: 100%;
+}
+
+body.manual-body .manual-text th {
+  background: var(--manual-brand-subtle);
+  border-bottom: 1px solid var(--manual-line);
+  color: var(--manual-ink);
+  font-weight: 600;
+  padding: 0.5rem 0.65rem;
+}
+
+body.manual-body .manual-text td {
+  border-bottom: 1px solid var(--manual-line);
+  padding: 0.45rem 0.65rem;
+  vertical-align: top;
+}
+
+body.manual-body .manual-text hr {
+  border: 0;
+  border-top: 1px solid var(--manual-line);
+  margin: 1.5rem 0;
+}
+
+body.manual-body .manual-text a {
+  color: var(--manual-brand);
+}
+
+body.manual-body .manual-text strong {
+  color: var(--manual-ink);
+}
+
+/* The honesty notice the shell renders on every page stays quieter than the article. */
+body.manual-body [data-role="limitation"] {
+  color: var(--manual-muted);
+  font-size: 0.85rem;
+  margin: 2rem auto 0;
+  max-width: 72rem;
+}
+
+@media (max-width: 900px) {
+  body.manual-body .manual-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.manual-body .manual-toc {
+    max-height: none;
+    position: static;
+  }
+
+  body.manual-body .manual-card-toc {
+    columns: 1;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  body.manual-body {
+    --manual-ink: #e9edf2;
+    --manual-muted: #a9b4c0;
+    --manual-line: #39414a;
+    --manual-surface: #1d2228;
+    --manual-page: #14181c;
+    --manual-brand: #a5b4fc;
+    --manual-brand-ink: #c7d2fe;
+    --manual-brand-subtle: #262a52;
+    --manual-teal: #5eead4;
+    --manual-teal-subtle: #103d38;
+  }
+
+  body.manual-body .manual-text pre.manual-code {
+    background: #0f172a;
+    color: #e2e8f0;
+  }
+}

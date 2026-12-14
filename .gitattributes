@@ -43,3 +43,8 @@ src/aeh/console_assets/spa/index.html text eol=lf
 src/aeh/console_assets/spa/assets/*.js text eol=lf
 src/aeh/console_assets/spa/assets/*.css text eol=lf
 src/aeh/console_assets/spa/assets/*.svg text eol=lf
+# Raster brand assets (#1057): the PNG signature itself contains `\r\n`, so the `ui/** text
+# eol=lf` rule above would strip it on commit and store a corrupt image. Same for the bundle's
+# hashed copies.
+ui/src/assets/*.png binary
+src/aeh/console_assets/spa/assets/*.png binary

@@ -178,6 +178,10 @@ SPA_WALK_ROUTES: tuple[str, ...] = (
     "/review/blind",
     # The marked examples step (FR-UI-44, S18 #888), added by Validity T13 (#910).
     "/package/examples",
+    # ADR-68 (the Daymark shell, #1059): grades by question (new) and past tests (shipped,
+    # walked from now on).
+    "/results/questions",
+    "/past",
 )
 
 #: The server-rendered teacher screens, from the design delta's route table (§3.3.2): the

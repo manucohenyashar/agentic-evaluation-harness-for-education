@@ -81,11 +81,13 @@ class TocEntry:
 
 @dataclass(frozen=True)
 class Section:
-    """One heading-chunked section: its anchor, its heading, and its source text."""
+    """One heading-chunked section: its anchor, its heading, its source text, and the source
+    heading's level (1..6) so the manuals page keeps the hierarchy it was written with."""
 
     anchor: str
     heading: str
     text: str
+    level: int = 2
 
 
 @dataclass(frozen=True)
@@ -149,6 +151,7 @@ def _chunk(markdown: str) -> tuple[Section, ...]:
     taken: set[str] = set()
     heading = ""
     anchor = ""
+    level = 2
     lines: list[str] = []
     in_code = False
     for line in markdown.splitlines():
@@ -158,14 +161,15 @@ def _chunk(markdown: str) -> tuple[Section, ...]:
             match = None if in_code else _HEADING.match(line)
             if match is not None:
                 if heading:
-                    sections.append(Section(anchor, heading, "\n".join(lines).strip("\n")))
+                    sections.append(Section(anchor, heading, "\n".join(lines).strip("\n"), level))
                 heading = match.group(2)
                 anchor = _slugify(heading, taken)
+                level = len(match.group(1))
                 lines = []
                 continue
         lines.append(line)
     if heading:
-        sections.append(Section(anchor, heading, "\n".join(lines).strip("\n")))
+        sections.append(Section(anchor, heading, "\n".join(lines).strip("\n"), level))
     return tuple(sections)
 
 

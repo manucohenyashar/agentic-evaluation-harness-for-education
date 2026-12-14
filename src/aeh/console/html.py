@@ -47,16 +47,23 @@ _LIMITATION_SECTION = (
 )
 
 
-def _page(title: str, body: str, *, poll_interval_ms: int | None = None) -> str:
+def _page(
+    title: str,
+    body: str,
+    *,
+    poll_interval_ms: int | None = None,
+    body_class: str = "",
+) -> str:
     meta = (
         f'<meta http-equiv="refresh" content="{poll_interval_ms // 1000}">'
         if poll_interval_ms
         else ""
     )
+    body_attr = f' class="{escape(body_class, quote=True)}"' if body_class else ""
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f"<title>{escape(title)}</title>{meta}{_STYLESHEET}</head>"
-        f"<body><h1>{escape(title)}</h1>{body}{_LIMITATION_SECTION}</body></html>"
+        f"<body{body_attr}><h1>{escape(title)}</h1>{body}{_LIMITATION_SECTION}</body></html>"
     )
 
 

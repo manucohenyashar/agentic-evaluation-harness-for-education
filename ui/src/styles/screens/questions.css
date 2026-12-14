@@ -1,0 +1,177 @@
+/* Grades by question (`/results/questions`, FR-UI-97). Token values only (NFR-UI-02). */
+
+.q-muted {
+  color: var(--color-muted);
+}
+
+.questions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
+}
+
+.questions-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-6);
+  row-gap: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .questions-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  }
+}
+
+.questions-main {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-4);
+  min-width: 0;
+}
+
+.level-dist {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-2);
+}
+
+.level-dist-item {
+  align-items: center;
+  display: flex;
+  column-gap: var(--space-3);
+}
+
+.level-dist-bar {
+  background-color: var(--color-surface-sunken);
+  border-radius: var(--radius-sm);
+  display: inline-block;
+  height: 0.5rem;
+  overflow: hidden;
+  width: 10rem;
+}
+
+.level-dist-fill {
+  background-color: var(--color-secondary);
+  display: block;
+  height: 100%;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
+}
+
+.filter-chip-on {
+  background-color: var(--color-brand-subtle);
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+
+.answer-rows {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  row-gap: var(--space-3);
+}
+
+.answer-row {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-4);
+  row-gap: var(--space-2);
+}
+
+.answer-who {
+  font-weight: var(--font-weight-semibold);
+}
+
+.answer-evidence blockquote {
+  background-color: var(--color-surface-sunken);
+  border-left: 3px solid var(--color-line);
+  margin: 0 0 var(--space-1);
+  padding: var(--space-1) var(--space-3);
+}
+
+.answer-grade {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+}
+
+.answer-graders {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.questions-rubric ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.questions-rubric h3 {
+  font-size: var(--font-size-md);
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+/* A row's teacher controls (delta §5.3): the levels as radios, then Accept / Change. */
+.answer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.answer-level-choice {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+
+.answer-level-choice legend {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-xs);
+  margin-bottom: var(--space-1);
+}
+
+.answer-level-choice label {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.answer-action-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+
+/* Phone: a level label is a touch target in its own right (NFR-UI-09, WCAG 2.5.8). */
+@media (max-width: 767px) {
+  .answer-level-choice label {
+    min-height: 44px;
+  }
+}
+
+/* NFR-UI-14: the keyboard-selected answer row is visible, never colour alone. */
+.answer-row.is-selected {
+  outline: 0.125rem solid var(--color-brand);
+  outline-offset: 0.125rem;
+}

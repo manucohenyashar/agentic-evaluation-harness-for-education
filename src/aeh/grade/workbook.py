@@ -65,7 +65,9 @@ class WorkbookExport:
     queries: tuple[str, ...]
 
 
-def grade_workbook_bytes(run_id: str, revision: int, *, store: Store) -> WorkbookExport:
+def grade_workbook_bytes(run_id: str, revision: int, *, store: Store,
+                         confidence: tuple[tuple[str, ...], list[list[Any]]] | None = None,
+                         ) -> WorkbookExport:
     """The run's marks at the named revision as workbook bytes.
 
     The rows are `select_run_grades_with_students`' — the same rows the marks CSV
@@ -102,6 +104,13 @@ def grade_workbook_bytes(run_id: str, revision: int, *, store: Store) -> Workboo
         # sheet that reads as a lost run, never a truncated one that reads as complete.
         sheet.append([EMPTY_RUN_NOTE])
     _force_text_cells(sheet)
+    if confidence is not None:
+        columns, confidence_rows = confidence
+        extra = workbook.create_sheet("Confidence")
+        extra.append(list(columns))
+        for cells in confidence_rows:
+            extra.append(list(cells))
+        _force_text_cells(extra)
     return WorkbookExport(
         body=_deterministic_zip(workbook),
         content_type=WORKBOOK_CONTENT_TYPE,

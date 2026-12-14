@@ -164,12 +164,15 @@ def test_tc_live_req_11_an_upload_receipt_agrees_with_the_server(
         page.locator("#papers-sheets").set_input_files(str(sheet))
         page.get_by_role("button", name="Read the papers").click()
         page.get_by_role("dialog").get_by_role("button", name="Read them").click()
+        # FR-UI-24 (amended by #1058): an action's outcome is the toast, not a `main` line.
+        toast = page.locator(".toast").first
+        toast.wait_for(state="visible")
         page.wait_for_function(
-            "() => (document.querySelector('main')?.innerText || '')"
+            "() => (document.querySelector('.toast')?.innerText || '')"
             ".includes('sent and queued for reading')", timeout=10000)
-        papers_text = page.locator("main").inner_text()
+        papers_text = toast.inner_text()
         assert "sent and queued for reading" in papers_text, (
-            f"the upload's receipt is not shown: {papers_text[-1000:]!r}")
+            f"the upload's receipt is not shown in the toast: {papers_text!r}")
         status, jobs = world.served.get("/api/v1/jobs")
         assert status == 200, jobs
         intake = [job for job in jobs["jobs"] if job.get("kind") == "paper_intake"]
@@ -207,8 +210,8 @@ def test_tc_live_req_11_a_refused_run_command_is_shown_as_a_refusal(
             confirm = dialog.get_by_role("button").last
             confirm.click()
         page.wait_for_timeout(1000)
-        outcome = page.locator(".outcome-banner, p.action-outcome")
-        assert outcome.count(), "a refused run command produced no outcome banner"
+        outcome = page.locator(".toast p.action-outcome")
+        assert outcome.count(), "a refused run command produced no outcome toast"
         said = outcome.first.inner_text()
         assert "refused" in said.lower() or "could not" in said.lower(), said
         after = world.served.run_row()

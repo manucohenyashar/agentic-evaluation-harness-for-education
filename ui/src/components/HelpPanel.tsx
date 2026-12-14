@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, CircleHelp } from "lucide-react";
 import { fetchManual, fetchManuals, type ManualsIndexDoc } from "../api";
 import { QaPanel } from "../screens/Help";
 import type { HelpContext } from "../api";
+import "../styles/screens/help.css";
 
 /**
  * The help-everywhere side panel (FR-UI-21, design delta §3.3.11): it opens over any
@@ -137,14 +138,64 @@ export function HelpPanel({
     // `route` is the dependency: the section follows the screen the panel sits over.
   }, [route]);
 
+  // FR-UI-75: focus moves into the drawer on open, Tab stays inside it, and on close focus
+  // returns to whatever opened it (the Help button).
+  const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeRef.current?.focus();
+    return () => {
+      const back = opener ?? document.querySelector<HTMLElement>("button.help-button");
+      back?.focus();
+    };
+  }, []);
+  useEffect(() => {
+    const onTab = (event: KeyboardEvent): void => {
+      const panel = panelRef.current;
+      if (event.key !== "Tab" || panel === null) return;
+      if (document.querySelector("dialog[open]") !== null) return;
+      const items = [...panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )];
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const inside = panel.contains(document.activeElement);
+      if (event.shiftKey && (!inside || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onTab);
+    return () => document.removeEventListener("keydown", onTab);
+  }, []);
+
+  // FR-UI-75: Esc closes the drawer, unless a dialog above it takes the key first.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("dialog[open]") !== null) return;
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <aside className="help-panel" aria-label="Help">
+    <>
+    {/* The scrim: a click outside the drawer closes it (FR-UI-75). */}
+    <div className="help-scrim" aria-hidden="true" onClick={onClose} />
+    <aside className="help-panel" aria-label="Help" ref={panelRef}>
       <div className="help-panel-head">
         <h2>
           <CircleHelp size={18} aria-hidden="true" /> Help
         </h2>
-        <button type="button" className="button" onClick={onClose}>
-          Close
+        <button type="button" className="icon-button" aria-label="Close" title="Close" onClick={onClose} ref={closeRef}>
+          <span aria-hidden="true">✕</span>
         </button>
       </div>
       {section !== null && (
@@ -178,5 +229,6 @@ export function HelpPanel({
       </nav>
       <QaPanel context={context} compact />
     </aside>
+    </>
   );
 }

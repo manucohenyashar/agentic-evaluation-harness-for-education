@@ -990,8 +990,9 @@ def parked_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             match_note = f"The paper matched {_name_of(app, cohort_id_of(row), student_ref)}."
         else:
             match_note = (
-                "No student could be matched to this paper"
-                + (f" (recorded as {identity!r})." if identity else ".")
+                "No student could be matched to this paper. Add the student on the Classes "
+                "screen, give the paper to a student already on the list, or close it as "
+                "unresolvable."
             )
         cohort_id = str(row["cohort_id"])
         if cohort_id not in classes:

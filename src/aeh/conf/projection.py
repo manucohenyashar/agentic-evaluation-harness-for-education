@@ -38,6 +38,7 @@ from .errors import ConfigurationError
 from .hardware import DEFAULT_HOSTED_PREFIX_TOKEN_CEILING, HARDWARE_PROFILES
 from .model_ref import ModelRef
 from .agg_knobs import resolve_agg_knob_sources
+from .ui_knobs import resolve_ui_confidence_low_below
 from .orch_knobs import BUDGET_LABEL, SAMPLE_LABEL, resolve_orch_knobs
 from .panel_profile import ESCALATION_JUDGES_KEY, _judge_refs
 from .qa_model import resolve_qa_model
@@ -99,6 +100,13 @@ class SettingView:
     editable: bool
     choices: tuple[str, ...] = ()
     configured: bool | None = None
+
+
+def _low_below_view(cfg: Mapping[str, Any]) -> "SettingView":
+    """FR-CONF-42 / CT-CONF-28: the low-confidence band knob, as a percentage with its source
+    (*"60% (the default)"*). Read-only here: it is set in the config file or the environment."""
+    knob = resolve_ui_confidence_low_below(cfg)
+    return SettingView(knob.key, knob.label, knob.text(), "text", False)
 
 
 def _ref_of(entry: Any, what: str) -> ModelRef:
@@ -297,6 +305,8 @@ def configuration_projection(
         # FR-CONF-38: the four aggregation constants, each with where it came from.
         *(SettingView(knob.key, knob.label, knob.text(), "text", False)
           for knob in resolve_agg_knob_sources(cfg)),
+        # FR-CONF-42 / CT-CONF-28: where the low confidence band starts, with its source.
+        _low_below_view(cfg),
         SettingView(_MODEL_PROVIDER_KEY_ID, "Model provider key", "", "secret", False,
                     configured=configured(_MODEL_PROVIDER_KEY_ID)),
     ]

@@ -20,6 +20,7 @@ browser, the committed bundle.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -81,13 +82,21 @@ def test_tc_ui_54_an_imported_tests_questions_and_rubrics_are_readable(
                 assert "Why does Tomas keep the lamp burning" in text
                 assert "how Tomas changes" in text
 
-                # Every rubric is named by its id beside its question, so two rubrics of
-                # one question are told apart (the owner amendment of 2026-12-08).
-                assert "Question 1 · C_Q1_aspect1" in text
-                assert "Question 1 · C_Q1_aspect2" in text
-                assert "Question 1 · C_Q1" in text
-                assert "Question 2 · C_Q2" in text
-                assert "Question 3 · C_Q3" in text
+                # Every rubric is named from its place in the question — never its id
+                # (FR-UI-81, CLR-ID; the #1063 rebuild): "Question 1, part 1", the
+                # composite "Question 1, whole question", then the single-line questions.
+                # Read from the rubric notes, so an ordinary question heading cannot
+                # satisfy a rubric's name.
+                names = sorted(
+                    " ".join(text.split())
+                    for text in page.locator(".rubric-notes .step-name").all_inner_texts())
+                assert names == sorted([
+                    "Question 1, part 1", "Question 1, part 2",
+                    "Question 1, whole question", "Question 2", "Question 3",
+                ]), names
+                assert not re.search(r"C_Q\d", text), (
+                    "a criterion id is rendered as text: "
+                    f"{re.findall(r'C_Q\\d\\w*', text)}")
 
                 # The levels, their points and their descriptions.
                 for level in ("absent", "present", "Limited", "Adequate", "Full",

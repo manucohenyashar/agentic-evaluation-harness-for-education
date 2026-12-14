@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Daymark brand</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+body { padding: 48px 56px; }
+.wrap { max-width: 1328px; }
+.k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 12px; }
+.hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
+.hero .dk { background: #1e1b4b; border-radius: 20px; padding: 44px 48px; color: #fff; position: relative; overflow: hidden; min-height: 330px; }
+.hero .dk::after { content: ""; position: absolute; right: -120px; top: -120px; width: 420px; height: 420px; border-radius: 50%; border: 2px solid rgba(94,234,212,.18); }
+.hero .dk::before { content: ""; position: absolute; right: -60px; top: -60px; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, rgba(251,191,36,.22), rgba(251,191,36,0) 70%); }
+.lock { display: flex; align-items: center; gap: 18px; }
+.lock b { font-size: 64px; line-height: 64px; letter-spacing: -.035em; font-weight: 700; }
+.tag { font-size: 30px; line-height: 38px; letter-spacing: -.015em; margin-top: 40px; font-weight: 700; }
+.tag span { color: #fbbf24; }
+.hero .dk p { color: #c7d2fe; font-size: 16px; margin-top: 12px; max-width: 520px; }
+.hero .lt { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 40px 44px; display: flex; flex-direction: column; gap: 18px; }
+.hero .lt .lock b { font-size: 48px; line-height: 52px; color: var(--ink); }
+.idea { font-size: 17px; line-height: 27px; color: var(--ink-soft); }
+.idea b { color: var(--ink); }
+.def { border-left: 3px solid var(--highlight); padding: 4px 0 4px 14px; font-size: 14px; line-height: 21px; color: var(--ink-soft); }
+.def i { font-style: normal; font-weight: 700; color: var(--ink); }
+.row2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; margin-top: 20px; }
+.anat { display: grid; grid-template-columns: 250px 1fr; gap: 28px; align-items: center; }
+.anat .big { position: relative; width: 250px; height: 250px; background: var(--bg); border-radius: 16px; display: grid; place-items: center; }
+.anat .n { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.anat ol { list-style: none; display: grid; gap: 14px; }
+.anat li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.anat li b { display: block; color: var(--ink); font-size: 15px; }
+.anat li .n { position: static; }
+.sizes { display: flex; align-items: flex-end; gap: 22px; }
+.sizes div { display: grid; justify-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.var { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+.var > div { border-radius: 12px; height: 112px; padding-bottom: 22px; display: grid; place-items: center; border: 1px solid var(--line); position: relative; }
+.var span.l { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); }
+.var .ind { background: #3730a3; border-color: #3730a3; } .var .ind span.l { color: #c7d2fe; }
+.var .ni { background: #1e1b4b; border-color: #1e1b4b; } .var .ni span.l { color: #a5b4fc; }
+.pillars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 20px; }
+.pl { background: #fff; border: 1px solid var(--line); border-radius: var(--r-md); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.pl .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; }
+.pl h3 { font-size: 16px; }
+.pl p { font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.pl .how { font-size: 12px; line-height: 17px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; margin-top: auto; }
+.row3 { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 20px; margin-top: 20px; }
+.tb { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: #fff; }
+.tb b { font-size: 17px; letter-spacing: -.02em; } .tb small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+.motif { display: flex; gap: 18px; align-items: center; margin-top: 16px; }
+.ringp { position: relative; width: 76px; height: 76px; flex: none; }
+.ringp b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; }
+.ev { margin-top: 14px; background: var(--surface-sunken, #f4f2ee); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 21px; }
+.ev .q { border-left: 3px solid var(--secondary, #0f766e); padding-left: 10px; font-style: italic; color: var(--ink-soft); }
+.ev .src { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+.voice { display: grid; gap: 8px; font-size: 14px; line-height: 20px; }
+.voice div { display: grid; grid-template-columns: 54px 1fr; gap: 10px; align-items: baseline; }
+.voice .y { color: #15803d; font-weight: 700; font-size: 12px; } .voice .n { color: #b91c1c; font-weight: 700; font-size: 12px; }
+.voice s { color: var(--muted); }
+.sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.sw div { border-radius: 10px; height: 64px; padding: 7px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 11px; line-height: 14px; border: 1px solid rgba(0,0,0,.06); }
+.sw b { font-size: 12px; }
+.chain { margin-top: 20px; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 32px 36px; }
+.chain h2 { font-size: 28px; line-height: 34px; letter-spacing: -.02em; }
+.chain h2 span { color: var(--brand); }
+.chain .lead { font-size: 16px; line-height: 25px; color: var(--ink-soft); margin-top: 8px; max-width: 900px; }
+.steps3 { display: grid; grid-template-columns: 1fr 40px 1fr 40px 1fr; align-items: stretch; margin-top: 24px; }
+.st { border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.st.t { background: var(--brand-subtle); border: 1px solid #c7d2fe; }
+.st.d { background: #f0fdfa; border: 1px solid #99f6e4; }
+.st .who { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.st.t .who { color: var(--brand); } .st.d .who { color: #0f766e; }
+.st h3 { font-size: 18px; line-height: 24px; display: flex; gap: 10px; align-items: center; }
+.st h3 .ic { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #fff; flex: none; }
+.st p { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.arr { display: grid; place-items: center; color: var(--muted); }
+.own { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 20px; }
+.own div { border-top: 3px solid var(--brand); padding-top: 10px; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.own b { display: block; font-size: 14px; color: var(--ink); }
+.rub { display: flex; gap: 8px; align-items: flex-start; background: var(--brand-subtle); border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 19px; color: #312e81; margin-top: 10px; }
+</style></head>
+<body data-noshell>
+<div class="wrap">
+  <div class="k">Brand · Daymark · chosen 10 Dec 2026</div>
+
+  <section class="hero">
+    <div class="dk">
+      <div class="lock"><span data-mark="84" data-v="dark"></span><b>Daymark</b></div>
+      <div class="tag">Your test. Your rubric.<br><span>Every paper marked by morning.</span></div>
+      <p>Daymark applies the rubric <i>you</i> wrote to every paper, quotes the student's own words as evidence for each mark, and leaves the final say with you. We automate your judgement. We don't replace it.</p>
+    </div>
+    <div class="lt">
+      <div class="lock"><span data-mark="60"></span><b>Daymark</b></div>
+      <div class="def"><i>day·mark</i> (noun) — an unlit beacon that sailors steer by in daylight: a fixed point you can check your course against.</div>
+      <p class="idea">The name carries the promise in two words. <b>Mark</b>: the teacher's own marking, set down in their rubric, is the fixed point every grade is checked against. <b>Day</b>: the evening and the next morning are given back. It sounds like a calm, reliable instrument rather than a flashy AI product.</p>
+      <p class="idea" style="font-size:14px;line-height:21px;color:var(--muted)">Short, two plain English syllables, easy to say in Hausa, Yoruba, Hindi and English classrooms. Needs a trademark and domain check in education software before adoption.</p>
+    </div>
+  </section>
+
+  <section class="chain">
+    <div class="k">The foundation of trust</div>
+    <h2>It's <span>your</span> test and <span>your</span> grading logic. We automate it — with evidence.</h2>
+    <p class="lead">Teachers trust Daymark for the same reason they trust their own marking: the questions, the levels and the points are theirs. Daymark never invents a standard. It applies the teacher's rubric to every paper the same way, shows the evidence for every mark, and hands the decision back.</p>
+    <div class="steps3">
+      <div class="st t"><span class="who">You</span><h3><span class="ic" data-i="book" style="color:var(--brand)"></span>Write the test and rubric</h3><p>Your questions, your levels, your points — from your own marking notes. Nothing is graded until you approve it.</p></div>
+      <div class="arr" data-i="arrow"></div>
+      <div class="st d"><span class="who">Daymark</span><h3><span class="ic"><span data-mark="24"></span></span>Applies it to every paper</h3><p>Overnight, the same rubric for every student. Each mark quotes the words on the paper and the rubric level it matches.</p></div>
+      <div class="arr" data-i="arrow"></div>
+      <div class="st t"><span class="who">You</span><h3><span class="ic" data-i="check" style="color:var(--brand)"></span>Review and sign off</h3><p>Disagreements and doubts come to you first. You can change any grade; your choice is final.</p></div>
+    </div>
+    <div class="own">
+      <div><b>Your rubric is the rule</b>Every grade names the rubric level it matches, quoted in your words.</div>
+      <div><b>Evidence for every mark</b>The student's own words are highlighted on the scanned page.</div>
+      <div><b>The same standard for all</b>Paper 1 and paper 300 are marked against the same approved version.</div>
+      <div><b>Doubt comes to you</b>When graders disagree, the answer goes to your review queue, not into the grade book.</div>
+    </div>
+  </section>
+
+  <section class="row2">
+    <div class="card"><div class="k">The mark — four ideas in one symbol</div>
+      <div class="anat">
+        <div class="big"><span data-mark="190"></span>
+          <span class="n" style="left:30px;top:150px">1</span>
+          <span class="n" style="left:58px;top:72px">2</span>
+          <span class="n" style="left:198px;top:30px">3</span>
+          <span class="n" style="left:140px;top:120px">4</span></div>
+        <ol>
+          <li><span class="n">1</span><span><b>The open ring — time</b>A clock face and the overnight run. It is open, like progress still filling, and the same ring is the run's progress indicator inside the product.</span></li>
+          <li><span class="n">2</span><span><b>The check — your rubric, your verdict</b>Education's oldest sign, in the indigo used for everything the teacher owns: the rubric it is graded on and the final say.</span></li>
+          <li><span class="n">3</span><span><b>The amber node — AI, in service</b>Morning light where the hand meets the ring. Small on purpose: the AI carries out the teacher's grading logic. It is not the hero and it sets no standard of its own.</span></li>
+          <li><span class="n">4</span><span><b>The check is the clock's hands — time handed back</b>Both strokes pivot from one point, so the symbol reads as a check and a clock at the same time.</span></li>
+        </ol>
+      </div></div>
+
+    <div class="card"><div class="k">Sizes and variants</div>
+      <div class="sizes">
+        <div><span data-mark="16"></span>16</div>
+        <div><span data-mark="24"></span>24</div>
+        <div><span data-mark="32"></span>32</div>
+        <div><span data-mark="48"></span>48</div>
+        <div><span data-mark="16" data-v="app"></span>16 icon</div>
+        <div><span data-mark="32" data-v="app"></span>32 icon</div>
+        <div><span data-mark="64" data-v="app"></span>App icon</div>
+      </div>
+      <div class="var">
+        <div><span data-mark="44"></span><span class="l">On paper</span></div>
+        <div class="ind"><span data-mark="44" data-v="dark"></span><span class="l">On indigo</span></div>
+        <div class="ni"><span data-mark="44" data-v="dark"></span><span class="l">Dark mode</span></div>
+        <div style="color:var(--ink)"><span data-mark="44" data-v="mono"></span><span class="l">One colour</span></div>
+      </div>
+      <p class="xs muted" style="margin-top:14px">Built on a 32 × 32 grid with round caps. It stays readable as a 16 px favicon. The one-colour version prints on school photocopiers and on report-card stamps. Inline SVG, no external files: it works offline.</p>
+    </div>
+  </section>
+
+  <div class="k" style="margin-top:28px">Five things the brand must say — and where each one shows</div>
+  <section class="pillars" style="margin-top:0">
+    <div class="pl"><span class="ic" style="background:#eef2ff;color:#3730a3" data-i="book"></span><h3>Education</h3><p>The teacher's test and rubric are the centre of the product; the check mark and "mark" come from their desk.</p><div class="how">Language: papers, marks, reteach. Never "inference" or "pipeline".</div></div>
+    <div class="pl"><span class="ic" style="background:#f0fdfa;color:#0f766e" data-i="check"></span><h3>Trust</h3><p>Graded on the teacher's own rubric, the same way for every paper, with evidence for every mark.</p><div class="how">"Graded on your rubric" and a confidence score on every grade and every grader, evidence highlighted, the teacher signs off.</div></div>
+    <div class="pl"><span class="ic" style="background:#fffbeb;color:#b45309" data-i="clock"></span><h3>Time given back</h3><p>"Day" and the clock ring. The promise is <i>time back</i>, not speed — speed words make grading sound careless.</p><div class="how">Results "by morning", minutes saved on Home, a review queue sized to 30 min.</div></div>
+    <div class="pl"><span class="ic" style="background:#fdf4ff;color:#86198f" data-i="activity"></span><h3>AI, in service</h3><p>The small amber node: present, useful, never the hero. No robots, brains or sparkles.</p><div class="how">"Three AI graders" in plain words; the assistant cites sources and cannot change grades.</div></div>
+    <div class="pl"><span class="ic" style="background:#f4f2ee;color:#1c1917" data-i="pkg"></span><h3>Modern and calm</h3><p>Geometric line mark, indigo and teal, generous white space. Feels like a precise instrument.</p><div class="how">One accent per screen, soft cards, motion under 300 ms, works on a low-end laptop.</div></div>
+  </section>
+
+  <section class="row3">
+    <div class="card"><div class="k">In the product</div>
+      <div class="tb"><span data-mark="28"></span><b>Daymark<small>grading console</small></b><span class="pill info" style="margin-left:auto" data-i="loader">Grading overnight · 70%</span></div>
+      <div class="motif">
+        <div class="ringp"><svg width="76" height="76" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="#e7e5e4" stroke-width="2.6"/><path d="M16 4A12 12 0 1 1 6.3 23.05" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round"/><circle cx="6.3" cy="23.05" r="2.2" fill="#f59e0b"/></svg><b>70%</b></div>
+        <p class="sm" style="color:var(--ink-soft)"><b style="color:var(--ink)">The ring is the progress.</b> The run indicator is the logo's ring filling up, with the amber node at the leading edge — the brand appears where the product is working for you.</p>
+      </div>
+      <div class="rub"><span data-i="book"></span><span><b>Q3 · Partial, by your rubric:</b> “One relevant detail, quoted or paraphrased, not explained.”</span></div>
+      <div class="ev" style="margin-top:8px"><div class="q">“could not leave her grandmother alone with the goats”</div><div class="src"><span data-i="check" style="color:#0f766e"></span>Quoted from Amara Okafor's paper, page 3 — the evidence for that level</div></div>
+    </div>
+
+    <div class="card"><div class="k">Voice</div>
+      <div class="voice">
+        <div><span class="y">SAY</span><span>Your papers are graded. 3 need a look.</span></div>
+        <div><span class="n">NOT</span><span><s>AI-powered lightning-fast grading!</s></span></div>
+        <div><span class="y">SAY</span><span>58% sure: the graders split 2 to 1, so it's yours to check.</span></div>
+        <div><span class="n">NOT</span><span><s>Confidence 0.41, escalated.</s></span></div>
+        <div><span class="y">SAY</span><span>Partial, by your rubric: one detail, not explained.</span></div>
+        <div><span class="n">NOT</span><span><s>Our AI scored this answer 1/2.</s></span></div>
+        <div><span class="y">SAY</span><span>You have the final say on every grade.</span></div>
+        <div><span class="n">NOT</span><span><s>Let AI do your grading for you.</s></span></div>
+      </div>
+      <p class="xs muted" style="margin-top:14px">Calm, plain, honest about doubt. Verbs on buttons, one-line subtitles, no exclamation marks.</p></div>
+
+    <div class="card"><div class="k">Colour from the mark</div>
+      <div class="sw">
+        <div style="background:#3730a3;color:#fff"><b>Indigo</b>check</div>
+        <div style="background:#0f766e;color:#fff"><b>Teal</b>ring</div>
+        <div style="background:#f59e0b;color:#422006"><b>Amber</b>node</div>
+        <div style="background:#1e1b4b;color:#fff"><b>Night</b>dark</div>
+        <div style="background:#faf9f7"><b>Paper</b>page</div>
+      </div>
+      <p class="xs muted" style="margin-top:12px">60 · 30 · 10: paper and white surfaces, indigo for structure and the primary action, teal and amber as accents. Amber is never used for text on white.</p>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">Start grading</button><span class="pill ok" data-i="check">Final</span><span class="pill warn" data-i="alert">Needs a look</span></div>
+    </div>
+  </section>
+
+  <p class="xs muted" style="margin-top:24px">Design mockup for docs/design/console-visual-rebuild-plan.md — illustrative only, not the shipped UI. "Daymark" is the chosen name, pending a trademark and domain check; the other options are on brand-names.png.</p>
+</div>
+</body></html>

@@ -10,7 +10,7 @@ dependency story is merged (#763, #764, #765, #766, #768, #771): **written ahead
 implementation, no** — these cases are expected green.
 
 **The DOM contract.** The redesigned bundle renders the wizard home (`section.wizard`, no
-level-1 heading — the stepper is `ol[aria-label="The nine stages"]`) and the secondary screens
+level-1 heading — the stepper is `ol[aria-label="The eight stages"]`) and the secondary screens
 (each a `main` h1 named by `Screen title=`). The contract these cases read is the ui/src source
 (`ui/src/screens/*`, `ui/src/wizard/*`); the old hub vocabulary in `tests/support/spa.py`
 (`HUB_DESTINATIONS`) names the pre-redesign hub, so this suite navigates by the fragment's own
@@ -142,14 +142,16 @@ pytestmark = [pytest.mark.browser, pytest.mark.integration]
 ACTION_URL_MARK = "/api/v1/actions/"
 
 #: The wizard's stepper locator — the redesigned home has no level-1 heading; its rows are
-#: `ol[aria-label="The nine stages"] > li.stage` (`ui/src/wizard/WizardHome.tsx`).
-_STEPS = 'ol[aria-label="The nine stages"] li.stage'
+#: `ol[aria-label="The eight stages"] > li.stage` (`ui/src/wizard/WizardHome.tsx`).
+_STEPS = 'ol[aria-label="The eight stages"] li.stage'
 
 #: The route -> level-1-heading map of the screens the transitions case times (`TC-UI-21`);
 #: the titles are the `Screen title=` values in `ui/src/screens/*`.
 ROUTE_TITLES: dict[str, str] = {
     "/class": "Set up a class",
     "/papers": "Load papers",
+    # Stage 8 opens the review queue; export is the Results screen's own button.
+    "/review": "Review queue",
     "/results": "Results",
     "/settings": "Settings",
     "/jobs": "Jobs",
@@ -494,7 +496,7 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
     the class; (b) a draft with placeholders reads stage 3 needs-attention naming the count (the
     recorded AF-09 draft's four — the `TC-CONSOLE-64` reconcile); (c) a mid-run reads stage 7
     in progress with the criterion-batch counts; (d) a graded, published run reads stage 8 done,
-    stage 9 queued with the export as its action, NEXT the export, and IMPACT the impact read's
+    no export stage (Results owns the button), NEXT the all-done line, IMPACT the impact read's
     own regrading sentence."""
     _require_bundle()
 
@@ -503,9 +505,9 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
         with spa.spa_page(served.origin) as (page, log):
             problems: list[str] = []
             _goto(page, served.origin, "/")
-            if page.locator(_STEPS).count() != 9:
+            if page.locator(_STEPS).count() != 8:
                 problems.append(f"arm (a): the stepper shows "
-                                f"{page.locator(_STEPS).count()} stages, not the nine")
+                                f"{page.locator(_STEPS).count()} stages, not the eight")
             first = _stage(page, 1).locator("a.stage-row")
             name = first.get_attribute("aria-label") or ""
             if name != "Stage 1: Create the class, Not started":
@@ -577,8 +579,8 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
             problems += _egress_problems(log, "arm (c)")
             _fail_with(problems)
 
-    # (d) graded, finalized, published: stages 7/8 done, stage 9 queued with the export action,
-    # NEXT the export, IMPACT the impact read's own sentence.
+    # (d) graded, finalized, published: stages 7/8 done (export is Results' button, not a
+    # stage), NEXT the all-done sentence, IMPACT the impact read's own sentence.
     def _seed_finished(store):
         _seed_finished.world = _finished_published_world(store)
         return _seed_finished.world.run_id
@@ -599,17 +601,13 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
             if stage8.locator("span.badge").inner_text() != "Done":
                 problems.append(f"arm (d): stage 8's badge reads "
                                 f"{stage8.locator('span.badge').inner_text()!r}, not Done")
-            stage9 = _stage(page, 9)
-            if stage9.locator("span.badge").inner_text() != "Queued":
-                problems.append(f"arm (d): stage 9's badge reads "
-                                f"{stage9.locator('span.badge').inner_text()!r}, not Queued")
-            action = stage9.locator("span.stage-action").inner_text()
-            if action.replace("Next action:", "").strip() != "Export the results":
-                problems.append(f"arm (d): stage 9's action reads {action!r}, not the export")
+            stage8_detail = stage8.locator("span.stage-detail").inner_text()
+            if stage8_detail != "Every grade is final — export from Results.":
+                problems.append(f"arm (d): stage 8's detail reads {stage8_detail!r}, not the "
+                                "export pointer")
             next_line = page.locator("p.wizard-next").inner_text()
-            if next_line != "Next: Export the results.":
-                problems.append(f"arm (d): NEXT reads {next_line!r}, not 'Next: Export the "
-                                f"results.'")
+            if next_line != "Next: All eight stages are done.":
+                problems.append(f"arm (d): NEXT reads {next_line!r}, not the all-done sentence")
             impact_line = page.locator("p.wizard-impact").inner_text()
             if impact_line != f"Impact: {detail}":
                 problems.append(f"arm (d): IMPACT reads {impact_line!r}, not the impact read's "
@@ -622,6 +620,20 @@ def test_tc_ui_08_the_wizard_stepper_names_each_stage_from_the_seeded_facts(
 # --- TC-UI-09 — the context header ----------------------------------------------------------------------
 
 
+def _choose_switcher(page: Any, segment: str, value: str) -> None:
+    """Pick a header switcher's value: the select lives in its breadcrumb segment's popover
+    (FR-UI-71), so the segment opens first."""
+    page.locator(f'.crumb[data-field="header.{segment}"] .crumb-button').click()
+    page.select_option(f"#switcher-{segment}", value)
+
+
+def _newest_run(runs: list[dict[str, Any]], cohort: str) -> str:
+    """The class's newest run as the context read orders runs (FR-UI-72's oracle)."""
+    own = [r for r in runs if str(r.get("cohort_id") or "") == cohort]
+    own.sort(key=lambda r: (str(r.get("started_at") or ""), str(r["run_id"])), reverse=True)
+    return str(own[0]["run_id"]) if own else ""
+
+
 def test_tc_ui_09_switching_the_header_rederives_every_wizard_row_without_a_post(
         tmp_data_dir, network_guard, monkeypatch):
     """`TC-UI-09` / FR-UI-10 (P0) — the class and run switchers re-derive every wizard row from
@@ -629,8 +641,10 @@ def test_tc_ui_09_switching_the_header_rederives_every_wizard_row_without_a_post
     only its own key, and an explicit hash ref keeps naming its entity — so the case walks the
     precedence the header ships: start on the finished pair (stage 7 done), switch the run to
     the mid-run one (stage 7 re-derives in progress with the jobs read's own counts), then
-    switch the class under that kept run (the run survives the class change — explicit refs
-    win) and back; the fragment's query carries the selection, and the whole switching session
+    switch the class — amended by FR-UI-72 (#1059, TC-UI-67): choosing a class re-resolves the
+    run to *that class's newest*, so a class change never keeps another selection's run. Each
+    switcher now lives in its breadcrumb segment's popover (FR-UI-71), opened before it is
+    chosen. The fragment's query carries the selection, and the whole switching session
     posts nothing (`SpaLog` records URLs, not methods, so the no-POST oracle is the absence of
     `/api/v1/actions/` URLs — the module docstring's rule)."""
     _require_bundle()
@@ -663,28 +677,36 @@ def test_tc_ui_09_switching_the_header_rederives_every_wizard_row_without_a_post
                                 f"{_stage(page, 7).locator('span.badge').inner_text()!r}, "
                                 f"not Done")
 
-            page.select_option("#switcher-run", running_run)
-            _wait_for(problems, "switcher-run -> mid-run", page,
-                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
-                      == midrun_detail,
-                      f"stage 7 to re-derive in progress with the mid-run's own counts "
-                      f"({midrun_detail!r})")
+            # The run switcher lists only the selected class's runs (FR-UI-72), so the mid-run
+            # is reached through its own class when the two runs belong to different classes.
+            if running_class == finished_class:
+                _choose_switcher(page, "run", running_run)
+                _wait_for(problems, "switcher-run -> mid-run", page,
+                          lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
+                          == midrun_detail,
+                          f"stage 7 to re-derive in progress with the mid-run's own counts "
+                          f"({midrun_detail!r})")
 
-            page.select_option("#switcher-class", running_class)
-            _wait_for(problems, "switcher-class under the kept run", page,
-                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
-                      == midrun_detail,
-                      "stage 7 to stay in progress — the run ref survives the class change")
-            page.select_option("#switcher-class", finished_class)
-            _wait_for(problems, "switcher-class back", page,
-                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
-                      == midrun_detail,
-                      "stage 7 to stay in progress under the original class too")
+            # FR-UI-72: each class choice focuses that class's newest run (the context read's
+            # own order: started_at descending, the run id breaking ties).
+            for chosen in (running_class, finished_class):
+                newest = _newest_run(runs, chosen)
+                _choose_switcher(page, "class", chosen)
+                want_done = states.get(newest) == "complete"
+                _wait_for(problems, f"switcher-class -> {chosen}", page,
+                          lambda: (f"run={newest}" in page.url) and (
+                              _stage(page, 7).locator("span.badge").inner_text() == "Done"
+                              if want_done else
+                              _stage(page, 7).locator("span.stage-detail").inner_text()
+                              == midrun_detail),
+                          f"the run to re-resolve to {chosen}'s newest ({newest}) and stage 7 "
+                          f"to re-derive from it")
+            newest_final = _newest_run(runs, finished_class)
 
             url = page.url
-            if f"run={running_run}" not in url or f"class={finished_class}" not in url:
+            if f"run={newest_final}" not in url or f"class={finished_class}" not in url:
                 problems.append(f"the fragment does not carry the last selections (class "
-                                f"{finished_class!r}, run {running_run!r}): {url!r}")
+                                f"{finished_class!r}, run {newest_final!r}): {url!r}")
             problems += _health(page, log, "switching")
             problems += _no_action_problems(log, "switching")
             problems += _egress_problems(log, "switching")
@@ -1078,19 +1100,27 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
         with spa.spa_page(served.origin) as (page, log):
             problems: list[str] = []
             _goto(page, served.origin, f"/package/edit?package={package_id}")
+            # The add fields live behind the Add menu (the #1066 rebuild).
+            page.get_by_role("button", name="Add to the package").click()
+            page.get_by_role("menuitem", name="Add a question").click()
             page.locator("#add-q-text").fill("Why does the water cycle slow in winter?")
             page.locator("#add-q-type").select_option("open")
             page.locator("#add-q-points").fill("3")
             page.locator("#add-q-answer").fill("Less energy drives less evaporation.")
-            page.get_by_role("button", name="Stage the new question").click()
+            page.locator('[data-field="editor-add-question"]') \
+                .get_by_role("button", name="Save change").click()
             _wait_for(problems, "arm (a)", page,
                       lambda: any('Added a question: "Why does the water cycle slow in winter?"'
                                   in text for text in page.locator(
                                       "section[aria-label='Your changes'] ul.change-list li")
                                   .all_inner_texts()),
                       "the staged add to appear in the teacher's own words")
+            # Back to the first question's pane to edit its points.
+            page.locator('ul[role="listbox"][aria-label="Questions"] [role="option"]') \
+                .first.click()
             page.locator("#q-points-0").fill("5")
-            page.get_by_role("button", name="Stage the changes to this question").click()
+            page.locator('[data-field="editor-question"]') \
+                .get_by_role("button", name="Save change").click()
             _wait_for(problems, "arm (a)", page,
                       lambda: any("the points:" in text and "becomes 5" in text for text in
                                   page.locator(
@@ -1105,11 +1135,13 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
             # renames it over the draft, and that rename refuses while any other reader
             # holds the draft open (a Windows sharing violation the console answers 500).
             # The harness's own polling read would be exactly that reader, so the file is
-            # left alone until the screen's own re-read has re-rendered the moved order —
-            # the cards keep their keys, so the first card's text area then holds the
-            # question that moved up.
+            # left alone until the screen's own re-read has re-rendered the moved outline
+            # (the `#1066` single-pane editor follows the selected item, so the outline,
+            # not a per-card text area, is the rendered order).
             _wait_for(problems, "arm (a)", page,
-                      lambda: page.locator("#q-text-0").input_value() == second_text,
+                      lambda: second_text in page.locator(
+                          'ul[role="listbox"][aria-label="Questions"] [role="option"]')
+                      .first.inner_text(),
                       "the moved order to render from the immediate op's re-read")
             saved_items = [item["id"] for item in crw.draft_read(served.port)["draft"]["items"]]
             if saved_items[:2] != [draft_now["items"][1]["id"], first_before]:
@@ -1133,7 +1165,8 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
             before = draft_file.read_bytes()
             page.locator("#q-text-0").fill(
                 "Why does the water cycle slow in the winter months?")
-            page.get_by_role("button", name="Stage the changes to this question").click()
+            page.locator('[data-field="editor-question"]') \
+                .get_by_role("button", name="Save change").click()
             staged = page.locator("section[aria-label='Your changes'] ul.change-list li")
             if not _wait_for(problems, "arm (b)", page, lambda: staged.count() == 1,
                              "the staged text edit to appear"):
@@ -1172,33 +1205,56 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
         draft_doc = crw.draft_read(served.port)["draft"]
         package_id = draft_doc["package_id"]
         issues = draft_doc["issues"]
-        # The shipped editor renders an issue beside the entry its field names (the
-        # `question '<id>'` / `criterion '<id>'` prefix match); an issue that names no
-        # rendered entry (the grade-boundary placeholder) renders in the editor's
-        # "Things to check" outline instead — the oracle stays "every issue renders",
-        # with the beside-the-field count the read's own prefix match.
-        field_issues = [
-            issue for issue in issues
-            if any(issue["field"].startswith(f"question '{item['id']}'")
-                   for item in draft_doc["items"])
-            or any(issue["field"].startswith(f"criterion '{criterion['id']}'")
-                   for criterion in draft_doc["criteria"])
-        ]
+        # The rebuilt editor renders an issue in the pane of the entry its field names
+        # (the `question '<id>'` / `criterion '<id>'` prefix match); an issue that names
+        # no rendered entry (the grade-boundary placeholder) renders in the editor's
+        # "Things to check" list. The oracle stays "every issue renders", so each entry's
+        # pane is selected in turn and its field errors collected.
+        entry_prefixes = ([f"question '{item['id']}'" for item in draft_doc["items"]]
+                          + [f"criterion '{criterion['id']}'"
+                             for criterion in draft_doc["criteria"]])
+        field_issues = [issue for issue in issues
+                        if any(issue["field"].startswith(prefix)
+                               for prefix in entry_prefixes)]
         _ensure_ledger(served.store, package_id)
         with spa.spa_page(served.origin) as (page, log):
             problems = []
             _goto(page, served.origin, f"/package/edit?package={package_id}")
-            errors = page.locator(".field-error")
-            if errors.count() != len(field_issues):
-                problems.append(f"arm (a): {errors.count()} field errors render, not the "
-                                f"{len(field_issues)} of the draft read's {len(issues)} "
-                                f"issues that name a rendered entry")
+            # Each entry's pane is selected in turn: its own `.field-error` lines must
+            # carry its own issues (a message rendered beside the wrong entry fails).
+            by_entry: dict[tuple[str, int], list[dict]] = {}
+            for issue in field_issues:
+                field = issue["field"]
+                kind, entry_id = field.split("'")[:2]
+                if kind == "question ":
+                    index = next(i for i, item in enumerate(draft_doc["items"])
+                                 if item["id"] == entry_id)
+                    by_entry.setdefault(("Questions", index), []).append(issue)
+                else:
+                    index = next(i for i, criterion in enumerate(draft_doc["criteria"])
+                                 if criterion["id"] == entry_id)
+                    by_entry.setdefault(("Grading points", index), []).append(issue)
+            rendered: list[str] = []
+            for (label, index), entry_issues in by_entry.items():
+                page.locator(
+                    f'ul[role="listbox"][aria-label="{label}"] [role="option"]') \
+                    .nth(index).click()
+                texts = [" ".join(text.split())
+                         for text in page.locator(".field-error").all_inner_texts()]
+                rendered += texts
+                for issue in entry_issues:
+                    if not any(issue["message"] in text for text in texts):
+                        problems.append(
+                            f"arm (a): the issue {issue!r} names {label}[{index}] but "
+                            f"that entry's pane does not carry it: {texts!r}")
             main = page.locator("main").inner_text()
-            for issue in issues:
-                if issue["message"] not in main:
-                    problems.append(f"arm (a): the draft's issue {issue!r} renders nowhere")
-            if any("model_answer" in issue["field"] for issue in issues) and \
-                    "the expected answer" not in main:
+            general = [issue for issue in issues if issue not in field_issues]
+            for issue in general:
+                if issue["message"] not in " ".join(main.split()):
+                    problems.append(f"arm (a): the draft's general issue {issue!r} renders "
+                                    f"nowhere")
+            if any("model_answer" in issue["field"] for issue in issues) and not any(
+                    "the expected answer" in text for text in rendered):
                 problems.append("arm (a): a model_answer issue renders under its internal "
                                 "name, not the teacher's words")
             problems += _health(page, log, "arm (a), validation")
@@ -1246,10 +1302,15 @@ def test_tc_ui_12_the_editor_stages_saves_and_warns_before_editing_a_published_p
                              "the impact banner to render"):
                 pass
             text = banner.inner_text() if banner.count() else ""
-            for expected in (f"{runs_expected} grading run(s)", f"{students_expected} students",
+            runs_word = "grading run" if runs_expected == 1 else "grading runs"
+            students_word = "student" if students_expected == 1 else "students"
+            for expected in (f"{runs_expected} {runs_word}",
+                             f"{students_expected} {students_word}",
                              "This package version is published:", impact["regrading"]["detail"]):
                 if expected not in text:
                     problems.append(f"arm (c): the impact banner does not name {expected!r}")
+            # The runs already graded are inside the banner's Disclosure.
+            banner.locator("details").first.evaluate("(d) => { d.open = true; }")
             listed = banner.locator("ul.change-list li").all_inner_texts()
             # FR-UI-23/FR-CONSOLE-70: the runs are named the teacher's way — class, test,
             # date — never the run's id.
@@ -2382,11 +2443,14 @@ def test_tc_ui_19_no_select_or_toggle_posts_until_an_explicit_confirm(
         with spa.spa_page(served.origin) as (page, log):
             problems = []
             _goto(page, served.origin, f"/package/edit?package={package_id}")
+            page.get_by_role("button", name="Add to the package").click()
+            page.get_by_role("menuitem", name="Add a question").click()
             page.locator("#add-q-text").fill("What condenses into clouds?")
             page.locator("#add-q-type").select_option("open")
             page.locator("#add-q-points").fill("2")
             page.locator("#add-q-answer").fill("Water vapour.")
-            page.get_by_role("button", name="Stage the new question").click()
+            page.locator('[data-field="editor-add-question"]') \
+                .get_by_role("button", name="Save change").click()
             _wait_for(problems, "the staged add", page,
                       lambda: page.locator(
                           "section[aria-label='Your changes'] ul.change-list li").count() == 1,

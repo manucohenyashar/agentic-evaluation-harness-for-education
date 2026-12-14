@@ -99,7 +99,8 @@ QUESTION_OPTIONS = ["Broaden the description", "Narrow the description", "Keep i
 RATE_WORD = re.compile(r"\brates?\b", re.IGNORECASE)
 
 #: FR-UI-46's sentences, verbatim.
-JEV_ON = "Jev's answers are final when it is confident and one judge agrees (on)."
+JEV_ON = ("The decision model's answers are final when it is confident and one judge "
+          "agrees (on).")
 EVIDENCE_12_OF_60 = "Evidence so far: 12 of 60 blind answers needed."
 
 #: TC-UI-43's marks (see the module docstring): the system marks every line at its lowest.

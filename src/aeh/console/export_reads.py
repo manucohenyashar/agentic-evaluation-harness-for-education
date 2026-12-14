@@ -41,7 +41,7 @@ AEHPKG_CONTENT_TYPE = "application/octet-stream"
 _VERSION_SHAPE = re.compile(r"[A-Za-z0-9_.@-]+")
 
 
-def workbook_export_read(app: Any, query: Any) -> Any:
+def workbook_export_read(app: Any, query: Any, console: Any = None) -> Any:
     """The run's marks as an `.xlsx` workbook (`FR-CONSOLE-58`): the same rows the marks
     CSV carries, through `grade_workbook_bytes` — the school-facing export's own producer
     side. A `FileAnswer`, so the bytes leave the same synchronous path the CSV and PDF
@@ -54,8 +54,15 @@ def workbook_export_read(app: Any, query: Any) -> Any:
         revision = int(raw_revision)
     except ValueError as exc:
         raise ValueError(f"results workbook revision {raw_revision!r} is not a number") from exc
+    from .confidence_export import CONFIDENCE_COLUMNS, confidence_rows, workbook_cells
+
     try:
-        export = grade_workbook_bytes(run_id, revision, store=app._store)
+        # FR-GRADE-26: the "Confidence" sheet carries the confidence CSV's rows.
+        sheet = (CONFIDENCE_COLUMNS, workbook_cells(confidence_rows(console, app, run_id)))
+    except ValueError:
+        sheet = None  # an unknown run: the marks sheet's own refusal below names it
+    try:
+        export = grade_workbook_bytes(run_id, revision, store=app._store, confidence=sheet)
     except GradeError as refusal:
         # A missing run or revision is a refusal, not a crash (the export read's shape).
         raise ValueError(str(refusal)) from refusal

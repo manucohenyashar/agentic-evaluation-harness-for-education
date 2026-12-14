@@ -46,6 +46,9 @@ LINE_KEYS: frozenset[str] = frozenset({
     # 2026-12-09: whether the AI panel is still re-deciding a drawn line is a fact about
     # the system's grade, so a drawn line hides it with the rest of its trail.
     "awaiting_more_judges",
+    # #1054 (FR-CONSOLE-106…110): the confidence and how it was reached, and the votes.
+    "confidence_band", "confidence_basis", "confidence_before_review", "votes", "flags",
+    "outcome_code",
 })
 
 #: A student's figures that *total − visible lines* would reveal a drawn line through.

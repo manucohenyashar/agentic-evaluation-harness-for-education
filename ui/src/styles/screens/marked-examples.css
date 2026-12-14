@@ -1,0 +1,117 @@
+/* marked-examples.css: moved verbatim from app.css (#1058, WP-03). Token-only, like the rest
+ * of the sheet; imported by the screen that renders it. */
+
+/* The marked examples step (FR-UI-44/45): the sub-steps line, the skip beside its sentence,
+ * the per-paper form, and each difference side by side. */
+.examples-substeps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  list-style: none;
+  margin: 0 0 var(--space-lg);
+  padding: 0;
+}
+
+/* The horizontal four-step stepper (FR-UI-80): a numbered disc per step, done in teal, the
+ * current one in the brand colour with its label in semibold. */
+.examples-step {
+  align-items: center;
+  display: flex;
+  flex: 1 1 10rem;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.examples-step-number {
+  align-items: center;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-ink-soft);
+  display: inline-flex;
+  flex: none;
+  font-size: var(--font-size-sm);
+  height: var(--space-6);
+  justify-content: center;
+  line-height: var(--line-height-sm);
+  width: var(--space-6);
+}
+
+.examples-step-label {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+.examples-step-done .examples-step-number {
+  background-color: var(--color-secondary);
+  border-color: var(--color-secondary);
+  color: var(--color-surface);
+}
+
+.examples-step-current .examples-step-number {
+  background-color: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-surface);
+}
+
+.examples-substep-current .examples-step-label {
+  color: var(--color-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* R62: Skip in the step footer, its cost beside it. */
+.examples-skip {
+  align-items: center;
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: var(--space-lg) 0 var(--space-md);
+  padding-top: var(--space-md);
+}
+
+.examples-skip-cost {
+  margin: 0;
+}
+
+.examples-form {
+  margin-top: var(--space-md);
+}
+
+.examples-sentence {
+  font-style: italic;
+  margin: 0 0 var(--space-sm);
+}
+
+.examples-cause {
+  margin: 0 0 var(--space-md);
+}
+
+.examples-differences {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.examples-differences > li,
+.examples-question {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  margin: 0 0 var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.examples-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.examples-side {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.examples-side p {
+  margin: 0 0 var(--space-xs);
+}

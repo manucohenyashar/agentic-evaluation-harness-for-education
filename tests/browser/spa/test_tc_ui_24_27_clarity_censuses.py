@@ -113,6 +113,18 @@ def _hits(text: str) -> list[str]:
     return found
 
 
+def _visually_hidden(field: Any) -> bool:
+    """A control the stylesheet hides from sight (`.visually-hidden`'s 1×1 clipped box).
+
+    Playwright calls a 1×1 element visible, so `is_visible()` alone would census the
+    package hub's script-only `#import-backup` file input — the pinned locator the
+    import dialog reuses (#1066), with no visible label because the teacher never sees
+    it. A control that cannot be seen is not a control the visible-label rule covers."""
+    return bool(field.evaluate(
+        "el => { const box = el.getBoundingClientRect();"
+        " return box.width <= 1 && box.height <= 1; }"))
+
+
 def _fail_with(problems: list[str]) -> None:
     """The arm pattern's tail: fail naming every problem, or stay quiet."""
     if problems:
@@ -151,10 +163,11 @@ def test_tc_ui_25_every_action_shows_its_outcome_inside_the_viewport(
 ):
     """`TC-UI-25` (P0) — the action census, on its own console (it acts): walk the routes,
     and on each, press every visible action button — confirming its dialog when one
-    opens — and assert the outcome banner the press raised is inside the 1280×720
-    viewport, a toast appears, the button was disabled while pending, and the POST went
-    to a slug the live controls payload lists. Empty forms and refused actions are
-    censused too: a refusal is an outcome, and its banner obeys the same viewport rule."""
+    opens — and assert the outcome toast the press raised (FR-UI-24, amended by #1058: an
+    action's outcome is the toast, not a banner) is inside the 1280×720 viewport, the button
+    was disabled while pending, and the POST went to a slug the live controls payload lists.
+    Empty forms and refused actions are censused too: a refusal is an outcome, and its toast
+    obeys the same viewport rule."""
     with clarity_browser.serve_eng7_world(tmp_path_factory.mktemp("ui-census-actions"),
                       network_guard, monkeypatch) as world_box:
         port = world_box["port"]
@@ -185,16 +198,15 @@ def test_tc_ui_25_every_action_shows_its_outcome_inside_the_viewport(
             pressed: list[str] = []
             pressed_slugs: set[str] = set()
 
-            def wait_banner(seconds: float) -> Any:
-                """A NEW outcome banner, bounded; `None` when none shows. Results keeps a
-                standing settled-grades banner (FR-UI-33) — it is not an action's
-                outcome, so the census excludes it and demands a banner the press itself
-                raised."""
+            def wait_toast(seconds: float) -> Any:
+                """A NEW outcome toast, bounded; `None` when none shows. Since #1058 the
+                action's outcome is the toast (FR-UI-24). The stack is cleared before each
+                press, so a predecessor's toast is never read as this press's."""
                 for _ in range(int(seconds / 0.25)):
                     page.wait_for_timeout(250)
-                    banner = page.locator(".outcome-banner:not(.results-banner)")
-                    if banner.count():
-                        return banner.first
+                    toast = page.locator(".toast")
+                    if toast.count():
+                        return toast.first
                 return None
 
             for route in SPA_WALK_ROUTES:
@@ -226,6 +238,10 @@ def test_tc_ui_25_every_action_shows_its_outcome_inside_the_viewport(
                         labels.append(label)
                 for label in labels:
                     goto_for_actions(route)
+                    # A predecessor's toast must not be read as this press's outcome.
+                    if page.locator(".toast-clear").count():
+                        page.locator(".toast-clear").click()
+                        page.wait_for_timeout(150)
                     main = page.locator("main")
                     button = main.locator("button.button, button.button-primary") \
                         .filter(has_text=label).first
@@ -275,22 +291,41 @@ def test_tc_ui_25_every_action_shows_its_outcome_inside_the_viewport(
                     if dialog_open:
                         dialog = page.locator("[role='dialog']").first
                         confirm = dialog.locator("button").last
-                        if not (confirm.count() and confirm.is_enabled()):
+                        try:
+                            usable = confirm.count() > 0 and confirm.is_enabled()
+                        except Exception:
+                            # The dialog closed between the open-wait and this read (the
+                            # preview read can dismiss it); a stale press is nothing to
+                            # report — the next label re-navigates and re-collects.
+                            goto_for_actions(route)
+                            continue
+                        if not usable:
                             goto_for_actions(route)
                             continue
                         confirm.click()
                         # React's discrete-event flush has applied the busy state before
-                        # click() returns: the confirm is disabled while in flight.
-                        if not confirm.is_disabled():
+                        # click() returns: the confirm is disabled while in flight. The one
+                        # case where it cannot be read is a dialog that already unmounted
+                        # on its answer — a completed action, proven by its toast.
+                        try:
+                            in_flight_disabled = confirm.is_disabled()
+                        except Exception:
+                            completed = (page.locator("dialog[open]").count() == 0
+                                         and page.locator(".toast").count() > 0)
+                            in_flight_disabled = completed
+                            if not completed:
+                                problems.append(
+                                    f"{route}: “{label}”'s in-flight state could not be read")
+                        if not in_flight_disabled:
                             problems.append(
                                 f"{route}: “{label}”'s confirm was enabled while in flight")
                     elif not busy_now:
                         problems.append(
                             f"{route}: “{label}” posted without disabling while pending "
                             "(FR-UI-24(c))")
-                    banner = wait_banner(5.0)
+                    banner = wait_toast(5.0)
                     if banner is None:
-                        problems.append(f"{route}: “{label}” showed no outcome banner")
+                        problems.append(f"{route}: “{label}” showed no outcome toast")
                         continue
                     since = [u for u in log.api_requests()
                              if "/api/v1/actions/" in u][before_count:]
@@ -298,18 +333,16 @@ def test_tc_ui_25_every_action_shows_its_outcome_inside_the_viewport(
                     if slug not in controls:
                         problems.append(
                             f"{route}: “{label}” posted unlisted slug {slug!r} "
-                            f"({since[0] if since else 'no URL captured'}; banner read "
+                            f"({since[0] if since else 'no URL captured'}; toast read "
                             f"{banner.inner_text()[:120]!r})")
                     box = banner.bounding_box()
                     if box is None:
-                        problems.append(f"{route}: “{label}”'s banner has no box")
+                        problems.append(f"{route}: “{label}”'s toast has no box")
                     elif (box["x"] < 0 or box["y"] < 0
                           or box["x"] + box["width"] > VIEWPORT["width"]
                           or box["y"] + box["height"] > VIEWPORT["height"]):
-                        problems.append(f"{route}: “{label}”'s banner is outside the viewport "
+                        problems.append(f"{route}: “{label}”'s toast is outside the viewport "
                                         f"({box})")
-                    if not page.locator(".toast").count():
-                        problems.append(f"{route}: “{label}” raised no toast")
                     pressed.append(f"{route}:{label}")
                     pressed_slugs.add(slug)
                     problems += spa.raw_errors_in(spa.main_text(page))
@@ -491,7 +524,7 @@ def test_tc_ui_27_every_input_has_label_format_line_and_matching_check(
                 seen: set[tuple[str, str]] = set()
                 for index in range(fields.count()):
                     field = fields.nth(index)
-                    if not field.is_visible():
+                    if not field.is_visible() or _visually_hidden(field):
                         continue
                     field_id = field.get_attribute("id") or ""
                     kind = field.get_attribute("type") or field.evaluate(

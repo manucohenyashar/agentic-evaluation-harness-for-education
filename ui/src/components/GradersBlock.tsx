@@ -1,4 +1,5 @@
 import type { CompressionCheck, EngineFigure, Graders, GradersCriterion } from "../api";
+import { formatDate } from "./ui/format";
 
 /**
  * The graders measured on System status (FR-UI-46, FR-CONSOLE-88, FR-CALIB-19, FR-STATS-36):
@@ -20,7 +21,7 @@ export function GradersBlock({ graders }: { graders: Graders }) {
 
 /** FR-UI-46's opening sentence. */
 export function jevFinalSentence(on: boolean): string {
-  return `Jev's answers are final when it is confident and one judge agrees (${on ? "on" : "off"}).`;
+  return `The decision model's answers are final when it is confident and one judge agrees (${on ? "on" : "off"}).`;
 }
 
 /** FR-UI-46's evidence sentence, before the figures exist. */
@@ -44,7 +45,7 @@ export function JevBlock({ graders }: { graders: Graders }) {
   const failing = graders.noninferiority_failing;
   return (
     <section className="panel" data-component="jev-block">
-      <h2>Jev</h2>
+      <h2>The decision model</h2>
       <p>
         {jevFinalSentence(graders.jev_final_on)}{" "}
         {shown.length === 0 && jevEvidenceSentence(graders.decision_answers, graders.min_per_engine)}
@@ -55,7 +56,7 @@ export function JevBlock({ graders }: { graders: Graders }) {
             <li key={criterion.criterion_id}>
               <span className="step-name">{criterion.label}</span>
               <span className="step-state">
-                {`Jev's answers: ${figureText(criterion.per_engine.decision, graders.min_per_engine)}. ` +
+                {`The decision model's answers: ${figureText(criterion.per_engine.decision, graders.min_per_engine)}. ` +
                   `The judges alone: ${figureText(criterion.per_engine.llm_engine_off, graders.min_per_engine)}.`}
               </span>
             </li>
@@ -64,8 +65,9 @@ export function JevBlock({ graders }: { graders: Graders }) {
       )}
       {failing.length > 0 && (
         <p className="warning" role="alert" data-noninferiority="failing">
-          {`Warning: on ${failing.join(", ")}, Jev's answers agreed with your blind marks less ` +
-            "well than the judges' answers did. Jev's role has not been changed."}
+          {`Warning: on ${failing.join(", ")}, the decision model's answers agreed with your blind ` +
+            "marks less well than the judges' answers did. The decision model's role has not " +
+            "been changed."}
         </p>
       )}
     </section>
@@ -73,7 +75,7 @@ export function JevBlock({ graders }: { graders: Graders }) {
 }
 
 function teacherDate(instant: string): string {
-  return instant.slice(0, 10);
+  return formatDate(instant, { dateOnly: true });
 }
 
 export function ConsistencyBlock({ graders }: { graders: Graders }) {

@@ -154,3 +154,21 @@ def work_id_reference_inputs() -> Mapping[str, Any]:
         issue=CORPORA_ISSUE,
     )
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+#: NFR-UI-11 / TC-UI-105: the committed SPA bundle's total size at `af211bd6`, the last commit
+#: before the Daymark rebuild, in bytes. Measured with
+#: `git ls-tree -r -l af211bd6 src/aeh/console_assets/spa` (six files, sizes summed). A fact
+#: about a fixed commit, so it never needs regenerating; the bound around it is the test's.
+SPA_BUNDLE_BASELINE_COMMIT = "af211bd6"
+SPA_BUNDLE_BASELINE_BYTES = 573_955
+SPA_BUNDLE_TOLERANCE = 0.30
+
+#: The rebuild re-anchors the weight budget (NFR-UI-11, TC-UI-105). The Daymark rebuild
+#: deliberately adds the design system, the shared kit and the per-screen layouts, so the
+#: pre-rebuild `af211bd6` bound is permanently behind it. WP-22 (#1079) measured the **final
+#: shipped bundle** at `afa0fe04` and records that size here as the budget; the same ±30%
+#: discipline still applies, so an unintended weight jump fails the gate. Regenerate this only
+#: with the reviewer named for TC-UI-105 and a stated reason, never to make a red case green.
+SPA_BUNDLE_REBUILT_BASELINE_COMMIT = "afa0fe04"
+SPA_BUNDLE_REBUILT_BASELINE_BYTES = 863_174

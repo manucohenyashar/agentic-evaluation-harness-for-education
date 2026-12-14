@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup — Home</title>
+<link rel="stylesheet" href="mock.css"><script src="shell.js"></script>
+<style>
+.hero { display: flex; gap: 20px; align-items: center; padding: 24px 28px; background: linear-gradient(100deg, #eef2ff 0%, #fff 55%); border: 1px solid #c7d2fe; border-radius: var(--r-lg); box-shadow: var(--sh-sm); }
+.hero .flag { width: 52px; height: 52px; border-radius: 14px; background: var(--highlight-subtle); color: var(--highlight); display: grid; place-items: center; border: 1px solid #fde68a; }
+.hero .flag svg.i { width: 26px; height: 26px; }
+.hero .eyebrow { font-size: 13px; font-weight: 700; color: var(--brand); text-transform: uppercase; letter-spacing: .06em; }
+.hero h2 { font-size: 24px; line-height: 32px; margin-top: 2px; }
+.hero p { color: var(--ink-soft); margin-top: 2px; }
+.hero .acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+.flow { position: relative; }
+.phases { display: grid; grid-template-columns: repeat(8, 1fr); column-gap: 18px; margin-bottom: 12px; }
+.phase { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+.phase.p1 { grid-column: 1 / 4; } .phase.p2 { grid-column: 4 / 6; } .phase.p3 { grid-column: 6 / 8; } .phase.p4 { grid-column: 8 / 9; }
+.lanes { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: 112px 112px; column-gap: 18px; row-gap: 20px; }
+.lane-lab { position: absolute; left: -4px; font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.node { position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--sh-sm); }
+.node .top { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.node .ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--neutral-bg); color: var(--muted); flex: none; }
+.node .ic svg.i { width: 15px; height: 15px; }
+.node b { font-size: 13px; line-height: 17px; }
+.node .d { font-size: 12px; line-height: 16px; color: var(--muted); }
+.node.done { border-color: #99f6e4; }
+.node.done .ic { background: var(--secondary); color: #fff; }
+.node.cur { border: 2px solid var(--brand); box-shadow: var(--sh-md), 0 0 0 5px rgba(245,158,11,.18); }
+.node.cur .ic { background: var(--brand); color: #fff; }
+.node.cur .here { position: absolute; top: -11px; right: 10px; background: var(--highlight); color: #422006; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.node.todo { background: #fcfcfb; }
+.node.todo b { color: var(--ink-soft); }
+svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; overflow: visible; }
+.n1 { grid-column: 1; grid-row: 1; } .n2 { grid-column: 1; grid-row: 2; } .n3 { grid-column: 2; grid-row: 2; } .n4 { grid-column: 3; grid-row: 2; }
+.n5 { grid-column: 4; grid-row: 1 / 3; align-self: center; } .n6 { grid-column: 5; grid-row: 1 / 3; align-self: center; }
+.n7 { grid-column: 6; grid-row: 1 / 3; align-self: center; } .n8 { grid-column: 7; grid-row: 1 / 3; align-self: center; } .n9 { grid-column: 8; grid-row: 1 / 3; align-self: center; }
+.legend { display: flex; gap: 18px; margin-top: 18px; font-size: 12px; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--secondary); vertical-align: middle; margin-right: 6px; }
+.legend i.p { border-top: 2px dashed var(--line-strong); } .legend i.c { border-top: 3px solid var(--highlight); }
+.tl { list-style: none; padding: 0; }
+.tl li { display: flex; gap: 12px; padding: 10px 0; position: relative; font-size: 14px; line-height: 20px; }
+.tl li::before { content: ""; position: absolute; left: 13px; top: 36px; bottom: -6px; width: 2px; background: var(--line); }
+.tl li:last-child::before { display: none; }
+.tl .b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--secondary-subtle); color: var(--secondary); }
+.tl .b svg.i { width: 15px; height: 15px; }
+.tl .t { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+</style></head>
+<body data-active="home" data-step="8" data-reviewcount="9" data-parked="1">
+<div class="page wide">
+  <div class="ph"><div><h1>Good evening, Ms. Adeyemi</h1><p>English 7 · Room 4 — Reading check 1. 37 of 38 papers are graded.</p></div></div>
+
+  <section class="hero">
+    <div class="flag"></div>
+    <div><div class="eyebrow">Next step</div><h2>Review 9 disputed answers</h2><p>The three graders disagreed on these. About 12 minutes — everything else is graded and ready to send.</p></div>
+    <div class="acts"><button class="btn ghost">Skip review</button><button class="btn primary lg">Start reviewing</button></div>
+  </section>
+
+  <div class="callout warn" style="margin-top:16px"><span data-i="alert"></span><div><b>1 paper is parked.</b> Tobi Bello's answer sheet is missing page 2 — upload it or grade without it. <a href="#" style="color:#92400e;font-weight:700">Open parked</a></div></div>
+
+  <section class="card" style="margin-top:24px">
+    <div class="card-h"><h2>Your grading day</h2><span class="pill ok" data-i="check">7 of 9 stages done</span><span class="more">Open the run →</span></div>
+    <div class="flow">
+      <div class="phases"><div class="phase p1">Prepare</div><div class="phase p2">Read</div><div class="phase p3">Grade</div><div class="phase p4">Deliver</div></div>
+      <div class="lanes" id="lanes">
+        <svg class="edges" id="edges"></svg>
+        <div class="node done n1" id="n1"><div class="top"><span class="ic" data-i="check"></span><b>Set up the class</b></div><span class="d">38 students</span></div>
+        <div class="node done n2" id="n2"><div class="top"><span class="ic" data-i="check"></span><b>Create the test</b></div><span class="d">3 questions</span></div>
+        <div class="node done n3" id="n3"><div class="top"><span class="ic" data-i="check"></span><b>Mark examples</b></div><span class="d">12 marked</span></div>
+        <div class="node done n4" id="n4"><div class="top"><span class="ic" data-i="check"></span><b>Approve the test</b></div><span class="d">Published v1</span></div>
+        <div class="node done n5" id="n5"><div class="top"><span class="ic" data-i="check"></span><b>Upload the papers</b></div><span class="d">38 of 38 in</span></div>
+        <div class="node done n6" id="n6"><div class="top"><span class="ic" data-i="check"></span><b>Read the papers</b></div><span class="d">37 read · 1 parked</span></div>
+        <div class="node done n7" id="n7"><div class="top"><span class="ic" data-i="check"></span><b>Grade</b></div><span class="d">41 minutes</span></div>
+        <div class="node cur n8" id="n8"><span class="here">You are here</span><div class="top"><span class="ic" data-i="review"></span><b>Review</b></div><span class="d">9 answers to check</span></div>
+        <div class="node todo n9" id="n9"><div class="top"><span class="ic" data-i="download"></span><b>Export results</b></div><span class="d">After review</span></div>
+      </div>
+      <div class="legend"><span><i></i>Done</span><span><i class="c"></i>Leads to your next step</span><span><i class="p"></i>Not reached yet</span><span style="margin-left:auto">Class and test are prepared in parallel and meet at the upload.</span></div>
+    </div>
+  </section>
+
+  <section class="tiles" style="margin-top:24px">
+    <div class="tile"><div class="lab" data-i="users"> Students</div><div class="val num">38</div><div class="sub">on the class list</div></div>
+    <div class="tile"><div class="lab" data-i="eye"> Papers read</div><div class="val num">37 <small>/ 38</small></div><div class="bar"><i style="width:97%"></i></div></div>
+    <div class="tile"><div class="lab" data-i="check"> Graded</div><div class="val num">37</div><div class="sub">28 final · 9 waiting for you</div></div>
+    <div class="tile"><div class="lab" data-i="flag"> Needs you</div><div class="val num" style="color:var(--warning)">10</div><div class="sub">9 to review · 1 parked</div></div>
+  </section>
+
+  <section class="grid" style="grid-template-columns: 1.4fr 1fr; margin-top:24px">
+    <div class="card"><div class="card-h"><h2>Recent activity</h2><span class="more">See all</span></div>
+      <ul class="tl">
+        <li><span class="b" data-i="check"></span><div><b>Grading finished</b> — 37 papers, graders agreed on 91% of answers</div><span class="t">21:38</span></li>
+        <li><span class="b" style="background:var(--warning-bg);color:var(--warning)" data-i="alert"></span><div><b>Tobi Bello's paper was parked</b> — page 2 is missing</div><span class="t">20:57</span></li>
+        <li><span class="b" data-i="eye"></span><div><b>Papers read</b> — 37 of 38 answer sheets</div><span class="t">20:55</span></li>
+        <li><span class="b" data-i="pkg"></span><div><b>Reading check 1 published</b> — version 1</div><span class="t">18:12</span></li>
+      </ul></div>
+    <div class="card"><div class="card-h"><h2>What to reteach</h2><span class="more">Results →</span></div>
+      <p class="sm muted" style="margin-bottom:14px">Share of students who missed each part, so far.</p>
+      <div class="sm" style="display:grid;gap:12px">
+        <div><div style="display:flex"><span>Uses evidence from the text</span><b class="num" style="margin-left:auto">25 of 37</b></div><div class="bar"><i style="width:68%;background:var(--highlight)"></i></div></div>
+        <div><div style="display:flex"><span>Explains the character's motive</span><b class="num" style="margin-left:auto">15 of 37</b></div><div class="bar"><i style="width:41%;background:var(--highlight)"></i></div></div>
+        <div><div style="display:flex"><span>Quotes accurately</span><b class="num" style="margin-left:auto">13 of 37</b></div><div class="bar"><i style="width:35%;background:var(--highlight)"></i></div></div>
+      </div></div>
+  </section>
+
+  <div class="footer-line" data-i="info"> <span>Graded on <b>your rubric</b>: Reading check 1 v1, approved by you on 9 Dec · every grade quotes the paper · three AI graders + a decision model</span></div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+  const hero = document.querySelector('.hero .flag'); hero.innerHTML = icon('flag');
+  document.querySelector('.hero .btn.primary').innerHTML = 'Start reviewing ' + icon('arrow');
+  const L = document.getElementById('lanes').getBoundingClientRect();
+  const r = (id) => document.getElementById(id).getBoundingClientRect();
+  const E = [['n1','n5','done'],['n2','n3','done'],['n3','n4','done'],['n4','n5','done'],['n5','n6','done'],['n6','n7','done'],['n7','n8','cur'],['n8','n9','todo']];
+  let s = '';
+  for (const [a,b,k] of E) {
+    const A = r(a), B = r(b);
+    const x1 = A.right - L.left, y1 = A.top + A.height/2 - L.top, x2 = B.left - L.left, y2 = B.top + B.height/2 - L.top;
+    const mx = (x1 + x2) / 2;
+    const st = k === 'done' ? 'stroke="#0f766e" stroke-width="2"' : k === 'cur' ? 'stroke="#f59e0b" stroke-width="3.5"' : 'stroke="#a8a29e" stroke-width="2" stroke-dasharray="5 5"';
+    s += `<path d="M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2-6} ${y2}" fill="none" ${st}/>`;
+    s += `<path d="M${x2-8} ${y2-4} L${x2-2} ${y2} L${x2-8} ${y2+4}" fill="none" ${st.replace('stroke-dasharray="5 5"','')}/>`;
+  }
+  document.getElementById('edges').innerHTML = s;
+}, 0));
+</script>
+</body></html>

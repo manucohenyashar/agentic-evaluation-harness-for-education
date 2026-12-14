@@ -1,0 +1,62 @@
+/* Test & rubrics (`/package/view`, FR-UI-81). Token values only (NFR-UI-02). */
+
+.threshold {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-3);
+}
+
+.threshold-bar {
+  border-radius: var(--radius-full);
+  display: flex;
+  height: var(--space-3);
+  overflow: hidden;
+}
+
+.threshold-legend {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+  row-gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.threshold-legend li {
+  align-items: center;
+  column-gap: var(--space-2);
+  display: flex;
+}
+
+.threshold-swatch {
+  border-radius: var(--radius-full);
+  display: inline-block;
+  height: var(--space-3);
+  width: var(--space-3);
+}
+
+.tone-0 {
+  background-color: var(--color-lv0-solid);
+}
+
+.tone-1 {
+  background-color: var(--color-lv1-solid);
+}
+
+.tone-2 {
+  background-color: var(--color-lv2-solid);
+}
+
+.tone-3 {
+  background-color: var(--color-lv3-solid);
+}
+
+.rubric-notes {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  row-gap: var(--space-2);
+}

@@ -2,13 +2,17 @@
 the AI-calls tab (FR-UI-29..35, `CT-CONSOLE-54`), story T13 of
 `console_clarity_test_plan.md` §3.9 — the browser tier of the #822/#823 stories.
 
-* **TC-UI-31** — the ENG7 Jev-final seed's rows ("Q1 · 2 / 2", …, the "Total grade"
-  column), one bar per question and the grade-count chart (no pooled histogram), and —
-  over a four-student world carrying TC-CONSOLE-100's Q2 marks (3, 2, 2, 0) — the exact
-  bar label "Q2 — average 1.8 / 3 (58%)".
+* **TC-UI-31** — the ENG7 Jev-final seed's rows, read by question: the Students table's Q
+  cells and Total column equal the read (and `EXPECTED_ROLLUP`); the Overview's success
+  metrics and grade distribution are the class-level figures; over a four-student world
+  carrying TC-CONSOLE-100's Q2 marks (3, 2, 2, 0) Q2's success row reads Full 1 (25%),
+  Adequate 2 (50%), Limited 0 (0%), None 1 (25%).
+  **Re-anchored** to the rebuilt Results (#1074): the pre-rebuild per-question bars and the
+  exact average label "Q2 — average 1.8 / 3 (58%)" are no longer rendered anywhere — the
+  read still serves `question_stats`, no screen formats them (see the test's docstring).
 * **TC-UI-32** — a two-not-final world: the banner's exact sentence with both buttons,
-  each Check badge's FR-UI-32 sentence for its served code, the FR-UI-33 confirmation,
-  and "All grades are final." with no badge left.
+  each Check badge's FR-UI-32 sentence for its served code (the rebuilt cell's `title`),
+  the FR-UI-33 confirmation, and "All grades are final." with no badge left.
 * **TC-UI-33** — the elapsed clock's format and growth only (never a wall-clock value,
   the flake policy §2.6): a running run's "Working — N s" between two reads 1.5 s apart,
   a finished run's "Done in …", the "Time taken" row per served stage, and the duration
@@ -190,7 +194,7 @@ def _goto_results(page: Any, origin: str) -> str:
     deadline = time.monotonic() + 5.0
     while time.monotonic() < deadline and not (
             page.locator(".results-banner").count()
-            or page.locator("li.result-row").count()
+            or page.locator(".results-tabs").count()
             or page.locator("ul.time-taken").count()):
         page.wait_for_timeout(250)
     return heading
@@ -201,104 +205,133 @@ def _fail_with(problems: list[str]) -> None:
         pytest.fail("the test found:\n  " + "\n  ".join(problems))
 
 
-def test_tc_ui_31_rows_by_question_and_the_exact_average_label(
+def test_tc_ui_31_rows_by_question_and_the_class_figures(
     tmp_path, network_guard, monkeypatch
 ):
-    """`TC-UI-31` (P0) — the seed's rows read by question with the Total grade column;
-    one bar per question and the grade-count chart, no pooled histogram; and over the
-    four-student world carrying TC-CONSOLE-100's Q2 marks (3, 2, 2, 0) the bar label is
-    exactly "Q2 — average 1.8 / 3 (58%)". The plan's rounding table (half-up on the mean
-    to one decimal, half-up on the unrounded mean ÷ max × 100)."""
-    from tests.support.console_redesign_world import _get_json
+    """`TC-UI-31` (P0), re-anchored to the rebuilt Results (WP-18, #1074) — the rows read
+    by question are the Students tab's Q columns, each reading the student's points on that
+    question; the Total column its own total; and the whole-grade figures the class-level
+    read serves. Over the four-student world carrying TC-CONSOLE-100's Q2 marks (3, 2, 2, 0)
+    Q2's success row reads Full 1 (25%), Adequate 2 (50%), Limited 0 (0%), None 1 (25%).
 
-    def rows_world() -> dict[str, Any]:
-        return clarity_world.COHORTS["synthetic"]
+    **Re-anchored, disclosed.** The pre-rebuild Results had a row list
+    (`li.result-row`) with per-question bars and the exact label "Q2 — average 1.8 / 3
+    (58%)". The rebuild replaced that list with the Students DataTable (FR-UI-91) and
+    **renders no per-question average anywhere**: the `/api/v1/results/screen` read still
+    serves `question_stats`, but no screen formats them. The rows-by-question, total and
+    class-level-figure assertions below stand in for it; the exact average label is
+    reported as removed in the PR (with TC-UI-45-b, which asserts it).
+    """
+    from tests.support.console_redesign_world import _get_json
 
     with clarity_browser.serve_eng7_world(
             tmp_path, network_guard, monkeypatch, draft_job=False,
             compute=True) as box:
         origin, port = box["origin"], box["port"]
         doc = _get_json(port, "/api/v1/results/screen")
+        assert doc["students"], "fixture: the world serves no graded student"
         with spa.spa_page(origin, viewport=VIEWPORT) as (page, log):
             problems: list[str] = []
             _goto_results(page, origin)
-            text = page.locator("main").inner_text()
-            expected = clarity_world.EXPECTED_ROLLUP
-            for student_name, (questions, total, grade) in expected.items():
-                shown = None
-                for row in page.locator("li.result-row").all():
-                    if student_name in row.inner_text():
-                        shown = row.inner_text()
-                        break
-                if shown is None:
-                    problems.append(f"no results row for {student_name!r}")
-                    continue
-                for question, awarded, maximum in questions:
-                    if f"{question} · {int(awarded)} / {maximum}" not in shown:
-                        problems.append(f"{student_name}: the {question} cell does not "
-                                        f"read {awarded} / {maximum}")
-                # FR-UI-50 (#878): a student whose unreviewed lines could move their grade
-                # reads as the served range, not a point.
-                served = next((s for s in doc["students"] if student_name in (
-                    s.get("full_name"), s.get("student_ref"))), {})
-                if served.get("boundary_at_risk"):
-                    if "Total grade: " not in shown or " until " not in shown:
-                        problems.append(f"{student_name}: at risk, but the Total grade "
-                                        "column does not read as a range")
-                elif f"Total grade: {int(total)} / 8 — {grade}" not in shown:
-                    problems.append(f"{student_name}: the Total grade column does not "
-                                    f"read {total} / 8 — {grade}")
-            if page.locator(".question-stat").count() == 0:
-                problems.append("no per-question bars render")
-            if not page.locator("figure.question-bars").count():
-                problems.append("no per-question bars figure renders")
-            # Owner amendment (2026-12-08): a question with more than one rubric names
-            # each rubric id in its scored-lines detail, so Q1's two aspects differ.
-            details = page.locator("li.result-row").first.locator(
-                "details.question-detail").first
-            if not details.count():
-                problems.append("no 'How each line was scored' detail on the first row")
-            else:
-                details.locator("summary").click()
-                page.wait_for_timeout(150)
-                lines = details.inner_text()
-                for rubric in ("Q1 · C_Q1_aspect1", "Q1 · C_Q1_aspect2"):
-                    if rubric not in lines:
-                        problems.append(f"the scored lines do not name {rubric!r}")
-            grade_chart = page.locator("figure.question-bars").filter(
-                has_text="Students per grade.")
-            if not grade_chart.count():
-                problems.append("no grade-count chart figure renders (the served "
-                                "caption 'Students per grade.')")
+            # The Overview's class figures: one success row per rubric line, the grade
+            # distribution in the package's words.
+            rows = page.locator(".success-metrics .success-row")
+            if rows.count() != len(doc["scales"]):
+                problems.append(f"{rows.count()} success rows for the read's "
+                                f"{len(doc['scales'])} rubric lines")
+            totals = {scale["label"]: sum(1 for other in doc["scales"]
+                                          if other["label"] == scale["label"])
+                      for scale in doc["scales"]}
+            seen: dict[str, int] = {}
+            expected_labels = []
+            for scale in doc["scales"]:
+                label = scale["label"]
+                if totals[label] > 1:
+                    seen[label] = seen.get(label, 0) + 1
+                    label = f"{label} · Part {seen[label]}"
+                expected_labels.append(label)
+            captions = rows.locator(".success-caption").all_inner_texts()
+            if captions != expected_labels:
+                problems.append(f"the success rows are captioned {captions!r}")
+            counts = {grade: 0 for grade in ("pass", "fail")}
+            for student in doc["students"]:
+                if student.get("grade") in counts:
+                    counts[student["grade"]] += 1
+            summary = page.locator(".grade-dist figcaption").inner_text()
+            if summary != ("Students per grade. " +
+                           ", ".join(f"{name}: {n}" for name, n in counts.items())):
+                problems.append(f"the grade distribution reads {summary!r}")
+            # The old negative arms stand: no pooled rubric-level histogram and no
+            # per-question bar figure may come back with it.
             if page.locator("figure.distribution").count():
-                problems.append("the pooled rubric-level histogram still renders")
-            served = {stat["label"]: stat for stat in doc["question_stats"]}
-            for stat in doc["question_stats"]:
-                row = page.locator("li.question-stat").filter(
-                    has_text=stat["label"]).first
-                if not row.count():
-                    problems.append(f"no bar renders for {stat['label']}")
-                    continue
-                from decimal import ROUND_HALF_UP, Decimal
+                problems.append("the pooled rubric-level histogram is back on the Overview")
+            if page.locator("figure.question-bars").count():
+                problems.append("the pre-rebuild per-question bar figure is back")
 
-                mean = stat["mean_points"]
-                shown_mean = "0.0" if mean is None else str(
-                    Decimal(repr(mean)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
-                percent = "0" if mean is None or stat["points_max"] == 0 else str(
-                    (Decimal(repr(mean)) / Decimal(str(stat["points_max"])) * 100)
-                    .quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-                max_shown = (int(stat["points_max"])
-                             if float(stat["points_max"]).is_integer()
-                             else stat["points_max"])
-                expected_label = (f"{stat['label']} — average {shown_mean} / "
-                                  f"{max_shown} ({percent}%)")
-                if expected_label not in row.inner_text():
-                    problems.append(f"{stat['label']}'s bar reads "
-                                    f"{row.inner_text()[:120]!r}, not {expected_label!r}")
+            # The rows, read by question.
+            page.get_by_role("tab", name="Students").click()
+            rows = page.locator("tr.result-student")
+            rows.first.wait_for()
+            if rows.count() != len(doc["students"]):
+                problems.append(f"{rows.count()} rows for the read's {len(doc['students'])}")
+            expected = clarity_world.EXPECTED_ROLLUP
+            for student_ref, (questions, total, grade) in expected.items():
+                row = rows.filter(has_text=student_ref).first
+                if not row.count():
+                    problems.append(f"no results row for {student_ref!r}")
+                    continue
+                served = next((s for s in doc["students"] if student_ref in (
+                    s.get("full_name"), s.get("student_ref"))), {})
+                for question, awarded, maximum in questions:
+                    cell = row.locator(f'td[data-label="{question}"] .question-cell')
+                    if cell.count() != 1:
+                        problems.append(f"{student_ref}: no {question} cell")
+                    elif cell.inner_text().splitlines()[0].strip() != \
+                            f"{int(awarded)} / {maximum}":
+                        problems.append(f"{student_ref}: the {question} cell reads "
+                                        f"{cell.inner_text()!r}, not {awarded} / {maximum}")
+                total_text = row.locator(".total-grade").inner_text().strip()
+                if total_text != f"{int(total)} / {int(served.get('total_max') or 0)}":
+                    problems.append(f"{student_ref}: the Total column reads {total_text!r}")
+                pills = [pill.strip() for pill in row.locator(".grade-cell .pill").all_inner_texts()]
+                if grade not in pills:
+                    problems.append(f"{student_ref}: the grade pill reads {pills!r}")
+                # FR-UI-50 (#878): a grade unreviewed lines could move reads as its range.
+                ranges = row.locator(".grade-range")
+                if served.get("boundary_at_risk") and served.get("state") != "final":
+                    if ranges.count() != 1 or not ranges.inner_text().startswith(
+                            "Provisional (range "):
+                        problems.append(f"{student_ref}: at risk, but the row does not "
+                                        f"read a provisional range ({ranges.all_inner_texts()})")
+                elif ranges.count():
+                    problems.append(f"{student_ref}: a final grade shows a range")
+
+            # Owner amendment (2026-12-08), re-anchored: the scored lines are the row's own
+            # "Change a final grade" card, and Q1's two aspects differ there. The table
+            # scrolls horizontally at 1280 px, and the ⋯ menu closes on any scroll, so the
+            # wrapper is scrolled first and the trigger clicked without Playwright's own
+            # scroll-into-view.
+            page.locator(".data-table-wrap").first.evaluate(
+                "e => { e.scrollLeft = e.scrollWidth; }")
+            rows.first.get_by_role("button", name=re.compile(
+                r"More actions")).dispatch_event("click")
+            item = page.get_by_role("menuitem", name="Change a final grade")
+            item.wait_for(state="visible", timeout=5000)
+            item.click()
+            card = page.locator(".result-lines").first
+            card.wait_for()
+            details = card.locator("details.question-detail").first
+            summary_text = details.locator("summary").inner_text()
+            if "How each line was scored — Q1" not in summary_text:
+                problems.append(f"the scored-lines detail reads {summary_text!r}")
+            pages = card.inner_text()
+            for rubric in ("C_Q1_aspect1", "C_Q1_aspect2"):
+                if rubric not in pages:
+                    problems.append(f"the scored lines do not name {rubric!r}")
             problems += log.foreign_requests()
             _fail_with(problems)
-        del rows_world
-    # The exact-label arm: TC-CONSOLE-100's marks (Q2 at 3, 2, 2, 0) over four students.
+    # The four-student arm: TC-CONSOLE-100's marks (Q2 at 3, 2, 2, 0) make Q2's success row
+    # the class figure for the question — one Full, two Adequate, none Limited, one None.
     four_bands = {
         "E7-101": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "Change"},
         "E7-102": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "absent", "C_Q2": "Adequate", "C_Q3": "Retell"},
@@ -310,12 +343,18 @@ def test_tc_ui_31_rows_by_question_and_the_exact_average_label(
         with spa.spa_page(box["origin"], viewport=VIEWPORT) as (page, log):
             problems: list[str] = []
             _goto_results(page, box["origin"])
-            row = page.locator("li.question-stat").filter(has_text="Q2").first
-            if not row.count():
-                problems.append("no Q2 bar renders in the four-student world")
-            elif "Q2 — average 1.8 / 3 (58%)" not in row.inner_text():
-                problems.append(f"Q2's bar reads {row.inner_text()[:120]!r}, not "
-                                "'Q2 — average 1.8 / 3 (58%)'")
+            rows = page.locator(".success-metrics .success-row").filter(
+                has=page.locator(".success-caption", has_text="Q2"))
+            if rows.count() != 1:
+                problems.append(f"{rows.count()} success rows for Q2")
+            else:
+                legend = rows.first.locator(".success-legend li").all_inner_texts()
+                if legend != ["Full 1 (25%)", "Adequate 2 (50%)",
+                              "Limited 0 (0%)", "None 1 (25%)"]:
+                    problems.append(f"Q2's success legend reads {legend!r}")
+                summary = rows.first.locator(".success-summary").inner_text()
+                if summary != "Full: 1 of 4 (25%)":
+                    problems.append(f"Q2's success summary reads {summary!r}")
             problems += log.foreign_requests()
             _fail_with(problems)
 
@@ -355,18 +394,23 @@ def test_tc_ui_32_the_not_final_banner_and_the_approval(
                 for button in ("Check answers", "Approve all grades"):
                     if not page.get_by_role("button", name=button).count():
                         problems.append(f"the banner lacks the {button!r} button")
-            # Each not-final question cell's badge carries its served sentence.
+            # Each not-final question cell's badge carries its served sentence. The rebuilt
+            # Students table shows it on the cell's Check badge (`title`), not in an
+            # expanded paragraph — the row's own lines are the "Change a final grade" card.
             served_sentences = set()
+            page.get_by_role("tab", name="Students").click()
+            rows = page.locator("tr.result-student")
+            rows.first.wait_for()
             for student in doc["students"]:
                 for question in student["questions"] or []:
                     code = question["not_final_reason"]
                     if code:
                         served_sentences.add(NOT_FINAL_TEXT[code])
-                        student_row = page.locator("li.result-row").filter(
+                        student_row = rows.filter(
                             has_text=student["full_name"] or
                             (student["student_ref"] or "")).first
-                        cell = student_row.locator("li.question-cell").filter(
-                            has_text=question["label"]).first
+                        cell = student_row.locator(
+                            f'td[data-label="{question["label"]}"] .question-cell').first
                         badge = cell.locator(".check-badge").first
                         if not badge.count():
                             problems.append(f"{student['student_ref']}: no Check badge "
@@ -376,15 +420,6 @@ def test_tc_ui_32_the_not_final_banner_and_the_approval(
                         if title != NOT_FINAL_TEXT[code]:
                             problems.append(f"the badge for {question['label']} reads "
                                             f"{title!r}, not the FR-UI-32 sentence")
-                        reason = cell.locator(".check-reason").first
-                        # The reason paragraph rides the cell's own <details>; the
-                        # paragraph's DOM text is the expanded text the tooltip's badge
-                        # already asserted visibly.
-                        said = reason.evaluate("el => el.textContent")                             if reason.count() else ""
-                        if said.strip() != NOT_FINAL_TEXT[code]:
-                            problems.append(f"the expanded text for {question['label']} "
-                                            f"reads {said.strip()!r}, not the served "
-                                            f"sentence for {code!r}")
             if not served_sentences:
                 problems.append("fixture: no not-final codes served")
             # The approve-all journey.
@@ -416,8 +451,14 @@ def test_tc_ui_32_the_not_final_banner_and_the_approval(
                             "(no outcome banner)"
                         problems.append(f"after the approval the banner reads "
                                         f"{settled[:160]!r}; the action said {said!r}")
-                    if page.locator(".badge").filter(
-                            has_text="Check").count():
+                    # The re-read clears every Check badge from the Students table.
+                    try:
+                        page.wait_for_function(
+                            "() => !document.querySelector('tr.result-student .check-badge')",
+                            timeout=10000)
+                    except Exception:  # noqa: BLE001 — reported, not raised: the problems list
+                        pass
+                    if page.locator("tr.result-student .check-badge").count():
                         problems.append("a Check badge remains after the approval")
             problems += log.foreign_requests()
             _fail_with(problems)
