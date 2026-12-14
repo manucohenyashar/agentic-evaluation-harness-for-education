@@ -2438,6 +2438,39 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
         ("tests/unit/ui/test_tc_ui_64_formatting.py",),
     ),
+    # TS-184 (#982): the unverified required-evidence arm is written ahead of the aggregate
+    # hook's accepted-verdict citation check (#998's behavior). The probe is the case itself:
+    # it runs with no marker filter and resolves the moment the console read stops calling the
+    # cell final.
+    "#998 evidence gating (TS-184 REQ-09 unverified arm)": (
+        "command",
+        "python -c \"import subprocess, sys; "
+        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
+        "'tests/integration/console/test_tc_live_req_09_run_supervision.py"
+        "::test_tc_live_req_09_unverified_required_evidence_is_not_final'], "
+        "capture_output=True, text=True); "
+        "sys.exit(0 if p.returncode == 0 else 1)\"",
+        ("tests/integration/console/test_tc_live_req_09_run_supervision.py::"
+         "test_tc_live_req_09_unverified_required_evidence_is_not_final",),
+    ),
+    # TS-182 (#980): two blank-isolation arms still differ from the current #996 behavior.
+    # Each probe is the case itself, with no marker filter, so it resolves when the behavior
+    # and the case agree.
+    "#996 blank isolation (TS-182 remaining arms)": (
+        "command",
+        "python -c \"import subprocess, sys; "
+        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
+        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
+        "::test_tc_live_pipe_02_score_and_unit_completion_commit_together', "
+        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
+        "::test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete'], "
+        "capture_output=True, text=True); "
+        "sys.exit(0 if p.returncode == 0 else 1)\"",
+        ("tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+         "test_tc_live_pipe_02_score_and_unit_completion_commit_together",
+         "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
+         "test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete"),
+    ),
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:
