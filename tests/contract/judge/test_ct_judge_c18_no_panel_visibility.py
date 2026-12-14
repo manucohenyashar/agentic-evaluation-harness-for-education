@@ -203,7 +203,7 @@ def test_tc_judge_c18_no_operation_exposes_panel_state_to_a_member():
         "scan would go red against a compliant module and be disabled"
     )
     assert _visibility_offenders(
-        ["prompt_fields", "ScoringWorker", "REPLY_FIELDS", "assemble"]
+        ["judge_payload", "ScoringWorker", "REPLY_FIELDS", "assemble"]
     ) == [], (
         "fixture bug: the stem scan flags compliant public names — the "
         "declared-surface prohibition below would be vacuous or over-broad"
@@ -424,7 +424,7 @@ def test_tc_judge_c18_no_sentinel_from_any_verdict_reaches_any_members_request(
         # sentinel scan could miss (a verdict read that formats the value away),
         # a consultation of ANY verdict drifts the re-assembly from a capture
         # taken while verdicts were still accumulating.
-        payload_fn = require(JUDGE_MODULE, "prompt_fields", issue=ISSUE)
+        payload_fn = require(JUDGE_MODULE, "judge_payload", issue=ISSUE)
         worker_type = require(JUDGE_MODULE, "ScoringWorker", issue=ISSUE)
         for index, (unit, judge_ref, request) in enumerate(captured):
             reassembled = worker_type(store, provider, judge_ref).assemble(unit)

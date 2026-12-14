@@ -8,14 +8,12 @@ from typing import Iterable
 
 from .markup import PAGE_BREAK, REGION_CLOSE, REGION_OPEN, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 
-# Frozen grading runs opt in to a new request contract. The reader’s v5 transport is unchanged.
-LAYOUT_PROMPT_VERSION = "judge-prompt/5"
-SCOPED_PROMPT_VERSION = "judge-prompt/6"
-#: `judge-prompt/7`: `/6`'s scoped page-text reading, with the grading prompts read from
-#: `docs/prompts` (`aeh.judge.docs_prompts`).
+# Frozen grading runs opt in to the request contract. The reader’s v5 transport is unchanged.
+#: `judge-prompt/7`: scoped page-text reading, with the grading prompts read from
+#: `docs/prompts` (`aeh.judge.docs_prompts`). It is the only supported prompt contract.
 GRADING_PROMPT_VERSION = "judge-prompt/7"
 #: The versions that read the answer scoped to its question.
-SCOPED_PROMPT_VERSIONS = (SCOPED_PROMPT_VERSION, GRADING_PROMPT_VERSION)
+SCOPED_PROMPT_VERSIONS = (GRADING_PROMPT_VERSION,)
 _CLOSE = re.compile(r"<!--\s*/region\s*-->")
 _BLOCK = re.compile(re.escape(REGION_OPEN) + r"(?P<header>[^>]*?)-->(?P<body>.*?)"
                     + r"<!--\s*/region\s*-->", re.DOTALL)
@@ -273,6 +271,11 @@ def project_ocr(text: str, *, page_separator: str = "", selections: bool = False
         merged.append((span_start, span_end, replacement))
     view = LayoutText.original(text).edited(merged, mapped=True)
     if question_id is not None and not matched:
+        if REGION_OPEN not in text and REGION_CLOSE not in text:
+            # Plain text (a text-layer or synthetic canonical artifact): there is no region
+            # to attribute, so the whole document is the answer. A document that carries
+            # region wrappers but none for this question is still the refusal below.
+            return view
         raise OcrLayoutError("The answer could not be isolated for this question.")
     return view
 

@@ -20,23 +20,26 @@ from aeh.store import lease_clock
 
 from .schema import JUDGE_STATEMENTS
 from .settings import (
-    ASSESSMENT_AMENDED,
-    ASSESSMENT_RETRIES_DEFAULT,
-    ASSESSMENT_RETRIES_ENV,
     JUDGE_TEMPERATURE,
     MAX_ATTEMPTS_ENV,
     MAX_OUTPUT_TOKENS_ENV,
     TEMPERATURE_ENV,
 )
-from .errors import JudgmentError, ProseAssessmentError
+from .errors import JudgmentError
 from .request import ScoringRequest
 from .results import ScoringResult
-from .prompt import prompt_fields, _span_document
-from .assembly import UNRESOLVED_QUESTION, assemble, _field_of, _find_cohort, _unit_question_id
-from .replies import _amended_payload, _refuse_unverified_citations, _verdict_of
+from .prompt import _span_document
+from .assembly import (
+    UNRESOLVED_QUESTION,
+    assemble,
+    _canonical_document_bytes,
+    _field_of,
+    _find_cohort,
+    _unit_question_id,
+)
+from .replies import _refuse_unverified_citations
 from .docs_prompts import (
     evidence_inventory,
-    is_docs_version,
     judge_payload,
     merged_citations,
     parse_judge_reply,
@@ -92,8 +95,6 @@ class ScoringWorker:
 
     _layout = False
     _question_only = False
-    #: `judge-prompt/7`: prompts read from `docs/prompts` (`docs_prompts`).
-    _docs = False
     #: The arm is an escalation seat past the panel: it gets the escalation judge's prompt.
     _escalation = False
 
@@ -107,15 +108,14 @@ class ScoringWorker:
         #: engine and panel). With either absent, `dispatch` is byte-identical to today's.
         self._decision_provider = decision_provider
         self._run_config = run_config
-        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION
+        from aeh.ingest.layout_text import GRADING_PROMPT_VERSION
 
         version = getattr(run_config, "prompt_template_v", None)
-        self._docs = is_docs_version(version)
-        # `judge-prompt/7` keeps `/6`'s reading: laid-out text scoped to the unit's question.
-        self._layout = self._docs or version in (LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSION)
-        self._question_only = self._docs or version == SCOPED_PROMPT_VERSION
+        # `judge-prompt/7` reads the answer scoped to its question, from laid-out page text.
+        self._layout = version == GRADING_PROMPT_VERSION
+        self._question_only = self._layout
         self._escalation = bool(escalation)
-        if self._docs:
+        if self._layout:
             # Read (or reuse) the prompts now, so a missing or unreadable prompt file fails
             # the unit before any call is made, naming the file.
             from .grading_prompts import GradingPromptsError
@@ -133,13 +133,21 @@ class ScoringWorker:
         it to verify a span whose text assembly pseudonymized (`_verifies_as_pseudonymized`).
         """
         if self._layout:
-            from aeh.ingest.layout_text import OcrLayoutError
+            from aeh.ingest.layout_text import OcrLayoutError, REGION_OPEN
 
             try:
                 scope = {"question_only": True} if self._question_only else {}
                 request = assemble(unit, store=self._store, layout=True, **scope)
             except OcrLayoutError as error:
-                raise JudgmentError("The recorded page layout could not be read for this answer.") from error
+                raw = _canonical_document_bytes(self._store, unit.submission_id)
+                if raw is not None and REGION_OPEN.encode("utf-8") not in raw:
+                    # A plain (text-layer or synthetic) document has no pinned scope to
+                    # lose: read the whole document unscoped. A region-marked document
+                    # without a pinned answer still refuses.
+                    self._question_only = False
+                    request = assemble(unit, store=self._store)
+                else:
+                    raise JudgmentError("The recorded page layout could not be read for this answer.") from error
         else:
             request = assemble(unit, store=self._store)
         if self._question_only:
@@ -186,8 +194,9 @@ class ScoringWorker:
         the gate passes. Otherwise, and for every other unit, the LLM path runs unchanged, with
         exactly the request it would send with the engine off (CT-JUDGE-22)."""
         engine = getattr(self._run_config, "decision_engine", None)
-        if (self._question_only and self.__dict__.get("_verified_requests", {}).get(
-                request.work_id) is not request):
+        verified = self.__dict__.get("_verified_requests", {})
+        if (self._question_only and verified
+                and verified.get(request.work_id) is not request):
             raise JudgmentError("Question-scoped grading requires a verified, pinned answer.")
         prescreen_outcome: str | None = None
         if (engine is not None and self._decision_provider is not None
@@ -208,27 +217,14 @@ class ScoringWorker:
         return bool(panel) and _judge_id_of(judge) == panel[0].build_id
 
     def _dispatch_llm(self, request: ScoringRequest, judge: Any) -> ScoringResult:
-        """Send one assembled request to the model and parse the reply.
+        """Send one assembled request to the model and parse its `judge-prompt/7` reply.
 
         Temperature zero by default — judgment is not a sampling task — with the knob
-        (`HARNESS_JUDGE_TEMPERATURE`) and the output cap (`HARNESS_JUDGE_MAX_OUTPUT_
-        TOKENS`) read at call time, and the retry budget is `HARNESS_JUDGE_MAX_
-        ATTEMPTS` (production default `ORCH_MAX_ATTEMPTS`). Each refused reply (a
-        transport failure, a malformed or re-ordered reply, a band outside the
-        declared set, a citation that fails byte-exact verification against the
-        canonical document — `FR-JUDGE-17`'s grounding gate) is a strike; when the
-        budget runs out the refusal surfaces as `JudgmentError` — there is NO
-        fallback verdict on any path (`NFR-JUDGE-05`), and nothing has been persisted.
-
-        One refusal earns a MODIFIED prompt rather than a replay: a reply refused as
-        `ProseAssessmentError` (magnitude-only `evidence_assessment`, `FR-JUDGE-10`)
-        re-requests ONCE — the `HARNESS_JUDGE_ASSESSMENT_RETRIES` budget, default one —
-        with the assessment ground-rules amendment inserted before the submission field
-        (`_amended_payload`). The amended render is a different fully-assembled request,
-        so the re-request is a new call, never a re-sampled verdict (`FR-PROV-06`); the
-        re-request is logged in the strikes and accepted with the `ASSESSMENT_AMENDED`
-        integrity flag. A prose-only reply that recurs after the amendment budget is
-        spent strikes like any other refusal.
+        (`HARNESS_JUDGE_TEMPERATURE`) and the output cap (`HARNESS_JUDGE_MAX_OUTPUT_TOKENS`)
+        read at call time, and the retry budget is `HARNESS_JUDGE_MAX_ATTEMPTS` (production
+        default `ORCH_MAX_ATTEMPTS`). Every refused reply is a strike; when the budget runs
+        out the refusal surfaces as `JudgmentError` — there is NO fallback verdict on any
+        path (`NFR-JUDGE-05`), and nothing has been persisted.
         """
         if not isinstance(request, ScoringRequest):
             raise TypeError(
@@ -239,89 +235,7 @@ class ScoringWorker:
                 "no provider bound to this worker — the model boundary is injected "
                 "(the third seam's knob is the strike budget, not the boundary itself)"
             )
-        if self._docs:
-            return self._dispatch_docs_llm(request, judge)
-        payload = prompt_fields(request, layout=True) if self._layout else prompt_fields(request)
-        params = SamplingParams(
-            temperature=_env_float(
-                TEMPERATURE_ENV, JUDGE_TEMPERATURE, low=0.0, high=2.0
-            ),
-            max_tokens=_env_int(MAX_OUTPUT_TOKENS_ENV, 0) or None,
-        )
-        budget = _env_int(MAX_ATTEMPTS_ENV, ORCH_MAX_ATTEMPTS)
-        amendment_budget = _env_int(ASSESSMENT_RETRIES_ENV, ASSESSMENT_RETRIES_DEFAULT)
-        strikes: list[str] = []
-        integrity_flags: list[str] = []
-        amendments_used = 0
-        violations = 0
-        last_error: Exception | None = None
-        for attempt in range(1, budget + 1):
-            try:
-                with call_context(kind="ai_judge"):
-                    completion = self._provider.complete(payload, judge, params)
-                verdict = _verdict_of(completion.text, request)
-                # FR-JUDGE-17's third defence, composed here: the reply's citations,
-                # verified byte-exactly against the canonical document BEFORE the
-                # verdict can exist. Inside the same try — a failed verification is a
-                # MalformedResponseError like any other contract refusal, struck within
-                # the budget and never persisted (an obeying reply is routed out, not
-                # obeyed). Vacuous for an uncited reply.
-                cited_spans, reanchored = self._accept_citations(request, verdict.cited_spans)
-            except (RateLimitedError, ProviderUnavailableError, BuildChangedError):
-                # `FR-JUDGE-19` / `CT-JUDGE-19`: the provider taxonomy is not a refusal of the
-                # reply — no strike, no FR-JUDGE-10 amended re-request, nothing persisted. It
-                # propagates for the dispatch pass to wait or pause on. Violations this
-                # dispatch already counted are still the judge's, so they are recorded before
-                # the error leaves: an outage after a malformed reply must not erase it.
-                self._record_contract_violations(request, judge, violations)
-                raise
-            except (ProviderError, ValueError) as error:
-                last_error = error
-                strikes.append(f"attempt {attempt}/{budget}: {error}")
-                if isinstance(error, (MalformedResponseError, ValueError)):
-                    # A reply that broke the response contract (FR-JUDGE-21) — a transport
-                    # failure answered nothing and is not the judge's violation.
-                    violations += 1
-                if isinstance(error, ProseAssessmentError) and amendments_used < amendment_budget:
-                    amendments_used += 1
-                    payload = _amended_payload(payload)
-                    if ASSESSMENT_AMENDED not in integrity_flags:
-                        integrity_flags.append(ASSESSMENT_AMENDED)
-                    strikes.append(
-                        f"attempt {attempt}/{budget}: evidence_assessment re-requested "
-                        f"with an amended prompt "
-                        f"({amendments_used}/{amendment_budget}, FR-JUDGE-10)"
-                    )
-                continue
-            self._record_contract_violations(request, judge, violations)
-            return ScoringResult(
-                work_id=request.work_id,
-                judge_id=_judge_id_of(judge),
-                band=verdict.band,
-                band_ordinal=verdict.band_ordinal,
-                self_confidence=verdict.self_confidence,
-                cited_spans=cited_spans,
-                uncited=not cited_spans,
-                reanchored=reanchored,
-                evidence_assessment=verdict.evidence_assessment,
-                evidence_sufficient=verdict.evidence_sufficient,
-                resolved_build=completion.resolved_build,
-                attempts=attempt,
-                notes="; ".join(strikes) or None,
-                prefix_bytes=sum(
-                    len(value.encode("utf-8")) for _name, value in payload.fields[:-1]
-                ),
-                total_bytes=sum(
-                    len(value.encode("utf-8")) for _name, value in payload.fields
-                ),
-                integrity_flags=tuple(integrity_flags),
-                latency_ms=int(completion.latency_ms),
-            )
-        self._record_contract_violations(request, judge, violations)
-        raise JudgmentError(
-            f"judgment for {request.work_id[:12]} refused after {budget} attempt(s); "
-            f"last refusal: {last_error}. No fallback verdict exists (NFR-JUDGE-05)."
-        )
+        return self._dispatch_docs_llm(request, judge)
 
 
     def _locate_quotes(self, request: ScoringRequest, quotes: tuple) -> "tuple[tuple, bool, int]":
@@ -333,9 +247,13 @@ class ScoringWorker:
         located: list[Any] = []
         reanchored = False
         missing = 0
+        from .errors import UnverifiableDocumentError
+
         for quote in quotes:
             try:
                 spans, moved = self._accept_citations(request, (quote_citation(quote),))
+            except UnverifiableDocumentError:
+                raise
             except MalformedResponseError:
                 missing += 1
                 continue
@@ -514,8 +432,6 @@ class ScoringWorker:
             return self._confirm(request, judge, accepted)
         capabilities = self._decision_provider.decision_capabilities(engine.model)
         layout = {"layout": True} if self._layout else {}
-        if self._docs:
-            layout["docs"] = True
         eligibility = decision_eligibility(request, engine, capabilities, **layout)
         if isinstance(eligibility, Ineligible):
             self._write_prescreen(request, engine, "ineligible", reason=eligibility.reason)
@@ -529,7 +445,7 @@ class ScoringWorker:
             # a strike, surfaced as JudgmentError (the executor's strike path), never a fallback.
             raise JudgmentError(f"the decision request for {request.work_id[:12]} cannot be built: {error}") from error
         try:
-            scan_decision_request(request, decision_req, docs=self._docs)
+            scan_decision_request(request, decision_req)
         except IsolationViolation:
             # The engine's request contract cannot carry this rubric (for example a band
             # named by a bare number). The LLM path is the designed fallback, not a pause.
@@ -705,8 +621,7 @@ class ScoringWorker:
         The count is of violating **responses**, not of units: it accumulates on conflict, so
         a redelivered unit's fresh provider calls add their own refusals rather than replacing
         the earlier ones — the rate `judge_signals` reads is over what judges actually
-        returned. A `ProseAssessmentError` amended under `FR-JUDGE-10` is a refused reply like
-        any other and counts."""
+        returned. Every refused reply counts, whatever its contract violation."""
         if not violations or self._store is None:
             return
         try:

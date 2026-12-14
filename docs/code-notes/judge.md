@@ -92,23 +92,21 @@ exposed as one weighted input among the observable ones; nothing in this module 
 it alone determine routing (`FR-JUDGE-13`, R22 — #93's `should_escalate` is the
 consumer that holds it).
 
-**The template (#79).** `JUDGE_PROMPT_TEMPLATE_V` pins the render; the run's
-`prompt_template_v` (panel configuration) is the CALLER's declared value of that
-version and is already an input to `work_id` (`FR-ORCH-01`, M-ORCH's formula), so a
-template change invalidates dependent work through the id — this module's constant is
-what the render is actually built from, and the fixture contract keys on it. The
-rendered field order is `PROMPT_FIELD_NAMES` (`FR-JUDGE-07`'s template lint): invariant
-elements first (directive, criterion, the band set, the question, the exemplars), then
-the static evidence ground rules, then the submission LAST inside the single escaped
-untrusted block — per-submission material (the extracted spans, the submission's words)
-renders ONLY in that final field, which is what keeps the invariant prefix
-byte-identical across a (judge, question, criterion) batch (`FR-JUDGE-06`, NFR-JUDGE-02:
-the prefix is simultaneously the fairness guarantee and the shared cache body).
+**The template (`judge-prompt/7`).** The wording lives in `docs/prompts/llm-judge-prompt.md`,
+`escalation-judge-prompt.md` and `jev-prompt.md`, and `aeh.judge.docs_prompts` assembles it.
+The run's `prompt_template_v` must be `judge-prompt/7` and is already an input to `work_id`
+(`FR-ORCH-01`, M-ORCH's formula). The payload is `system`, `grading_request`, `student_answer`:
+the invariant prefix is the system prompt plus the trusted per-criterion request, and the
+student's answer and its evidence render LAST inside the single escaped untrusted block
+(`student_answer`), which keeps the prefix byte-identical across a (judge, question,
+criterion) batch (`FR-JUDGE-06`, NFR-JUDGE-02: the prefix is simultaneously the fairness
+guarantee and the shared cache body). The pre-`/7` renderer and its version constant were
+removed.
 
 **Injection resistance (#81, `FR-JUDGE-17`).** Three defences compose, and the demarcation
 is the FIRST of them, not the only one. (1) **Demarcation**: the submission AND its
 extracted evidence render inside the single delimited untrusted block, placed LAST, with
-every interior delimiter escaped (`_render_submission`) — and the version-pinned
+every interior delimiter escaped (`docs_prompts.escape_student_text`) — and the version-pinned
 directive field NAMES the block untrusted data to be graded against the criterion and
 instructs the judge to disregard any instruction, role claim or scoring directive it
 contains (`_DIRECTIVE`): a payload inside the block is inert because the prompt that

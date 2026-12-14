@@ -68,15 +68,8 @@ __all__ = [
     "TS31_REPLY_FIELDS",
     "TS31_RESPONSE_SYMBOLS",
     "REPLY_FIELD_ORDER",
-    "PROSE_ERROR",
-    "MALFORMED_ERROR",
-    "ASSESSMENT_RETRIES_KNOB",
-    "ASSESSMENT_AMENDED_FLAG",
     "EXEMPLAR_SEED_KNOB",
-    "INTEGRITY_FLAGS_FIELD",
     "VERDICT_RESPONSE_COLUMNS",
-    "RESPONSE_PARSER",
-    "ASSESSMENT_AMENDMENT_FIELD",
     "fields_of",
     "field_names",
     "string_leaves",
@@ -96,8 +89,8 @@ WORKER = "ScoringWorker"
 REQUEST_TYPE = "ScoringRequest"
 ISOLATED_CHECK = "assert_isolated"
 VIOLATION = "IsolationViolation"
-PROMPT_FIELDS = "prompt_fields"
-TEMPLATE_VERSION = "JUDGE_PROMPT_TEMPLATE_V"
+PROMPT_FIELDS = "judge_payload"
+TEMPLATE_VERSION = "GRADING_PROMPT_VERSION"
 
 #: Every symbol the rung-0 isolation file (`test_scoring_isolation.py`) resolves from
 #: `aeh.judge` — the `WRITTEN_AHEAD_BLOCKERS` conjunction is built from this, so the
@@ -148,18 +141,11 @@ TS31_REPLY_FIELDS = "REPLY_FIELDS"
 #: TS-30 tuples, for the #83 registry entry when the test story lands.
 TS31_RESPONSE_SYMBOLS = (
     TS31_REPLY_FIELDS,
-    "ProseAssessmentError",
     "ScoringResult",
     "ScoringWorker",
-    "_verdict_of",
 )
 
 #: The TS-31 names, as landed.
-PROSE_ERROR = "ProseAssessmentError"
-MALFORMED_ERROR = "MalformedResponseError"  # resolved from aeh.prov, not aeh.judge
-ASSESSMENT_RETRIES_KNOB = "HARNESS_JUDGE_ASSESSMENT_RETRIES"
-ASSESSMENT_AMENDED_FLAG = "assessment_amended"
-INTEGRITY_FLAGS_FIELD = "integrity_flags"
 
 #: The exemplar-order salt knob, as landed (`aeh.judge:EXEMPLAR_SEED_ENV` — read at
 #: call time by `_ordered_exemplars`; not in the module's `__all__`, so the suite names
@@ -169,10 +155,8 @@ EXEMPLAR_SEED_KNOB = "HARNESS_JUDGE_EXEMPLAR_SEED"
 #: The reply parser the FUZZ-04 property drives (`aeh.judge:_verdict_of`) — private by
 #: the owner's naming, but it IS the response contract's one door: `dispatch` validates
 #: through it and nothing else, so the property's oracle over it is the contract's.
-RESPONSE_PARSER = "_verdict_of"
 
 #: The amended re-request's field name, as landed (`aeh.judge:_ASSESSMENT_AMENDMENT_FIELD`).
-ASSESSMENT_AMENDMENT_FIELD = "evidence_rules_amendment"
 
 #: The migration-17 columns #80 adds to `verdict`, in DDL order — the
 #: `test_tc_store_04` golden and the verdict-row reads assert against this shape.

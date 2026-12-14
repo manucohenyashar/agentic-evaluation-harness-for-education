@@ -41,10 +41,12 @@ def source_preflight() -> None:
     if Path(aeh.__file__).resolve() != SRC / "aeh/__init__.py":
         raise ValueError("Refusing to start: Python loaded a different installation of aeh.")
     from aeh.console import SPA_BUNDLE_DIR
-    from aeh.ingest.layout_text import SCOPED_PROMPT_VERSION, project_ocr
+    from aeh.ingest.layout_text import GRADING_PROMPT_VERSION, project_ocr
 
-    if SCOPED_PROMPT_VERSION != "judge-prompt/6" or not callable(project_ocr):
-        raise ValueError("Refusing to start: question-scoped grading is not available.")
+    if GRADING_PROMPT_VERSION != "judge-prompt/7" or not callable(project_ocr):
+        raise ValueError(
+            "Refusing to start: the judge-prompt/7 question-scoped grading contract "
+            "is not available.")
     expected = SRC / "aeh/console_assets/spa"
     if SPA_BUNDLE_DIR.resolve() != expected or not (expected / "index.html").is_file():
         raise ValueError("Refusing to start: the checkout's browser bundle is missing.")

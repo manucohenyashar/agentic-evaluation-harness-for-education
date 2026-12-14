@@ -273,12 +273,8 @@ class SynthesisWorker:
 
     @staticmethod
     def _layout_scope(run_row: Any, question_id: str) -> dict[str, Any]:
-        from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSIONS
-
-        if run_row["prompt_template_v"] in SCOPED_PROMPT_VERSIONS:
-            return {"question_only": True}
-        return ({"layout_question": question_id}
-                if run_row["prompt_template_v"] == LAYOUT_PROMPT_VERSION else {})
+        # `judge-prompt/7` is the only supported contract: the answer is read question-scoped.
+        return {"question_only": True}
 
     def _question_complete(self, cohort: Any, units: list[dict],
                            criterion_ids: tuple[str, ...]) -> bool:

@@ -106,30 +106,42 @@ def verdict_completion(
     *,
     build_id: str,
     cited_spans: list[dict[str, Any]] | None = None,
-    evidence_assessment: str = "the cited spans support the band",
-    evidence_sufficient: bool = True,
+    evidence_assessment: str | None = None,
+    evidence_sufficient: bool | None = None,
+    conditions: list[dict[str, Any]] | None = None,
+    runner_up_band: str | None = None,
+    review_reasons: list[str] | None = None,
 ) -> Any:
-    """A `Completion` whose text is the assumed judge reply for one verdict.
+    """A `Completion` whose text is a `judge-prompt/7` reply for one verdict.
 
-    **Disclosed stand-in** (see the module docstring): the wire format of a judge reply is
-    #78's to fix, but the five field NAMES and their ORDER are design-named — FR-JUDGE-09
-    requires the response fields in exactly this order (`cited_spans`, `evidence_assessment`,
-    `evidence_sufficient`, `band`, `self_confidence`) and rejects a reply whose fields arrive
-    in a different order, so the stand-in serializes them in that order and never re-sorts.
-    `band` is a band NAME from the criterion's declared set (FR-JUDGE-04); `self_confidence`
-    is persisted but never alone determines routing (FR-JUDGE-13).
+    The `/7` reply is the docs' JSON: `conditions`, `band`, `runner_up_band`,
+    `review_reasons`, `self_confidence` (`boundary_note` optional). A cited span's
+    text becomes the met condition's quote; otherwise the condition is `not_met`
+    with an empty quote. `evidence_assessment` / `evidence_sufficient` are kept as
+    accepted arguments for older callers and are not sent — the `/7` reply has no
+    such fields.
     """
     from aeh.prov import Completion
 
+    quote = ""
+    if cited_spans:
+        quote = str(cited_spans[0].get("text", "") or "")
+    if conditions is None:
+        conditions = [{
+            "id": band,
+            "verdict": "met" if quote else "not_met",
+            "quote": quote,
+            "confidence": float(self_confidence),
+        }]
     reply = {
-        "cited_spans": list(cited_spans or []),
-        "evidence_assessment": evidence_assessment,
-        "evidence_sufficient": evidence_sufficient,
+        "conditions": conditions,
         "band": band,
-        "self_confidence": self_confidence,
+        "runner_up_band": runner_up_band,
+        "review_reasons": list(review_reasons or []),
+        "self_confidence": float(self_confidence),
     }
     return Completion(
-        text=json.dumps(reply),  # insertion order IS the contract (FR-JUDGE-09)
+        text=json.dumps(reply),
         tokens_in=0,
         tokens_out=0,
         latency_ms=0,

@@ -67,12 +67,17 @@ class ProductionStageExecutor:
         self._panel = {ref.build_id: ref for ref in getattr(run_config, "panel", ())}
         from aeh.ingest.layout_text import GRADING_PROMPT_VERSION
 
-        if getattr(run_config, "prompt_template_v", None) == GRADING_PROMPT_VERSION:
-            # `judge-prompt/7` reads its prompts from `docs/prompts`: an unreadable or
-            # malformed prompt file refuses the run here, naming the file, before any unit runs.
-            from aeh.judge.grading_prompts import grading_prompts
+        version = getattr(run_config, "prompt_template_v", None)
+        if version != GRADING_PROMPT_VERSION:
+            raise ValueError(
+                f"prompt_template_v is {version!r}; this build supports only "
+                f"{GRADING_PROMPT_VERSION!r}. The pre-/7 prompt contracts were removed."
+            )
+        # `judge-prompt/7` reads its prompts from `docs/prompts`: an unreadable or
+        # malformed prompt file refuses the run here, naming the file, before any unit runs.
+        from aeh.judge.grading_prompts import grading_prompts
 
-            grading_prompts()
+        grading_prompts()
         #: What each executed unit did, per stage, drained into the trace once a pass ends.
         #: `FR-PIPE-01` wants one entry per stage EXECUTED, and extract and score are executed
         #: here rather than in a hook, so without this they would be the two stages a run
@@ -187,13 +192,8 @@ class ProductionStageExecutor:
         to improvise a door for, so it raises.
         """
         if unit.stage == STAGE_EXTRACT:
-            from aeh.ingest.layout_text import LAYOUT_PROMPT_VERSION, SCOPED_PROMPT_VERSIONS
-
-            version = getattr(self._run_config, "prompt_template_v", None)
-            layout = ({"clean_layout": True} if version in
-                      (LAYOUT_PROMPT_VERSION, *SCOPED_PROMPT_VERSIONS) else {})
-            if version in SCOPED_PROMPT_VERSIONS:
-                layout["question_only"] = True
+            # `judge-prompt/7` is the only supported contract: read the answer question-scoped.
+            layout = {"clean_layout": True, "question_only": True}
             worker = ExtractionWorker(
                 self._store, governed, self._extractor,
                 second_family_model=self._second_family,

@@ -165,7 +165,7 @@ def test_tc_judge_45_a_hand_corrupted_composite_unit_is_refused_like_a_malformed
     """The corrupted composite unit reaches TC-JUDGE-18's finality — quarantined, its refusal
     retained and naming the composite, no verdict — with no transport call ever made for it,
     and the rest of the run untouched."""
-    from aeh.judge import ScoringWorker, prompt_fields
+    from aeh.judge import ScoringWorker, judge_payload
 
     work_id, judge_build = _corrupt_with_composite_unit(world)
     judges = {ref.build_id: ref for ref in edge_panel(PANEL)}
@@ -205,7 +205,7 @@ def test_tc_judge_45_a_hand_corrupted_composite_unit_is_refused_like_a_malformed
                 request = worker.assemble(unit)
                 # A valid-looking reply, recorded under the exact key: a guardless dispatch
                 # would accept it and write a verdict the aggregator treats as real.
-                provider.record(prompt_fields(request), ref, sampling_params(),
+                provider.record(judge_payload(request), ref, sampling_params(),
                                 verdict_completion("present", 0.9, build_id="build-tj45"))
                 result = worker.dispatch(request, ref)
                 worker.persist(unit, result)

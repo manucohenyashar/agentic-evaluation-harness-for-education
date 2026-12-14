@@ -27,7 +27,6 @@ from .request import (
     ScoringRequest,
     SubmissionView,
 )
-from .prompt import prompt_fields
 
 
 # --- the fresh context: assembly from one unit (FR-JUDGE-02/05) ----------------------------------
@@ -463,8 +462,8 @@ def assemble_prompt(
     This is the second assembly door the rerun case's contract names — `assemble` is
     the unit-keyed door (the orchestrator's lease drives it); this one is id-keyed, so
     a reviewer-side caller can name the pair without holding the leased unit. It
-    renders the SAME fresh-context template (`prompt_fields`) over the pure door's
-    shape: the rubric views empty and the submission text empty, because an id carries
+    renders the live `judge-prompt/7` prompt (`docs_prompts.judge_payload`) over the pure
+    door's shape: the rubric views empty and the submission text empty, because an id carries
     no words — the words join through the store-backed `assemble` when the review
     wiring (#108/#109) resolves the unit's run.
 
@@ -498,4 +497,6 @@ def assemble_prompt(
         ),
         submission_text="",
     )
-    return prompt_fields(request)
+    from .docs_prompts import judge_payload
+
+    return judge_payload(request)

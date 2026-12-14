@@ -159,7 +159,7 @@ def test_tc_stats_17_self_agreement_is_reported_beside_the_backend_declaration(
     ScoringWorker = require(JUDGE_MODULE, "ScoringWorker", issue=JUDGE_ISSUE)
     run_mvvp = require(STATS_MODULE, "run_mvvp", issue="#116")
     runs_required = require(STATS_MODULE, "MVVP_REPLICATION_RUNS", issue="#116")
-    from aeh.judge import JUDGE_PROMPT_TEMPLATE_V
+    from aeh.judge import GRADING_PROMPT_VERSION
 
     # The claim under test is a temperature-zero claim: pin the shipped default
     # rather than inherit whatever the ambient environment set the knob to.
@@ -221,7 +221,7 @@ def test_tc_stats_17_self_agreement_is_reported_beside_the_backend_declaration(
                 "panel_member": (judge_id,),
                 "model_build": judge_id,
                 "quantization": quantization,
-                "prompt_template_version": JUDGE_PROMPT_TEMPLATE_V,
+                "prompt_template_version": GRADING_PROMPT_VERSION,
             },
             measured_self_agreement={judge_id: rate},
             backend_claims_deterministic_at_temperature_zero=backend_claim,
@@ -272,7 +272,7 @@ def test_tc_stats_17_self_agreement_is_reported_beside_the_backend_declaration(
             "panel_member": (judge_id,),
             "model_build": judge_id,
             "quantization": quantization,
-            "prompt_template_version": JUDGE_PROMPT_TEMPLATE_V,
+            "prompt_template_version": GRADING_PROMPT_VERSION,
         }, (
             f"the configuration echo was {report.measured_configuration!r}; a "
             "consumer must be able to verify which judge, build, quantization and "

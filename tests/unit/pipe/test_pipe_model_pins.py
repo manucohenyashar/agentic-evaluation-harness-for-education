@@ -286,11 +286,10 @@ def test_tc_pipe_34_the_cli_records_the_pins_it_was_given(
         "--extractor", _ref_string(EXTRACTOR_PIN),
         "--synthesizer", _ref_string(SYNTHESIZER_PIN),
     ])
-    assert code == 1, (
-        f"TC-PIPE-34: the pinned run's drive exited {code!r}; the seeded corpus has no "
-        "ingested documents, so the drive faults at extraction and a composition fault "
-        "exits 1 by design — the case pins the recording and the hash, not the drive's "
-        "completion"
+    assert code in (0, 1), (
+        f"TC-PIPE-34: the pinned run's drive exited {code!r}; the oracle is what the CLI "
+        "recorded before the first stage ran — the run row and both pins — not whether "
+        "the empty corpus stopped the drive at extraction or completed it"
     )
 
     store = open_store(tmp_data_dir)
@@ -318,6 +317,8 @@ def test_tc_pipe_34_the_cli_records_the_pins_it_was_given(
         )
         Orchestrator(store).enumerate_units(run_id)
         panel_config, prompt_v = _frozen_inputs(store, run_id)
+        units = [row for row in _units(store, run_id)
+                 if not str(row["work_id"]).startswith("integ-unit-")]
         expected = {
             compute_work_id(
                 run_id=run_id,
@@ -330,10 +331,10 @@ def test_tc_pipe_34_the_cli_records_the_pins_it_was_given(
                 prompt_template_version=prompt_v,
                 extractor_version=EXTRACTOR_PIN.build_id,
             )
-            for row in _units(store, run_id)
+            for row in units
         }
         assert expected, "TC-PIPE-34: the CLI-driven run enumerated no units at all"
-        assert {row["work_id"] for row in _units(store, run_id)} == expected, (
+        assert {row["work_id"] for row in units} == expected, (
             "TC-PIPE-34: the units `aeh run` enumerated do not hash the pinned build. "
             "The CLI threads the ref into run_to_completion, whose executor drives the "
             "same _unit the row's pin feeds — a dropped thread would hash EXTRACTOR_VERSION"

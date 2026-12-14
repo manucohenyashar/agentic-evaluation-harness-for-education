@@ -41,7 +41,7 @@ from tests.support.orch_run import (
 
 PROFILE_NAMES: tuple[str, ...] = ("edge-local", "cloud-hosted", "dev-ci")
 
-SHARED_TEMPLATE = "p7"
+SHARED_TEMPLATE = "judge-prompt/7"
 
 FIXTURE_JUDGE = ModelRef(
     role="judge", provider="fixture", build_id="fixture/judge@2026-01-01", quantization=None

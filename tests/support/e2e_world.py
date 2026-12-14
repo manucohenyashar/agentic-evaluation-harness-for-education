@@ -100,7 +100,7 @@ from aeh.grade import open_grade
 from aeh.ingest import Ingestor, PdfiumRasterizer, PypdfSanitizer, ResidencySlot
 from aeh.integ import IntegrityGate
 from aeh.judge import ScoringWorker
-from aeh.judge import prompt_fields as judge_prompt_fields
+from aeh.judge import judge_payload as judge_prompt_fields
 from aeh.orch import (
     CRITERION_BREAKER_MIN_N_ENV,
     CRITERION_BREAKER_RATE_ENV,

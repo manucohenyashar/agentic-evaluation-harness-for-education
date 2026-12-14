@@ -57,7 +57,7 @@ import pytest
 from aeh.extract import ExtractionRequest
 from aeh.extract import prompt_fields as extract_prompt_fields
 from aeh.judge import ScoringRequest
-from aeh.judge import prompt_fields as judge_prompt_fields
+from aeh.judge import judge_payload as judge_prompt_fields
 from aeh.prov import Completion
 from aeh.store import open_store
 from tests.support.orch_run import PLAIN_TRANSCRIPT, seed_document, seed_run

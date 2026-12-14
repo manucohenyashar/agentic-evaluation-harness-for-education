@@ -39,7 +39,7 @@ from aeh.judge import (
     ScoringRequest,
     ScoringWorker,
     SubmissionView,
-    prompt_fields as judge_prompt_fields,
+    judge_payload as judge_prompt_fields,
 )
 from aeh.orch import STAGE_EXTRACT, STAGE_SCORE
 from aeh.pkg import PackageCatalog

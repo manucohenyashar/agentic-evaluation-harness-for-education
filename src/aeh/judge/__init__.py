@@ -29,21 +29,18 @@ Detailed design notes (the full original module description): `docs/code-notes/j
 from __future__ import annotations
 
 from aeh.orch import JUDGE_DECISION_TEMPLATE_V, ORCH_MAX_ATTEMPTS, WorkUnit
+from aeh.ingest.layout_text import GRADING_PROMPT_VERSION
 
 from .schema import JUDGE_STATEMENTS
 from .settings import (
-    ASSESSMENT_AMENDED,
-    ASSESSMENT_RETRIES_DEFAULT,
-    ASSESSMENT_RETRIES_ENV,
     _EXEMPLAR_SEED_DEFAULT,
     EXEMPLAR_SEED_ENV,
-    JUDGE_PROMPT_TEMPLATE_V,
     JUDGE_TEMPERATURE,
     MAX_ATTEMPTS_ENV,
     MAX_OUTPUT_TOKENS_ENV,
     TEMPERATURE_ENV,
 )
-from .errors import CompositeUnitError, IsolationViolation, JudgmentError, ProseAssessmentError
+from .errors import CompositeUnitError, IsolationViolation, JudgmentError
 from .request import (
     assert_isolated,
     BandView,
@@ -55,21 +52,15 @@ from .request import (
     SubmissionView,
 )
 from .results import ScoringResult, StoredVerdict, verdicts_for
-from .prompt import PROMPT_FIELD_NAMES, prompt_fields, REPLY_FIELDS
+from .prompt import REPLY_FIELDS
 from .assembly import assemble, assemble_prompt, _canonical_document_bytes, _evidence_spans
-from .replies import (
-    _ASSESSMENT_AMENDMENT_FIELD,
-    _prose_only,
-    _refuse_unverified_citations,
-    _verdict_of,
-)
+from .docs_prompts import judge_payload
+from .replies import _refuse_unverified_citations
 from .decision_engine import (
     Accepted,
     BelowGate,
     decision_eligibility,
     DECISION_ENGINE_INVENTORY,
-    DECISION_FIELD_NAMES,
-    decision_fields,
     decision_request,
     ELIGIBILITY_REASONS,
     Eligible,
@@ -99,13 +90,12 @@ __all__ = [
     "Accepted",
     "BelowGate",
     "DECISION_ENGINE_INVENTORY",
-    "DECISION_FIELD_NAMES",
     "ELIGIBILITY_REASONS",
     "Eligible",
     "Ineligible",
     "JUDGE_DECISION_TEMPLATE_V",
+    "GRADING_PROMPT_VERSION",
     "decision_eligibility",
-    "decision_fields",
     "decision_request",
     "CONFIRMED_BY",
     "gate_decision",
@@ -114,20 +104,14 @@ __all__ = [
     "UNCONFIRMED_BY",
     "is_decision_seat",
     "scan_decision_request",
-    "ASSESSMENT_AMENDED",
-    "ASSESSMENT_RETRIES_DEFAULT",
-    "ASSESSMENT_RETRIES_ENV",
     "BandView",
     "CriterionView",
     "DependencyEvidence",
     "ExemplarView",
     "IsolationViolation",
-    "JUDGE_PROMPT_TEMPLATE_V",
     "JUDGE_STATEMENTS",
     "JudgmentError",
     "CompositeUnitError",
-    "PROMPT_FIELD_NAMES",
-    "ProseAssessmentError",
     "QuestionView",
     "REPLY_FIELDS",
     "ScoringRequest",
@@ -139,6 +123,6 @@ __all__ = [
     "assemble",
     "assemble_prompt",
     "assert_isolated",
-    "prompt_fields",
+    "judge_payload",
     "verdicts_for",
 ]

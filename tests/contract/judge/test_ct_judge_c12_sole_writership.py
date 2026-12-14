@@ -153,7 +153,7 @@ def test_tc_judge_c12_one_verdict_row_per_work_unit_and_nothing_else(
             )
             request = worker.assemble(unit)
             provider.record(
-                require(JUDGE_MODULE, "prompt_fields", issue=ISSUE)(request),
+                require(JUDGE_MODULE, "judge_payload", issue=ISSUE)(request),
                 judge_ref,
                 sampling_params(),
                 verdict_completion("secure", 0.9, build_id=_JUDGE_BUILD,

@@ -26,6 +26,7 @@ from aeh.prov import HttpResponse, OpenRouterProvider
 from aeh.prov.live import _fields_from_wire
 from aeh.store import open_store
 from tests.support.live_test_config import configured_builds, configured_models
+from tests.support.judge_wire import is_judge_request, lowest_band_reply
 
 REPO = Path(__file__).resolve().parents[3]
 SAMPLE_SPEC = REPO / "docs" / "live-tests" / "config" / "ps9-forces-01.package.toml"
@@ -73,13 +74,8 @@ class _FakeOpenRouter:
                 "citations": criteria if fields["level"] == "l1_question" else []})
         elif "dependency_evidence" in fields:
             text = json.dumps({"spans": []})
-        elif "evidence_rules" in fields:
-            bands = re.findall(r"^- ([^:\n]+)", fields.get("bands", ""), re.M) or ["none"]
-            pick = sorted(self.models).index(model) % len(bands)
-            text = json.dumps({  # the pinned field order (FR-JUDGE-09)
-                "cited_spans": [],
-                "evidence_assessment": "No evidence span was extracted for this criterion.",
-                "evidence_sufficient": False, "band": bands[pick], "self_confidence": 0.1})
+        elif is_judge_request(fields):
+            text = lowest_band_reply(fields, 0.1)
         else:
             raise AssertionError(f"an unexpected request: {sorted(fields)}")
         return HttpResponse(200, {}, json.dumps({

@@ -132,12 +132,12 @@ class CitationWorld:
     def record(self, reply: Any, request: Any = None) -> None:
         """Record `reply` (a JSON-able mapping or the raw reply text) as the judge's answer to the
         unit's exact request."""
-        from aeh.judge import prompt_fields
+        from aeh.judge import judge_payload
         from aeh.prov import Completion
 
         text = reply if isinstance(reply, str) else json.dumps(reply)
         self.provider.record(
-            prompt_fields(request or self.request), self.judge, sampling_params(),
+            judge_payload(request or self.request), self.judge, sampling_params(),
             Completion(text=text, tokens_in=0, tokens_out=0, latency_ms=0,
                        resolved_build=self.judge.build_id, cached_prefix_tokens=0, cost=None))
 

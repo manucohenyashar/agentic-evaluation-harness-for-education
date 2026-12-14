@@ -262,7 +262,7 @@ def test_tc_judge_c17_m_agg_reuses_by_work_id_and_merges_nothing_on_request_equa
             request = require(JUDGE_MODULE, "ScoringWorker", issue=ISSUE)(
                 store, None, judge_ref
             ).assemble(unit)
-            payload = require(JUDGE_MODULE, "prompt_fields", issue=ISSUE)(request)
+            payload = require(JUDGE_MODULE, "judge_payload", issue=ISSUE)(request)
             fields_of_run[run_id] = list(payload.fields)
         assert fields_of_run[_RUN_A] == fields_of_run[_RUN_B], (
             "the two runs' renders differ — the render is not a pure function of "

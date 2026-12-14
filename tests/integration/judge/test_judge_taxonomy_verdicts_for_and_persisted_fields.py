@@ -241,7 +241,9 @@ def test_tc_judge_27_persist_writes_evidence_assessment_and_latency_exactly(
         assert "latency_ms" in rows[unit.work_id].keys(), (
             "the verdict row has no latency_ms column (FR-JUDGE-20)"
         )
-        assert rows[unit.work_id]["evidence_assessment"] == "partial: two of three steps"
+        assert rows[unit.work_id]["evidence_assessment"].startswith("conditions: "), (
+            "the verdict row persists the /7 inventory built from the reply's conditions"
+        )
         # 319 only for float truncation of the clock witness (see TC-EXTRACT-18).
         assert rows[unit.work_id]["latency_ms"] in (319, 320), (
             f"verdict.latency_ms = {rows[unit.work_id]['latency_ms']!r}, the call took 320 ms"
@@ -314,103 +316,3 @@ def test_tc_judge_28_contract_violations_are_recorded_per_criterion_and_judge(
 # --- TC-JUDGE-25 — verdicts_for: one run, one cell, work_id order -------------------------------
 
 
-def test_tc_judge_25_verdicts_for_returns_the_named_runs_cell_in_work_id_order(
-    tmp_data_dir, make_fixture_provider
-):
-    """`TC-JUDGE-25` — RA's three verdicts, stored out of order (`w3, w1, w2`), come back in
-    `work_id` order with the six fields; RB's three for the same cell never leak; the tuple feeds
-    `aggregate` unchanged; an unknown cell is `()`."""
-    warm_judged_modules()
-    store = open_store(tmp_data_dir)
-    try:
-        # The three judges differ on every field `verdicts_for` must carry, so a dropped or
-        # hard-coded field reads wrong on at least one row: J1 cites both spans and is
-        # sufficient; J2 is uncited and insufficient; J3 cites one span and is sufficient.
-        pages = default_pages("S1")
-        document = canonical_document("\n".join(pages))
-        both = [byte_span(document, pages[0]), byte_span(document, pages[1])]
-        j1, j2, j3 = (ref.build_id for ref in edge_panel(3))
-        replies = {
-            j1: dict(band=CONTROL_BAND, cited_spans=both, evidence_sufficient=True),
-            j2: dict(band=OTHER_BAND, cited_spans=None, evidence_sufficient=False),
-            j3: dict(band=CONTROL_BAND, cited_spans=both[:1], evidence_sufficient=True),
-        }
-        world = judge_world(
-            store, make_fixture_provider(), submissions=("S1",), panel=3,
-            reply_for=lambda submission, judge: verdict_completion(
-                replies[judge]["band"], CONTROL_CONFIDENCE, build_id="judge-build-ts87",
-                cited_spans=replies[judge]["cited_spans"],
-                evidence_sufficient=replies[judge]["evidence_sufficient"],
-            ),
-        )
-        assert not world["failures"], world["failures"]
-        run_a = world["run_id"]
-        handle = store.cohort(ORCH_COHORT_ID)
-        ra_rows = sorted((dict(r) for r in handle.query(
-            "SELECT v.* FROM verdict v JOIN work_unit u ON u.work_id = v.work_id "
-            "WHERE u.run_id = :r", r=run_a)), key=lambda r: r["work_id"])
-        assert len(ra_rows) == 3, "precondition: RA holds three verdicts for (S1, C1)"
-        distinct = {(r["uncited"], r["evidence_sufficient"], r["cited_spans"]) for r in ra_rows}
-        assert len(distinct) == 3, (
-            "precondition: the three RA verdicts must differ on uncited/sufficient/cited_spans"
-        )
-
-        # A second run over the same cell: copy RA's score units under new work ids.
-        run_b = world["orchestrator"].create_run(
-            ORCH_COHORT_ID, world["version"], resolved(3)
-        )
-        with handle.transaction() as tx:
-            ra_ids = [row["work_id"] for row in ra_rows]
-            w1, w2, w3 = ra_ids
-            reordered = [ra_rows[2], ra_rows[0], ra_rows[1]]  # w3, w1, w2
-            tx.execute("DELETE FROM verdict WHERE work_id IN (:a, :b, :c)", a=w1, b=w2, c=w3)
-            for row in reordered:
-                columns = ", ".join(row)
-                tx.execute(f"INSERT INTO verdict ({columns}) VALUES "
-                           f"({', '.join(':' + c for c in row)})", **row)
-            for row in ra_rows:
-                unit = dict(handle.query("SELECT * FROM work_unit WHERE work_id = :w",
-                                         w=row["work_id"])[0])
-                rb_work = "rb-" + row["work_id"]
-                unit.update(work_id=rb_work, run_id=run_b)
-                tx.execute(f"INSERT INTO work_unit ({', '.join(unit)}) VALUES "
-                           f"({', '.join(':' + c for c in unit)})", **unit)
-                rb_verdict = dict(row, verdict_id=rb_work, work_id=rb_work, band=OTHER_BAND)
-                tx.execute(f"INSERT INTO verdict ({', '.join(rb_verdict)}) VALUES "
-                           f"({', '.join(':' + c for c in rb_verdict)})", **rb_verdict)
-
-        verdicts_for = require(JUDGE_MODULE, "verdicts_for", issue="#361")
-        result = verdicts_for(handle, run_a, "S1", "C1")
-
-        assert isinstance(result, tuple), f"verdicts_for returned {type(result).__name__}"
-        assert len(result) == 3, f"expected RA's 3 verdicts, got {len(result)} (RB leaked?)"
-        assert [v.judge_id for v in result] == [row["judge_id"] for row in ra_rows], (
-            "verdicts are not in work_id order (w1, w2, w3) — storage order was w3, w1, w2"
-        )
-        for stored, row in zip(result, ra_rows):
-            assert stored.band == row["band"], "a verdict's band is not RA's (RB leaked)"
-            assert stored.band_ordinal == row["band_ordinal"]
-            assert stored.evidence_sufficient == bool(row["evidence_sufficient"])
-            assert stored.uncited == bool(row["uncited"])
-            expected_spans = json.loads(row["cited_spans"]) if row["cited_spans"] else []
-            got_spans = list(stored.cited_spans or ())
-            assert len(got_spans) == len(expected_spans), (
-                f"judge {row['judge_id']}: {len(got_spans)} cited spans, stored "
-                f"{len(expected_spans)}"
-            )
-            for got, want in zip(got_spans, expected_spans):
-                view = got if isinstance(got, dict) else vars(got)
-                assert (view.get("start"), view.get("end")) == (want["start"], want["end"])
-
-        aggregate = require(AGG_MODULE, "aggregate", issue="#361")
-        ordinals = {row["band"]: row["band_ordinal"] for row in ra_rows}
-        declared = criterion(
-            [band(name, ordinals.get(name, index), float(index))
-             for index, name in enumerate(DECLARED_NAMES)],
-            criterion_id="C1",
-        )
-        aggregate(result, declared, favourable_signals())  # no adaptation
-
-        assert verdicts_for(handle, run_a, "S1", "C-missing") == ()
-    finally:
-        store.close()

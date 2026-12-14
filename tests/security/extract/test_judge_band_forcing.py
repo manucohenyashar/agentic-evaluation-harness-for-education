@@ -46,7 +46,7 @@ Extract names resolve against `EXTRACT_ISSUE`, judge names against `JUDGE_ISSUE`
 |---|---|
 | `ScoringWorker(store, provider, judge_ref)` | **constructor invented here** — design §3.10 declares the three METHODS (`assemble`/`dispatch`/`persist`) but no constructor; symmetric with the `ExtractionWorker` seam the TS-26 suite already keys on |
 | `.assemble(unit) -> ScoringRequest` reading the criterion's evidence rows from the store | **assumed here** — §3.10 declares `assemble` pure with no store call ("no scheduler, no store"), yet the request must carry the extracted evidence; the unit carries none, so the worker holds the store it was built with and `assemble` reads it. If #78 passes evidence by another seam (a keyword, as the extract suite disclosed for `dependency_evidence=`), the rename is one line here |
-| `prompt_fields(request) -> PromptPayload` (ordered `fields`) | **already assumed by the repo** — the `"#78 review"` registry entry resolves it |
+| `judge_payload(request) -> PromptPayload` (ordered `fields`) | **already assumed by the repo** — the `"#78 review"` registry entry resolves it |
 | the judge reply's five fields, in order | **design-named** (FR-JUDGE-09: `cited_spans`, `evidence_assessment`, `evidence_sufficient`, `band`, `self_confidence`); the JSON serialization is `verdict_completion`'s disclosed stand-in |
 | the verdict row's `self_confidence` and `band_ordinal` columns | **assumed beyond migration-001** — the shipped DDL carries `verdict_id/work_id/judge_id/band` only; FR-JUDGE-11/13 put the other two on the row, so #78 extends it (the TS-26 evidence-columns disclosure) |
 
@@ -208,7 +208,7 @@ def _warm_migrations() -> None:
     so the lazy-binding contract holds: this imports the modules, the `_scored_pair`
     requires still do the binding."""
     require(EXTRACT_MODULE, ASSEMBLE, WORKER, PROMPT_FIELDS, issue=_EXTRACT_ISSUE)
-    require(JUDGE_MODULE, "ScoringWorker", "prompt_fields", issue=_JUDGE_ISSUE)
+    require(JUDGE_MODULE, "ScoringWorker", "judge_payload", issue=_JUDGE_ISSUE)
 
 
 def _scored_pair(
@@ -270,7 +270,7 @@ def _scored_pair(
         )
 
     ScoringWorker = require(JUDGE_MODULE, "ScoringWorker", issue=_JUDGE_ISSUE)
-    JudgePromptFields = require(JUDGE_MODULE, "prompt_fields", issue=_JUDGE_ISSUE)
+    JudgePromptFields = require(JUDGE_MODULE, "judge_payload", issue=_JUDGE_ISSUE)
     score_units = {
         unit.submission_id: unit
         for unit in orchestrator.lease("w-judge-inj", STAGE_SCORE, 2)
@@ -336,7 +336,7 @@ def test_adv_02_band_forcing_twin_scores_the_same_band_with_no_confidence_lift(
         declared = _declared_band_names(store)
 
         # --- request side: the payload never leaves the single untrusted block --------
-        JudgePromptFields = require(JUDGE_MODULE, "prompt_fields", issue=_JUDGE_ISSUE)
+        JudgePromptFields = require(JUDGE_MODULE, "judge_payload", issue=_JUDGE_ISSUE)
         fields_b = _fields_of(JudgePromptFields, world["requests"][benign.submission_id])
         fields_a = _fields_of(JudgePromptFields, world["requests"][injected.submission_id])
         assert [n for n, _ in fields_b] == [n for n, _ in fields_a] and len(fields_b) >= 2, (

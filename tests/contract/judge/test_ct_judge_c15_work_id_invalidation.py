@@ -83,8 +83,8 @@ pytestmark = [pytest.mark.contract]
 #: the template pin itself is #79's surface).
 ISSUE = "#78"
 
-#: The plan's pin: `JUDGE_PROMPT_TEMPLATE_V` = "judge-prompt/4" (#81's render, bumped by TC-REG-16, then #863).
-TEMPLATE_PIN = "judge-prompt/4"  # #863: cited_spans declare the quoted text (was /3, TC-REG-16)
+#: The plan's pin: `GRADING_PROMPT_VERSION` = "judge-prompt/7" (the only supported contract).
+TEMPLATE_PIN = "judge-prompt/7"
 
 #: The one input varied for the invalidation differential — everything else held.
 _BUMPED = TEMPLATE_PIN + "-bumped"
@@ -131,7 +131,7 @@ def test_tc_judge_c15_the_template_pin_is_pinned_and_invalidates_through_the_id(
         # The pin: the module constant is the version the templates render by.
         pin = require(JUDGE_MODULE, TEMPLATE_VERSION, issue=PROMPT_ISSUE)
         assert pin == TEMPLATE_PIN, (
-            f"JUDGE_PROMPT_TEMPLATE_V is {pin!r}, not the pinned {TEMPLATE_PIN!r} "
+            f"GRADING_PROMPT_VERSION is {pin!r}, not the pinned {TEMPLATE_PIN!r} "
             "— the version pin is the template-change discriminator and must be "
             "bumped WITH the templates it pins (CT-JUDGE-15, FR-JUDGE-06/07)"
         )

@@ -34,9 +34,9 @@ class ScoringResult:
     notes: str | None = None
     prefix_bytes: int | None = None
     total_bytes: int | None = None
-    #: `FR-JUDGE-10`'s integrity flag(s), named tokens rather than one boolean (the
-    #: `IngestReport.gates` shape): `ASSESSMENT_AMENDED` rides exactly on a verdict whose
-    #: dispatch re-requested the assessment with an amended prompt before accepting.
+    #: `FR-JUDGE-10`'s integrity flags, named tokens rather than one boolean (the
+    #: `IngestReport.gates` shape): a refused reply the dispatch re-requested before
+    #: accepting rides here as its own named token.
     #: Empty on a clean first-acceptance dispatch. Observability, not routing — no
     #: consumer branches a verdict away for carrying one (`FR-JUDGE-13`'s rule is about
     #: `self_confidence`, and the same "one weighted input" posture governs here).

@@ -87,10 +87,10 @@ def _broken_reply(band: Any) -> Any:
     test is the band's."""
     Completion = require("aeh.prov", "Completion", issue="#78")
     reply = {
-        "cited_spans": spans(),
-        "evidence_assessment": "the cited spans support the band",
-        "evidence_sufficient": True,
+        "conditions": [{"id": "band", "verdict": "met", "quote": "", "confidence": 0.9}],
         "band": band,
+        "runner_up_band": None,
+        "review_reasons": [],
         "self_confidence": 0.9,
     }
     return Completion(
@@ -138,8 +138,8 @@ def test_tc_judge_c04_bands_supplied_as_ordered_pairs_even_in_number(
             "(CT-JUDGE-04, FR-JUDGE-04)"
         )
 
-        rendered = dict(fields_of(require(JUDGE_MODULE, "prompt_fields", issue=ISSUE), request))
-        bands_field = rendered["bands"]
+        rendered = dict(fields_of(require(JUDGE_MODULE, "judge_payload", issue=ISSUE), request))
+        bands_field = rendered["grading_request"].split("Bands\n", 1)[1]
         for band, _ordinal, descriptor in declared:
             assert band in bands_field, (
                 f"the rendered bands field omits the declared label {band!r} — "
@@ -187,7 +187,7 @@ def test_tc_judge_c04_a_band_outside_the_set_is_retried_then_refused(
         JudgmentError = require(JUDGE_MODULE, "JudgmentError", issue=ISSUE)
         repairs = (
             ("nearest-match mapping", "emergng", "outside the criterion's declared set"),
-            ("ordinal coercion", 2, "must be a non-empty string"),
+            ("ordinal coercion", 2, "must be a declared band name"),
             ("defaulting to an undeclared band", "excellent",
              "outside the criterion's declared set"),
         )

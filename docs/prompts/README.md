@@ -1,0 +1,48 @@
+# Prompt documents
+
+Every model-facing instruction the harness sends is read from this folder. A fenced
+`text` block under a `##` heading is the instruction; editing that block changes the next
+call with no code change. The code parses each block verbatim and never `str.format`s it,
+except where the table below says a placeholder is filled.
+
+
+## How a document is found
+
+1. `HARNESS_PROMPT_DOCS_DIR`, when set — it must hold the document; there is no fallback.
+2. The checkout's `docs/prompts` beside `src/`.
+3. `docs/prompts` under a working directory that is a checkout.
+4. The copy packaged in the install (`aeh/prompts`).
+
+The grading and OCR documents keep their own loader knob, `HARNESS_GRADING_PROMPTS_DIR`;
+the OCR loader reads the packaged copy from `aeh/ocr_prompts`. Both are offline reads.
+
+## Where each document is used
+
+| Document | Sections | Read by | Call path |
+|---|---|---|---|
+| `author-prompts.md` | Inventory, Rubric, Rubric repair — odd bands, Rubric repair — band order, Grades, Step repair | `aeh.author.prompts`, `aeh.author.inventory`, `aeh.author.rubric`, `aeh.author.grades` (`load_prompt`) | The authoring workflow's reasoning steps (`aeh.author.service`), one `instruction` field per step; `Step repair` fills `{complaint}` on a re-ask |
+| `setup-prompts.md` | Inventory, Readback, Classify, Dependencies, Derivation | `aeh.setup.prompts` (`load_prompt`) | The setup steps (`aeh.setup.*`), one `instruction` field per step |
+| `extract-prompts.md` | System prompt, Layout instructions | `aeh.extract.prompt` (`load_prompt`) | Evidence extraction (`aeh.extract.worker` → `prompt_fields`); the layout block is appended only for laid-out page text and carries its leading separating space |
+| `synth-prompts.md` | L1 directive, L2 directive | `aeh.synth.prompts` (`load_prompt`) | Feedback synthesis (`aeh.synth.worker` → `prompt_for`), per-question (L1) and whole-test (L2) |
+| `help-prompts.md` | System prompt, Question block, Screen context block | `aeh.help.prompts` (`load_prompt`) | The manuals assistant (`aeh.help.assistant` → `build_prompt`); `{question}` and `{context}` are filled at call time |
+| `ingest-prompts.md` | Second description, Assessment match | `aeh.ingest.descriptions`, `aeh.ingest.assessment_match` (`load_prompt`) | The second factual graphic description (`aeh.ingest.documents`) and the V4 assessment-match escalation (`aeh.ingest.assessment_match`) |
+| `calib-prompts.md` | Off-panel construction | `aeh.calib.gates` (`load_prompt`) | The back-translation gate's off-panel construction task |
+| `conformance-prompts.md` | Probe | `aeh.conform.local_check` (`load_prompt`) | The one probe sent to each served model name before the local conformance smoke |
+| `llm-judge-prompt.md` | System prompt, Per-criterion message template, Checks that belong in code | `aeh.judge.grading_prompts` (`load_grading_prompts`) | The live `judge-prompt/7` panel judge payload (`aeh.judge.docs_prompts.judge_payload`) |
+| `escalation-judge-prompt.md` | System prompt, Per-criterion message template | `aeh.judge.grading_prompts` | The live `judge-prompt/7` escalation judge payload |
+| `jev-prompt.md` | Preamble, State template, Question template | `aeh.judge.grading_prompts` | The live `judge-prompt/7` decision request (`aeh.judge.docs_prompts.decision_request_v7`) |
+| `ocr-prompt.md` | System prompt | `aeh.ocr_prompts.load_ingest_prompt` | Examination/submission page transcription (`aeh.ingest.ingestor`, `revision`, `documents`) |
+| `ocr-authoring-prompt.md` | System prompt | `aeh.ocr_prompts.load_authoring_prompt` | Teacher-document scan transcription (`aeh.author.extraction`) |
+
+## Editing notes
+
+- The prompt bytes are part of the provider request identity: changing a block changes the
+  request key and invalidates recordings keyed to the old text. That is deliberate — a
+  changed prompt misses loudly instead of replaying.
+- JSON examples inside an instruction carry braces literally; they are read, not formatted.
+  Only the documented placeholders are filled: `{complaint}` (authoring repair),
+  `{letter}` (Jev citation question), `{question}` and `{context}` (help assistant).
+- `extract-prompts.md`'s Layout instructions block starts with the space that joins it to
+  the system prompt; keep that space inside the fence.
+- `help-prompts.md`'s Screen context block is followed by one blank line in the assembled
+  prompt.

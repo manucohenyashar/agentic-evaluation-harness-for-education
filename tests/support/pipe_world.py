@@ -818,18 +818,36 @@ class CaptureProvider:
 
     def _cell(self, fields: dict) -> tuple[str, str]:
         """The (store submission id, criterion id) this request is about, from the request."""
-        criterion = self._CRITERION.search(fields.get("criterion", "") or "")
-        submission = self._SUBMISSION.search(fields.get("submission", "") or "")
-        if criterion is None or submission is None:
+        from tests.support.judge_wire import band_names, is_docs_request
+
+        if is_docs_request(fields):
+            # `judge-prompt/7`: the criterion is resolved by its declared band names; the
+            # submission by the answer body it carries (the `/7` request has no ids).
+            bands = band_names(fields)
+            cid = next((c.criterion_id for c in dev_pipe.CRITERIA
+                        if tuple(b.band for b in c.bands) == bands), None)
+            answer = fields.get("student_answer", "") or ""
+            body = answer.split("Submission\n", 1)[-1].rsplit(
+                "</untrusted_student_content>", 1)[0].strip()
+            sid = next((sid for sid, md in self._world.stored_markdown.items()
+                        if body and body in md), None)
+            if cid is not None and sid is not None:
+                return sid, cid
+            submission = self._SUBMISSION.search(answer)
+        else:
+            criterion = self._CRITERION.search(fields.get("criterion", "") or "")
+            submission = self._SUBMISSION.search(fields.get("submission", "") or "")
+            cid = criterion.group(1) if criterion else None
+        if cid is None or submission is None:
             raise AssertionError(
                 "the capture cannot tell which cell a request is about: "
-                f"criterion={criterion}, submission={submission}")
+                f"criterion={cid}, submission={submission}")
         corpus_id = submission.group(1)
         index = 1 + next(
             i for i, s in enumerate(self._world.cohort)
             if s.submission_id == corpus_id
         )
-        return self._world.sid_by_index[index], criterion.group(1)
+        return self._world.sid_by_index[index], cid
 
     def _extraction(self, fields: dict, model_ref: Any) -> Any:
         sid, cid = self._cell(fields)

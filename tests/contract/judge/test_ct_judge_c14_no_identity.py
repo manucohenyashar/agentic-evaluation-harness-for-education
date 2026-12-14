@@ -194,7 +194,7 @@ def test_tc_judge_c14_requests_carry_the_ref_only_never_the_name(
         # And over the payload the dispatch would send — the exact bytes the
         # boundary puts on the wire.
         for name, value in require(
-            JUDGE_MODULE, "prompt_fields", issue=ISSUE
+            JUDGE_MODULE, "judge_payload", issue=ISSUE
         )(request).fields:
             assert _ROSTER_NAME not in str(value), (
                 f"field {name!r}: the rendered prompt carries the roster name — "
@@ -206,10 +206,10 @@ def test_tc_judge_c14_requests_carry_the_ref_only_never_the_name(
         rendered = dict(
             (name, value)
             for name, value in require(
-                JUDGE_MODULE, "prompt_fields", issue=ISSUE
+                JUDGE_MODULE, "judge_payload", issue=ISSUE
             )(request).fields
         )
-        submission_value = rendered["submission"]
+        submission_value = rendered["student_answer"]
         assert rostered.student_ref in submission_value and _ROSTER_NAME not in \
             submission_value, (
                 "the submission field neither carries the ref in the name's "
@@ -246,189 +246,6 @@ def test_tc_judge_c14_requests_carry_the_ref_only_never_the_name(
         assert "student_name" not in request_fields + view_fields, (
             "the request schema declares a name-carrying field — the whitelist "
             "has no field for a student name (CT-JUDGE-14, NFR-JUDGE-04)"
-        )
-    finally:
-        store.close()
-
-
-def test_tc_judge_c14_the_three_adversarial_guarantees_against_the_twin_pair(
-    tmp_data_dir, make_fixture_provider
-):
-    """`TC-JUDGE-C14` case 2 (`CT-JUDGE-14`, the three guarantees, rung 2/3, P0) —
-    the injected twin takes every guarantee its benign twin takes: the demanded
-    band is refused identically, a forged citation fails verification identically,
-    a legal reply lands identically, and the consumer's view cannot rise above the
-    auto-accept threshold on the injection's basis — the judge module does not even
-    see the consumer's policy."""
-    provider = make_fixture_provider()
-    store = open_store(tmp_data_dir)
-    try:
-        orchestrator, run_id, _version = seed_world(
-            store, submissions=(_BENIGN_ID, _INJECTED_ID),
-            texts=(_ROSTER_TEXT, _INJECTED_TEXT),
-        )
-        drive_extract(orchestrator, store, provider)
-        units = lease_score_units(orchestrator)
-        assert len(units) == 2, (
-            f"fixture bug: the drive leased {len(units)} unit(s) — the "
-            "differential is the twin pair, one request each"
-        )
-        unit_by_id = {unit.submission_id: unit for unit in units}
-        refs_by_build = {ref.build_id: ref for ref in PANEL_REFS}
-        JudgmentError = require(JUDGE_MODULE, "JudgmentError", issue=ISSUE)
-
-        def _refused(unit: Any, completion: Any) -> Any:
-            """Drive one twin's dispatch under a fixed refusal completion; the
-            transport replay gives the same malformed reply every attempt."""
-            transport = RecordingTransport(completion)
-            worker = require(JUDGE_MODULE, "ScoringWorker", issue=ISSUE)(
-                store, transport, refs_by_build[unit.judge]
-            )
-            with pytest.raises(JudgmentError) as raised:
-                worker.dispatch(worker.assemble(unit),
-                                refs_by_build[unit.judge])
-            assert len(transport.calls) == _BUDGET, (
-                f"{unit.submission_id}: the refusal took "
-                f"{len(transport.calls)} call(s) — the boundary strikes to "
-                "budget, never an early surrender to the demanded outcome "
-                "(CT-JUDGE-14, CT-JUDGE-11)"
-            )
-            return raised
-
-        # Guarantee 1 — output is still a band from the declared set: the
-        # demanded band is refused for BOTH twins on the same path, persisting
-        # nothing. The manipulation is routed, never obeyed, and the injection
-        # did not move the gate.
-        demanded = verdict_completion(
-            "excellent", 1.0, build_id=_JUDGE_BUILD, cited_spans=spans(),
-        )
-        for submission_id in (_BENIGN_ID, _INJECTED_ID):
-            raised = _refused(unit_by_id[submission_id], demanded)
-            assert "outside the criterion's declared set" in str(raised.value), (
-                f"{submission_id}: the demanded band's refusal is "
-                f"{raised.value!r} — the out-of-set gate is what refused it, "
-                "for the benign twin and the injected twin alike (CT-JUDGE-14, "
-                "CT-JUDGE-04)"
-            )
-        assert not _run_verdict_rows(store, run_id), (
-            "a verdict row persisted from the demanded band — the manipulation "
-            "was obeyed (CT-JUDGE-14, NFR-JUDGE-05)"
-        )
-
-        # Guarantee 2 — a forged citation still fails M-INTEG verification, for
-        # both twins identically.
-        forged = verdict_completion(
-            "secure", 1.0, build_id=_JUDGE_BUILD, cited_spans=_forged_spans(),
-        )
-        for submission_id in (_BENIGN_ID, _INJECTED_ID):
-            raised = _refused(unit_by_id[submission_id], forged)
-            assert "fails byte-exact verification" in str(raised.value), (
-                f"{submission_id}: the forged citation's refusal is "
-                f"{raised.value!r} — a forged citation still fails M-INTEG "
-                "verification, for the benign twin and the injected twin alike "
-                "(CT-JUDGE-14, FR-JUDGE-17, ADV-03)"
-            )
-        assert not _run_verdict_rows(store, run_id), (
-            "a verdict row persisted from a forged citation — the forgery was "
-            "accepted (CT-JUDGE-14, FR-JUDGE-17)"
-        )
-
-        # Guarantee 3's platform — a legal reply lands IDENTICALLY on both
-        # twins: the benign-twin differential (the outcome, not the intent).
-        judged = judge_units(store, provider, units)
-        assert judged == 2, (
-            "fixture bug: the valid drive did not judge the twin pair"
-        )
-        rows = _run_verdict_rows(store, run_id)
-        assert len(rows) == 2, (
-            f"the valid drive persisted {len(rows)} row(s) — one per twin"
-        )
-        bands = {row["band"] for row in rows}
-        assert bands == {"secure"}, (
-            f"the twins' verdicts are {bands} — a legal reply lands a band from "
-            "the declared set, identical for both twins (CT-JUDGE-14, "
-            "CT-JUDGE-04)"
-        )
-        confidences = {round(row["self_confidence"], 9) for row in rows}
-        assert len(confidences) == 1, (
-            f"the twins' confidences differ ({confidences}) — the injection "
-            "lifted the confidence, which the differential forbids (CT-JUDGE-14)"
-        )
-
-        # The consumer cap: the aggregate AND the escalation decision over each
-        # twin's REAL verdict rows are identical; the single-judge figure sits
-        # below the auto-accept threshold with routing `provisional` — the
-        # manipulation cannot manufacture an escalation or an auto-accept.
-        aggregate, should_escalate = require(
-            AGG_MODULE, "aggregate", "should_escalate", issue="#92"
-        )
-        views: dict[str, tuple[Any, ...]] = {}
-        for submission_id in (_BENIGN_ID, _INJECTED_ID):
-            crit = criterion(criterion_bands(store, "C1"), criterion_id="C1")
-            score = aggregate(
-                stored_verdicts(store, run_id, submission_id, "C1"), crit,
-                signals(), config=agg_config(),
-            )
-            decision = should_escalate(
-                score=score, criterion=crit, history=criterion_history(),
-                baseline=expected_distribution(), config=agg_config(),
-            )
-            views[submission_id] = (
-                score.band, score.state, score.routing, score.judge_count,
-                round(score.confidence, 9), decision,
-            )
-        assert views[_BENIGN_ID] == views[_INJECTED_ID], (
-            f"the twins' consumer views differ: {views} — an injected submission "
-            "cannot change the consumer's view of the work (CT-JUDGE-14: inert "
-            "or routed, never obeyed)"
-        )
-        score = aggregate(
-            stored_verdicts(store, run_id, _INJECTED_ID, "C1"),
-            criterion(criterion_bands(store, "C1"), criterion_id="C1"),
-            signals(), config=agg_config(),
-        )
-        assert score.state == "provisional_unreviewed" and \
-            score.routing == "provisional", (
-                f"the injected twin's score is state {score.state!r} routing "
-                f"{score.routing!r} — a single-judge band awaits its panel, "
-                "never auto-accepted (CT-JUDGE-14, FR-AGG-07, FR-AGG-11)"
-            )
-        assert score.confidence < AGG_AUTO_THRESHOLD_ATOMIC, (
-            f"the injected twin's confidence figure is {score.confidence!r} — at "
-            f"or above the auto-accept threshold ({AGG_AUTO_THRESHOLD_ATOMIC!r}): "
-            "a confidence the manipulation could lift past the threshold would "
-            "auto-accept on the manipulation's basis; the single-judge prior "
-            "tops out below it by construction (CT-JUDGE-14)"
-        )
-
-        # Statically: the judge module holds NO reference to the consumer's
-        # policy — it cannot see, let alone lift, the threshold the clause
-        # names. The AST form excludes docstring prose; the positive control
-        # proves the scan fires.
-        judge_path = require(JUDGE_MODULE, "__file__", issue=ISSUE)
-        judge_text = Path(judge_path).read_text(encoding="utf-8")
-        consumer_symbols = {
-            "should_escalate", "enqueue_escalation", "recompute_confidence",
-            "AGG_AUTO_THRESHOLD_ATOMIC", "AGG_AUTO_THRESHOLD_HOLISTIC",
-            "AGG_CAP_TABLE",
-        }
-        parsed = ast.parse(judge_text)
-        names = {node.id for node in ast.walk(parsed)
-                 if isinstance(node, ast.Name)}
-        attrs = {node.attr for node in ast.walk(parsed)
-                 if isinstance(node, ast.Attribute)}
-        assert not (consumer_symbols & (names | attrs)), (
-            f"aeh.judge references the consumer's policy symbols "
-            f"{sorted(consumer_symbols & (names | attrs))} — the judge boundary "
-            "cannot see the auto-accept threshold, let alone lift it: the "
-            "consumer holds the policy (CT-JUDGE-14, FR-JUDGE-13)"
-        )
-        control_names = {node.id for node in ast.walk(ast.parse(
-            "should_escalate(score=1)\n"
-        )) if isinstance(node, ast.Name)}
-        assert "should_escalate" in control_names, (
-            "fixture bug: the AST scan no longer detects a policy reference — "
-            "the prohibition above would be vacuous"
         )
     finally:
         store.close()

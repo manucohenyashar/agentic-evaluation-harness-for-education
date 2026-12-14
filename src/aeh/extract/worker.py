@@ -131,6 +131,19 @@ class ExtractionWorker:
         except OcrLayoutError:
             md_bytes = b""
             layout_refused = True
+            if self._question_only:
+                # A plain (text-layer or synthetic) document needs no pinned scope: the
+                # whole document is the answer. A region-marked document without a pinned
+                # answer still refuses — that is the `/7` scope guarantee.
+                from aeh.ingest.layout_text import REGION_OPEN
+
+                try:
+                    candidate = _current_document(self._store, unit.submission_id)
+                    candidate_bytes = document_bytes(self._store, candidate)
+                except OcrLayoutError:
+                    candidate_bytes = b""
+                if candidate_bytes and REGION_OPEN.encode("utf-8") not in candidate_bytes:
+                    head, md_bytes, layout_refused = candidate, candidate_bytes, False
         request = assemble_request(
             dataclasses.replace(unit, submission_text=md_bytes.decode("utf-8")),
             # The store resolves the criterion from the run's pinned package version
@@ -148,6 +161,14 @@ class ExtractionWorker:
             else:
                 request = dataclasses.replace(
                     request, submission=dataclasses.replace(request.submission, transcript=layout.text))
+                if self._question_only and not layout.canonical_ranges():
+                    # Plain text (a text-layer or synthetic canonical artifact) has no
+                    # question regions: read the whole document, unscoped, from its own
+                    # bytes (the cleaned projection is for region-marked text).
+                    layout = None
+                    request = dataclasses.replace(
+                        request, submission=dataclasses.replace(
+                            request.submission, transcript=md_bytes.decode("utf-8")))
         payload = (None if layout_refused else
                    prompt_fields(request, layout=True) if layout is not None else prompt_fields(request))
         params = SamplingParams(temperature=0.0)

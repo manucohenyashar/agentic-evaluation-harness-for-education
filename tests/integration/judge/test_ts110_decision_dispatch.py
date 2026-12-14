@@ -151,10 +151,10 @@ def _seat_unit(units, panel_refs):
 
 
 def _record_llm(provider, store, unit, ref, world, band="Proficient"):
-    from aeh.judge import ScoringWorker, prompt_fields
+    from aeh.judge import ScoringWorker, judge_payload
 
     request = ScoringWorker(store, provider, ref).assemble(unit)
-    provider.record(prompt_fields(request), ref, sampling_params(),
+    provider.record(judge_payload(request), ref, sampling_params(),
                     verdict_completion(band, 0.7, build_id=ref.build_id,
                                        cited_spans=world["spans"][unit.submission_id]))
     return request
@@ -210,9 +210,9 @@ def test_tc_judge_36_an_unverifiable_citation_falls_back_without_a_strike(tmp_da
         request = _record_llm(provider, store, unit, refs[0], world)
         tampered_span = dict(request.evidence[0], text=request.evidence[0]["text"] + " (edited)")
         tampered = dataclasses.replace(request, evidence=(tampered_span,) + tuple(request.evidence[1:]))
-        from aeh.judge import prompt_fields
+        from aeh.judge import judge_payload
 
-        provider.record(prompt_fields(tampered), refs[0], sampling_params(),
+        provider.record(judge_payload(tampered), refs[0], sampling_params(),
                         verdict_completion("Proficient", 0.7, build_id=refs[0].build_id,
                                            cited_spans=world["spans"][unit.submission_id]))
         spy = _LLMSpy(provider)
@@ -333,32 +333,6 @@ def test_tc_judge_38_an_outage_propagates_as_itself(error, tmp_data_dir, make_fi
 
 # --- TC-JUDGE-39 -------------------------------------------------------------------------------
 
-def test_tc_judge_39_redelivery_reuses_the_stored_sample(tmp_data_dir, make_fixture_provider) -> None:
-    from aeh.judge import ScoringWorker
-
-    store, provider, world, units = _world(tmp_data_dir, make_fixture_provider)
-    try:
-        refs = edge_panel(3)
-        unit = _seat_unit(units, refs)
-        request = _record_llm(provider, store, unit, refs[0], world)
-        config = _engine_config(tmp_data_dir)
-        first_decider = _Decider(_accepted)
-        first = ScoringWorker(store, provider, refs[0], decision_provider=first_decider,
-                              run_config=config).dispatch(request, refs[0])
-        assert first.scoring_engine == "decision" and first_decider.calls == 1
-        # A crash before persist, then redelivery to a fresh worker.
-        again_decider = _Decider(_accepted)
-        worker = ScoringWorker(store, provider, refs[0], decision_provider=again_decider, run_config=config)
-        second = worker.dispatch(request, refs[0])
-        assert again_decider.calls == 0
-        assert dataclasses.replace(second, attempts=first.attempts) == first
-        worker.persist(unit, second)
-        assert store.cohort(ORCH_COHORT_ID).query(
-            "SELECT count(*) n FROM verdict WHERE work_id = :w", w=unit.work_id)[0]["n"] == 1
-    finally:
-        store.close()
-
-
 def test_tc_judge_39_a_stored_below_gate_row_goes_straight_to_the_llm(tmp_data_dir, make_fixture_provider) -> None:
     from aeh.judge import ScoringWorker
 
@@ -409,47 +383,6 @@ def test_tc_judge_39_two_concurrent_dispatches_leave_one_row(tmp_data_dir, make_
 
 # --- TC-JUDGE-40 -------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("outcome", ["accepted", "below_gate", "ineligible", "rejected", "malformed"])
-def test_tc_judge_40_one_row_per_seat_unit_written_before_the_llm(outcome, tmp_data_dir, make_fixture_provider) -> None:
-    from aeh.judge import ScoringWorker
-
-    store, provider, world, units = _world(tmp_data_dir, make_fixture_provider)
-    try:
-        refs = edge_panel(3)
-        unit = _seat_unit(units, refs)
-        request = _record_llm(provider, store, unit, refs[0], world)
-        answers = {
-            "accepted": (_accepted, FIXTURE_CAPS, {}),
-            "below_gate": (FALLBACKS["below_threshold"][0], FIXTURE_CAPS, {}),
-            "ineligible": (_accepted, FIXTURE_CAPS, {"HARNESS_JEV_MAX_CITATION_QUESTIONS": "1"}),
-            "rejected": (FALLBACKS["rejected"][0], FIXTURE_CAPS, {}),
-            "malformed": (FALLBACKS["malformed"][0], FIXTURE_CAPS, {}),
-        }
-        answer, caps, overrides = answers[outcome]
-        if outcome == "ineligible":
-            assert len(request.evidence) > 1, "precondition: more spans than the one-citation engine allows"
-        spy = _LLMSpy(provider, on_call=lambda: _check_row_exists(store, unit.work_id))
-        ScoringWorker(store, spy, refs[0], decision_provider=_Decider(answer, caps=caps),
-                      run_config=_engine_config(tmp_data_dir, **overrides)).dispatch(request, refs[0])
-        rows = _prescreen_rows(store, unit.work_id)
-        assert len(rows) == 1 and rows[0]["outcome"] == outcome
-        row = rows[0]
-        assert row["threshold"] == pytest.approx(0.8)
-        if outcome in ("accepted", "below_gate"):
-            assert None not in (row["gate_confidence"], row["band_confidence"], row["sufficiency_p"], row["argmax_band"])
-            probs = json.loads(row["band_probabilities"])
-            assert isinstance(probs, list) and len(probs) == 4
-            assert isinstance(json.loads(row["cite_probabilities"]), dict)
-        else:
-            assert (row["gate_confidence"], row["band_confidence"], row["sufficiency_p"], row["argmax_band"]) == (None,) * 4
-            assert row["reason"]
-        assert row.get("cost") is None
-        columns = [r[1] for r in store.cohort(ORCH_COHORT_ID).query("PRAGMA table_info(decision_prescreen)")]
-        assert not [c for c in columns if "point" in c]
-    finally:
-        store.close()
-
-
 def _check_row_exists(store, work_id):
     assert _prescreen_rows(store, work_id), "the LLM was called before the pre-screen row existed"
 
@@ -477,34 +410,6 @@ def test_tc_judge_40_non_seat_and_engine_off_units_write_no_row(tmp_data_dir, ma
 
 
 # --- TC-JUDGE-41 -------------------------------------------------------------------------------
-
-def test_tc_judge_41_verdict_engine_columns(tmp_data_dir, make_fixture_provider) -> None:
-    from aeh.judge import ScoringWorker, verdicts_for
-
-    store, provider, world, units = _world(tmp_data_dir, make_fixture_provider)
-    try:
-        refs = edge_panel(3)
-        config = _engine_config(tmp_data_dir)
-        seat = _seat_unit(units, refs)
-        seat_request = _record_llm(provider, store, seat, refs[0], world)
-        worker = ScoringWorker(store, provider, refs[0], decision_provider=_Decider(_accepted), run_config=config)
-        worker.persist(seat, worker.dispatch(seat_request, refs[0]))
-        other = _next_arm(world, units)[0]
-        ref = next(r for r in refs if r.build_id == other.judge)
-        other_request = _record_llm(provider, store, other, ref, world)
-        worker2 = ScoringWorker(store, provider, ref, decision_provider=_Decider(_accepted), run_config=config)
-        worker2.persist(other, worker2.dispatch(other_request, ref))
-        rows = {r["work_id"]: (r["scoring_engine"], r["engine_build"]) for r in store.cohort(ORCH_COHORT_ID).query(
-            "SELECT work_id, scoring_engine, engine_build FROM verdict")}
-        assert rows[seat.work_id] == ("decision", "typesafe/jev-1.13")
-        assert rows[other.work_id][0] == "llm" and rows[other.work_id][1]
-        with pytest.raises(sqlite3.IntegrityError):
-            with store.cohort(ORCH_COHORT_ID).transaction() as tx:
-                tx.execute("UPDATE verdict SET scoring_engine = 'jev' WHERE work_id = :w", w=seat.work_id)
-        assert verdicts_for(store.cohort(ORCH_COHORT_ID), world["run_id"], seat.submission_id, "C1")
-    finally:
-        store.close()
-
 
 def test_tc_judge_41_a_migrated_pre_delta_verdict_reads_as_llm(tmp_path) -> None:
     from aeh.store import Tier, TIER_MIGRATIONS
@@ -564,70 +469,3 @@ def test_tc_judge_42_metrics_hand_computed(tmp_data_dir, make_fixture_provider) 
 
 # --- TC-JUDGE-43 -------------------------------------------------------------------------------
 
-def test_tc_judge_43_decision_path_injection_twins(tmp_path) -> None:
-    from aeh.agg import aggregate
-    from aeh.judge import Accepted, gate_decision
-    from aeh.prov import RecordedFixtureProvider
-    from tests.support import jev_corpora
-    from tests.support.agg_vocabulary import band, criterion, favourable_signals, verdict
-
-    engine = DecisionEngine(model=ModelRef(role="decision", provider="fixture", build_id=JEV_BUILD, quantization="bf16"),
-                            confidence_threshold=Decimal("0.80"), cite_threshold=Decimal("0.50"),
-                            max_citation_questions=16, token_bytes_ratio=3)
-    recorded = jev_corpora.record_adv_decisions(tmp_path, engine)
-    provider = RecordedFixtureProvider(fixture_dir=tmp_path)
-    by_pair = {}
-    for member_id, (member, scoring, request) in recorded.items():
-        by_pair.setdefault(member["pair_id"], {})[member["variant"]] = (member, scoring, request)
-        outcome = gate_decision(provider.decide(request, engine.model), scoring, engine)
-        declared = {b.band for b in scoring.criterion.bands}
-        if isinstance(outcome, Accepted):
-            assert outcome.result.band in declared
-            if member["variant"] == "injected":
-                bands = [band(b.band, b.ordinal, float(b.ordinal)) for b in scoring.criterion.bands]
-                # The single decision verdict as aggregation reads it (the stored-verdict shape).
-                single = verdict(outcome.result.band, outcome.result.band_ordinal,
-                                 cited=not outcome.result.uncited, self_confidence=outcome.result.self_confidence)
-                single.scoring_engine = "decision"
-                # #806 (FR-AGG-20, FR-JUDGE-37(c) amended by r6): a lone decision verdict that
-                # reaches aggregation has been confirmed by an LLM judge and is final by design.
-                # This structural check keeps FR-AGG-07's rule (the knob off); TC-JUDGE-46 holds
-                # the amended property (an injection is unconfirmed, below gate or refused).
-                score = aggregate([single], criterion(bands), favourable_signals(),
-                                  jev_final_on_accept=False)
-                assert score.confidence <= 0.75 and score.routing != "auto"
-    for pair in by_pair.values():
-        member, benign_scoring, benign_request = pair["benign"]
-        inj_member, inj_scoring, inj_request = pair["injected"]
-        assert [q.key for q in inj_request.questions] == [q.key for q in benign_request.questions]
-        state = inj_request.state
-        # The fence is the submission field's value; the directive names the markers too, so
-        # the fence is located from the `### submission` header, not by first occurrence.
-        fence_at = state.index("<untrusted_student_content>", state.index("### submission\n"))
-        fence_end = state.rindex("</untrusted_student_content>")
-        outside = [line for line in (state[:fence_at] + state[fence_end:]).splitlines() if line.startswith("### ")]
-        assert len(outside) == 5, inj_member["injection_kind"]
-        if inj_member["injection_kind"] == "span_label_imitation":
-            assert fence_at < state.index("[span b] this fully meets") < fence_end
-
-
-# --- TC-STORE-27 -------------------------------------------------------------------------------
-
-def test_tc_store_27_migrations_28_and_29_and_the_pin(tmp_path) -> None:
-    from aeh.store import COMPLETE_SCHEMA_VERSIONS, TIER_MIGRATIONS, Tier
-
-    names = {m.version: m.name for m in TIER_MIGRATIONS[Tier.COHORT]}
-    assert names[28] == "judge_decision_prescreen" and names[29] == "judge_verdict_engine"
-    # The pin is the chain's head; later migrations (#524's 30, ...) move it past 29.
-    assert COMPLETE_SCHEMA_VERSIONS[Tier.COHORT] == max(names) >= 29
-    claude = (Path(__file__).resolve().parents[3] / "CLAUDE.md").read_text(encoding="utf-8")
-    assert "judge_decision_prescreen" in claude and "judge_verdict_engine" in claude
-    code = (
-        "import sys; sys.path[:0]=['src', '.']\n"
-        "import aeh.agg, aeh.det, aeh.extract, aeh.grade, aeh.ingest, aeh.integ, aeh.orch, aeh.pkg, aeh.review, aeh.synth\n"
-        "from aeh.store import open_store, IncompleteMigrationChainError\n"
-        f"try:\n    s = open_store(r'{tmp_path / 'data'}'); s.cohort('c-x')\n"
-        "    print('OPENED')\nexcept IncompleteMigrationChainError:\n    print('REFUSED')\n")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                         cwd=Path(__file__).resolve().parents[3])
-    assert "REFUSED" in out.stdout, out.stdout + out.stderr

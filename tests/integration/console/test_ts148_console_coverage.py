@@ -290,7 +290,7 @@ PANEL_BUILDS = (
 #: The operator's config file: profile sections only, no top-level `HARNESS_PROFILE` — the
 #: console process runs unprofiled and the run names `cloud-hosted` (see the docstring).
 CONFIG_TOML = (
-    'prompt_template_v = "judge-prompt/2"\n'
+    'prompt_template_v = "judge-prompt/7"\n'
     "[profiles.cloud-hosted]\n"
     "HARNESS_COST_CEILING = 50\n"
     'HARNESS_COST_CURRENCY = "USD"\n'

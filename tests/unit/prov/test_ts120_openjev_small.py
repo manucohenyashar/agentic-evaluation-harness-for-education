@@ -167,13 +167,12 @@ def test_tc_prov_40_capabilities_and_the_state_budget(monkeypatch) -> None:
     with pytest.raises(ConfigurationError):
         provider.decision_capabilities(REF)
     monkeypatch.delenv("HARNESS_OPENJEV_SMALL_MAX_STATE_TOKENS")
-    from tests.unit.judge.test_ts109_decision_logic import _engine, _total_bytes
+    from tests.unit.judge.test_ts109_decision_logic import _engine, _sized
     engine = _engine()
     # 90% of 6,000 is 5,400 tokens: one token over is ineligible, and nothing is sent.
-    base = _total_bytes(scoring_request(1, submission=""), engine)
     caps = provider.decision_capabilities(REF)
-    at = scoring_request(1, submission="x" * (5_400 * 3 - base))
-    over = scoring_request(1, submission="x" * (5_401 * 3 - base))
+    at = _sized(5_400, 3, engine)
+    over = _sized(5_401, 3, engine)
     assert not hasattr(decision_eligibility(at, engine, caps), "reason"), "exactly 90% is eligible"
     assert decision_eligibility(over, engine, caps).reason == "context"
 

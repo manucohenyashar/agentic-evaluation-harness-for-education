@@ -59,7 +59,7 @@ HOSTED_TRANSCRIBER = ModelRef(
     quantization=None,
 )
 
-PROMPT_TEMPLATE_V = "conf-v1.0.0"
+PROMPT_TEMPLATE_V = "judge-prompt/7"
 
 
 def default_retention_setting() -> str:

@@ -125,6 +125,9 @@ def answer_document(request: DecisionRequest, answer: dict[str, Any], model: str
                               "confidence": derived_confidence(probs)}
         elif q.key == "evidence_sufficient":
             answers[q.key] = {"type": "noul", "noul": answer["sufficiency"]}
+        elif q.key in ("attempted", "addressed_to_marker"):
+            default = 1.0 if q.key == "attempted" else 0.0
+            answers[q.key] = {"type": "noul", "noul": answer.get(q.key, default)}
         else:
             answers[q.key] = {"type": "noul", "noul": answer["cites"][q.key[len("cite_"):]]}
     return {"model": model, "answers": answers, "usage": {"input_tokens": 100, "output_tokens": 0}}

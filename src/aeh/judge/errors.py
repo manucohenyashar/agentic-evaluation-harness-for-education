@@ -23,10 +23,9 @@ class CompositeUnitError(JudgmentError):
     transport call, and its failures quarantine it like a malformed unit's."""
 
 
-class ProseAssessmentError(MalformedResponseError):
-    """The reply's `evidence_assessment` is free evaluative prose: it uses the configured magnitude
-    phrases and refers to no span and no band condition (FR-JUDGE-10, R42).
+class UnverifiableDocumentError(MalformedResponseError):
+    """A citing reply cannot be verified because the canonical document cannot be resolved.
 
-    It subclasses `aeh.prov.MalformedResponseError`, because the reply breaks the response
-    contract. The dispatch loop treats it as the one refusal that earns a single re-request with an
-    amended prompt, never a verbatim replay (FR-PROV-06)."""
+    A quote that is merely absent from a readable document is dropped to an uncited verdict
+    (the `/7` quote-location rule); an unresolvable document is different: nothing can be
+    checked, so the reply is refused fail-closed (`FR-INTEG-01`, `FR-JUDGE-17`)."""

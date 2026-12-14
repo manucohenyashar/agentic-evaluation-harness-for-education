@@ -112,7 +112,7 @@ def warm_judged_modules() -> dict[str, Any]:
     )
     ExtractPromptFields = require(EXTRACT_MODULE, PROMPT_FIELDS, issue=EXTRACT_ISSUE)
     ScoringWorker = require(JUDGE_MODULE, "ScoringWorker", issue=JUDGE_ISSUE)
-    JudgePromptFields = require(JUDGE_MODULE, PROMPT_FIELDS, issue=JUDGE_ISSUE)
+    JudgePromptFields = require(JUDGE_MODULE, "judge_payload", issue=JUDGE_ISSUE)
     return {
         "extract": (ExtractAssemble, ExtractWorker),
         "extract_prompt_fields": ExtractPromptFields,
@@ -361,26 +361,39 @@ def reply_text(
     *,
     build_id: str,
     cited_spans: list[dict[str, Any]] | None = None,
-    assessment: str = "the cited spans support the band",
-    evidence_sufficient: bool = True,
+    assessment: str | None = None,
+    evidence_sufficient: bool | None = None,
     latency_ms: int = 0,
     cached_prefix_tokens: int = 0,
 ) -> Any:
-    """A judge reply `Completion` in the pinned five-field order — the
-    `verdict_completion` stand-in, re-declared here so the TS-31 files build replies
-    from one place. `latency_ms` and `cached_prefix_tokens` carry the provider-reported
-    figures the per-(criterion, judge) census reads (`TC-JUDGE-24`)."""
+    """A `judge-prompt/7` judge reply `Completion`.
+
+    `assessment` and `evidence_sufficient` are accepted for older callers and not
+    sent — the `/7` reply carries conditions, band, runner-up, review reasons and
+    confidence. `latency_ms` and `cached_prefix_tokens` carry the provider-reported
+    figures the per-(criterion, judge) census reads (`TC-JUDGE-24`).
+    """
     from aeh.prov import Completion
 
+    quote = str(cited_spans[0].get("text", "") or "") if cited_spans else ""
+    conditions = [
+        {"id": f"span-{index + 1}", "verdict": "met",
+         "quote": str(span.get("text", "") or ""), "confidence": float(confidence)}
+        for index, span in enumerate(cited_spans or [])
+        if str(span.get("text", "") or "")
+    ]
+    if not conditions:
+        conditions = [{"id": band, "verdict": "not_met", "quote": quote,
+                       "confidence": float(confidence)}]
     reply = {
-        "cited_spans": list(cited_spans or []),
-        "evidence_assessment": assessment,
-        "evidence_sufficient": evidence_sufficient,
+        "conditions": conditions,
         "band": band,
-        "self_confidence": confidence,
+        "runner_up_band": None,
+        "review_reasons": [],
+        "self_confidence": float(confidence),
     }
     return Completion(
-        text=json.dumps(reply),  # insertion order IS the contract (FR-JUDGE-09)
+        text=json.dumps(reply),
         tokens_in=0,
         tokens_out=0,
         latency_ms=latency_ms,

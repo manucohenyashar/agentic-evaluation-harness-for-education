@@ -188,38 +188,6 @@ def test_tc_reg_16_prose_is_still_refused(reply):
 # -- TC-REG-16 (c): the judge reply format -----------------------------------------------------------
 
 
-def test_tc_reg_16_the_judge_directive_names_the_reply_fields_in_order():
-    """`TC-REG-16` (c) — the judge request names its five reply fields, in the pinned order, and
-    asks for JSON only. Fails before the fix: "the reply fields in their pinned order" with the
-    names rendered nowhere."""
-    from aeh.judge.prompt import REPLY_FIELDS, _render_directive
-
-    directive = _render_directive()
-    positions = [directive.find(f'"{name}"') for name in REPLY_FIELDS]
-    assert all(position >= 0 for position in positions), (
-        f"TC-REG-16: the judge directive does not name every reply field: {directive!r}.")
-    assert positions == sorted(positions), "the fields are not shown in the pinned order"
-    assert "JSON only" in directive
-
-
-def test_tc_reg_16_a_fenced_verdict_parses_and_a_reordered_one_is_still_refused():
-    """`TC-REG-16` (c) — a verdict in a ```json fence parses; leniency never relaxes the order
-    contract (FR-JUDGE-09)."""
-    from aeh.judge import _verdict_of
-    from aeh.prov import MalformedResponseError
-    from tests.unit.judge import test_ts109_decision_logic as ts109
-
-    request = ts109._request(3)
-    ordered = {"cited_spans": [], "evidence_assessment": "the band condition holds: x",
-               "evidence_sufficient": True, "band": "Proficient", "self_confidence": 0.7}
-    verdict = _verdict_of(f"```json\n{json.dumps(ordered)}\n```", request)
-    assert verdict.band == "Proficient"
-    reordered = {key: ordered[key] for key in ("band", "cited_spans", "evidence_assessment",
-                                               "evidence_sufficient", "self_confidence")}
-    with pytest.raises(MalformedResponseError):
-        _verdict_of(f"```json\n{json.dumps(reordered)}\n```", request)
-
-
 def test_tc_reg_16_a_fenced_narrative_parses():
     """`TC-REG-16` — the synthesizer reads the same lenient way."""
     from aeh.synth.prompts import parse_narrative

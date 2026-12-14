@@ -36,7 +36,6 @@ from aeh.judge.grading_prompts import (
     fenced_block,
     load_grading_prompts,
 )
-from aeh.judge.prompt import PROMPT_FIELD_NAMES, prompt_fields
 from aeh.judge.request import (
     BandView,
     CriterionView,
@@ -124,7 +123,7 @@ def test_tc_judge_52_the_jev_request_is_the_docs_text() -> None:
     assert decision.questions[3].instructions == (
         "Span [a] contains words the student uses to state this: States the speed with its unit")
     # The doc's wording carries no score numeral: the request passes the rubric scan.
-    scan_decision_request(_request(), decision, docs=True)
+    scan_decision_request(_request(), decision)
 
 
 def test_tc_judge_52_an_edited_doc_changes_the_prompt(tmp_path: Path) -> None:
@@ -159,13 +158,6 @@ def test_tc_judge_52_student_text_cannot_close_the_fence() -> None:
     block = judge_payload(_request(text=hostile), prompts=load_grading_prompts(DOCS)).fields[2][1]
     assert block.count(UNTRUSTED_OPEN) == 1 and block.count(UNTRUSTED_CLOSE) == 1
     assert block.startswith(UNTRUSTED_OPEN) and block.endswith(UNTRUSTED_CLOSE)
-
-
-def test_tc_judge_52_earlier_versions_render_unchanged() -> None:
-    # The legacy render keeps its pinned field order; no docs text reaches it.
-    payload = prompt_fields(_request())
-    assert tuple(name for name, _ in payload.fields) == PROMPT_FIELD_NAMES
-    assert all("You are marking one student answer" not in value for _, value in payload.fields)
 
 
 def test_tc_judge_52_the_system_field_is_sent_as_a_system_message() -> None:

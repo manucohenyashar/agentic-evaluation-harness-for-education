@@ -1,22 +1,9 @@
-"""The prompt version and the environment knobs that tune judging."""
+"""The environment knobs that tune judging."""
 
 from __future__ import annotations
 
 
 # --- vocabulary ----------------------------------------------------------------------------------
-
-#: The version the prompt template renders under (`§3.10 Configuration`; the extract
-#: module's `EXTRACTION_PROMPT_TEMPLATE_VERSION` precedent). The run's
-#: `prompt_template_v` is the CALLER's declared value of this version and is already an
-#: input to `work_id` (`FR-ORCH-01`), so a template change invalidates dependent work
-#: through the id — this constant is what the render is actually built from, and the
-#: fixture contract keys on it (a fixture recorded against an old render misses rather
-#: than mis-replays). Changing the render changes this string, in the same change.
-#: `judge-prompt/2` → `judge-prompt/3` by TC-REG-16: the directive now names the five reply
-#: fields, in order, as a JSON object. `judge-prompt/3` → `judge-prompt/4` by #863 (FR-JUDGE-40):
-#: `cited_spans` items declare the quoted words (`{start, end, text}`), not offsets alone.
-JUDGE_PROMPT_TEMPLATE_V = "judge-prompt/4"
-
 
 #: The strike budget's env knob (`FR-JUDGE-10`): production default three, adjustable
 #: per environment without a code change — the third seam. Read at call time, like
@@ -53,31 +40,6 @@ MAX_OUTPUT_TOKENS_ENV = "HARNESS_JUDGE_MAX_OUTPUT_TOKENS"
 EXEMPLAR_SEED_ENV = "HARNESS_JUDGE_EXEMPLAR_SEED"
 
 
-_EXEMPLAR_SEED_DEFAULT = JUDGE_PROMPT_TEMPLATE_V
+_EXEMPLAR_SEED_DEFAULT = "judge-prompt/4"  # frozen salt; do not change with the prompt version
 
 
-#: The assessment re-request's budget knob (`FR-JUDGE-10`: "rejected and re-requested
-#: once, then accepted with an integrity flag"). Production default ONE — the design's
-#: word — adjustable per environment without a code change, read at call time like every
-#: knob here. The re-request is NOT a replay: a re-issued identical payload would
-#: re-sample a verdict, which `FR-PROV-06` forbids on any path that got a parseable
-#: reply — so the re-request goes out with an AMENDED prompt (`_amended_payload`: the
-#: assessment ground-rules correction inserted before the final submission field), a
-#: different fully-assembled request and therefore a different fixture key (`CT-PROV-05`)
-#: and a different call in the `FR-PROV-06` sense. A prose-only reply that recurs after
-#: the amendment budget is spent is an ordinary strike toward the main budget
-#: (`MAX_ATTEMPTS_ENV`), whose exhaustion quarantines the unit (`NFR-JUDGE-05`) — never
-#: a fallback band.
-ASSESSMENT_RETRIES_ENV = "HARNESS_JUDGE_ASSESSMENT_RETRIES"
-
-
-ASSESSMENT_RETRIES_DEFAULT = 1
-
-
-#: The integrity flag's name (`FR-JUDGE-10`'s "accepted with an integrity flag"): set on
-#: a `ScoringResult.integrity_flags` exactly when the accepted verdict's dispatch used at
-#: least one assessment amendment re-request. Stage-level observability next to the
-#: outcome (`CT-INGEST-08`'s per-gate shape), so a downstream consumer can see — without
-#: re-reading the prompt log — that this verdict's assessment was re-requested before it
-#: was accepted.
-ASSESSMENT_AMENDED = "assessment_amended"

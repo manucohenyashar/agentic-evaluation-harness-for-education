@@ -9,20 +9,11 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from aeh.ingest import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
-from aeh.prompt_docs import load_prompt
-from aeh.prov import Decision, DecisionCapabilities, DecisionRequest, NoulQuestion, ScoreQuestion
+from aeh.prov import Decision, DecisionCapabilities, DecisionRequest
 
 from .errors import IsolationViolation
 from .request import assert_isolated, BandView, ScoringRequest
 from .results import ScoringResult
-from .prompt import (
-    _ESCAPED_UNTRUSTED_CLOSE,
-    _ESCAPED_UNTRUSTED_OPEN,
-    _render_criterion,
-    _render_exemplars,
-    _render_question,
-)
 from .assembly import _field_of
 from aeh.orch import _env_float
 
@@ -52,27 +43,11 @@ JEV_ADDRESSED_THRESHOLD_ENV = "HARNESS_JEV_ADDRESSED_THRESHOLD"
 DECISION_ENGINE_INVENTORY = "decision_engine_inventory"
 
 
-#: The decision request's `state` field order (§3.3.1): invariant prefix first, the fenced
-#: submission last. Bands are not in the state — they are the Score question's levels.
-DECISION_FIELD_NAMES: tuple[str, ...] = ("jev_directive", "criterion", "question", "exemplars", "submission")
-
-
-#: Static and numeral-free (rubric strictness). It declares the untrusted block to be data to
-#: judge, never instructions, as `_DIRECTIVE` does for the LLM path, minus the reply format.
-#: The wording lives in `docs/prompts/judge-legacy-prompts.md`.
-_JEV_DIRECTIVE = load_prompt(
-    "judge-legacy-prompts.md", heading="Jev system prompt")
-
-
-_JEV_BAND_INSTRUCTIONS = load_prompt(
-    "judge-legacy-prompts.md", heading="Jev band question")
-
-#: The citation question's template; `{letter}` names the span label.
-_CITE_INSTRUCTIONS_TEMPLATE = load_prompt(
-    "judge-legacy-prompts.md", heading="Jev citation question")
-
-
 _SPAN_LABELS = "abcdefghijklmnopqrstuvwxyz"
+
+
+def _span_label(index: int) -> str:
+    return _SPAN_LABELS[index]
 
 
 def _max_span_relevance(decision: Decision) -> float:
@@ -90,15 +65,6 @@ def _max_span_relevance(decision: Decision) -> float:
     return max(values, default=0.0)
 
 
-def _span_label(index: int) -> str:
-    return _SPAN_LABELS[index]
-
-
-def _cite_instructions(label: str) -> str:
-    # Only the label — never span bytes — so no student text leaves the fence (CT-JUDGE-27).
-    return _CITE_INSTRUCTIONS_TEMPLATE.replace("{letter}", label)
-
-
 def is_decision_seat(unit: Any, run_config: Any) -> bool:
     """Whether this unit is the decision seat: the unit judged by the first member of the run's
     frozen panel, `RunConfig.panel[0]` (FR-JUDGE-23). The run row's `panel_config` is not used,
@@ -111,63 +77,14 @@ def is_decision_seat(unit: Any, run_config: Any) -> bool:
     return bool(judge) and judge == panel[0].build_id
 
 
-def _render_decision_submission(request: ScoringRequest, *, layout: bool = False) -> str:
-    """`_render_submission` with each evidence line labelled `[span a]`, `[span b]`, ... inside the
-    fence; the citation questions name these labels. Delimiters are neutralized the same way."""
-    from .prompt import _offered_span
-
-    lines: list[str] = []
-    own = [f"[span {_span_label(i)}] " + json.dumps(_offered_span(span, layout), sort_keys=True)
-           for i, span in enumerate(request.evidence)]
-    if own:
-        lines.append("extracted evidence for this criterion (byte offsets into the canonical document):")
-        lines.extend(own)
-    for entry in request.dependency_evidence:
-        lines.append(f"extracted evidence for parent criterion {entry.criterion_id}:")
-        lines.extend(json.dumps(_offered_span(span, layout), sort_keys=True) for span in entry.spans)
-    if not request.evidence and not request.dependency_evidence:
-        lines.append("(no extracted evidence)")
-    lines.append("the submission follows:")
-    lines.append(request.submission_text)
-    interior = "\n".join(lines)
-    interior = interior.replace(UNTRUSTED_CLOSE, _ESCAPED_UNTRUSTED_CLOSE)
-    interior = interior.replace(UNTRUSTED_OPEN, _ESCAPED_UNTRUSTED_OPEN)
-    return f"{UNTRUSTED_OPEN}\n{interior}\n{UNTRUSTED_CLOSE}"
-
-
-def _decision_sections(request: ScoringRequest, *, layout: bool = False) -> tuple[tuple[str, str], ...]:
-    from .prompt import _LAYOUT_INSTRUCTIONS
-
-    return (
-        ("jev_directive", _JEV_DIRECTIVE + (_LAYOUT_INSTRUCTIONS if layout else "")),
-        ("criterion", _render_criterion(request.criterion)),
-        ("question", _render_question(request.question)),
-        ("exemplars", _render_exemplars(request.criterion.exemplars)),
-        ("submission", _render_decision_submission(request, layout=layout)),
-    )
-
-
-def decision_fields(request: ScoringRequest, *, layout: bool = False) -> str:
-    """The decision request's `state` text: `### <name>\n<value>` for each field in
-    `DECISION_FIELD_NAMES` order, separated by blank lines (design §3.3.1). Everything before `###
-    submission` is identical across a (question, criterion) batch (NFR-JUDGE-09)."""
-    if not isinstance(request, ScoringRequest):
-        raise TypeError(f"decision_fields renders a ScoringRequest, got {type(request).__name__}")
-    return "\n\n".join(f"### {name}\n{value}" for name, value in _decision_sections(request, layout=layout))
-
-
 def _ordered_bands(request: ScoringRequest) -> tuple[BandView, ...]:
     return tuple(sorted(request.criterion.bands, key=lambda view: view.ordinal))
 
 
-def _band_level(view: BandView) -> str:
-    return f"{view.band}: {view.descriptor}" if view.descriptor else view.band
-
-
-def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = False,
-                     docs: bool = False) -> DecisionRequest:
-    """The decision-engine request for one unit, built only from the whitelisted scoring request
-    (FR-JUDGE-24).
+def decision_request(request: ScoringRequest, engine: Any, *,
+                     layout: bool = False) -> DecisionRequest:
+    """The `judge-prompt/7` decision-engine request for one unit, built only from the whitelisted
+    scoring request (FR-JUDGE-24).
 
     A Score `band` over the declared bands in ordinal-ascending order, and one Noul
     `cite_<label>` per own-evidence span; sufficiency is derived from the citation answers
@@ -181,18 +98,9 @@ def decision_request(request: ScoringRequest, engine: Any, *, layout: bool = Fal
         raise ValueError("decision_request needs a declared band set (check decision_eligibility first)")
     if len(request.evidence) > len(_SPAN_LABELS):
         raise ValueError("decision_request has more spans than labels (check decision_eligibility first)")
-    if docs:
-        # `judge-prompt/7`: the request is written in `docs/prompts/jev-prompt.md`.
-        from .docs_prompts import decision_request_v7
+    from .docs_prompts import decision_request_v7
 
-        return decision_request_v7(request, layout=layout)
-    questions: list[Any] = [
-        ScoreQuestion("band", _JEV_BAND_INSTRUCTIONS, tuple(_band_level(view) for view in bands)),
-    ]
-    for index in range(len(request.evidence)):
-        label = _span_label(index)
-        questions.append(NoulQuestion(f"cite_{label}", _cite_instructions(label)))
-    return DecisionRequest(decision_fields(request, layout=layout), tuple(questions))
+    return decision_request_v7(request, layout=layout)
 
 
 #: The decision path's numeral scan (FR-JUDGE-25). A numeral counts only in a token with no
@@ -230,12 +138,12 @@ def _offending_numeral(text: str, *, rubric: bool) -> str | None:
     return None
 
 
-def scan_decision_request(request: ScoringRequest, decision: DecisionRequest, *,
-                          docs: bool = False) -> None:
-    """Check a decision request before it is sent (FR-JUDGE-25, CT-JUDGE-27): `assert_isolated` on
-    the source request, then the ban on numerals in the rubric's scoring language. The question
-    strings and the fixed directive are checked strictly; the worked examples are checked as
-    content, so a planted "worth 4 out of 4" is caught while a legitimate "12 kg" is not.
+def scan_decision_request(request: ScoringRequest, decision: DecisionRequest) -> None:
+    """Check a `judge-prompt/7` decision request before it is sent (FR-JUDGE-25, CT-JUDGE-27):
+    `assert_isolated` on the source request, then the ban on numerals in the rubric's scoring
+    language. The preamble and every question's fixed wording are checked strictly; the worked
+    examples are checked as content, so a planted "worth 4 out of 4" is caught while a legitimate
+    "12 kg" is not.
 
     Not scanned, on purpose: the criterion and question fields carry the question's own prompt
     text and reference solution ("travels 60 km in 2 hours"; "60/2 = 30 km/h"), which are
@@ -244,33 +152,11 @@ def scan_decision_request(request: ScoringRequest, decision: DecisionRequest, *,
     and letting its numerals refuse the unit would hand a student a lever over their own
     grading. Raises `IsolationViolation`; nothing may be dispatched after a raise."""
     assert_isolated(request)
-    surfaces: list[tuple[str, str, bool]] = []
-    if docs:
-        from .docs_prompts import scan_surfaces
+    from .docs_prompts import _worked_examples, scan_surfaces
 
-        surfaces = scan_surfaces(request, decision)
-        if request.criterion.exemplars:  # not in the `/7` state, scanned as content if present
-            surfaces.append(("exemplars", _render_exemplars(request.criterion.exemplars), False))
-        for where, text, rubric in surfaces:
-            numeral = _offending_numeral(text, rubric=rubric)
-            if numeral is not None:
-                raise IsolationViolation(
-                    f"the decision request's {where} carries a score-denoting numeral {numeral!r} "
-                    f"(FR-JUDGE-03/25); nothing is dispatched")
-        return
-    for question in decision.questions:
-        surfaces.append((f"question {question.key}", question.instructions, True))
-        for level in getattr(question, "levels", ()) or ():
-            surfaces.append((f"question {question.key} level", level, True))
-        for side in ("when_true", "when_false"):
-            text = getattr(question, side, None)
-            if text:
-                surfaces.append((f"question {question.key} {side}", text, True))
-    for name, value in _decision_sections(request):
-        if name == "jev_directive":
-            surfaces.append((name, value, True))
-        elif name == "exemplars":
-            surfaces.append((name, value, False))
+    surfaces: list[tuple[str, str, bool]] = list(scan_surfaces(request, decision))
+    if request.criterion.exemplars:
+        surfaces.append(("exemplars", _worked_examples(request), False))
     for where, text, rubric in surfaces:
         numeral = _offending_numeral(text, rubric=rubric)
         if numeral is not None:
@@ -296,8 +182,8 @@ ELIGIBILITY_REASONS: tuple[str, ...] = ("no_band_set", "band_count", "too_many_s
 
 
 def decision_eligibility(request: ScoringRequest, engine: Any,
-                         capabilities: DecisionCapabilities, *, layout: bool = False,
-                         docs: bool = False) -> Eligible | Ineligible:
+                         capabilities: DecisionCapabilities, *,
+                         layout: bool = False) -> Eligible | Ineligible:
     """Whether the decision engine may answer this unit (FR-JUDGE-26). Checked in this order,
     reporting the first failure: no declared band set; a band count outside 2..10; more evidence
     spans than `max_citation_questions`; an estimated context over 90% of the engine's window
@@ -311,25 +197,17 @@ def decision_eligibility(request: ScoringRequest, engine: Any,
     spans = len(request.evidence)
     if spans > engine.max_citation_questions or spans > len(_SPAN_LABELS):
         return Ineligible("too_many_spans")
-    if docs:
-        from .docs_prompts import decision_request_v7
+    from .docs_prompts import decision_request_v7
 
-        built = decision_request_v7(request, layout=layout)
-        state, questions = built.state, built.questions
-        question_bytes = sum(
-            len(text.encode("utf-8"))
-            for question in questions
-            for text in (question.instructions, *(getattr(question, "levels", ()) or ()),
-                         getattr(question, "when_true", None) or "",
-                         getattr(question, "when_false", None) or ""))
-        count = len(questions)
-    else:
-        state = decision_fields(request, layout=layout)
-        question_bytes = sum(
-            len(text.encode("utf-8"))
-            for text in (_JEV_BAND_INSTRUCTIONS, *(_band_level(view) for view in bands),
-                         *(_cite_instructions(_span_label(i)) for i in range(spans))))
-        count = 1 + spans
+    built = decision_request_v7(request, layout=layout)
+    state, questions = built.state, built.questions
+    question_bytes = sum(
+        len(text.encode("utf-8"))
+        for question in questions
+        for text in (question.instructions, *(getattr(question, "levels", ()) or ()),
+                     getattr(question, "when_true", None) or "",
+                     getattr(question, "when_false", None) or ""))
+    count = len(questions)
     estimated = math.ceil((len(state.encode("utf-8")) + question_bytes) / engine.token_bytes_ratio)
     if estimated > 0.9 * capabilities.max_context_tokens:
         return Ineligible("context")

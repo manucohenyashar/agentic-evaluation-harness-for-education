@@ -69,7 +69,12 @@ def test_tc_review_c14_the_write_set_and_the_scoring_prompt_fields_do_not_inters
         "reason"
     )
 
-    prompt_fields = set(require(module_path, "prompt_fields", issue=issue)())
+    if consumer == "judge":
+        from aeh.judge.docs_prompts import DOCS_PROMPT_FIELD_NAMES
+
+        prompt_fields = set(DOCS_PROMPT_FIELD_NAMES)
+    else:
+        prompt_fields = set(require(module_path, "prompt_fields", issue=issue)())
     assert prompt_fields, (
         f"M-{consumer.upper()} reports no prompt fields, so the intersection below is vacuous"
     )

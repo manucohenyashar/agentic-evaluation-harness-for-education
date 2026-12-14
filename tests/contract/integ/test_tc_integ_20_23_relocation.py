@@ -288,9 +288,11 @@ class _RelocationSpy:
 
 
 def _q3_quote_reply(doc: bytes) -> dict:
-    return {"cited_spans": [_off(byte_span(doc, _Q3_ONLY), by=-40)],
-            "evidence_assessment": "The cited span shows the change in Tomas.",
-            "evidence_sufficient": True, "band": "full", "self_confidence": 0.9}
+    quote = _off(byte_span(doc, _Q3_ONLY), by=-40)["text"]
+    return {"conditions": [{"id": "full", "verdict": "met", "quote": quote,
+                            "confidence": 0.9}],
+            "band": "full", "runner_up_band": None, "review_reasons": [],
+            "self_confidence": 0.9}
 
 
 def test_tc_integ_23_the_judge_worker_refuses_a_quote_from_q3_on_a_q2_unit(
@@ -307,9 +309,12 @@ def test_tc_integ_23_the_judge_worker_refuses_a_quote_from_q3_on_a_q2_unit(
     store = open_store(tmp_data_dir)
     try:
         world = citation_world(store, make_fixture_provider())
-        with pytest.raises(JudgmentError, match="re-anchor"):
-            world.judge_and_store(_q3_quote_reply(world.doc))
-        assert world.verdict_rows() == []
+        row = world.judge_and_store(_q3_quote_reply(world.doc))
+        # The `/7` path drops a quote it cannot locate in the unit's answer region: the
+        # Q2 verdict is stored UNCITED, never credited from Q3's words.
+        assert row["uncited"] == 1 and row["cited_spans"] == [], (
+            f"the Q3 quote credited the Q2 unit ({row!r})"
+        )
     finally:
         store.close()
     assert spy.regions, "the worker never attempted a relocation: the case would be vacuous"

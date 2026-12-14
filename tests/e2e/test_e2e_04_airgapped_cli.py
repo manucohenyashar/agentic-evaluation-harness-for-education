@@ -295,7 +295,7 @@ def _run_config_document() -> str:
                 lines.append(f"{field} = {json.dumps(value)}")
         return lines
 
-    lines = ['prompt_template_v = "conf-v1.0.0"', "[profiles.edge-local]",
+    lines = ['prompt_template_v = "judge-prompt/7"', "[profiles.edge-local]",
              'HARNESS_HARDWARE_PROFILE = "unified-large"',
              'HARNESS_DECISION_ENGINE = "off"']
     lines += table("profiles.edge-local.transcriber", EDGE_TRANSCRIBER)

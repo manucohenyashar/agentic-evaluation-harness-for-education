@@ -29,7 +29,7 @@ from types import SimpleNamespace
 from aeh.extract import ExtractionWorker
 from aeh.extract import assemble_request, prompt_fields
 from aeh.judge import ScoringWorker
-from aeh.judge import prompt_fields as judge_prompt_fields
+from aeh.judge import judge_payload as judge_prompt_fields
 from aeh.orch import STAGE_EXTRACT, STAGE_SCORE
 from aeh.pkg import PackageCatalog
 from aeh.prov import Completion

@@ -305,7 +305,7 @@ def test_tc_pipe_26_the_console_start_binds_the_launchers_provider(tmp_data_dir,
 
 _CLOUD_TOML = """
 HARNESS_PROFILE = "cloud-hosted"
-prompt_template_v = "judge-prompt/2"
+prompt_template_v = "judge-prompt/7"
 [profiles.cloud-hosted]
 HARNESS_COST_CEILING = 5
 HARNESS_COST_CURRENCY = "USD"

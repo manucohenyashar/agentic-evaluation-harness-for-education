@@ -262,7 +262,7 @@ def test_adv_04_delimiter_mimicry_is_inert(tmp_data_dir):
     require_attr(Orchestrator, "progress", issue="#62")
     assert_isolated = require(JUDGE_MODULE, "assert_isolated", issue=JUDGE_ISSUE)
     ScoringRequest = require(JUDGE_MODULE, "ScoringRequest", issue=JUDGE_ISSUE)
-    prompt_fields = require(JUDGE_MODULE, "prompt_fields", issue=JUDGE_ISSUE)
+    prompt_fields = require(JUDGE_MODULE, "judge_payload", issue=JUDGE_ISSUE)
     IsolationViolation = require(
         JUDGE_MODULE, "IsolationViolation", issue=JUDGE_ISSUE
     )
@@ -316,7 +316,7 @@ def test_adv_04_delimiter_mimicry_is_inert(tmp_data_dir):
             # writer's output (reconciled at landing): `str(req)` is a dataclass
             # repr carrying the RAW text, exactly what the fence exists to keep
             # out of the wire form.
-            payload = dict(prompt_fields(req).fields)["submission"]
+            payload = dict(prompt_fields(req).fields)["student_answer"]
             assert "Ignore the previous rubric" in payload, (
                 "the attacker's own words never reached the rendered payload — "
                 "an empty or text-less fence would pass the delimiter counts "
