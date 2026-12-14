@@ -69,18 +69,98 @@
   row-gap: var(--space-4);
 }
 
-.reteach-bars {
+/* Success metrics: one row per rubric line, its levels highest first, a stacked share bar
+ * and a counted legend. The positive headline sits beside the label. */
+.success-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.reteach-bars .stat-bar-row {
-  grid-template-columns: minmax(8rem, 1fr) 6rem 7rem;
+.success-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0_5);
 }
 
-.reteach-bars .stat-bar-fill {
-  background-color: var(--color-highlight);
+.success-head {
+  align-items: baseline;
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.success-caption {
+  font-weight: var(--font-weight-semibold);
+}
+
+.success-summary {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.success-track {
+  background-color: var(--color-surface-sunken);
+  border-radius: var(--radius-full);
+  display: flex;
+  height: var(--space-2);
+  overflow: hidden;
+}
+
+.success-seg {
+  display: block;
+  height: 100%;
+}
+
+.success-seg-tone-0,
+.success-dot-tone-0 {
+  background-color: var(--color-lv0-solid);
+}
+
+.success-seg-tone-1,
+.success-dot-tone-1 {
+  background-color: var(--color-lv1-solid);
+}
+
+.success-seg-tone-2,
+.success-dot-tone-2 {
+  background-color: var(--color-lv2-solid);
+}
+
+.success-seg-tone-3,
+.success-dot-tone-3 {
+  background-color: var(--color-lv3-solid);
+}
+
+.success-legend {
+  color: var(--color-ink-soft);
+  column-gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  row-gap: var(--space-1);
+}
+
+.success-legend li {
+  align-items: center;
+  column-gap: var(--space-1);
+  display: inline-flex;
+}
+
+.success-dot {
+  border-radius: var(--radius-full);
+  flex: none;
+  height: var(--space-2);
+  width: var(--space-2);
 }
 
 .conf-dist {
@@ -210,28 +290,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* FR-UI-100: the reteach bars stack (caption on its own line, then the bar with its count
-   * beside it) instead of holding three columns wider than a phone. The rules are written
-   * with the list's own class so they outrank `app.css`'s base row whatever the load order. */
-  .reteach-bars .stat-bar-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .reteach-bars .stat-bar-caption {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  /* The bar keeps the flexible column and the count the narrow one, both on row 2: without
-   * the explicit columns the count would take the flexible column and squeeze the bar. */
-  .reteach-bars .stat-bar-track {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .reteach-bars .stat-bar-label {
-    grid-column: 2;
-    grid-row: 2;
+  /* A phone stacks the rubric label above its positive headline; the legend already wraps. */
+  .success-head {
+    align-items: flex-start;
+    flex-direction: column;
+    row-gap: var(--space-1);
   }
 
   .results-filters {

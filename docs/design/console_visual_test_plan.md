@@ -667,7 +667,7 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - There are five tiles. The "Confidence in the grades" tile shows the median of every
       final confidence and a distribution whose segment widths are proportional to the
       high/medium/low counts from `confidence_band`.
-    - The "What to reteach" bars are sorted by share missed, descending.
+    - "Success metrics" shows each rubric line in scale order, its declared levels highest first, with a count and percentage per level, a stacked share bar, and how many reached the top level (a two-level line reads as its pass/fail words).
     - The grade distribution uses the labels "pass" and "fail" from the package, with counts.
     - The agreement block is in the fold (TC-UI-36).
     - Page height ≤ 1.2 screens.

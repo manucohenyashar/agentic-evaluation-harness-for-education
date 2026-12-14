@@ -338,8 +338,9 @@ FIELDS: tuple[FieldRow, ...] = (
              "Student, question, rubric levels v, votes, per-grader level + confidence, final "
              "confidence + basis, evidence", "/api/v1/review-queue", "review.item", "/review"),
     FieldRow("Results · Overview",
-             "Average, pass rate, flagged, time, confidence median + distribution, reteach "
-             "bars, grade counts, agreement", "results read, /api/v1/results/validity",
+             "Average, pass rate, flagged, time, confidence median + distribution, success "
+             "metrics (per-rubric level counts and percentages), grade counts, agreement",
+             "results read, /api/v1/results/validity",
              "results.overview", "/results"),
     FieldRow("Results · Students", "Total, grade, lowest confidence, Q cells, flags",
              "results read", "results.students", "/results"),

@@ -963,7 +963,7 @@ Format for each work package:
   - **Overview:**
     - Status banner ("All grades final" / "3 provisional").
     - Stat tiles (class average, pass rate, flagged, time).
-    - **"What to reteach"** — a per-criterion horizontal bar chart sorted by the share of students who missed it. This is the product's headline value (problem statement §0.1, "210 of 300 missed step 3").
+    - **"Success metrics"** — a per-rubric distribution: the count and percentage at each declared level, highest first, and the share reaching the top level. This is the product's headline value (problem statement §0.1, "210 of 300 had not yet reached step 3").
     - Grade distribution as a coloured stacked bar (pass = teal, not yet = amber) with counts.
     - The agreement block (TC-UI-36, within the fold).
   - **Students:** a sortable `DataTable`: Avatar + name (link), Total (bar + number), Grade pill, Q1…Qn mini-cells coloured by level, Flags. Filters in a single toolbar row. Row ⋯ menu: Change a final grade, Download report.

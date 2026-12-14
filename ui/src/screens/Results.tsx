@@ -42,7 +42,7 @@ import "../styles/screens/results.css";
 
 /**
  * Results (FR-UI-91, rebuild plan WP-18): four tabs — **Overview** (the grades' state, five
- * tiles including "Confidence in the grades", "What to reteach", the grade distribution and
+ * tiles including "Confidence in the grades", "Success metrics", the grade distribution and
  * the agreement block), **Students** (a sortable table: name, total, grade, lowest confidence,
  * one cell per question coloured by level, flags, and a row ⋯ menu), **Questions** (the
  * `/results/questions` route, ADR-68) and **Downloads** (grouped by Marks, Confidence,
@@ -170,24 +170,6 @@ function LineBand({ band, submissionId, criterionId, amendedFrom }: {
   );
 }
 
-function StatBar({ caption, share, label, field }: {
-  caption: string;
-  share: number;
-  label: string;
-  field?: string;
-}) {
-  const width = `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%`;
-  return (
-    <li className="stat-bar-row" data-field={field}>
-      <span className="stat-bar-caption">{caption}</span>
-      <span className="stat-bar-track" aria-hidden="true">
-        <span className="stat-bar-fill" style={{ width }} />
-      </span>
-      <span className="stat-bar-label">{label}</span>
-    </li>
-  );
-}
-
 /**
  * The "Confidence in the grades" distribution (FR-UI-91, B.7b): one segment per band whose
  * width is its share of the served `confidence_band` counts, with the counts in words.
@@ -282,38 +264,105 @@ function GradeDistribution({ students }: { students: ResultStudent[] }) {
   );
 }
 
+/** The kit's lv0…lv3 tone, low→high, stretched over however many levels the scale declares. */
+function levelTone(index: number, count: number): number {
+  if (count < 2) return 1;
+  return Math.max(0, Math.min(3, Math.round((index * 3) / (count - 1))));
+}
+
+/** Scale labels that stay distinguishable when two share a server label: Q1's two aspects
+ * both arrive as "Q1", so they read "Q1 · Part 1" and "Q1 · Part 2" in scale order. */
+function scaleLabels(scales: ResultsDoc["scales"]): string[] {
+  const totals = new Map<string, number>();
+  for (const scale of scales) {
+    totals.set(scale.label, (totals.get(scale.label) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return scales.map((scale) => {
+    if ((totals.get(scale.label) ?? 0) <= 1) return scale.label;
+    const part = (seen.get(scale.label) ?? 0) + 1;
+    seen.set(scale.label, part);
+    return `${scale.label} · Part ${part}`;
+  });
+}
+
 /**
- * "What to reteach" (FR-UI-91): one bar per grading point, the share of students whose line
- * sits at the scale's lowest level, sorted by that share, highest first.
+ * "Success metrics" (FR-UI-91): per rubric line, the share of graded answers at each declared
+ * level, highest first. A two-level line reads as pass/fail in the package's own words (how
+ * many reached the top level); a multi-band line shows how many reached each band. Held-back
+ * lines are left out, as everywhere on Results; the denominator is the graded lines on that
+ * rubric (CT-UI-08: the screen counts served rows, it never invents a figure).
  */
-function ReteachBars({ doc }: { doc: ResultsDoc }) {
-  const rows = doc.scales.map((scale) => {
-    const lowest = scale.levels[0];
+function SuccessMetrics({ doc }: { doc: ResultsDoc }) {
+  const labels = scaleLabels(doc.scales);
+  const rows = doc.scales.map((scale, position) => {
+    const counts = new Map<string, number>();
     let graded = 0;
-    let missed = 0;
     for (const student of doc.students) {
       if (student.hidden_until_blind === true) continue;
       const line = student.criteria.find((entry) => entry.criterion_id === scale.criterion_id);
       if (line === undefined || line.hidden_until_blind === true) continue;
+      if (!scale.levels.includes(line.criterion_band)) continue;
       graded += 1;
-      if (lowest !== undefined && line.criterion_band === lowest) missed += 1;
+      counts.set(line.criterion_band, (counts.get(line.criterion_band) ?? 0) + 1);
     }
-    return { id: scale.criterion_id, label: scale.label, graded, missed };
-  }).filter((row) => row.graded > 0)
-    .sort((a, b) => b.missed / b.graded - a.missed / a.graded);
+    const levels = scale.levels
+      .map((name, index) => ({
+        name,
+        count: counts.get(name) ?? 0,
+        pct: graded === 0 ? 0 : Math.round(((counts.get(name) ?? 0) / graded) * 100),
+        tone: levelTone(index, scale.levels.length),
+      }))
+      .reverse();
+    const top = levels[0];
+    return {
+      id: scale.criterion_id,
+      label: labels[position] ?? scale.label,
+      graded,
+      levels,
+      topName: top?.name ?? "",
+      topCount: top?.count ?? 0,
+      topPct: top?.pct ?? 0,
+      twoLevel: scale.levels.length === 2,
+    };
+  }).filter((row) => row.graded > 0);
+
   if (rows.length === 0) {
-    return <p className="step-note">Nothing to reteach yet.</p>;
+    return <p className="step-note">No graded answers yet.</p>;
   }
   return (
-    <ul className="reteach-bars" data-field="results.reteach">
+    <ul className="success-metrics" data-field="results.success">
       {rows.map((row) => (
-        <StatBar
-          key={row.id}
-          caption={row.label}
-          share={row.missed / row.graded}
-          label={`${row.missed} of ${row.graded} missed`}
-          field="results.reteach.row"
-        />
+        <li key={row.id} className="success-row" data-field="results.success.row"
+          data-criterion={row.id}>
+          <div className="success-head">
+            <span className="success-caption">{row.label}</span>
+            <span className="success-summary">
+              {row.twoLevel
+                ? `${row.topCount} of ${row.graded} reached ${row.topName} (${row.topPct}%)`
+                : `${row.topName}: ${row.topCount} of ${row.graded} (${row.topPct}%)`}
+            </span>
+          </div>
+          <span className="success-track" aria-hidden="true">
+            {row.levels.map((level) => (
+              <span
+                key={level.name}
+                className={`success-seg success-seg-tone-${level.tone}`}
+                data-level={level.name}
+                data-count={level.count}
+                style={{ width: `${(level.count / row.graded) * 100}%` }}
+              />
+            ))}
+          </span>
+          <ul className="success-legend">
+            {row.levels.map((level) => (
+              <li key={level.name} data-level={level.name}>
+                <span className={`success-dot success-dot-tone-${level.tone}`} aria-hidden="true" />
+                {level.name} {level.count} ({level.pct}%)
+              </li>
+            ))}
+          </ul>
+        </li>
       ))}
     </ul>
   );
@@ -825,8 +874,8 @@ export function Results() {
                         />
                       </div>
                       <div className="results-charts">
-                        <Card title="What to reteach">
-                          <ReteachBars doc={doc} />
+                        <Card title="Success metrics">
+                          <SuccessMetrics doc={doc} />
                         </Card>
                         <Card title="Grades">
                           <GradeDistribution students={doc.students} />

@@ -3,8 +3,8 @@
 
 The four tabs with Overview chosen; five tiles; the **Confidence in the grades** tile's
 median over every visible final confidence and a ConfidenceDistribution whose segment widths
-are the served `confidence_band` counts; **What to reteach** bars sorted by share missed,
-descending; the grade distribution in the package's own grade names ("pass" / "fail") with
+are the served `confidence_band` counts; **Success metrics** with each rubric's levels,
+counts and percentages, highest first; the grade distribution in the package's own grade names ("pass" / "fail") with
 their counts; the agreement block inside 1280×720; and, at NFR-UI-09's stated 1440×900, a
 page no taller than 1.2 screens.
 
@@ -18,7 +18,7 @@ ledger's append-only rule; **Amara** stays final *and* at risk, the negative con
 proves the final arm of VI-123 is not vacuous.
 
 **Oracles.** Exact read values fetched in the same test, and the hand constants below — the
-median 89%, the counts High 9 / Medium 4 / Low 2, the reteach rows, Keiko's "7–8" — so a read
+median 89%, the counts High 9 / Medium 4 / Low 2, the success rows, Keiko's "7–8" — so a read
 and a screen wrong together still fail. The confidence median's 15 values: Amara 0.58, 0.80,
 0.7999, 0.90; Ines 0.5999, 0.89, 0.91, 0.92; Jonas 0.60, 0.93, 0.95 (no figure on Q1 aspect 2);
 Keiko 0.75, 0.85, 0.94, 0.95 — the middle one, 0.89.
@@ -33,6 +33,7 @@ viewport for its height, so the height is measured at 1440×900. At 1280×720 th
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterator
 from typing import Any
 
@@ -53,11 +54,21 @@ TILE_LABELS = ("Class average", "Pass rate", "Flagged", "Time", "Confidence in t
 EXPECTED_MEDIAN = "89%"
 EXPECTED_BANDS = {"high": 9, "medium": 4, "low": 2}
 EXPECTED_DISTRIBUTION_LEGEND = "High 9 · Medium 4 · Low 2"
-#: What to reteach: (criterion, label, missed of graded), highest share first — Q1 aspect 2
-#: (absent for Jonas; Ines's was changed to present) then the three nothing missed, in the
-#: package's scale order.
-EXPECTED_RETEACH = (("C_Q1_aspect2", "Q1", 1, 4), ("C_Q1_aspect1", "Q1", 0, 4),
-                    ("C_Q2", "Q2", 0, 4), ("C_Q3", "Q3", 0, 4))
+#: Success metrics, in the package's scale order: (criterion, label, levels high→low as
+#: (name, count, percentage), summary). Q1's two aspects share the server label "Q1", so they
+#: carry the part suffix; each line counts 4 visible graded answers.
+EXPECTED_SUCCESS = (
+    ("C_Q1_aspect1", "Q1 · Part 1",
+     (("present", 4, 100), ("absent", 0, 0)), "4 of 4 reached present (100%)"),
+    ("C_Q1_aspect2", "Q1 · Part 2",
+     (("present", 3, 75), ("absent", 1, 25)), "3 of 4 reached present (75%)"),
+    ("C_Q2", "Q2",
+     (("Full", 2, 50), ("Adequate", 1, 25), ("Limited", 1, 25), ("None", 0, 0)),
+     "Full: 2 of 4 (50%)"),
+    ("C_Q3", "Q3",
+     (("Evidenced", 1, 25), ("Change", 1, 25), ("Retell", 2, 50), ("None", 0, 0)),
+     "Evidenced: 1 of 4 (25%)"),
+)
 #: The package's grade names and their counts (KEIKO's grade is unchanged by the mint).
 EXPECTED_GRADES = {"pass": 2, "fail": 2}
 EXPECTED_GRADE_SUMMARY = "Students per grade. pass: 2, fail: 2"
@@ -79,24 +90,40 @@ def _inside(box: dict[str, Any] | None, viewport: dict[str, int]) -> bool:
         box["y"] + box["height"] <= viewport["height"]
 
 
-def _reteach_rows(doc: dict[str, Any]) -> list[tuple[str, str, int, int]]:
-    """The screen's own reteach recipe (Results.tsx `ReteachBars`): per scale, the visible
-    students at the scale's lowest level over those with a visible line, sorted by that
-    share, highest first, ties in scale order (a stable sort, as JS's is)."""
+def _success_rows(doc: dict[str, Any]) -> list[tuple[str, str, tuple[Any, ...], str]]:
+    """The screen's own success recipe (Results.tsx `SuccessMetrics`): per scale, the visible
+    lines at each declared level, highest level first, in scale order; a duplicated server
+    label takes a part suffix so two aspects of one question stay distinguishable."""
     lines = vs.visible_lines(doc)
+    totals = Counter(scale["label"] for scale in doc["scales"])
+    seen: Counter[str] = Counter()
     rows = []
     for scale in doc["scales"]:
-        lowest = scale["levels"][0]
-        graded = missed = 0
+        graded = 0
+        counts: Counter[str] = Counter()
         for line in lines:
             if line["criterion_id"] != scale["criterion_id"]:
                 continue
+            if line["criterion_band"] not in scale["levels"]:
+                continue
             graded += 1
-            if line["criterion_band"] == lowest:
-                missed += 1
-        if graded > 0:
-            rows.append((scale["criterion_id"], scale["label"], missed, graded))
-    return sorted(rows, key=lambda row: -row[2] / row[3])
+            counts[line["criterion_band"]] += 1
+        if graded == 0:
+            continue
+        label = scale["label"]
+        if totals[label] > 1:
+            seen[label] += 1
+            label = f"{label} · Part {seen[label]}"
+        levels = tuple(
+            (name, counts.get(name, 0),
+             int(counts.get(name, 0) / graded * 100 + 0.5))
+            for name in reversed(scale["levels"]))
+        top_name, top_count, top_pct = levels[0]
+        summary = (f"{top_count} of {graded} reached {top_name} ({top_pct}%)"
+                   if len(scale["levels"]) == 2
+                   else f"{top_name}: {top_count} of {graded} ({top_pct}%)")
+        rows.append((scale["criterion_id"], label, levels, summary))
+    return rows
 
 
 def test_tc_ui_87_results_overview(served):
@@ -148,21 +175,28 @@ def test_tc_ui_87_results_overview(served):
                 f"{band}: segment {share:.3f} of the track, {count}/{total} expected")
         assert page.locator(".conf-dist-legend").inner_text() == EXPECTED_DISTRIBUTION_LEGEND
 
-        # 3. What to reteach, highest share missed first.
-        bars = page.locator(".reteach-bars li")
-        assert bars.count() == len(EXPECTED_RETEACH)
-        captions = bars.locator(".stat-bar-caption").all_inner_texts()
-        labels = bars.locator(".stat-bar-label").all_inner_texts()
-        assert list(zip(captions, labels)) == [
-            (label, f"{missed} of {graded} missed")
-            for _criterion, label, missed, graded in EXPECTED_RETEACH]
-        assert _reteach_rows(doc) == list(EXPECTED_RETEACH)
-        shares = [missed / graded for _c, _l, missed, graded in EXPECTED_RETEACH]
-        assert shares == sorted(shares, reverse=True), "the fixture's order is not descending"
-        shown_fills = bars.locator(".stat-bar-fill").evaluate_all(
-            "els => els.map(e => parseFloat(e.style.width))")
-        assert all(left >= right for left, right in zip(shown_fills, shown_fills[1:])), (
-            shown_fills)
+        # 3. Success metrics, each rubric's levels highest first, with counts and percentages.
+        assert page.get_by_role("heading", name="Success metrics").count() == 1
+        assert "What to reteach" not in page.locator("main").inner_text()
+        rows = page.locator(".success-metrics .success-row")
+        assert rows.count() == len(EXPECTED_SUCCESS)
+        captions = rows.locator(".success-caption").all_inner_texts()
+        summaries = rows.locator(".success-summary").all_inner_texts()
+        assert list(zip(captions, summaries)) == [
+            (label, summary) for _criterion, label, _levels, summary in EXPECTED_SUCCESS]
+        assert _success_rows(doc) == list(EXPECTED_SUCCESS)
+        for index, (criterion, label, levels, _summary) in enumerate(EXPECTED_SUCCESS):
+            row = rows.nth(index)
+            assert row.get_attribute("data-criterion") == criterion, label
+            graded = sum(count for _name, count, _pct in levels)
+            assert row.locator(".success-legend li").all_inner_texts() == [
+                f"{name} {count} ({pct}%)" for name, count, pct in levels], label
+            widths = row.locator(".success-seg").evaluate_all(
+                "els => els.map(e => parseFloat(e.style.width))")
+            expected_widths = [count / graded * 100 for _name, count, _pct in levels]
+            assert len(widths) == len(expected_widths), label
+            assert all(abs(shown - want) < 0.01
+                       for shown, want in zip(widths, expected_widths)), (label, widths)
 
         # 4. The grade distribution in the package's own names, with counts.
         assert tuple(sorted({student["grade"] for student in doc["students"]})) == \

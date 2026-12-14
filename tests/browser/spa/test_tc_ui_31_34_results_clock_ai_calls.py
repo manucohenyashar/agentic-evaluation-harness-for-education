@@ -3,9 +3,10 @@ the AI-calls tab (FR-UI-29..35, `CT-CONSOLE-54`), story T13 of
 `console_clarity_test_plan.md` §3.9 — the browser tier of the #822/#823 stories.
 
 * **TC-UI-31** — the ENG7 Jev-final seed's rows, read by question: the Students table's Q
-  cells and Total column equal the read (and `EXPECTED_ROLLUP`); the Overview's reteach
-  bars and grade distribution are the class-level figures; over a four-student world
-  carrying TC-CONSOLE-100's Q2 marks (3, 2, 2, 0) the Q2 reteach bar reads "1 of 4 missed".
+  cells and Total column equal the read (and `EXPECTED_ROLLUP`); the Overview's success
+  metrics and grade distribution are the class-level figures; over a four-student world
+  carrying TC-CONSOLE-100's Q2 marks (3, 2, 2, 0) Q2's success row reads Full 1 (25%),
+  Adequate 2 (50%), Limited 0 (0%), None 1 (25%).
   **Re-anchored** to the rebuilt Results (#1074): the pre-rebuild per-question bars and the
   exact average label "Q2 — average 1.8 / 3 (58%)" are no longer rendered anywhere — the
   read still serves `question_stats`, no screen formats them (see the test's docstring).
@@ -211,7 +212,7 @@ def test_tc_ui_31_rows_by_question_and_the_class_figures(
     by question are the Students tab's Q columns, each reading the student's points on that
     question; the Total column its own total; and the whole-grade figures the class-level
     read serves. Over the four-student world carrying TC-CONSOLE-100's Q2 marks (3, 2, 2, 0)
-    the Q2 reteach bar reads "1 of 4 missed".
+    Q2's success row reads Full 1 (25%), Adequate 2 (50%), Limited 0 (0%), None 1 (25%).
 
     **Re-anchored, disclosed.** The pre-rebuild Results had a row list
     (`li.result-row`) with per-question bars and the exact label "Q2 — average 1.8 / 3
@@ -232,15 +233,26 @@ def test_tc_ui_31_rows_by_question_and_the_class_figures(
         with spa.spa_page(origin, viewport=VIEWPORT) as (page, log):
             problems: list[str] = []
             _goto_results(page, origin)
-            # The Overview's class figures: one reteach bar per rubric line, the grade
+            # The Overview's class figures: one success row per rubric line, the grade
             # distribution in the package's words.
-            bars = page.locator(".reteach-bars li")
-            if bars.count() != len(doc["scales"]):
-                problems.append(f"{bars.count()} reteach bars for the read's "
+            rows = page.locator(".success-metrics .success-row")
+            if rows.count() != len(doc["scales"]):
+                problems.append(f"{rows.count()} success rows for the read's "
                                 f"{len(doc['scales'])} rubric lines")
-            captions = bars.locator(".stat-bar-caption").all_inner_texts()
-            if captions != [scale["label"] for scale in doc["scales"]]:
-                problems.append(f"the reteach bars are captioned {captions!r}")
+            totals = {scale["label"]: sum(1 for other in doc["scales"]
+                                          if other["label"] == scale["label"])
+                      for scale in doc["scales"]}
+            seen: dict[str, int] = {}
+            expected_labels = []
+            for scale in doc["scales"]:
+                label = scale["label"]
+                if totals[label] > 1:
+                    seen[label] = seen.get(label, 0) + 1
+                    label = f"{label} · Part {seen[label]}"
+                expected_labels.append(label)
+            captions = rows.locator(".success-caption").all_inner_texts()
+            if captions != expected_labels:
+                problems.append(f"the success rows are captioned {captions!r}")
             counts = {grade: 0 for grade in ("pass", "fail")}
             for student in doc["students"]:
                 if student.get("grade") in counts:
@@ -318,8 +330,8 @@ def test_tc_ui_31_rows_by_question_and_the_class_figures(
                     problems.append(f"the scored lines do not name {rubric!r}")
             problems += log.foreign_requests()
             _fail_with(problems)
-    # The four-student arm: TC-CONSOLE-100's marks (Q2 at 3, 2, 2, 0) make Q2's reteach
-    # bar the class figure for the question — one student at its lowest level, of four.
+    # The four-student arm: TC-CONSOLE-100's marks (Q2 at 3, 2, 2, 0) make Q2's success row
+    # the class figure for the question — one Full, two Adequate, none Limited, one None.
     four_bands = {
         "E7-101": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "present", "C_Q2": "Full", "C_Q3": "Change"},
         "E7-102": {"C_Q1_aspect1": "present", "C_Q1_aspect2": "absent", "C_Q2": "Adequate", "C_Q3": "Retell"},
@@ -331,14 +343,18 @@ def test_tc_ui_31_rows_by_question_and_the_class_figures(
         with spa.spa_page(box["origin"], viewport=VIEWPORT) as (page, log):
             problems: list[str] = []
             _goto_results(page, box["origin"])
-            rows = page.locator(".reteach-bars li").filter(
-                has=page.locator(".stat-bar-caption", has_text="Q2"))
+            rows = page.locator(".success-metrics .success-row").filter(
+                has=page.locator(".success-caption", has_text="Q2"))
             if rows.count() != 1:
-                problems.append(f"{rows.count()} reteach bars for Q2")
-            elif rows.first.locator(".stat-bar-label").inner_text() != "1 of 4 missed":
-                problems.append(f"Q2's bar reads "
-                                f"{rows.first.locator('.stat-bar-label').inner_text()!r}, "
-                                "not '1 of 4 missed'")
+                problems.append(f"{rows.count()} success rows for Q2")
+            else:
+                legend = rows.first.locator(".success-legend li").all_inner_texts()
+                if legend != ["Full 1 (25%)", "Adequate 2 (50%)",
+                              "Limited 0 (0%)", "None 1 (25%)"]:
+                    problems.append(f"Q2's success legend reads {legend!r}")
+                summary = rows.first.locator(".success-summary").inner_text()
+                if summary != "Full: 1 of 4 (25%)":
+                    problems.append(f"Q2's success summary reads {summary!r}")
             problems += log.foreign_requests()
             _fail_with(problems)
 

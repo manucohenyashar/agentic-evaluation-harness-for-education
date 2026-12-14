@@ -587,8 +587,9 @@ citation problems can also leave work ungraded or provisional, even when the run
 **For the class:**
 
 - **The mark distribution for every rubric line.** This is the most valuable thing the system
-  produces, and you cannot get it any other way: *"210 of 300 students missed the same step in
-  question 3."* You walk into the next lesson knowing exactly what to reteach, and to whom.
+  produces, and you cannot get it any other way: *"90 of 300 students reached the expected step
+  in question 3; the other 210 were still at the earlier level."* You walk into the next lesson
+  knowing exactly what to reteach, and to whom.
 - For multiple-choice questions, the marks are checked against your key exactly. The per-question
   answer statistics are computed, but no screen shows the wrong-option breakdown yet.
 - When you marked the blind sample: the block **"How closely the marking matched yours"** on

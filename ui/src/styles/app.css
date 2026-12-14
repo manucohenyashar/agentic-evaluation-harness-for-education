@@ -2095,38 +2095,6 @@ html {
   margin: 0;
 }
 
-.stat-bar-row {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 6rem 3rem;
-  column-gap: var(--space-sm);
-  align-items: center;
-  margin: 0 0 var(--space-xs);
-}
-
-.stat-bar-caption {
-  font-size: var(--font-size-sm);
-}
-
-.stat-bar-track {
-  display: block;
-  height: 0.75rem;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background-color: var(--color-surface);
-}
-
-.stat-bar-fill {
-  display: block;
-  height: 100%;
-  background-color: var(--color-info);
-}
-
-.stat-bar-label {
-  font-size: var(--font-size-sm);
-  text-align: right;
-}
-
 .stat-note {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
