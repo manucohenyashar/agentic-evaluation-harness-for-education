@@ -72,6 +72,27 @@ Do not give a multiple-choice question levels; it needs a key.
 - State the levels in a clear order, and make clear which is the lowest and which is
   the highest. The system stores one order.
 
+**Why the number of levels is even.** An odd number of levels creates a middle level,
+and a middle level becomes the safe choice when a marker is unsure. This is called
+central tendency bias: asked "how good is this?", people avoid the ends and cluster in
+the middle. A middle level is especially tempting for partial answers, which are the
+hardest and most common cases.
+
+The bias is hard to see because it can make marking look more consistent. If several
+markers drift toward the middle together, their scores agree more often. The agreement
+looks reassuring, but the real differences between answers have been squeezed out. The
+same pull applies to a model that is asked for a vague quality judgement.
+
+With an even number of levels, there is no neutral middle level. The marker has to place
+the answer on the lower or upper side of the midpoint, and the level descriptions say
+which evidence decides it. Two levels is the cleanest yes/no decision. Four is the usual
+choice for an open question. Six is only for work that genuinely supports finer
+distinctions. The even count does not remove bias by itself: every level still has to
+describe observable evidence, as the wording rules in 2.4 explain.
+
+The system does not accept an odd set. It may combine the two lowest levels, or ask you
+to settle the scheme, rather than leave a middle level that invites drift.
+
 ### 2.3 Rules for checklists
 
 - Write one condition for each mark or group of marks. For example, "award one mark if
