@@ -219,7 +219,7 @@ def test_tc_ingest_56_the_page_request_carries_the_declared_inventory_and_protoc
     requests = world.transcription_requests()
     assert requests, "TC-INGEST-56: no transcription request was made."
     for fields in requests:
-        assert fields.get("prompt_template_version") == "ingest-transcribe-v5", (
+        assert fields.get("prompt_template_version") == "ingest-transcribe-v6", (
             "TC-INGEST-56: the protocol change is a deliberate prompt bump (NFR-INGEST-05), "
             f"got {fields.get('prompt_template_version')!r}.")
         declared = fields.get("declared_questions")

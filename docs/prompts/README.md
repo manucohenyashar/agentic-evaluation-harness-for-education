@@ -31,8 +31,14 @@ the OCR loader reads the packaged copy from `aeh/ocr_prompts`. Both are offline 
 | `llm-judge-prompt.md` | System prompt, Per-criterion message template, Checks that belong in code | `aeh.judge.grading_prompts` (`load_grading_prompts`) | The live `judge-prompt/7` panel judge payload (`aeh.judge.docs_prompts.judge_payload`) |
 | `escalation-judge-prompt.md` | System prompt, Per-criterion message template | `aeh.judge.grading_prompts` | The live `judge-prompt/7` escalation judge payload |
 | `jev-prompt.md` | Preamble, State template, Question template | `aeh.judge.grading_prompts` | The live `judge-prompt/7` decision request (`aeh.judge.docs_prompts.decision_request_v7`) |
-| `ocr-prompt.md` | System prompt | `aeh.ocr_prompts.load_ingest_prompt` | Examination/submission page transcription (`aeh.ingest.ingestor`, `revision`, `documents`) |
+| `ocr-grading-prompt.md` | System prompt | `aeh.ocr_prompts.load_ingest_prompt` | Examination/submission page transcription (`aeh.ingest.ingestor`, `revision`, `documents`) |
 | `ocr-authoring-prompt.md` | System prompt | `aeh.ocr_prompts.load_authoring_prompt` | Teacher-document scan transcription (`aeh.author.extraction`) |
+
+## Standalone prompts
+
+- `rubric-generation-prompt.md` is not yet loaded by application code. It is the
+  instruction for generating a rubric file from an empty test and a perfect answer sheet,
+  following the guidance in `docs/tutorials/rubric-design-tutorial.md`.
 
 ## Editing notes
 
@@ -46,3 +52,7 @@ the OCR loader reads the packaged copy from `aeh/ocr_prompts`. Both are offline 
   the system prompt; keep that space inside the fence.
 - `help-prompts.md`'s Screen context block is followed by one blank line in the assembled
   prompt.
+- The shipped OCR identities are `ingest-transcribe-v6` (examination pages) and
+  `aeh-author/transcribe/2` (teacher documents). The 2026-12-14 revision added handwriting,
+  table, layout and continuation rules after comparison on the synthetic corpus in
+  `tests/fixtures/ocr_prompt_eval/`; a later edit gets a digest-derived identity.

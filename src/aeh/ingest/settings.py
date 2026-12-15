@@ -25,11 +25,11 @@ DOCUMENT_KINDS: tuple[str, ...] = ("assessment", "reference", "rubric", "submiss
 
 
 #: The unchanged transcription instruction's identity (`NFR-INGEST-05`). The instruction
-#: itself lives in `docs/prompts/ocr-prompt.md`; this is the name its original text keeps
+#: itself lives in `docs/prompts/ocr-grading-prompt.md`; this is the name its original text keeps
 #: so existing recordings and document rows remain comparable. An edited instruction gets
 #: a digest-derived identity from `aeh.ocr_prompts`, never this name. A deliberate bump of
 #: the baseline text is recorded in the PR, because it alters every subsequent transcript.
-TRANSCRIPTION_PROMPT_VERSION = "ingest-transcribe-v5"
+TRANSCRIPTION_PROMPT_VERSION = "ingest-transcribe-v6"
 
 
 #: The three region kinds (`FR-INGEST-13`). A region is exactly one.

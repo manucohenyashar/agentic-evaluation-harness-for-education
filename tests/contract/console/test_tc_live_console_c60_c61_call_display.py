@@ -194,7 +194,7 @@ def test_tc_live_console_c60_page_reading_reply_shows_layout_not_ocr_tags():
              "<!-- /region -->")
     record = {"kind": "page_reading", "response": reply, "request": [
         ["instruction", "example: <!-- region: kind=transcribed_text -->"],
-        ["prompt_template_version", "ingest-transcribe-v5"], ["page_no", "1"],
+        ["prompt_template_version", "ingest-transcribe-v6"], ["page_no", "1"],
     ]}
     view = call_display(record, {})
     bodies = "\n".join(block.get("body", "") for section in view["sections"]

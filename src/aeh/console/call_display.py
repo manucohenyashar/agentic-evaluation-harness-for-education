@@ -691,7 +691,7 @@ def call_display(record: Mapping[str, Any], item: Mapping[str, Any]) -> dict[str
         fields = dict(pairs or ())
         version = str(fields.get("prompt_template_version", ""))
         if (kind == "page_reading" and "page_no" in fields
-                and re.fullmatch(r"ingest-transcribe-v[1-5]", version)):
+                and re.fullmatch(r"ingest-transcribe-v[1-9]\d*", version)):
             # This is the page OCR protocol, not a semantic assessment-match call.
             # The protocol's instructions and the raw reply remain in the authorized record.
             requested = [_section("request", PART_REQUEST, [

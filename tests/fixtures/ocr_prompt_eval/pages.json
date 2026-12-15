@@ -1,0 +1,203 @@
+[
+  {
+    "id": "exam-01", "split": "tune", "role": "exam", "control": true,
+    "declared": {"Q1": ["A", "B", "C"], "Q2": [], "Q3": []},
+    "draw": [
+      ["title", 85, 75, "Assessment: Sample arithmetic"],
+      ["text", 85, 140, "Student: Sample A"],
+      ["text", 85, 255, "Q1. Which number is even?"],
+      ["text", 110, 315, "A. 3       B. 4       C. 5"],
+      ["ellipse", 226, 305, 279, 352],
+      ["text", 85, 440, "Q2. Write the next number after 13."],
+      ["hand", 115, 510, "14"]
+    ],
+    "printed": ["Q1. Which number is even?", "Q2. Write the next number after 13."],
+    "headers": ["Assessment: Sample arithmetic", "Student: Sample A"],
+    "answers": {"Q1": {"mark": "resolved", "option": "B"}, "Q2": {"lines": ["14"]}}
+  },
+  {
+    "id": "exam-02", "split": "tune", "role": "exam",
+    "declared": {"Q1": [], "Q2": [], "Q3": [], "Q4": []},
+    "lined": true,
+    "draw": [
+      ["hand", 100, 175, "3) I recieve the letter."],
+      ["hand", 100, 250, "1) 12 x 4 = 46"],
+      ["hand", 153, 325, "46 + 7 = 53"],
+      ["hand", 100, 475, "4) The"],
+      ["obscure", 210, 489],
+      ["hand", 303, 475, "was warm."]
+    ],
+    "order": ["Q3", "Q1", "Q4"],
+    "answers": {
+      "Q3": {"lines": ["I recieve the letter."]},
+      "Q1": {"lines": ["12 x 4 = 46", "46 + 7 = 53"]},
+      "Q4": {"lines": ["The <unclear> was warm."]}
+    }
+  },
+  {
+    "id": "exam-03", "split": "tune", "role": "exam",
+    "declared": {"Q4": [], "Q5b": [], "Q6": []},
+    "draw": [
+      ["title", 85, 75, "Assessment: Sample laboratory notes"],
+      ["line", 632, 180, 632, 1440],
+      ["text", 85, 215, "Q4. Complete the table."],
+      ["table", 85, 300, [130, 170, 140], 65, [["Trial", "Mass (g)", "Time (s)"], ["1", "~15", "~7"], ["2", "~12", ""], ["3", "~81", "~4"]]],
+      ["text", 85, 690, "Q5b. Describe your result."],
+      ["hand", 100, 770, "The time went down."],
+      ["text", 680, 215, "Q6. Show a check."],
+      ["hand", 695, 295, "15 + 12 = 28"],
+      ["arrow", 760, 1110, 475, 788],
+      ["hand", 757, 1135, "in the last trial"]
+    ],
+    "headers": ["Assessment: Sample laboratory notes"],
+    "printed": ["Q4. Complete the table.", "Q5b. Describe your result.", "Q6. Show a check."],
+    "order": ["Q4", "Q5b", "Q6"],
+    "answers": {
+      "Q4": {"table": [["Trial", "Mass (g)", "Time (s)"], ["1", "15", "7"], ["2", "12", ""], ["3", "81", "4"]]},
+      "Q5b": {"anchors": ["The time went down", "in the last trial"]},
+      "Q6": {"lines": ["15 + 12 = 28"]}
+    }
+  },
+  {
+    "id": "exam-04", "split": "tune", "role": "exam",
+    "declared": {"Q1": ["A", "B", "C"], "Q2": ["A", "B"], "Q3": ["A", "B"], "Q4": []},
+    "draw": [
+      ["text", 95, 140, "Q1. Choose an option."], ["text", 125, 200, "A. red         B. green       C. blue"],
+      ["line", 293, 188, 336, 235], ["line", 335, 188, 292, 235], ["ellipse", 455, 189, 510, 233],
+      ["text", 95, 353, "Q2. Choose an option."], ["text", 125, 415, "A. up"], ["text", 340, 415, "B. down"],
+      ["line", 237, 421, 250, 435, 275, 410],
+      ["text", 95, 560, "Q3. Choose an option."], ["text", 125, 625, "A. dry      B. wet"],
+      ["text", 95, 760, "Q4. Explain the change."],
+      ["hand", 120, 840, "It got colder."], ["line", 115, 868, 360, 868],
+      ["hand", 120, 907, "It got warmer."]
+    ],
+    "answers": {"Q1": {"mark": "multiple_marks"}, "Q2": {"mark": "ambiguous"}, "Q3": {"blank": true, "mark": "blank"}, "Q4": {"anchors": ["It got colder.", "It got warmer."], "strike": "It got colder."}}
+  },
+  {
+    "id": "exam-05", "split": "holdout", "role": "exam", "control": true,
+    "declared": {"Q1": ["A", "B", "C"], "Q2": [], "Q3": []},
+    "draw": [
+      ["title", 85, 75, "Assessment: Sample observation"], ["text", 85, 140, "Student: Sample B"],
+      ["text", 85, 245, "Q1. Circle one color."], ["text", 110, 305, "A. red       B. green       C. blue"],
+      ["ellipse", 424, 295, 482, 341],
+      ["text", 85, 440, "Q2. What happened next?"], ["hand2", 115, 510, "The birds was quiet."]
+    ],
+    "headers": ["Assessment: Sample observation", "Student: Sample B"],
+    "printed": ["Q1. Circle one color.", "Q2. What happened next?"],
+    "answers": {"Q1": {"mark": "resolved", "option": "C"}, "Q2": {"lines": ["The birds was quiet."]}}
+  },
+  {
+    "id": "exam-06", "split": "holdout", "role": "exam", "rotate": 180,
+    "declared": {"Q2": [], "Q3": [], "Q4": []},
+    "draw": [
+      ["hand2", 95, 165, "2)"],
+      ["table", 135, 250, [195, 165], 78, [["~Item", "~Total"], ["~Ink", "~19"], ["~Paper", ""], ["~Tape", "~11"]], "unruled"],
+      ["hand2", 95, 775, "4)"],
+      ["box", 240, 960, 375, 1065],
+      ["arrow", 308, 960, 308, 846], ["hand2", 326, 830, "N"],
+      ["arrow", 308, 1065, 308, 1180], ["hand2", 326, 1156, "W"]
+    ],
+    "order": ["Q2", "Q4"],
+    "answers": {"Q2": {"table": [["Item", "Total"], ["Ink", "19"], ["Paper", ""], ["Tape", "11"]]}, "Q4": {"graphic": "free_body_diagram", "anchors": ["arrow", "label", "origin", "direction", "N", "W"]}}
+  },
+  {
+    "id": "exam-07", "split": "holdout", "role": "exam",
+    "declared": {"Q2": [], "Q3": [], "Q5a": [], "Q5b": [], "Q6": []},
+    "draw": [
+      ["hand2", 95, 90, "and then it stopped."],
+      ["line", 635, 200, 635, 1400],
+      ["text", 95, 235, "Q5a. State two observations."],
+      ["hand2", 110, 325, "Cold and wet."],
+      ["text", 95, 650, "Q5b. Describe the material."],
+      ["hand", 110, 765, "The box felt rough."],
+      ["hand", 180, 704, "old"], ["caret", 178, 798],
+      ["text", 690, 235, "Q6. Show the sum."],
+      ["hand2", 720, 325, "17 + 8 ="], ["obscure", 888, 345],
+      ["hand", 790, 1110, "and heavy"], ["arrow", 790, 1110, 461, 801]
+    ],
+    "printed": ["Q5a. State two observations.", "Q5b. Describe the material.", "Q6. Show the sum."],
+    "order": ["Q5a", "Q5b", "Q6"],
+    "unassigned": ["and then it stopped."],
+    "answers": {"Q5a": {"lines": ["Cold and wet."]}, "Q5b": {"anchors": ["The old box felt rough", "and heavy"]}, "Q6": {"lines": ["17 + 8 = <unclear>"]}}
+  },
+  {
+    "id": "teacher-01", "split": "tune", "role": "teacher", "control": true,
+    "draw": [
+      ["title", 85, 75, "Sample reading test"],
+      ["text", 85, 215, "Q1. Name the narrator. (2 points)"],
+      ["text", 85, 340, "Q2. Choose one option. (1 point)"],
+      ["text", 125, 410, "A. At dawn"], ["text", 125, 455, "B. At dusk"],
+      ["text", 85, 580, "Q3. Explain the change. (3 points)"]
+    ],
+    "headings": ["Sample reading test"],
+    "lines": ["Sample reading test", "Q1. Name the narrator. (2 points)", "Q2. Choose one option. (1 point)", "A. At dawn", "B. At dusk", "Q3. Explain the change. (3 points)"]
+  },
+  {
+    "id": "teacher-02", "split": "tune", "role": "teacher",
+    "draw": [
+      ["title", 85, 75, "Sample grading notes"],
+      ["text", 85, 215, "Q3. Observation (4 points)"], ["text", 120, 270, "(a) Name one change. (2 points)"],
+      ["table", 85, 420, [210, 150, 550], 72, [["Part", "Points", "Evidence"], ["3(a)", "2", "Names the change"], ["", "1", "Names only the object"], ["3(b)", "0-2", ""]], "merged"],
+      ["text", 120, 810, "(b) Support it with a quote. (0-2)"]
+    ],
+    "headings": ["Sample grading notes"],
+    "lines": ["Sample grading notes", "Q3. Observation (4 points)", "(a) Name one change. (2 points)", "(b) Support it with a quote. (0-2)"],
+    "table_after": "(a) Name one change. (2 points)",
+    "table_before": "(b) Support it with a quote. (0-2)",
+    "table": [["Part", "Points", "Evidence"], ["3(a)", "2", "Names the change"], ["3(a)", "1", "Names only the object"], ["3(b)", "0-2", ""]]
+  },
+  {
+    "id": "teacher-03", "split": "tune", "role": "teacher",
+    "draw": [
+      ["title", 85, 75, "Sample answer key"],
+      ["text", 85, 245, "Q1. Choose one source. (1 point)"],
+      ["text", 115, 310, "A. Water"], ["text", 115, 370, "B. Ice"], ["ellipse", 103, 361, 156, 406],
+      ["text", 85, 540, "Q2. Calculation (3 points)"],
+      ["hand", 125, 610, "accept 9.8 or 10"], ["hand", 125, 685, "units optional"], ["line", 120, 713, 360, 713],
+      ["box", 180, 855, 245, 925], ["arrow", 248, 890, 404, 890], ["text", 410, 870, "Force"]
+    ],
+    "headings": ["Sample answer key"],
+    "lines": ["Sample answer key", "Q1. Choose one source. (1 point)", "A. Water", "B. Ice", "Q2. Calculation (3 points)"],
+    "anchors": ["accept 9.8 or 10", "units optional", "Force"], "teacher_mark": "B", "strike": "units optional"
+  },
+  {
+    "id": "teacher-04", "split": "holdout", "role": "teacher", "control": true,
+    "draw": [
+      ["title", 85, 75, "Sample science test"],
+      ["text", 85, 240, "Q4. Classify the material. (5 points)"],
+      ["text", 130, 310, "(a) Name its group. (2 points)"],
+      ["text", 130, 380, "(b) Give two reasons. (3 points)"]
+    ],
+    "headings": ["Sample science test"],
+    "lines": ["Sample science test", "Q4. Classify the material. (5 points)", "(a) Name its group. (2 points)", "(b) Give two reasons. (3 points)"]
+  },
+  {
+    "id": "teacher-05", "split": "holdout", "role": "teacher", "rotate": 90,
+    "draw": [
+      ["title", 85, 75, "Sample marking guide"],
+      ["line", 634, 195, 634, 1430],
+      ["text", 85, 230, "Q2. Explanation (/6)"], ["text", 95, 300, "(a) Claim (2 points)"],
+      ["text", 95, 365, "Name the largest value."], ["text", 95, 460, "(b) Evidence (4 points)"],
+      ["table", 85, 535, [120, 360], 64, [["Points", "Descriptor"], ["4", "Two values with units"], ["2", "One value with units"], ["0", ""]]],
+      ["text", 675, 230, "Q3. Order (3 points)"], ["text", 680, 300, "1 pt each"],
+      ["text", 680, 375, "Use the order shown."]
+    ],
+    "headings": ["Sample marking guide"],
+    "lines": ["Sample marking guide", "Q2. Explanation (/6)", "(a) Claim (2 points)", "Name the largest value.", "(b) Evidence (4 points)", "Q3. Order (3 points)", "1 pt each", "Use the order shown."],
+    "table_after": "(b) Evidence (4 points)", "table_before": "Q3. Order (3 points)",
+    "table": [["Points", "Descriptor"], ["4", "Two values with units"], ["2", "One value with units"], ["0", ""]]
+  },
+  {
+    "id": "teacher-06", "split": "holdout", "role": "teacher", "lined": true,
+    "draw": [
+      ["hand2", 85, 95, "Sample rubric"], ["hand2", 85, 230, "Q1. Recording (0-3)"],
+      ["table", 100, 365, [155, 680], 76, [["~Points", "~Evidence"], ["~3", "~Names both observations"], ["~1", "~Names one observation"], ["~0", ""]]],
+      ["hand2", 120, 830, "Accept recieve as written."],
+      ["hand2", 120, 900, "Q2. Units (2 points)"]
+    ],
+    "headings": ["Sample rubric"],
+    "lines": ["Sample rubric", "Q1. Recording (0-3)", "Accept recieve as written.", "Q2. Units (2 points)"],
+    "table_after": "Q1. Recording (0-3)", "table_before": "Accept recieve as written.",
+    "table": [["Points", "Evidence"], ["3", "Names both observations"], ["1", "Names one observation"], ["0", ""]]
+  }
+]

@@ -18,7 +18,7 @@ from aeh.ocr_prompts import (
     OcrPromptError,
     load_ingest_prompt,
 )
-from aeh.ingest import PageReplacement
+from aeh.ingest import PageReplacement, TRANSCRIPTION_PROMPT_VERSION
 from aeh.prov import FixtureMissingError, PromptPayload, RecordedFixtureProvider, SamplingParams
 from tests.contract.ingest._doubles import Contract, ScriptedProvider
 
@@ -48,7 +48,7 @@ class RecordingProvider(ScriptedProvider):
 
 def _prompt_file(directory: Path, instruction: str) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / "ocr-prompt.md"
+    path = directory / "ocr-grading-prompt.md"
     path.write_text(
         "# OCR page prompt\n\n## System prompt\n\n```text\n"
         + instruction
@@ -75,7 +75,7 @@ def test_tc_ingest_60_the_checkout_prompt_is_what_is_sent(monkeypatch, tmp_path)
                                    filenames={source: "scan.md"})
     assert provider.fields, f"{CASE}: no page request was made"
     assert provider.fields[0]["instruction"] == "A instruction for the page reader"
-    assert provider.fields[0]["prompt_template_version"] != "ingest-transcribe-v5"
+    assert provider.fields[0]["prompt_template_version"] != TRANSCRIPTION_PROMPT_VERSION
     world.close()
 
 
@@ -84,7 +84,7 @@ def test_tc_ingest_60b_the_baseline_prompt_keeps_its_version(monkeypatch):
     unchanged."""
     monkeypatch.delenv("HARNESS_GRADING_PROMPTS_DIR", raising=False)
     prompt = load_ingest_prompt()
-    assert prompt.version == "ingest-transcribe-v5"
+    assert prompt.version == TRANSCRIPTION_PROMPT_VERSION
     assert hashlib.sha256(prompt.instruction.encode("utf-8")).hexdigest() == (
         INGEST_BASELINE_SHA256)
 
@@ -101,7 +101,7 @@ def test_tc_ingest_61_invalid_selected_files_fail_before_dispatch(
     """Every malformed selected prompt is named and produces no page request."""
     directory = tmp_path / "prompts"
     directory.mkdir()
-    (directory / "ocr-prompt.md").write_text(content, encoding="utf-8")
+    (directory / "ocr-grading-prompt.md").write_text(content, encoding="utf-8")
     monkeypatch.setenv("HARNESS_GRADING_PROMPTS_DIR", str(directory))
     provider = RecordingProvider()
     world = Contract(tmp_path / "bad-prompt", "invalid", provider=provider)
@@ -136,7 +136,7 @@ def test_tc_ingest_62_an_edit_between_pages_cannot_split_one_document(
     first_doc = [row for row in world.documents()][0]
     assert len(provider.fields) == 2
     assert {field["instruction"] for field in provider.fields} == {"A instruction"}
-    assert first_doc["prompt_template_version"] != "ingest-transcribe-v5"
+    assert first_doc["prompt_template_version"] != TRANSCRIPTION_PROMPT_VERSION
     assert first_doc["prompt_template_version"] == provider.fields[0][
         "prompt_template_version"]
 

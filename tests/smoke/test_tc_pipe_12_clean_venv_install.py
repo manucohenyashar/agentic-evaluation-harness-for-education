@@ -139,7 +139,7 @@ def test_tc_pipe_12_pip_install_dot_alone_yields_the_command_and_all_four_librar
     package = _installed_package_dir(clean_venv)
     assert (package / "console_assets" / "console.css").is_file(), (
         f"console.css is not in the installed package at {package / 'console_assets'}")
-    for prompt in ("ocr-prompt.md", "ocr-authoring-prompt.md"):
+    for prompt in ("ocr-grading-prompt.md", "ocr-authoring-prompt.md"):
         assert (package / "ocr_prompts" / prompt).is_file(), (
             f"the editable {prompt} is not in the installed package — an installed, "
             "offline reader could not load its OCR instruction")

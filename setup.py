@@ -15,7 +15,7 @@ class BuildPyWithPromptDocuments(build_py):
     """Copy the prompt documents into `aeh/prompts` (and the OCR pair into `aeh/ocr_prompts`)."""
 
     #: The two documents the existing OCR loader reads from its own package directory.
-    _OCR = ("ocr-prompt.md", "ocr-authoring-prompt.md")
+    _OCR = ("ocr-grading-prompt.md", "ocr-authoring-prompt.md")
 
     def run(self):
         super().run()

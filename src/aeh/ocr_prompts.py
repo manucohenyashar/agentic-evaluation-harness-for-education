@@ -1,6 +1,6 @@
 """The two editable OCR instructions, read from the grading prompt documents.
 
-`docs/prompts/ocr-prompt.md` owns the examination/submission page reader's instruction and
+`docs/prompts/ocr-grading-prompt.md` owns the examination/submission page reader's instruction and
 `docs/prompts/ocr-authoring-prompt.md` owns the teacher-document scan reader's instruction.
 Each file carries the instruction in one fenced ``text`` block under ``## System prompt``;
 editing that block changes what the next operation sends, without a code change.
@@ -32,22 +32,23 @@ from pathlib import Path
 #: this module).
 GRADING_PROMPTS_DIR_ENV = "HARNESS_GRADING_PROMPTS_DIR"
 
-INGEST_PROMPT_FILE = "ocr-prompt.md"
+INGEST_PROMPT_FILE = "ocr-grading-prompt.md"
 AUTHORING_PROMPT_FILE = "ocr-authoring-prompt.md"
 
-#: The identities that name the instructions as originally shipped. An unchanged prompt
-#: keeps its identity, so existing recordings replay; the caller passes the live constant so
-#: a test that changes it still observes the change.
-INGEST_BASELINE_VERSION = "ingest-transcribe-v5"
-AUTHORING_BASELINE_VERSION = "aeh-author/transcribe/1"
+#: The identities that name the instructions as shipped. An unchanged prompt keeps its
+#: identity, so existing recordings replay; the caller passes the live constant so a test
+#: that changes it still observes the change. The 2026-12-14 revision added handwriting,
+#: table, layout and continuation rules, so it takes a new baseline instead of the old name.
+INGEST_BASELINE_VERSION = "ingest-transcribe-v6"
+AUTHORING_BASELINE_VERSION = "aeh-author/transcribe/2"
 
-#: The SHA-256 of each original instruction, byte for byte (line endings normalized to LF).
+#: The SHA-256 of each baseline instruction, byte for byte (line endings normalized to LF).
 #: These are identifiers, not prompt copies: the text itself lives only in the documents.
 INGEST_BASELINE_SHA256 = (
-    "218938bc6a43c4579ef3159834f62886a70d6790a252c20f10d1902335911955"
+    "71732c873465a7ffc83074f1e256c8a2e21d1ede6cdc9f06539d40c1a7662f21"
 )
 AUTHORING_BASELINE_SHA256 = (
-    "4e45399d1d0e0f32ad106b5c8c9ca555438b9df111ccd5b4c6741f90e7a122e6"
+    "27454abca40c98b5247757e7c326c14809540ef7aa16b7595b3789a85179ca80"
 )
 
 _SYSTEM_PROMPT_HEADING = re.compile(r"^##[ \t]+System prompt[ \t]*$", re.MULTILINE)

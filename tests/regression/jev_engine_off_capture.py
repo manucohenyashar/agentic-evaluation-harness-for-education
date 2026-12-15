@@ -48,6 +48,15 @@ untouched. The 22 other keys and every other value are byte-identical, checked b
 re-keyed recordings' replies are byte-identical, with the sha256 manifest in
 `baselines/judge_prompt_4_rekey.json`.
 
+**Re-blessed 2026-12-14, consciously.** The examination-page OCR instruction moved to
+`ingest-transcribe-v6` (handwriting, tables, layout and continuation rules) and the
+teacher-document OCR instruction to `aeh-author/transcribe/2`. The 4 F-DEV-PIPE
+transcription fixture keys moved; they are scripted transcription doubles, so only the
+instruction, the version and the key were replaced and every reply is byte-identical. The
+other 44 keys, verdict rows, run row, work ids, trace and every other value are unchanged.
+The same scripted re-key updated the OCR recordings in the other fixture sets (F-AUTHOR,
+F-DEV-PIPE-TWO-RUN, F-JEV-DECISIONS and F-JEV-SYNTH); their replies are unchanged.
+
 Every value in the snapshot is deterministic across drives (three captures at `fb12d1e` were
 byte-identical). Two things are projected. Measured latency is dropped. A wall-clock stamp
 (`*_at`) is reduced to whether it is set, because set-versus-null is behaviour and the instant

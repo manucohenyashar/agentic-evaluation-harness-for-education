@@ -34,7 +34,7 @@ LOGGER = logging.getLogger("aeh.author")
 #: The versioned transcription prompt (FR-AUTHOR-20's discipline, applied to the fourth
 #: prompt this module carries). A bump invalidates the affected recordings on purpose: the
 #: request key covers the payload, so a changed prompt misses loudly instead of replaying.
-AUTHOR_TRANSCRIBE_TEMPLATE_V = "aeh-author/transcribe/1"
+AUTHOR_TRANSCRIBE_TEMPLATE_V = "aeh-author/transcribe/2"
 
 #: The transcription instruction now lives in `docs/prompts/ocr-authoring-prompt.md`
 #: (`FR-AUTHOR-40`). `AUTHOR_TRANSCRIBE_TEMPLATE_V` remains the unchanged baseline's

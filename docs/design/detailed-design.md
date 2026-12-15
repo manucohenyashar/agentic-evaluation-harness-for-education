@@ -4072,9 +4072,9 @@ same bytes.
 
 | ID | Requirement |
 |---|---|
-| FR-INGEST-45 | Read the page-transcription instruction from `docs/prompts/ocr-prompt.md` rather than a hard-coded prompt; use the loaded instruction in each page-transcription provider request. |
+| FR-INGEST-45 | Read the page-transcription instruction from `docs/prompts/ocr-grading-prompt.md` rather than a hard-coded prompt; use the loaded instruction in each page-transcription provider request. |
 | FR-INGEST-46 | Resolve the editable checkout prompt before its shipped installed resource, offline; an explicit `HARNESS_GRADING_PROMPTS_DIR` selects that directory and does not silently fall back when its file cannot be read or parsed. |
-| FR-INGEST-47 | Pin the instruction text and its identity for the whole logical document, including retries; the request and saved document identify the same instruction. If an edited instruction differs from the initial instruction, its identity differs from `ingest-transcribe-v5`. A revision may not represent pages read under different instructions as having one prompt identity: preserve their individual provenance or refuse the mixed revision. |
+| FR-INGEST-47 | Pin the instruction text and its identity for the whole logical document, including retries; the request and saved document identify the same instruction. If an edited instruction differs from the initial instruction, its identity differs from `ingest-transcribe-v6`. A revision may not represent pages read under different instructions as having one prompt identity: preserve their individual provenance or refuse the mixed revision. |
 | FR-AUTHOR-40 | Read the teacher-document page-transcription instruction from `docs/prompts/ocr-authoring-prompt.md` rather than a hard-coded prompt; use it for scanned-page calls without changing text-layer selection or the untrusted-document boundary. |
 | FR-AUTHOR-41 | Resolve the authoring instruction using the same checkout, installed-resource, and explicit-directory rules as FR-INGEST-46. Snapshot its text and identity for an authoring extraction; changed instruction text has a changed request identity and cannot replay a recording keyed to the prior instruction. |
 
