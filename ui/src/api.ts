@@ -1578,6 +1578,9 @@ export interface AuthoringDraftDoc {
     /** FR-UI-27: the served approved state — the FR-CONSOLE-73 sentence with the Load
      * papers link, present exactly when the draft stands approved and unchanged. */
     published?: { detail: string; next: { label: string; route: string } };
+    /** The generated marking guide a draft job saved beside the draft, when one stands.
+     * The PDF itself is served by `GET /api/v1/authoring/rubric?package_id=…`. */
+    generated_rubric?: { file_name: string } | null;
   } | null;
   doc_max_bytes: number;
   projected: { items: number; criteria: number; placeholders: number; issues: number };

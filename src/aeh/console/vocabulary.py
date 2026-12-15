@@ -215,6 +215,9 @@ AUTHORING_PREVIEW_READ = "authoring preview"
 #: document content never travels in a URL (`CT-CONSOLE-34`). It writes nothing anywhere.
 AUTHORING_PREVIEW_PAGE_READ = "authoring preview page"
 AUTHORING_DRAFT_READ = "authoring draft"
+#: The generated marking guide beside a draft, as a PDF download: a read of a file the
+#: authoring job wrote, rendered through the console's deterministic PDF emitter.
+AUTHORING_RUBRIC_READ = "authoring rubric"
 #: The roster file import's preview (`FR-CONSOLE-63`, #761): a POST read whose body carries
 #: the uploaded roster file's text — file content can never travel in a URL or a query
 #: string (`CT-CONSOLE-34`). It parses the rows and lists the malformed ones, and writes

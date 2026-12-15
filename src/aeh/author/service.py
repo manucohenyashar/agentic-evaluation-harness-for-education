@@ -32,7 +32,7 @@ from aeh.prov import call_context, held_call_records, InferenceProvider, PromptP
     release_held_call_records, SamplingParams
 
 from .carryover import apply_carry_over, prior_artifacts
-from .errors import AuthoringInputError, OverwriteRefusedError
+from .errors import AuthoringInputError, OverwriteRefusedError, RubricGenerationError
 from .extraction import AuthoringDocument, extract_documents
 from .grades import AUTHOR_GRADES_TEMPLATE_V, grades_payload, parse_grades
 from .intake import document_text, log_intake, normalize_documents, normalized_from_authoring
@@ -43,6 +43,14 @@ from .report import FROM_SCRATCH_NEXT_STEP, draft_filename, render_report, \
     render_report_created_empty, report_filename, summary_paragraph
 from .review import run_review
 from .rubric import AUTHOR_RUBRIC_TEMPLATE_V, parse_rubric, rubric_payload
+from .rubric_generation import (
+    AUTHOR_RUBRIC_GENERATION_TEMPLATE_V,
+    generated_rubric_document,
+    generated_rubric_filename,
+    parse_rubric_generation,
+    render_rubric_document,
+    rubric_generation_payload,
+)
 from .settings import AuthoringSettings
 from .spec import assemble, render_draft, render_empty_draft
 from .types import AuthoringCancel, AuthoringObserver, AuthoringProgress, CarriedAnswer, \
@@ -56,11 +64,17 @@ PROMPT_VERSIONS = {
     "inventory": AUTHOR_INVENTORY_TEMPLATE_V,
     "rubric": AUTHOR_RUBRIC_TEMPLATE_V,
     "grades": AUTHOR_GRADES_TEMPLATE_V,
+    "rubric_generation": AUTHOR_RUBRIC_GENERATION_TEMPLATE_V,
 }
 
 #: The reasoning replies' sampling: temperature 0 and a bounded budget — the steps emit
 #: compact JSON, and the ceiling of NFR-AUTHOR-02 sits on top of every call.
 REASONING_PARAMS = SamplingParams(temperature=0.0, max_tokens=4000)
+
+#: The rubric-generation reply carries every question's expected answer and marking scheme,
+#: so it needs more room than the compact per-step replies above. Temperature stays 0: the
+#: same two documents produce the same marking guide.
+RUBRIC_GENERATION_PARAMS = SamplingParams(temperature=0.0, max_tokens=8000)
 
 #: The failure-reason tail kept per rejected model: enough to answer "why is Q4 empty" from
 #: the report, never a document text or a credential (FR-AUTHOR-19).
@@ -110,8 +124,11 @@ class AuthoringService:
 
     def draft(self, documents: Sequence[Path], output_dir: Path,
               force: bool = False, *, observer: AuthoringObserver | None = None,
-              cancel: AuthoringCancel | None = None) -> DraftResult:
-        """Run the workflow over the documents and write the two artifacts into `output_dir`.
+              cancel: AuthoringCancel | None = None,
+              generate_rubric_from: tuple[Path, Path] | None = None) -> DraftResult:
+        """Run the workflow over the documents and write the draft and report into
+        `output_dir` (and, when `generate_rubric_from` is given, the generated marking
+        guide beside them).
 
         Re-running is always the retry and the recreate (FR-AUTHOR-21): the draft is
         regenerated from the documents as they are at invocation, and the only state the
@@ -136,11 +153,13 @@ class AuthoringService:
         names (FR-PROV-45, FR-CONSOLE-77); the calls before that answer are held until it.
         """
         with call_context(kind="package_drafting"), held_call_records():
-            return self._draft(documents, output_dir, force, observer=observer, cancel=cancel)
+            return self._draft(documents, output_dir, force, observer=observer, cancel=cancel,
+                               generate_rubric_from=generate_rubric_from)
 
     def _draft(self, documents: Sequence[Path], output_dir: Path,
                force: bool = False, *, observer: AuthoringObserver | None = None,
-               cancel: AuthoringCancel | None = None) -> DraftResult:
+               cancel: AuthoringCancel | None = None,
+               generate_rubric_from: tuple[Path, Path] | None = None) -> DraftResult:
         settings = self._settings.effective()  # knob refusals precede everything
         paths = [Path(document) for document in documents]
         if not paths:
@@ -193,7 +212,6 @@ class AuthoringService:
         ordered = [normalized[path] for path in paths if path in normalized]
         for document in ordered:
             log_intake(document)
-        documents_text = _quote_documents(tuple(ordered))
 
         rows: list[dict[str, Any]] = []   # the Steps section's records, in run order
         models_used: list[str] = []
@@ -212,6 +230,17 @@ class AuthoringService:
                 stage="drafting", done=stage_done, total=stage_total,
                 current=str(row["item_id"]), attempt=int(row["attempts"]),
                 attempts=settings.attempts))
+
+        generated_rubric_text: str | None = None
+        generated_document: NormalizedDocument | None = None
+        if generate_rubric_from is not None:
+            generated_rubric_text, generated_document = self._run_rubric_generation(
+                generate_rubric_from, normalized, settings, call, rows, models_used,
+                on_item=on_item)
+            ordered.append(generated_document)
+            log_intake(generated_document)
+
+        documents_text = _quote_documents(tuple(ordered))
 
         inventory_value, questions = self._run_inventory(
             documents_text, settings.attempts, call, rows, models_used, on_item=on_item)
@@ -286,6 +315,8 @@ class AuthoringService:
                 report_documents.append(extracted_by_path[path])
             elif path in normalized:
                 report_documents.append(normalized[path])
+        if generated_document is not None:
+            report_documents.append(generated_document)
         report_text = render_report(assembly, tuple(report_documents), rows, models_used,
                                     draft_path, carried=carried, dropped=dropped)
         # The 'writing draft' stage (`FR-AUTHOR-30`): the boundary before the write is the
@@ -295,17 +326,24 @@ class AuthoringService:
         # old-spelling priors removed, then both renames. No cancel is checked inside the
         # commit or after it — mid-step the run cannot be stopped, and after the final
         # write there is no next step left to stop.
+        generated_rubric_path = (output / generated_rubric_filename(package_id)
+                                 if generated_rubric_text is not None else None)
+        artifact_total = 3 if generated_rubric_path is not None else 2
         emit(observer, cancel, AuthoringProgress(
-            stage="writing draft", done=0, total=2, current=draft_path.name,
+            stage="writing draft", done=0, total=artifact_total, current=draft_path.name,
             attempt=1, attempts=1))
         replaced_priors = [prior for prior, fresh in ((existing_draft, draft_path),
                                                       (existing_report, report_path))
                            if prior is not None and prior.name != fresh.name]
-        commit_artifacts(output, [(draft_path, draft_text), (report_path, report_text)],
-                         priors=replaced_priors)
+        artifacts: list[tuple[Path, str]] = [
+            (draft_path, draft_text), (report_path, report_text)]
+        if generated_rubric_path is not None and generated_rubric_text is not None:
+            artifacts.append((generated_rubric_path, generated_rubric_text))
+        commit_artifacts(output, artifacts, priors=replaced_priors)
         emit_completion(observer, AuthoringProgress(
-            stage="writing draft", done=2, total=2, current=report_path.name,
-            attempt=1, attempts=1))
+            stage="writing draft", done=artifact_total, total=artifact_total,
+            current=generated_rubric_path.name if generated_rubric_path is not None
+            else report_path.name, attempt=1, attempts=1))
         if assembly.placeholder_count:
             LOGGER.warning("%d placeholder(s) standing in %s", assembly.placeholder_count,
                            draft_path.name)
@@ -419,19 +457,22 @@ class AuthoringService:
 
     # -- the model-call seam ------------------------------------------------------------------
 
-    def _call_with_timeout(self, timeout_s: int) -> Callable[[PromptPayload, ModelRef], Any]:
+    def _call_with_timeout(self, timeout_s: int,
+                           params: SamplingParams = REASONING_PARAMS,
+                           ) -> Callable[[PromptPayload, ModelRef], Any]:
         """The one model-call seam every step and every transcription rides: `M-PROV`'s
         `complete()` under the watchdog. The provider protocol has no timeout slot, so the
         service enforces `HARNESS_AUTHOR_TIMEOUT_S` itself and treats expiry as a provider
-        failure for that model — the chain moves on (FR-AUTHOR-05a)."""
+        failure for that model — the chain moves on (FR-AUTHOR-05a). `params` defaults to
+        the compact reasoning reply and is overridden for the larger rubric-generation
+        reply."""
 
         def call(payload: PromptPayload, model_ref: ModelRef) -> Any:
             box: dict[str, Any] = {}
 
             def run() -> None:
                 try:
-                    box["value"] = self._provider.complete(payload, model_ref,
-                                                           REASONING_PARAMS)
+                    box["value"] = self._provider.complete(payload, model_ref, params)
                 except BaseException as error:  # noqa: BLE001 - re-raised on this thread
                     box["error"] = error
 
@@ -594,6 +635,52 @@ class AuthoringService:
             on_item(row)
         _note_model(row, models_used)
         return value
+
+    def _run_rubric_generation(
+            self, sources: tuple[Path, Path],
+            normalized: dict[Path, NormalizedDocument], settings: AuthoringSettings,
+            call: Callable[[PromptPayload, ModelRef], Any],
+            rows: list[dict[str, Any]], models_used: list[str],
+            on_item: Callable[[dict[str, Any]], None] | None = None,
+    ) -> tuple[str, NormalizedDocument]:
+        """Generate the marking guide from the teacher's blank test and perfect answer
+        sheet. The chain, repair budget, timeout and provider seam are the service's own;
+        the returned text is both fed to the rest of the draft and saved beside it."""
+        test_path, answer_path = (Path(source) for source in sources)
+        by_path = {Path(path): document for path, document in normalized.items()}
+        test_document = by_path.get(test_path)
+        answer_document = by_path.get(answer_path)
+        if test_document is None or answer_document is None:
+            raise RubricGenerationError(
+                "The blank test paper and the perfect answer sheet could not both be "
+                "read, so the rubric was not generated. Choose the two files again, then "
+                "start the draft.")
+        test_text = document_text(test_document)
+        answer_text = document_text(answer_document)
+        if not test_text.strip() or not answer_text.strip():
+            raise RubricGenerationError(
+                "The blank test paper or the perfect answer sheet carried no readable "
+                "text, so the rubric was not generated. Choose two files with text in "
+                "them, then start the draft.")
+        generation_call = self._call_with_timeout(settings.timeout_s,
+                                                  RUBRIC_GENERATION_PARAMS)
+        value, row = self._propose(
+            # The generated guide is a rubric-step item; it keeps the declared StepId set
+            # while the item id names what the call did.
+            "rubric", "rubric generation", settings.attempts, generation_call,
+            lambda complaint: rubric_generation_payload(test_text, answer_text, complaint),
+            parse_rubric_generation)
+        if value is None:
+            raise RubricGenerationError(
+                "The rubric could not be generated from the test paper and perfect answer "
+                "sheet. Choose the two files again, or upload a rubric and start the draft "
+                "without generating one.")
+        rows.append(row)
+        if on_item is not None:
+            on_item(row)
+        _note_model(row, models_used)
+        text = render_rubric_document(value)
+        return text, generated_rubric_document(text)
 
 
 def _is_gap(value: dict[str, Any]) -> bool:

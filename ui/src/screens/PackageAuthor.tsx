@@ -15,7 +15,7 @@ import {
   type PreviewDocument,
 } from "../api";
 import { ConfirmDialog, useActionState } from "../components/Confirm";
-import { FormatLine, formatIdFor } from "../components/Field";
+import { Field, FormatLine, formatIdFor } from "../components/Field";
 import { Screen } from "../components/Screen";
 import { useNavigate } from "../navigate";
 import { durationLabel, missingPiecesLabel, placeholderLocationLabel } from "../wizard/vocabulary";
@@ -692,6 +692,17 @@ function ReportView({
           ? ", and the grade table"
           : "" /* a placeholder stands where the table would be — not claimed as a table */}.
       </p>
+      {draft.generated_rubric != null && (
+        <p>
+          <a
+            className="button button-secondary"
+            href={`/api/v1/authoring/rubric?package_id=${encodeURIComponent(draft.package_id)}`}
+            download={`${draft.package_id}.rubric.pdf`}
+          >
+            Download the generated rubric (PDF)
+          </a>
+        </p>
+      )}
       <h3>Missing pieces</h3>
       {draft.missing_pieces === 0 ? (
         <p>None — the draft is ready to review and approve.</p>
@@ -746,6 +757,11 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
   const [scratchTitle, setScratchTitle] = useState("");
   const [mounted, setMounted] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
+  // The optional "no rubric file" route: the teacher names the blank test paper and the
+  // perfect answer sheet, and the draft job generates the marking guide before drafting.
+  const [generateRubric, setGenerateRubric] = useState(false);
+  const [testPaperKey, setTestPaperKey] = useState<string | null>(null);
+  const [answerSheetKey, setAnswerSheetKey] = useState<string | null>(null);
 
   // First load: the draft read answers the upload ceiling (`CT-CONSOLE-36`) and whether a
   // draft already stands; the jobs read says whether a draft job of this console is still
@@ -992,11 +1008,24 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
         (file.status === "ready" || file.status === "understood"),
     );
     const replace = existing !== null;
+    const generationReady = generateRubric && testPaperKey !== null &&
+      answerSheetKey !== null && testPaperKey !== answerSheetKey;
+    const roleFor = (file: PickedFile): string | undefined => {
+      if (!generationReady) return undefined;
+      if (file.key === testPaperKey) return "test_paper";
+      if (file.key === answerSheetKey) return "answer_sheet";
+      return undefined;
+    };
+    const generated = generationReady
+      ? " A rubric is generated from the blank test paper and perfect answer sheet " +
+        "first, and you can download it as a PDF when the draft is ready."
+      : "";
     action.open({
       title: replace ? "Make the draft again" : "Make the draft",
       description:
         `The console will read your ${plural(ready.length, "file")} and write a first draft of ` +
-        "the test package. This can take a few minutes; you can stop it while it runs." +
+        `the test package.${generated} This can take a few minutes; you can stop it while ` +
+        "it runs." +
         (replace
           ? " Your files are read again and the draft is written from the start; " +
             "answers you already gave are kept where the content still matches, and " +
@@ -1005,10 +1034,15 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
       confirm: replace ? "Make the draft again" : "Make the draft",
       action: "draft package from documents",
       body: {
-        documents: ready.map((file) => ({
-          name: file.name, content_base64: file.base64,
-        })),
+        documents: ready.map((file) => {
+          const role = roleFor(file);
+          return {
+            name: file.name, content_base64: file.base64,
+            ...(role !== undefined ? { role } : {}),
+          };
+        }),
         ...(replace ? { replace: true } : {}),
+        ...(generationReady ? { generate_rubric: true } : {}),
       },
     });
   };
@@ -1082,6 +1116,19 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
       : unreadFiles.length > 0 || previewBusy
         ? "Wait until every file says Understood."
         : null;
+  const selectedTestPaper = acceptedFiles.find((file) => file.key === testPaperKey) ?? null;
+  const selectedAnswerSheet = acceptedFiles.find((file) => file.key === answerSheetKey) ?? null;
+  const generationReason: string | null = !generateRubric ? null
+    : acceptedFiles.length < 2
+      ? "Choose the blank test paper and the perfect answer sheet first."
+      : selectedTestPaper === null
+        ? "Choose the blank test paper."
+        : selectedAnswerSheet === null
+          ? "Choose the perfect answer sheet."
+          : selectedTestPaper.key === selectedAnswerSheet.key
+            ? "Choose a different file for the perfect answer sheet."
+            : null;
+  const makeReason = draftReason ?? generationReason;
   // The report's "things we noticed while reading" is the preview's own warnings when
   // this session ran one; after a reload straight into the report the session holds no
   // reading, so the section stands down rather than claiming either way.
@@ -1158,7 +1205,11 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
             <h2>
               From your documents <span className="chip route-recommended">Recommended</span>
             </h2>
-            <p className="route-blurb">The test and its marking guide; we draft the questions and rubric.</p>
+            <p className="route-blurb">
+              Upload the blank test paper (every question and its marks, with no student
+              answers), the perfect answer sheet (every expected answer, complete and
+              correct), and your rubrics or marking guide.
+            </p>
             <label htmlFor="author-files" className="author-files-label">Choose files to upload</label>
             <FileDropzone
               id="author-files"
@@ -1172,7 +1223,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
             />
             <FormatLine
               id={formatIdFor("author-files")}
-              spec="Word (.docx), PDF or plain text (.txt) files: the test and its marking guide"
+              spec="Word (.docx), PDF or plain text (.txt): the blank test paper, the perfect answer sheet, and the rubrics or marking guide"
             />
             {files.length > 0 && (
               <ul className="upload-list">
@@ -1193,6 +1244,67 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
                 refused file, fix what its next step names, and upload it again.
               </p>
             )}
+            <Field
+              className="author-generate-rubric"
+              label="Generate a rubric from the test paper and answer sheet"
+              spec={{
+                kind: "choice",
+                format: "Use this when you do not have a rubric file. Choose the blank test paper and the perfect answer sheet; the rubric is generated before the draft and saved as a PDF you can download.",
+              }}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  type="checkbox"
+                  checked={generateRubric}
+                  onChange={(event) => setGenerateRubric(event.target.checked)}
+                />
+              )}
+            </Field>
+            {generateRubric && (
+              <div className="author-rubric-sources">
+                <Field
+                  label="Blank test paper"
+                  spec={{
+                    kind: "choice",
+                    format: "The file with every question, its printed options and marks, and no student answers.",
+                  }}
+                >
+                  {(control) => (
+                    <select
+                      {...control}
+                      value={testPaperKey ?? ""}
+                      onChange={(event) => setTestPaperKey(event.target.value || null)}
+                    >
+                      <option value="">Choose a file</option>
+                      {acceptedFiles.map((file) => (
+                        <option key={file.key} value={file.key}>{file.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+                <Field
+                  label="Perfect answer sheet"
+                  spec={{
+                    kind: "choice",
+                    format: "The file with every expected answer, complete and correct.",
+                  }}
+                >
+                  {(control) => (
+                    <select
+                      {...control}
+                      value={answerSheetKey ?? ""}
+                      onChange={(event) => setAnswerSheetKey(event.target.value || null)}
+                    >
+                      <option value="">Choose a file</option>
+                      {acceptedFiles.map((file) => (
+                        <option key={file.key} value={file.key}>{file.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              </div>
+            )}
             <div className="author-actions">
               <Button
                 variant="secondary"
@@ -1204,8 +1316,8 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
               </Button>
               <Button
                 variant="primary"
-                disabled={draftReason !== null}
-                reason={draftReason}
+                disabled={makeReason !== null}
+                reason={makeReason}
                 onClick={startDraft}
               >
                 {existing !== null ? "Make the draft again" : "Make the draft"}

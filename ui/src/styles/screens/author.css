@@ -67,6 +67,20 @@
   margin: var(--space-md) 0 0;
 }
 
+.author-generate-rubric {
+  margin: var(--space-sm) 0 0;
+}
+
+.author-generate-rubric input {
+  margin-inline-end: var(--space-xs);
+}
+
+.author-rubric-sources {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
 /* The per-file summary: one card each, the raw text closed until asked for. */
 .preview-section .preview-file {
   max-width: none;

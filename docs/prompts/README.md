@@ -33,12 +33,7 @@ the OCR loader reads the packaged copy from `aeh/ocr_prompts`. Both are offline 
 | `jev-prompt.md` | Preamble, State template, Question template | `aeh.judge.grading_prompts` | The live `judge-prompt/7` decision request (`aeh.judge.docs_prompts.decision_request_v7`) |
 | `ocr-grading-prompt.md` | System prompt | `aeh.ocr_prompts.load_ingest_prompt` | Examination/submission page transcription (`aeh.ingest.ingestor`, `revision`, `documents`) |
 | `ocr-authoring-prompt.md` | System prompt | `aeh.ocr_prompts.load_authoring_prompt` | Teacher-document scan transcription (`aeh.author.extraction`) |
-
-## Standalone prompts
-
-- `rubric-generation-prompt.md` is not yet loaded by application code. It is the
-  instruction for generating a rubric file from an empty test and a perfect answer sheet,
-  following the guidance in `docs/tutorials/rubric-design-tutorial.md`.
+| `rubric-generation-prompt.md` | System prompt | `aeh.author.rubric_generation` | The optional authoring path that generates a rubric from a blank test paper and perfect answer sheet (`aeh.author.service`) |
 
 ## Editing notes
 
@@ -56,3 +51,6 @@ the OCR loader reads the packaged copy from `aeh/ocr_prompts`. Both are offline 
   `aeh-author/transcribe/2` (teacher documents). The 2026-12-14 revision added handwriting,
   table, layout and continuation rules after comparison on the synthetic corpus in
   `tests/fixtures/ocr_prompt_eval/`; a later edit gets a digest-derived identity.
+- The rubric-generation instruction is pinned as `aeh-author/rubric-generation/1`. Bump
+  that constant when the block changes; the generated rubric is an input to the authoring
+  prompts, so a stale replay would be a stale marking guide.

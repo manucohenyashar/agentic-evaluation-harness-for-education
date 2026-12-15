@@ -571,6 +571,19 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
             assert _open(page, origin, "/package/author") == "Author the package"
             assert page.locator("section.route-card").count() == 2, (
                 "the author screen does not show its two route cards")
+            upload_section = page.locator("section[aria-label='Upload documents']")
+            expected_files = upload_section.inner_text()
+            for phrase in ("blank test paper", "perfect answer sheet",
+                           "rubrics or marking guide"):
+                assert phrase in expected_files, (
+                    f"the upload instructions do not name {phrase!r}: {expected_files!r}")
+            generate = page.get_by_label(
+                "Generate a rubric from the test paper and answer sheet")
+            assert generate.count() == 1, "the rubric-generation choice is missing"
+            generate.check()
+            assert page.get_by_label("Blank test paper").count() == 1
+            assert page.get_by_label("Perfect answer sheet").count() == 1
+            generate.uncheck()
 
             upload = page.locator('input[aria-label="Choose files to upload"]')
             # While a file is reading the primary is disabled and says why. A

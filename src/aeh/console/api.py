@@ -26,6 +26,7 @@ from .vocabulary import (
     AUTHORING_DRAFT_READ,
     AUTHORING_PREVIEW_PAGE_READ,
     AUTHORING_PREVIEW_READ,
+    AUTHORING_RUBRIC_READ,
     BLIND_SEATS_READ,
     CALIBRATION_DIFFERENCES_READ,
     CALIBRATION_EXAMPLES_READ,
@@ -241,6 +242,7 @@ def _build_routes() -> tuple[ApiRoute, ...]:
         ApiRoute("POST", f"{API_PREFIX}/authoring/preview/page", AUTHORING_PREVIEW_PAGE_READ,
                  AUTHORING_PREVIEW_PAGE_READ),
         ApiRoute("GET", f"{API_PREFIX}/authoring/draft", None, AUTHORING_DRAFT_READ),
+        ApiRoute("GET", f"{API_PREFIX}/authoring/rubric", None, AUTHORING_RUBRIC_READ),
         # FR-CONSOLE-63 (#761): the roster file import's preview, the census's third named
         # non-control row. Its body carries the uploaded roster file's text — file content
         # can never travel in a URL or a query string (`CT-CONSOLE-34`) — and it writes

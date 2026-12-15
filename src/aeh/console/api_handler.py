@@ -35,7 +35,8 @@ from .api import (
     match_route,
     READ_METHODS,
 )
-from .authoring_reads import authoring_draft_read, authoring_preview_read
+from .authoring_reads import authoring_draft_read, authoring_preview_read, \
+    authoring_rubric_read
 from .source_preview import preview_page_read, with_verbatim_page, with_verbatim_sources
 from .class_actions import roster_preview_read
 from .cohort_editor import roster_editor_payload
@@ -97,6 +98,7 @@ from .vocabulary import (
     AUTHORING_DRAFT_READ,
     AUTHORING_PREVIEW_PAGE_READ,
     AUTHORING_PREVIEW_READ,
+    AUTHORING_RUBRIC_READ,
     BLIND_SEATS_READ,
     CLASS_ROSTER_READ,
     CLI_HELP_READ,
@@ -278,6 +280,8 @@ _READS = {
         _console, _app, body),
     AUTHORING_DRAFT_READ: lambda _console, app, _params, query: authoring_draft_read(
         _console, app, query),
+    AUTHORING_RUBRIC_READ: lambda _console, app, _params, query: authoring_rubric_read(
+        _console, app, _params, query),
     # FR-CONSOLE-63 (#761): the roster file import's preview — the second POST read. Like
     # the authoring preview, its `query` argument is the request's JSON body (the roster
     # file's text cannot travel in a URL, `CT-CONSOLE-34`), and it writes nothing anywhere.

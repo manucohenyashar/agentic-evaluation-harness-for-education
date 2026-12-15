@@ -43,6 +43,16 @@ class DocumentRefusedError(AuthoringInputError):
         super().__init__(f"{sentence}{tail} ({name})")
 
 
+class RubricGenerationError(AuthoringInputError):
+    """The optional rubric generation could not produce a usable marking guide.
+
+    Raised before the draft artifacts are written, so a job that asked for a generated
+    rubric never reports success with the rubric silently missing. The teacher can retry
+    with the two source files, or upload a rubric and start the draft without generating
+    one (`CT-AUTHOR-23`'s fail-fast posture for an input the workflow was explicitly asked
+    to derive)."""
+
+
 class OverwriteRefusedError(RuntimeError):
     """The output directory already holds a draft and report for the same package id, and the
     caller has not confirmed the overwrite (FR-AUTHOR-22, the library mirror of the CLI's

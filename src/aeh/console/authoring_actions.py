@@ -67,11 +67,13 @@ from aeh.author import (
     AuthoringProgress,
     OverwriteRefusedError,
     ReviewAnswer,
+    RubricGenerationError,
     apply_structured_edit,
     approval_of,
     authoring_service,
     commit_artifacts,
     content_digest,
+    generated_rubric_filename,
     run_review,
     with_approval_marker,
 )
@@ -117,6 +119,10 @@ AUTHORING_CONTROL_ACTIONS: frozenset[str] = frozenset(
     }
 )
 
+#: The optional document roles the upload screen can attach. Only the two source roles
+#: matter to rubric generation; every other document keeps the ordinary drafting path.
+_DOCUMENT_ROLES = frozenset({"test_paper", "answer_sheet", "rubric", "other"})
+
 
 def apply_authoring_action(
     app: Any, action: str, params: Mapping[str, Any]
@@ -160,14 +166,17 @@ def _draft_package_from_documents(
         return _refused(
             "the action names no documents: select the scanned documents on the "
             "authoring screen and start the draft again.")
+    generate_rubric = params.get("generate_rubric") is True
     ceiling = author_doc_max_bytes()
-    staged: list[tuple[str, str]] = []
+    staged: list[tuple[str, bytes, str | None]] = []
     for index, document in enumerate(documents):
         if not isinstance(document, Mapping) or not str(document.get("name") or "").strip():
             return _refused(
                 f"document {index + 1}: a document is a file name and its content; "
                 "give both and start the draft again.")
         name = str(document["name"])
+        role = document.get("role")
+        role = str(role) if isinstance(role, str) and role in _DOCUMENT_ROLES else None
         raw = document.get("content_base64")
         if not isinstance(raw, str) or not raw.strip():
             return _refused(
@@ -185,7 +194,7 @@ def _draft_package_from_documents(
                 f"the document {name!r} is larger than the ceiling of "
                 f"{ceiling // (1024 * 1024)} MB per document. Split it or compress it, "
                 "then start the draft again.")
-        staged.append((name, data))
+        staged.append((name, data, role))
 
     data_dir = _data_dir(app)
     if data_dir is None:
@@ -202,18 +211,34 @@ def _draft_package_from_documents(
     # (`CT-CONSOLE-34`). The worker reads them back from there; nothing keeps the bytes
     # in console memory, and no detail message ever carries document content.
     store = app._store
-    refs: list[tuple[str, str]] = []
-    for name, data in staged:
+    refs: list[tuple[str, str, str | None]] = []
+    for name, data, role in staged:
         try:
-            refs.append((name, store.blobs().put(data)))
+            refs.append((name, store.blobs().put(data), role))
         except Exception as error:  # noqa: BLE001 - a staging failure is a refusal
             return _refused(
                 f"the document {name!r} could not be staged "
                 f"({_strip_exception_name(error)}); nothing was started.")
     del staged
 
+    if generate_rubric:
+        test_papers = [ref for ref in refs if ref[2] == "test_paper"]
+        answer_sheets = [ref for ref in refs if ref[2] == "answer_sheet"]
+        if len(test_papers) != 1 or len(answer_sheets) != 1:
+            return _refused(
+                "to generate a rubric, mark exactly one file as the blank test paper and "
+                "exactly one as the perfect answer sheet, then start the draft again.")
+        if test_papers[0][1] == answer_sheets[0][1]:
+            return _refused(
+                "the blank test paper and the perfect answer sheet are the same file. "
+                "Choose two different files, then start the draft again.")
+
     digest = hashlib.sha256(
-        "\n".join(f"{name}\x00{ref}" for name, ref in sorted(refs)).encode("utf-8")
+        "\n".join(
+            f"{name}\x00{ref}\x00{role or ''}"
+            for name, ref, role in sorted(refs, key=lambda item: item[0])
+        ).encode("utf-8")
+        + (b"\x01generate-rubric" if generate_rubric else b"")
     ).hexdigest()[:12]
     base_id = f"authoring-{digest}"
     existing = app._jobs.get(base_id)
@@ -278,17 +303,19 @@ def _draft_package_from_documents(
         name=f"authoring-draft-{job_id}",
         daemon=True,
         args=(app, job_id, base_id, dir_key, refs, data_dir, profile, dict(config),
-              bool(params.get("replace")), event),
+              bool(params.get("replace")), generate_rubric, event),
     )
     app._authoring_threads[job_id] = thread
     thread.start()
+    generated = (" A rubric is generated from the test paper and answer sheet first."
+                 if generate_rubric else "")
     return ControlOutcome(
         rows_written=(), refused=False, dispatched=True, job_id=job_id,
         next_action="watch the job on the jobs page; the draft opens on the "
                     "authoring screen when it finishes.",
         detail=(
-            f"{_documents(len(refs))} in; the draft is being written. It opens on this "
-            "screen when it finishes."))
+            f"{_documents(len(refs))} in; the draft is being written.{generated} It opens "
+            "on this screen when it finishes."))
 
 
 def _documents(count: int) -> str:
@@ -298,8 +325,9 @@ def _documents(count: int) -> str:
 
 def _draft_worker(
     app: Any, job_id: str, base_id: str, dir_key: str,
-    refs: list[tuple[str, str]], data_dir: str, profile: str, config: dict[str, Any],
-    replace: bool, cancel_event: threading.Event,
+    refs: list[tuple[str, str, str | None]], data_dir: str, profile: str,
+    config: dict[str, Any], replace: bool, generate_rubric: bool,
+    cancel_event: threading.Event,
 ) -> None:
     """The draft job's body: open this thread's own store (a SQLite connection belongs to
     its thread), read the staged documents back out of the blob store, and run the
@@ -322,8 +350,9 @@ def _draft_worker(
             # Two uploaded documents can carry the same file name; they are materialized
             # under distinct names so one never silently overwrites the other.
             paths = []
+            role_paths: dict[str, Path] = {}
             used: set[str] = set()
-            for name, ref in refs:
+            for name, ref, role in refs:
                 base = Path(name).name or f"document-{len(paths) + 1}"
                 stem, suffix = Path(base).stem, Path(base).suffix
                 final_name, n = base, 2
@@ -334,13 +363,24 @@ def _draft_worker(
                 path = Path(folder, final_name)
                 path.write_bytes(worker_store.blobs().get(ref))
                 paths.append(path)
+                if role in ("test_paper", "answer_sheet"):
+                    role_paths[role] = path
+            generate_rubric_from = (
+                (role_paths["test_paper"], role_paths["answer_sheet"])
+                if generate_rubric else None)
             result = service.draft(
                 paths, Path(data_dir, "authoring"), force=replace,
-                observer=observe, cancel=cancel_event.is_set)
-        registry.update(
-            job_id, current=(
-                f"the draft stands at {result.draft_path.name} "
-                f"({result.placeholders} review item(s) to answer)"))
+                observer=observe, cancel=cancel_event.is_set,
+                generate_rubric_from=generate_rubric_from)
+        current = (f"the draft stands at {result.draft_path.name} "
+                   f"({result.placeholders} review item(s) to answer)")
+        if generate_rubric:
+            package_id = result.draft_path.name.removesuffix(".package.draft.toml")
+            generated_path = result.draft_path.with_name(
+                generated_rubric_filename(package_id))
+            if generated_path.is_file():
+                current += f"; the generated rubric stands at {generated_path.name}"
+        registry.update(job_id, current=current)
         registry.finish(job_id, state="succeeded", finished_at=_now())
     except AuthoringCancelled as stopped:
         registry.finish(
@@ -352,6 +392,12 @@ def _draft_worker(
             error_next_action=(
                 "the draft already stands: open it on the authoring screen, or start "
                 "the job again with replace confirmed."))
+    except RubricGenerationError as failure:
+        registry.finish(
+            job_id, state="failed", finished_at=_now(), error_detail=str(failure),
+            error_next_action=(
+                "choose the blank test paper and the perfect answer sheet again, or "
+                "upload a rubric and start the draft without generating one."))
     except Exception as error:  # noqa: BLE001 - recorded on the job, never swallowed
         registry.finish(
             job_id, state="failed", finished_at=_now(),

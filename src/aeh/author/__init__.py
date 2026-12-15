@@ -26,7 +26,7 @@ from aeh.prov import InferenceProvider
 from .descriptors import AUTHOR_EVALUATIVE_TERMS, descriptor_note, \
     descriptor_item_id, is_placeholder, open_descriptors
 from .errors import AuthoringCancelled, AuthoringInputError, DocumentRefusedError, \
-    OverwriteRefusedError
+    OverwriteRefusedError, RubricGenerationError
 from .edit import EDIT_OPERATIONS, EditChange, EditOutcome, apply_structured_edit, \
     approval_of, content_digest, with_approval_marker
 from .extraction import AUTHOR_TRANSCRIBE_TEMPLATE_V, AuthoringDocument, PageText, \
@@ -58,6 +58,8 @@ from .progress import commit_artifacts
 from .rendition import render_source_page
 from .inventory import AUTHOR_INVENTORY_TEMPLATE_V, slugify_package_id
 from .rubric import AUTHOR_RUBRIC_TEMPLATE_V
+from .rubric_generation import AUTHOR_RUBRIC_GENERATION_TEMPLATE_V, \
+    GENERATED_RUBRIC_NAME, generated_rubric_filename
 from .questions import GapQuestion, check_gap_answer, gap_question, missing_points
 from .review import run_review
 from .service import PROMPT_VERSIONS, AuthoringService, authoring_service
@@ -130,6 +132,7 @@ __all__ = [
     # the module's own errors
     "AuthoringInputError",
     "OverwriteRefusedError",
+    "RubricGenerationError",
     # the intake tier (FR-AUTHOR-24…28, #754): the representation and the step that
     # produces it
     "NormalizedDocument",
@@ -193,6 +196,9 @@ __all__ = [
     "AUTHOR_INVENTORY_TEMPLATE_V",
     "AUTHOR_RUBRIC_TEMPLATE_V",
     "AUTHOR_GRADES_TEMPLATE_V",
+    "AUTHOR_RUBRIC_GENERATION_TEMPLATE_V",
+    "GENERATED_RUBRIC_NAME",
+    "generated_rubric_filename",
     "AUTHOR_TRANSCRIBE_TEMPLATE_V",
     "TRANSCRIBE_MIN_TEXT_LAYER_CHARS",
     "PROMPT_VERSIONS",

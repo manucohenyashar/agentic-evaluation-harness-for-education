@@ -6,8 +6,9 @@ model reads both documents and replies with one JSON object containing the quest
 one settled grading scheme per question, following the guidance in
 `docs/tutorials/rubric-design-tutorial.md`.
 
-This document is not yet loaded by application code; it is a standalone prompt. Edit only
-inside the fenced block to change what the model is asked to do.
+The instruction is read by `aeh.author.rubric_generation` (the authoring draft job's
+optional “generate a rubric” path). Edit only inside the fenced block to change what the
+model is asked to do.
 
 ## System prompt
 

@@ -30,6 +30,7 @@ payload.
 from __future__ import annotations
 
 import re
+import textwrap
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -41,14 +42,16 @@ from aeh.author.extraction import (
     extract_documents,
 )
 from aeh.author.intake import NormalizedDocument, normalize_document
-from aeh.author import descriptor_note, gap_question, is_placeholder, missing_points
+from aeh.author import descriptor_note, gap_question, generated_rubric_filename, \
+    is_placeholder, missing_points
 from aeh.author import SourcePreview
 from aeh.author.report import draft_filename
 from aeh.author.validation import PLACEHOLDER_PREFIX, validate_draft
+from aeh.grade.pdf import text_pdf_bytes
 from aeh.pkg import draft_line_scoring
 
 from .package_summary import answered_items, package_summary
-from .settings import author_doc_max_bytes
+from .settings import author_doc_max_bytes, pdf_page_lines
 from .source_preview import (
     check_distinct, dispositions, scanned_document, selection_id_of, source_preview_of,
     with_source_preview)
@@ -106,6 +109,26 @@ def find_any_draft(data_dir: Any) -> Path | None:
             continue
         for path in sorted(root.glob("*.package.draft.toml")):
             return path
+    return None
+
+
+def find_generated_rubric_for(data_dir: Any, package_id: str) -> Path | None:
+    """The saved generated marking guide beside a draft, if one stands.
+
+    The package id arrives from a request's query string and is treated exactly like the
+    draft lookup's id: a separator, drive prefix or null byte names no file, so no request
+    can walk outside the authoring folder."""
+    if not package_id or data_dir is None:
+        return None
+    identifier = str(package_id)
+    if ("/" in identifier or "\\" in identifier or ":" in identifier
+            or "\x00" in identifier or identifier.strip(".") == ""):
+        return None
+    name = generated_rubric_filename(identifier)
+    for root in _draft_roots(data_dir):
+        candidate = Path(root, name)
+        if candidate.is_file():
+            return candidate
     return None
 
 
@@ -354,6 +377,7 @@ def authoring_draft_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     questions = [item for item in (spec.get("question") or ()) if isinstance(item, dict)]
     criteria = [item for item in (spec.get("criterion") or ()) if isinstance(item, dict)]
     package_id = path.name.removesuffix(".package.draft.toml")
+    generated_rubric = find_generated_rubric_for(data_dir, package_id)
     return {
         "draft": {
             "package_id": package_id,
@@ -373,6 +397,12 @@ def authoring_draft_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             # FR-CONSOLE-72: the package as it would be published, answers merged in.
             "summary": package_summary(spec, answered_items(path, package_id)),
             "published": published_block,
+            # The generated marking guide's download is offered only when the file stands
+            # beside this draft; the link itself is the SPA's, built from package_id.
+            "generated_rubric": (
+                {"file_name": generated_rubric.name}
+                if generated_rubric is not None else None
+            ),
         },
         "doc_max_bytes": doc_max_bytes,
         "projected": {
@@ -584,6 +614,35 @@ def authoring_preview_read(console: Any, app: Any, body: Any) -> dict[str, Any]:
             "dispositions": dispositions(projected),
         },
     }
+
+
+def authoring_rubric_read(console: Any, app: Any, params: Any, query: Any) -> Any:
+    """The saved generated marking guide as a downloadable PDF (`FR-CONSOLE-50`'s authoring
+    surface). The stored file is plain text; the console renders it through the same
+    deterministic PDF emitter the package's readable export uses, so the download is a PDF
+    without adding a writer to `M-AUTHOR`."""
+    del console, params
+    package_id = str((query or {}).get("package_id") or "").strip()
+    if not package_id:
+        raise ValueError("the rubric download names the package whose rubric to send.")
+    data_dir = getattr(app._store, "data_dir", None)
+    path = find_generated_rubric_for(data_dir, package_id)
+    if path is None:
+        raise ValueError(
+            f"no generated rubric stands for package {package_id!r}; generate one from "
+            "the test paper and answer sheet, or upload a rubric file.")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as refused:
+        raise ValueError("the generated rubric could not be read; generate it again.") \
+            from refused
+    lines: list[str] = []
+    for line in text.splitlines():
+        lines.extend(textwrap.wrap(line, width=78) or [""])
+    from .api import FileAnswer
+
+    return FileAnswer(text_pdf_bytes(lines, page_lines=pdf_page_lines()),
+                      "application/pdf")
 
 
 def _preview_entry(entry: Any, selection_id: str | None) -> dict[str, Any]:
