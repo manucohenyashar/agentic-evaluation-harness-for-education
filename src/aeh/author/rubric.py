@@ -105,6 +105,7 @@ def parse_rubric(question: dict[str, Any], reply: str) -> tuple[dict[str, Any], 
     bands = _check_bands(data, complaints)
     aspects = _check_aspects(question, data, complaints)
     criteria = _check_criteria(question, data, complaints)
+    _check_mixed_bands(question, bands, complaints)
     derivation = data.get("derivation_description")
     if derivation is not None and (not isinstance(derivation, str)
                                    or not derivation.strip()):
@@ -275,16 +276,19 @@ def _check_aspects(question: dict[str, Any], data: dict[str, Any],
         return None
     if len(stated) == len(checked):
         total = sum(float(a.get("points")) * a.get("max_count", 1) for a in checked)
-        if total != _composite_points(question):
+        share, whose = written_points(question), _written_whose(question)
+        if total != share:
             complaints.append(f"the aspects' points {stated} (a capped aspect counting "
                               f"points x max_count: {total:g} in all) do not sum to the "
-                              f"question's points {_composite_points(question)}.")
+                              f"{whose} {share:g}.")
             return None
     return checked
 
 
 #: A key line's points when the draft states none: `plan_package` reads a missing
-#: `points` on a key line as 1 (`pipeline/packages.py`).
+#: `points` on a key line as 1 (`pipeline/packages.py`). A mixed question's selected part is
+#: worth exactly this; its written part takes the rest (`written_points`), so the question's
+#: maximum is its points.
 _KEY_LINE_POINTS = 1.0
 
 
@@ -327,11 +331,7 @@ def _check_criteria(question: dict[str, Any], data: dict[str, Any],
         return checked
     if not (isinstance(points, (int, float)) and not isinstance(points, bool) and points > 0):
         return checked
-    share, whose = float(points), "question's points"
-    if question.get("type") == "mixed":
-        # The selected part is a key line, worth `_KEY_LINE_POINTS` (the build's default
-        # for a key with no stated points); the criteria share the rest.
-        share, whose = float(points) - _KEY_LINE_POINTS, "written part's points"
+    share, whose = written_points(question), _written_whose(question)
     tops = [float(c["bands"][-1].get("points")) for c in checked]
     if sum(tops) != share:
         complaints.append(f"the criteria's top bands {tops} sum to {sum(tops):g}, not the "
@@ -341,13 +341,42 @@ def _check_criteria(question: dict[str, Any], data: dict[str, Any],
     return checked
 
 
-def _composite_points(question: dict[str, Any]) -> float:
-    """The composite's points: the question's own, or 2 (two one-point aspects) when the
-    question's marks are themselves unstated — a gap the draft already names."""
+def written_points(question: dict[str, Any]) -> float:
+    """The points the question's judged part is worth: the question's own — less
+    `_KEY_LINE_POINTS` on a mixed question, whose option part is a key line — or 2 (two
+    one-point aspects) when the question's marks are themselves unstated, a gap the draft
+    already names. The one share the rubric step checks every written-part shape against
+    and the draft assembler renders, so a mixed question's maximum is its points."""
     points = question.get("points")
     if isinstance(points, (int, float)) and not isinstance(points, bool) and points > 0:
+        if question.get("type") == "mixed":
+            return float(points) - _KEY_LINE_POINTS
         return float(points)
     return 2.0
+
+
+def _written_whose(question: dict[str, Any]) -> str:
+    """Whose points `written_points` is, in the complaint's words."""
+    return ("written part's points" if question.get("type") == "mixed"
+            else "question's points")
+
+
+def _check_mixed_bands(question: dict[str, Any], bands: list[dict[str, Any]] | None,
+                       complaints: list[str]) -> None:
+    """A mixed question's band set: its top band is the written part's points, so the key
+    line and the bands together score exactly the question's points. Open questions are not
+    held to this here (their band tops are the teacher's own scale); a malformed ladder is
+    the band rules' finding, named in their words."""
+    if question.get("type") != "mixed" or not bands or not _is_ladder(bands):
+        return
+    points = question.get("points")
+    if not (isinstance(points, (int, float)) and not isinstance(points, bool) and points > 0):
+        return
+    top, share = float(bands[-1].get("points")), written_points(question)
+    if top != share:
+        complaints.append(f"the top band is worth {top:g}, not the written part's points "
+                          f"{share:g}; the answer key is worth {_KEY_LINE_POINTS:g} of the "
+                          f"question's {float(points):g}.")
 
 
 def expand_aspects(aspects: list[dict[str, Any]],
@@ -431,7 +460,7 @@ def _mini_spec(question: dict[str, Any], *, key: list[str] | None,
     if analytic is not None:
         lines.extend(analytic_lines(qid, analytic))
     if aspects is not None:
-        lines.extend(composite_lines(qid, aspects, _composite_points(question)))
+        lines.extend(composite_lines(qid, aspects, written_points(question)))
     return {"package": "authoring-mini-spec", "approved_by": "authoring-validator",
             "question": [spec_question], "criterion": lines}
 

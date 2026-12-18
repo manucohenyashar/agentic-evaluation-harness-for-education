@@ -25,7 +25,7 @@ from aeh.pipeline.spec_export import _assign, _toml_key, _toml_str
 from .descriptors import descriptor_gap_reason, descriptor_gap_supply, \
     mark_missing_descriptors, parse_descriptor_item_id
 from .questions import gap_question, lowest_grade, question_label
-from .rubric import analytic_lines, composite_lines
+from .rubric import _KEY_LINE_POINTS, analytic_lines, composite_lines, written_points
 
 #: The sentinel the draft carries for a field it could not determine (`FR-AUTHOR-11`):
 #: `<<PLACEHOLDER: <field>>>`, with the `# PLACEHOLDER(<reason>):` comment above it. The
@@ -260,7 +260,12 @@ def _criterion_blocks(assembly: Assembly, criteria: list[dict[str, Any]],
             # itself, a list only when the documents state several correct letters.
             key_value = letters[0] if len(letters) == 1 else letters
             line: dict[str, Any] = {"id": f"C_{qid}_key", "question": qid, "key": key_value}
-            if question.get("points") is not None:
+            if qtype == "mixed":
+                # The selected part of a mixed question is worth `_KEY_LINE_POINTS`; the
+                # written part takes the rest (`written_points`), so the question's maximum
+                # is its points — never the key line's whole-question points on top.
+                line.update(points=_KEY_LINE_POINTS)
+            elif question.get("points") is not None:
                 # update(), not a subscript: TC-PKG-C05's static half greps any `["points"]` subscript in `src/aeh`; this is a draft spec field, not the band-points column.
                 line.update(points=question.get("points"))
             criteria.append(line)
@@ -313,11 +318,11 @@ def _criterion_blocks(assembly: Assembly, criteria: list[dict[str, Any]],
                 _attribute(assembly, qid, gap)
         return
     if aspects:
-        points = question.get("points")
-        composite = float(points) if isinstance(points, (int, float)) else 2.0
+        # The composite is worth the written part's points (`written_points`: the question's
+        # own, less the key line on a mixed question) — the share the rubric step checked.
         # Capped conditions expand into cumulative checks (`expand_aspects`), the same
         # lines the rubric step validated.
-        criteria.extend(composite_lines(qid, aspects, composite))
+        criteria.extend(composite_lines(qid, aspects, written_points(question)))
         return
     if failures:
         reason = ("no model in the chain produced a rubric that passed the structural "
