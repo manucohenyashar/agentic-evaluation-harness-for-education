@@ -28,6 +28,13 @@ FIXTURE_MAX_CONCURRENCY_ENV = "HARNESS_FIXTURE_MAX_CONCURRENCY"
 
 DEFAULT_FIXTURE_MAX_CONCURRENCY = 32
 
+#: Seam 3. How many times a recording's move into place is retried when Windows refuses it
+#: because a concurrent reader or writer holds the same recording open. Recordings are
+#: content-addressed, so the race is between identical files; a slow shared volume holds
+#: files open longer and may need more attempts.
+FIXTURE_REPLACE_RETRIES_ENV = "HARNESS_FIXTURE_REPLACE_RETRIES"
+DEFAULT_FIXTURE_REPLACE_RETRIES = 20
+
 
 # --- the knobs (seam 3: production value is the default) ---------------------------------------
 
