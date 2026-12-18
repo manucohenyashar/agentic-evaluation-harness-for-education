@@ -20,7 +20,11 @@ export function formatMoney(amount: number | string | null | undefined): string 
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   if (value > 0 && value < 0.005) return "< $0.01";
   const rounded = Math.round(Math.abs(value) * 100) / 100;
-  return `${value < 0 ? "-" : ""}$${rounded.toFixed(2)}`;
+  const figure = rounded.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${value < 0 ? "-" : ""}$${figure}`;
 }
 
 /**

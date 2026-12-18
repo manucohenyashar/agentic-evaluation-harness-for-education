@@ -2412,13 +2412,12 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # --- Daymark T8 (#1087): the kit rule's red fast-tier cases -------------------------------
     #
     # TC-UI-60's stylesheet rules are static and belong in the gate, but the screen sheets
-    # moved out of app.css in #1058 still carry literal lengths and one literal shadow, and
-    # `formatMoney` places the cents without grouping thousands. Both are defects, not missing
-    # stories, so each blocker's probe is the case itself: it exits 0 (resolved) exactly when
-    # the case goes green, with no early-fire risk. The probe runs pytest with no marker
-    # filter, so the marked case executes — and it must *not* read a skip as resolved
-    # (`AEH_ESBUILD` absent skips the unit case with exit 0), so a run that reports a skip
-    # is treated as unresolved.
+    # moved out of app.css in #1058 still carry literal lengths and one literal shadow. That
+    # is a defect, not a missing story, so the blocker's probe is the case itself: it exits 0
+    # (resolved) exactly when the case goes green, with no early-fire risk. The probe runs
+    # pytest with no marker filter, so the marked case executes — and it must *not* read a
+    # skip as resolved, so a run that reports a skip is treated as unresolved.
+    # (`#1087 money grouping` stood here; `formatMoney` now groups thousands.)
     "#1087 kit px — TC-UI-60's screen stylesheets carry no literal length": (
         "command",
         "python -c \"import subprocess, sys; "
@@ -2428,15 +2427,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "capture_output=True, text=True); "
         "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
         ("tests/artifact/test_tc_ui_60_kit_rule.py",),
-    ),
-    "#1087 money grouping — TC-UI-64's four-figure money case": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/unit/ui/test_tc_ui_64_formatting.py::test_tc_ui_64_money_groups_thousands'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
-        ("tests/unit/ui/test_tc_ui_64_formatting.py",),
     ),
     # TS-184 (#982): the unverified required-evidence arm is written ahead of the aggregate
     # hook's accepted-verdict citation check (#998's behavior). The probe is the case itself:

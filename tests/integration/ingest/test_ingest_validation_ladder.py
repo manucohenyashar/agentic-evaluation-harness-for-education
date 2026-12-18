@@ -648,9 +648,14 @@ def test_tc_ingest_29_per_gate_columns_status_vocabulary_and_transitions(
                                       else str(statement))
                and "UPDATE" in (statement.sql if hasattr(statement, "sql")
                                 else str(statement))]
-    assert writers == ["update_submission_gates"], (
+    # One sanctioned second door: a teacher who names a parked paper's student releases it
+    # (FR-CALIB-17, `assign_identity_parked_paper`), and only from a paper whose every other
+    # gate passed - the decision row and the release commit together.
+    assert sorted(writers) == ["release_assigned_submission", "update_submission_gates"], (
         f"TC-INGEST-29: ingest_status is written from more than the ladder's own "
-        f"gate update: {writers!r}.")
+        f"gate update and the FR-CALIB-17 release: {writers!r}.")
+    assert "ingest_status = 'ok'" in INGEST_STATEMENTS["release_assigned_submission"].sql, (
+        "TC-INGEST-29: the FR-CALIB-17 release writes something other than a release")
     written = _written_tables()
     assert written <= INGEST_OWNED_TABLES, (
         f"TC-INGEST-29: the ingest module writes outside its declared surface: "

@@ -10,15 +10,11 @@ checked in two zones so a UTC-only formatter cannot pass.
 `plural`; this file pins the helpers' exact strings, and the browser census
 (`tests/browser/spa/test_tc_ui_60_64_kit.py`, TC-UI-64) pins what the components render.
 
-Not written ahead: #1058 shipped the helpers. One case is red by measurement, not by design:
-`formatMoney` places the cents but does not group thousands, so `formatMoney(1234.5)` reads
-"$1234.50" where the plan's table says "$1,234.50". That case carries `writtenahead` with the
-registry's self-probe; the rest are green.
+Not written ahead: #1058 shipped the helpers, and `formatMoney` groups thousands, so
+`formatMoney(1234.5)` reads "$1,234.50" as the plan's table says.
 """
 
 from __future__ import annotations
-
-import pytest
 
 from tests.support import ts_module
 
@@ -40,13 +36,8 @@ def test_tc_ui_64_money_rounds_to_the_cent_and_floors_a_sub_cent_cost():
     assert values == ["$0.00", "< $0.01", "$0.01", "$0.35"], values
 
 
-@pytest.mark.writtenahead
 def test_tc_ui_64_money_groups_thousands():
-    """The plan's `MoneyText(1234.5)` row: "$1,234.50". `formatMoney` rounds and places the
-    cents but does not group thousands, so a four-figure cost reads "$1234.50".
-
-    Red by design until the money formatter groups its integer part; registered in
-    `WRITTEN_AHEAD_BLOCKERS` (`#1087 money grouping`), whose probe is this case itself."""
+    """The plan's `MoneyText(1234.5)` row: "$1,234.50" - the integer part is grouped."""
     values = _values([("formatMoney", [1234.5])])
     assert values == ["$1,234.50"], values
 

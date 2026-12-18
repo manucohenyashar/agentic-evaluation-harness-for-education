@@ -383,14 +383,20 @@ def test_tc_pkg_20_appends_succeed_before_and_after_publication(tmp_data_dir):
     catalog.publish(v, "teacher")
     second = catalog.append_elicitation(v, "Q2?", ["a", "b"], "b", "label edited")
     assert first and second and first != second
-    elicitation_surface = [
+    # The one reader, `elicitation_history` (FR-CALIB-14), is not a rewrite; every other
+    # elicitation name is a write, and the only write is the append.
+    elicitation_writes = [
         name for name in dir(catalog)
         if not name.startswith("_") and "elicitation" in name.lower()
+        and name != "elicitation_history"
     ]
-    assert elicitation_surface == ["append_elicitation"], (
-        f"TC-PKG-20: the elicitation surface is {elicitation_surface} — an append-only "
+    assert elicitation_writes == ["append_elicitation"], (
+        f"TC-PKG-20: the elicitation write surface is {elicitation_writes} — an append-only "
         "table has one append method and no rewrite API (FR-PKG-20)."
     )
+    history = catalog.elicitation_history(v)
+    assert [row["question"] for row in history] == ["Q1?", "Q2?"], (
+        f"TC-PKG-20: the history does not read back both appends, oldest first: {history}")
     store.close()
 
 
