@@ -36,13 +36,13 @@ points = 2.0
 [[criterion]]
 id = "C_Q1_aspect1"
 question = "Q1"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "Names the main character: present if the answer names Tomas as the main character." }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least one point that meets this condition: names who the main character is or something he does every evening (accept: names Tomas; says he is the lighthouse keeper; he climbs the steps; he wipes or cleans the lens; he lights the lamp; he keeps the lamp burning until dawn)" }]
 component_of = "C_Q1"
 
 [[criterion]]
 id = "C_Q1_aspect2"
 question = "Q1"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "States the evening task: present if the answer says he lights the lamp each evening (climbing the steps or cleaning the lens may also be mentioned)." }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least two different points that each meet this condition: names who the main character is or something he does every evening (accept: names Tomas; says he is the lighthouse keeper; he climbs the steps; he wipes or cleans the lens; he lights the lamp; he keeps the lamp burning until dawn)" }]
 component_of = "C_Q1"
 
 [[criterion]]

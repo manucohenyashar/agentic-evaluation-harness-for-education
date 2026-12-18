@@ -23,7 +23,7 @@ from .types import Block, IntakeStats, NormalizedDocument
 
 #: The versioned prompt identity (FR-AUTHOR-20's discipline for a generated artefact): a
 #: prompt edit gets a new pin, so a changed instruction cannot silently replay an old call.
-AUTHOR_RUBRIC_GENERATION_TEMPLATE_V = "aeh-author/rubric-generation/1"
+AUTHOR_RUBRIC_GENERATION_TEMPLATE_V = "aeh-author/rubric-generation/2"
 
 AUTHOR_RUBRIC_GENERATION_TEMPLATE = load_prompt("rubric-generation-prompt.md")
 
@@ -33,6 +33,9 @@ GENERATED_RUBRIC_NAME = "generated-rubric.txt"
 _QUESTION_TYPES = ("mcq", "open", "mixed")
 _OPEN_RUBRIC_TYPES = ("levels", "levels_from_prose", "checklist")
 _RUBRIC_TYPES = ("answer_key", *_OPEN_RUBRIC_TYPES)
+#: An analytic question scores two or three named criteria, each its own levels set
+#: (the rubric-design tutorial's "several criteria on one question").
+_ANALYTIC_COUNTS = (2, 3)
 _PACKAGE_ID = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 
 
@@ -156,6 +159,11 @@ def _parse_question(raw: Mapping[str, Any], where: str, seen: set[str],
         complaints.append(f"question {qid!r}: \"expected_answer\" is empty; give the "
                           "expected answer, or null.")
         answer = None
+    reason = raw.get("scheme_reason")
+    if reason is not None and (not isinstance(reason, str) or not reason.strip()):
+        complaints.append(f"question {qid!r}: \"scheme_reason\" is empty; say in one "
+                          "sentence why the rubric type fits, or null.")
+        reason = None
 
     raw_rubrics = raw.get("rubrics")
     rubrics: list[dict[str, Any]] = []
@@ -167,7 +175,7 @@ def _parse_question(raw: Mapping[str, Any], where: str, seen: set[str],
             rubrics.append(_parse_rubric(raw_rubric, question={
                 "id": qid, "type": qtype, "points": points, "options": options,
             }, where=f"question {qid!r} rubric #{position}", complaints=complaints))
-        _check_rubric_composition(qid, qtype, rubrics, complaints)
+        _check_rubric_composition(qid, qtype, points, rubrics, complaints)
 
     if complaints and any(complaint.startswith(f"question {qid!r}") for complaint in complaints):
         # Do not let one question's unusable shape become a half-valid proposal the
@@ -177,6 +185,7 @@ def _parse_question(raw: Mapping[str, Any], where: str, seen: set[str],
         "id": qid, "type": qtype, "text": text.strip(), "points": points,
         "options": options, "expected_answer": (answer.strip()
                                                  if isinstance(answer, str) else None),
+        "scheme_reason": reason.strip() if isinstance(reason, str) else None,
         "rubrics": rubrics,
     }
 
@@ -207,7 +216,8 @@ def _options(value: Any, qid: str, qtype: str,
     return options
 
 
-def _check_rubric_composition(qid: str, qtype: str, rubrics: list[dict[str, Any] | None],
+def _check_rubric_composition(qid: str, qtype: str, points: float | None,
+                              rubrics: list[dict[str, Any] | None],
                               complaints: list[str]) -> None:
     present = [rubric for rubric in rubrics if rubric is not None]
     if not present:
@@ -217,15 +227,69 @@ def _check_rubric_composition(qid: str, qtype: str, rubrics: list[dict[str, Any]
         if len(present) != 1 or types != ["answer_key"]:
             complaints.append(f"question {qid!r} is multiple choice: it takes exactly one "
                               "answer_key rubric.")
-    elif qtype == "open":
-        if len(present) != 1 or types[0] not in _OPEN_RUBRIC_TYPES:
-            complaints.append(f"question {qid!r} is open: it takes exactly one levels, "
-                              "levels_from_prose or checklist rubric, never a key.")
-    else:  # mixed
-        if len(present) != 2 or "answer_key" not in types or not any(
-                kind in _OPEN_RUBRIC_TYPES for kind in types):
-            complaints.append(f"question {qid!r} is mixed: it takes one answer_key rubric "
-                              "and one levels, levels_from_prose or checklist rubric.")
+        return
+    written = [rubric for rubric in present if rubric.get("type") != "answer_key"]
+    keys = len(present) - len(written)
+    if qtype == "open" and keys:
+        complaints.append(f"question {qid!r} is open: it takes no answer_key rubric.")
+        return
+    if qtype == "mixed" and keys != 1:
+        complaints.append(f"question {qid!r} is mixed: it takes one answer_key rubric for "
+                          "the selected part and a written-part scheme.")
+        return
+    if len(written) == 1:
+        if written[0].get("criterion") is not None:
+            complaints.append(f"question {qid!r}: a single levels rubric names no "
+                              "\"criterion\"; criteria are named only when two or three "
+                              "score one question.")
+        return
+    key_points = [rubric.get("points") for rubric in present
+                  if rubric.get("type") == "answer_key"]
+    if points is not None and key_points:
+        # The selected part's marks come off the question's total: the criteria share the
+        # rest. An unstated key share leaves the split for the gap the prompt names.
+        points = (None if key_points[0] is None
+                  else float(points) - float(key_points[0]))
+    _check_analytic(qid, qtype, points, written, complaints)
+
+
+def _check_analytic(qid: str, qtype: str, points: float | None,
+                    written: list[dict[str, Any]], complaints: list[str]) -> None:
+    """Two or three named `levels` rubrics on one question: distinct names, and top bands
+    that add up to the question's marks when every one is stated."""
+    where = f"question {qid!r}"
+    if len(written) not in _ANALYTIC_COUNTS or any(
+            rubric.get("type") != "levels" for rubric in written):
+        complaints.append(f"{where} is {qtype}: its written part takes one levels, "
+                          "levels_from_prose or checklist rubric, or two or three named "
+                          "levels rubrics (several criteria) — never a mix, never more "
+                          "than three.")
+        return
+    names = [rubric.get("criterion") for rubric in written]
+    if any(not name for name in names):
+        complaints.append(f"{where}: each of its {len(written)} levels rubrics names its "
+                          "\"criterion\" (for example \"Reason\", \"Evidence\").")
+        return
+    if len({str(name).casefold() for name in names}) != len(names):
+        complaints.append(f"{where}: the criteria {names} share a name; each criterion "
+                          "scores a different skill.")
+        return
+    tops = [_top_points(rubric) for rubric in written]
+    if points is not None and all(top is not None for top in tops) \
+            and sum(tops) != float(points):
+        complaints.append(f"{where}: the criteria's top levels add up to {sum(tops):g}, "
+                          f"but the {'written part' if qtype == 'mixed' else 'question'} "
+                          f"is worth {float(points):g}; give each criterion its share of "
+                          "the marks.")
+
+
+def _top_points(rubric: Mapping[str, Any]) -> float | None:
+    """A levels rubric's top band points, or its declared points, or None."""
+    bands = rubric.get("bands")
+    if isinstance(bands, list) and bands and bands[-1].get("points") is not None:
+        return float(bands[-1].get("points"))
+    declared = rubric.get("points")
+    return float(declared) if isinstance(declared, (int, float)) else None
 
 
 def _parse_rubric(raw: Any, *, question: Mapping[str, Any], where: str,
@@ -242,7 +306,20 @@ def _parse_rubric(raw: Any, *, question: Mapping[str, Any], where: str,
     if kind == "answer_key":
         return _parse_answer_key(raw, question, where, points, complaints)
     if kind in ("levels", "levels_from_prose"):
-        return _parse_bands_rubric(raw, question, where, kind, points, complaints)
+        criterion = raw.get("criterion")
+        if criterion is not None and (kind != "levels" or not isinstance(criterion, str)
+                                      or not criterion.strip()):
+            complaints.append(f"{where}: \"criterion\" is a short name on a levels rubric "
+                              "that shares the question with other criteria, or null.")
+            return None
+        if criterion is not None:
+            # A criterion's top band is its own share of the marks, never the question's
+            # full marks: the share check runs over all criteria together.
+            question = {**question, "points": None}
+        rubric = _parse_bands_rubric(raw, question, where, kind, points, complaints)
+        if rubric is not None and kind == "levels":
+            rubric["criterion"] = criterion.strip() if isinstance(criterion, str) else None
+        return rubric
     return _parse_checklist(raw, question, where, points, complaints)
 
 
@@ -367,7 +444,17 @@ def _parse_checklist(raw: Mapping[str, Any], question: Mapping[str, Any], where:
         aspect_points = _number_or_null(raw_aspect.get("points"),
                                         f"{where} aspect {index} \"points\"",
                                         complaints, positive=True)
-        aspects.append({"description": condition.strip(), "points": aspect_points})
+        max_count = raw_aspect.get("max_count")
+        if max_count is not None and (isinstance(max_count, bool)
+                                      or not isinstance(max_count, int) or max_count < 2):
+            complaints.append(f"{where}: aspect {index} \"max_count\" is {max_count!r}; "
+                              "a list with a maximum counts a whole number of points, two "
+                              "or more, or omit it.")
+            return None
+        aspect: dict[str, Any] = {"description": condition.strip(), "points": aspect_points}
+        if max_count is not None:
+            aspect["max_count"] = max_count
+        aspects.append(aspect)
     numbered = [aspect.get("points") for aspect in aspects]
     if any(points is None for points in numbered) and any(
             points is not None for points in numbered):
@@ -377,9 +464,11 @@ def _parse_checklist(raw: Mapping[str, Any], question: Mapping[str, Any], where:
     if all(points is not None for points in numbered):
         target = points if points is not None else question.get("points")
         if isinstance(target, (int, float)) and not isinstance(target, bool) \
-                and sum(float(points) for points in numbered) != float(target):
+                and sum(float(aspect.get("points")) * aspect.get("max_count", 1)
+                        for aspect in aspects) != float(target):
             complaints.append(f"{where}: the checklist points do not add up to the "
-                              f"question's {float(target):g} marks.")
+                              f"question's {float(target):g} marks (a capped condition "
+                              "counts points x max_count).")
             return None
     return {"type": "checklist", "points": points, "aspects": aspects}
 
@@ -454,6 +543,8 @@ def render_rubric_document(value: Mapping[str, Any]) -> str:
                 f"{letter}. {label}" for letter, label in options.items()))
         if question.get("expected_answer"):
             lines.append(f"Expected answer: {question.get('expected_answer')}")
+        if question.get("scheme_reason"):
+            lines.append(f"Why this rubric type: {question.get('scheme_reason')}")
         lines.extend(_render_rubrics(question.get("rubrics") or ()))
         lines.append("")
     grades = value.get("grades")
@@ -490,6 +581,12 @@ def _render_rubrics(rubrics: Any) -> list[str]:
             if isinstance(derivation, str) and derivation:
                 lines.append(f"Teacher's grading words: {derivation}")
             bands = rubric.get("bands")
+            criterion = rubric.get("criterion")
+            if criterion:
+                top = _top_points(rubric)
+                lines.append(f"Criterion {criterion}"
+                             + (f" (up to {_marks(top)})" if top is not None else "")
+                             + ":")
             if isinstance(bands, list) and bands:
                 lines.append("Bands (lowest first):")
                 for band in bands:
@@ -508,9 +605,18 @@ def _render_rubrics(rubrics: Any) -> list[str]:
                 for aspect in aspects:
                     if not isinstance(aspect, Mapping):
                         continue
-                    lines.append(
-                        f"- Award {_marks(aspect.get('points'))} if "
-                        f"{aspect.get('description')}.")
+                    count = aspect.get("max_count")
+                    if count:
+                        each = aspect.get("points")
+                        cap = (_marks(float(each) * count)
+                               if isinstance(each, (int, float)) else "marks not stated")
+                        lines.append(
+                            f"- Award {_marks(each)} for each different point where "
+                            f"{aspect.get('description')}, up to {cap}.")
+                    else:
+                        lines.append(
+                            f"- Award {_marks(aspect.get('points'))} if "
+                            f"{aspect.get('description')}.")
             else:
                 lines.append("Evidence checklist: not stated.")
     if not lines:

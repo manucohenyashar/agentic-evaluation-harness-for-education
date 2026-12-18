@@ -105,8 +105,10 @@ CASE = "TC-E2E-07"
 TEACHER = "Prof. Dana Whitfield"
 ANSWERS = {
     "approved_by": TEACHER,
-    # A single grade's boundary is the number alone (`grades_boundary`).
-    "grades A": "80",
+    # A single grade's boundary is the number alone (`grades_boundary`). AF-09's paper is
+    # marked out of 10 and its other boundaries resolve as marks, so the walk takes a mark
+    # between B's floor and the total: 8, the boundary the paper states first ("A: 8-10").
+    "grades A": "8",
     # The whole boundaries table is `Name: floor` pairs, one pair per grade (`;`-separated).
     "grades": "A: 80; B: 65; C: 50; D: 35; E: 20; F: 0",
     # Disclosed reconcile (the landing): a rubric the chain could not map names its

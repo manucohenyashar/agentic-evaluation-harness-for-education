@@ -859,6 +859,28 @@ Changing either module runs its clause cases and the tests of its named consumer
 not enable the deliberately disabled CI workflows. Run the planned test files and the existing
 OCR and authoring regression suites sequentially, followed by `./scripts/test.sh`.
 
+### Analytic rubrics and capped point lists (FR-AUTHOR-07 amendment, 2026-12)
+
+FR-AUTHOR-07 now admits two compositions of the existing shapes: an **analytic** question
+(two or three named `bands` criteria on one question, names in `construct_tag`, top bands
+summing to the question's points) and a **capped evidence condition** (`max_count`), which
+the rubric step expands into cumulative two-band aspects of one `evidence_sum` composite.
+No package-format or grading change: the cases prove the authoring mapping, the build and the
+grade composition. Added at the user's direction outside `/create-test-plan`.
+
+| Case | Requirements / clause | Input and action | Rung / priority | Expected result and oracle |
+|---|---|---|---|---|
+| TC-AUTHOR-55 | FR-AUTHOR-07 | Parse rubric-generation replies: an open question with two and three named levels rubrics; unnamed, duplicate-named, four, or mixed (levels + checklist, levels_from_prose) criteria; tops not summing to the question's marks; a single rubric carrying a criterion name. | 1 / P0 | Valid analytic replies parse with names kept; each invalid arm is one repair complaint naming the question; the rendered guide prints one "Criterion <name> (up to N marks)" block per criterion. |
+| TC-AUTHOR-56 | FR-AUTHOR-07 | Parse rubric-generation checklists with `max_count` (valid, 1, 0, non-integer, bool) and totals with and without the cap counted. | 1 / P0 | A capped aspect counts points x max_count toward the question's marks; invalid counts are complaints; the guide prints "for each different point ..., up to N marks". |
+| TC-AUTHOR-57 | FR-AUTHOR-07, FR-AUTHOR-10 | Rubric-step replies with `criteria` (2, 3, 1, 4, duplicate names, bad band set inside a criterion, tops off the question's points, with `derivation_description`, alongside `bands`/`aspects`, on an mcq). | 1 / P0 | Valid analytic replies validate through `validate_draft` over the mini-spec, producing `C_<q>_1..n` lines with `construct_tag`; every invalid arm is refused with a repair complaint. |
+| TC-AUTHOR-58 | FR-AUTHOR-07, FR-PKG-24, FR-PKG-25 | `expand_aspects` over plain and capped conditions, stated and unstated points; a capped total off the question's points; a count beyond the number words. | 1 / P0 | One cumulative aspect per count, worded with number words (no digits), each worth the condition's points; expanded points sum to the composite's points; the even split divides by the number of checks; invalid counts refused. |
+| TC-AUTHOR-59 | FR-AUTHOR-07, FR-AUTHOR-14, FR-AUTHOR-33 | Assemble a draft from analytic and capped proposals, including two criteria with a same-named band lacking a descriptor; render, re-parse and `plan_package` it. | 1–2 / P0 | Draft lines match the mini-spec's; the two missing descriptors become two distinct open questions ("Reason: None", "Evidence: None"); the draft plans cleanly once filled. |
+| TC-AUTHOR-60 | FR-AUTHOR-07, FR-PKG-25, FR-GRADE (composition) | Build a package from an analytic question and a capped list, then grade scripted judge outcomes through the real build and grade composition. | 2 / P0 | The question's points are the sum of its criteria; a capped list scores min(points found, cap) by construction and never exceeds the cap; the export headings show the criterion names. |
+
+**Trace.** FR-AUTHOR-07 → TC-AUTHOR-55..60. The recorded authoring corpus (TC-AUTHOR-28)
+gains AF-24 (analytic, teacher-written) and AF-25 (capped "any N from" list), captured live;
+the paid teacher walk exercises both on the reworked ENG7-READ-01.
+
 **Confidence and gaps.** Once all cases pass, they establish the five new requirements and four
 new clauses for the stated fixtures, including byte-exact initial requests, real SQLite provenance,
 replay, failure handling and installed offline access. They do not establish OCR accuracy on real

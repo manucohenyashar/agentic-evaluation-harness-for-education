@@ -25,7 +25,7 @@ from aeh.pipeline.spec_export import _assign, _toml_key, _toml_str
 from .descriptors import descriptor_gap_reason, descriptor_gap_supply, \
     mark_missing_descriptors, parse_descriptor_item_id
 from .questions import gap_question, lowest_grade, question_label
-from .rubric import aspect_present_points
+from .rubric import analytic_lines, composite_lines
 
 #: The sentinel the draft carries for a field it could not determine (`FR-AUTHOR-11`):
 #: `<<PLACEHOLDER: <field>>>`, with the `# PLACEHOLDER(<reason>):` comment above it. The
@@ -280,6 +280,7 @@ def _criterion_blocks(assembly: Assembly, criteria: list[dict[str, Any]],
 
     bands = (rubric or {}).get("bands")
     aspects = (rubric or {}).get("aspects")
+    analytic = (rubric or {}).get("criteria")
     derivation = (rubric or {}).get("derivation_description")
     if bands:
         line = {"id": f"C_{qid}", "question": qid,
@@ -298,18 +299,25 @@ def _criterion_blocks(assembly: Assembly, criteria: list[dict[str, Any]],
             assembly.gaps.append(gap)
             _attribute(assembly, qid, gap)
         return
+    if analytic:
+        # Two or three named criteria on one question: standalone bands lines whose
+        # names ride in `construct_tag` (FR-AUTHOR-07's analytic composition).
+        for line in analytic_lines(qid, analytic):
+            criteria.append(line)
+            for item_id in mark_missing_descriptors({"criterion": [line]}):
+                band, _qid = parse_descriptor_item_id(item_id, {}, qid)
+                gap = Gap(item_id=item_id, reason=descriptor_gap_reason(),
+                          supply=descriptor_gap_supply(band, question_label(qid)),
+                          in_draft=True)
+                assembly.gaps.append(gap)
+                _attribute(assembly, qid, gap)
+        return
     if aspects:
         points = question.get("points")
         composite = float(points) if isinstance(points, (int, float)) else 2.0
-        present = aspect_present_points(aspects, composite)
-        criteria.append({"id": f"C_{qid}", "question": qid, "score_method": "evidence_sum",
-                         "points": composite})
-        for index, aspect in enumerate(aspects, start=1):
-            criteria.append({
-                "id": f"C_{qid}_aspect{index}", "question": qid, "component_of": f"C_{qid}",
-                "bands": [{"name": "absent", "points": 0},
-                          {"name": "present", "points": present[index - 1],
-                           "descriptor": aspect["description"]}]})
+        # Capped conditions expand into cumulative checks (`expand_aspects`), the same
+        # lines the rubric step validated.
+        criteria.extend(composite_lines(qid, aspects, composite))
         return
     if failures:
         reason = ("no model in the chain produced a rubric that passed the structural "

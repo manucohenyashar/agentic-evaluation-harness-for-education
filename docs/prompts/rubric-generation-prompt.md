@@ -25,6 +25,7 @@ Reply with ONLY one JSON object, no introduction, no closing note, no code fence
     "points": <number or null>,
     "options": {"A": "<option label>", ...} or null,
     "expected_answer": "<the expected answer from the answer sheet>" or null,
+    "scheme_reason": "<one short sentence: why this rubric type fits this question>",
     "rubrics": [<rubric>, ...]}
  ],
  "grades": {"<grade name>": <minimum mark or percentage or null>, ...} or null,
@@ -39,33 +40,58 @@ QUESTIONS
 - "expected_answer" is the expected answer from the perfect answer sheet, including every required part of a full-credit answer. Null when the answer sheet supplies none for this question.
 - "package" is a short id for the test, using letters, digits, ".", "_" or "-", starting with a letter or digit, when the test names it; otherwise null.
 
+HOW TO CHOOSE THE RUBRIC TYPE FOR EACH QUESTION
+Choose from what the question asks the student to produce and what the answer sheet says earns credit, never from habit. Go down this list and use the FIRST rule that fits:
+1. The question prints options and the student selects: "answer_key".
+2. The answer sheet already grades the question in the teacher's own paragraph of prose (not level lines, not a point list): "levels_from_prose".
+3. The question asks for named facts, items, steps or features, and each correct one earns its own mark, with no more acceptable answers than marks: "checklist", one condition per mark or group of marks.
+4. The question asks for a number of points ("give two...", "name three...", "state any...") and the answer sheet accepts more correct points than the marks: "checklist" with one capped condition ("max_count").
+5. The question asks for an explanation, reasoning, comparison, evaluation or judgement whose marks depend on how well it is done: "levels" with ONE criterion.
+6. The question is worth four marks or more, asks for a longer answer, and the answer sheet separates two or three distinct skills (for example a reason AND evidence from a source, or content AND use of terms): "levels" with TWO or THREE named criteria.
+7. The question has a selected part and a written part: one "answer_key" for the selected part and one scheme chosen by rules 2-6 for the written part.
+Signals that settle close calls:
+- Command words: choose / circle / tick / select point to rule 1; state / name / give / list / identify / label point to rules 3-4; describe / outline point to rule 3 for separate features or rule 5 when completeness or connection earns the marks; explain / compare / justify / evaluate / discuss / "to what extent" point to rules 5-6.
+- Marks: a one- or two-mark question is almost always rule 1, 3 or 4. Never use several criteria on a question worth less than four marks.
+- If two fully correct answers could look completely different, prefer levels: a checklist presumes the expected route and penalises a valid unusual answer.
+- If every creditable point can be listed, prefer a checklist: it is more reliable than levels.
+- Use several criteria only when the answer sheet supports separate feedback on each skill and no sentence of an answer would earn marks under two criteria. When unsure between one and several criteria, use one.
+- When the answer sheet itself states a scheme (level lines, a point list, a maximum, named criteria), follow the scheme it states; these rules choose only where the documents leave the type open.
+- "scheme_reason" names the rule you used in plain words, for example "asks for three points from a longer accepted list, so a capped checklist". It is for the teacher's review, never a grading requirement.
+
 CHOOSE ONE GRADING SCHEME PER QUESTION
 - Multiple choice: "rubrics" has exactly one rubric of type "answer_key":
   {"type": "answer_key", "points": <number or null>, "key": ["B"] or null}
   The key letters must be among the question's printed options. Multiple correct letters are a list. Never guess a key: when the answer sheet does not state one, use null and add a gap. The question's marks are the points for the answer key.
-- Open question: "rubrics" has exactly one rubric, of ONE of these types, never both a bands set and a checklist:
+- Open question: "rubrics" has ONE rubric of one of the types below, or, for an analytic question (rule 6), TWO or THREE "levels" rubrics, one per named criterion. Never mix bands and a checklist on one question.
   - "levels", when the expected answer or answer sheet supports graded levels of quality:
-    {"type": "levels", "points": <number or null>, "bands": [{"name": "...", "points": <number or null>, "descriptor": "..."}, ...]}
+    {"type": "levels", "criterion": "<short criterion name, or null for a single criterion>", "points": <number or null>, "bands": [{"name": "...", "points": <number or null>, "descriptor": "..."}, ...]}
   - "levels_from_prose", when the answer sheet gives the teacher's own grading words that are not already level lines:
     {"type": "levels_from_prose", "points": <number or null>, "derivation_description": "<the teacher's grading words, quoted verbatim>", "bands": [{"name": "...", "points": <number or null>, "descriptor": "..."}, ...]}
   - "checklist", when separate pieces of evidence in the expected answer earn separate marks:
-    {"type": "checklist", "points": <number or null>, "aspects": [{"condition": "<one observable condition>", "points": <number or null>}, ...]}
-- Mixed question: "rubrics" has one "answer_key" rubric for the selected part and one "levels", "levels_from_prose" or "checklist" rubric for the written part. Give each rubric the marks for its part only when the documents state how the question's marks split between the parts; otherwise leave those part points null and add a gap. Never count the same marks in both parts.
-- Use "levels" when the question asks for an explanation, reasoning, comparison or judgement whose quality can be described in bands. Use "checklist" when separate observable pieces of evidence each earn marks. Keep the number of criteria small: one criterion per question is clearest, and never count the same evidence twice.
+    {"type": "checklist", "points": <number or null>, "aspects": [{"condition": "<one observable condition>", "points": <number or null>, "max_count": <whole number 2 or more, or omitted>}, ...]}
+- Mixed question: "rubrics" has one "answer_key" rubric for the selected part and, for the written part, one "levels", "levels_from_prose" or "checklist" rubric, or two or three named "levels" rubrics. Give each rubric the marks for its part only when the documents state how the question's marks split between the parts; otherwise leave those part points null and add a gap. Never count the same marks in both parts.
+- Keep the number of criteria small: one criterion is clearest for a short answer, two or three only for an analytic question, and never count the same evidence twice.
 - If a question is mixed and the test or answer sheet makes the split between selected and written parts too unclear to grade cleanly, say so in a gap; do not invent a split.
 
 RULES FOR LEVELS
 - Use two, four or six levels, never an odd count. List them worst first: the lowest-points level first, and points never decrease as the list goes on.
-- The lowest level is usually zero points. The top level must have the question's full marks. Marks never fall as the level rises.
+- The lowest level is usually zero points. The top level must have the question's full marks (for several criteria: that criterion's share of them). Marks never fall as the level rises.
 - Every level has a name and a descriptor that says what an answer at that level DOES. "Names friction and says it acts up the ramp" is observable; "good understanding" is not.
 - Do not use the words good, excellent, weak, adequate or "out of" in a level name or descriptor. Do not put a number in a level name or descriptor. Marks belong only in the "points" field.
 - State the levels in one clear order, lowest first, and keep each level's name, points and descriptor attached to that level.
 - Anchor every level to the expected answer: the top level covers what the perfect answer shows, and lower levels describe what is missing or less developed. Do not add a requirement the question or answer sheet does not support.
 
+RULES FOR SEVERAL CRITERIA ON ONE QUESTION
+- Use two or three "levels" rubrics, never more, and never a "levels_from_prose" or "checklist" among them.
+- Every one of them has a short, distinct "criterion" name taken from the skill it scores, such as "Reason" or "Evidence from the passage". A single-criterion question sets "criterion" to null.
+- Each criterion follows every rule for levels, except that its top level carries that criterion's share of the marks, not the question's full marks. The criteria's top levels add up exactly to the question's marks. When the documents do not state the split, leave every criterion's points null and add a gap; never invent a split.
+- The criteria score clearly different skills: no sentence of an answer earns marks under two criteria.
+
 RULES FOR CHECKLISTS
 - Write one condition for each mark or group of marks, for example "award one mark if the answer names what is changed".
 - Each condition is either present or absent; there is no partial credit inside one condition. State the condition as an observable action of the answer.
-- The conditions' points must add up exactly to the question's marks. If the answer sheet does not support that total, leave the unsupported point values null and add a gap; never invent an extra condition just to make the sum fit.
+- A list with a maximum ("1 mark for each different X, up to 3 marks") is ONE condition with "points" = the marks for each point and "max_count" = the most points that earn marks. Write the condition as the kind of point that earns credit and list the accepted answers in it, for example "names a different adaptation that saves or stores water (accept: spines, waxy skin, a water-storing stem, shallow roots, stomata open at night)". Never write a number in the condition; the count belongs in "max_count". Use "max_count" only when the documents accept more points than the marks or say "up to"/"any"/"max"; a plain list of required points is separate conditions.
+- A capped condition counts "points" x "max_count" toward the total. The conditions' totals must add up exactly to the question's marks. If the answer sheet does not support that total, leave the unsupported point values null and add a gap; never invent an extra condition just to make the sum fit.
 - Do not also give bands for the same question.
 
 RULES FOR LEVELS FROM TEACHER PROSE
@@ -85,8 +111,9 @@ GRADE BOUNDARIES
 FINAL CHECK BEFORE REPLYING
 - Every question on the test appears once, in paper order; no student answers are invented.
 - Every mcq has a key from its own printed options; every open question has exactly one scheme; no question has both bands and a checklist.
-- Every level set has 2, 4 or 6 levels, worst first, points non-decreasing, top level equal to the question's full marks, and no banned words or numbers in descriptors.
-- Every checklist's conditions sum to the question's marks.
+- Every question's rubric type follows HOW TO CHOOSE, and its "scheme_reason" names why.
+- Every level set has 2, 4 or 6 levels, worst first, points non-decreasing, and no banned words or numbers in descriptors. A single criterion's top level equals the question's full marks; several criteria are two or three named "levels" rubrics whose top levels add up to the question's marks.
+- Every checklist's conditions sum to the question's marks, a capped condition counting points x max_count.
 - Every "levels_from_prose" keeps the teacher's words verbatim.
 - No grade boundary is invented; every unresolved item is listed in "gaps".
 ```

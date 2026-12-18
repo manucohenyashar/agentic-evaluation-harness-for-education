@@ -24,7 +24,7 @@ from .prompts import STEP_REPAIR_TEMPLATE
 #: The versioned inventory prompt (FR-AUTHOR-20). A bump invalidates the affected recordings
 #: on purpose: the request key covers the payload, so a changed prompt misses loudly instead
 #: of replaying. The wording lives in `docs/prompts/author-prompts.md`.
-AUTHOR_INVENTORY_TEMPLATE_V = "aeh-author/inventory/1"
+AUTHOR_INVENTORY_TEMPLATE_V = "aeh-author/inventory/2"
 
 AUTHOR_INVENTORY_TEMPLATE = load_prompt("author-prompts.md", heading="Inventory")
 

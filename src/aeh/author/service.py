@@ -686,7 +686,8 @@ class AuthoringService:
 def _is_gap(value: dict[str, Any]) -> bool:
     """The clean gap: the model's reply names no key, no bands, no aspects — the documents
     state no grading description, and the field becomes a named placeholder."""
-    return not (value.get("key") or value.get("bands") or value.get("aspects"))
+    return not (value.get("key") or value.get("bands") or value.get("aspects")
+                or value.get("criteria"))
 
 
 def _note_model(row: dict[str, Any], models_used: list[str]) -> None:

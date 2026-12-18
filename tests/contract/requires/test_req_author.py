@@ -704,7 +704,10 @@ def test_tc_req_136_the_fixture_drafts_face_the_real_build_gate(tmp_path, capsys
             else:
                 built.append(af.name)
 
-    assert built == [af.name for af in fixture_dirs], (
+    # Compared with the fixtures this loop drafts: the intake and uncaptured directories
+    # skipped above can never appear in `built`, so comparing with every AF-* directory made
+    # the case unpassable (found 2026-12-17, when AF-24/AF-25 joined the drafted set).
+    assert built == [af.name for af in draftable], (
         f"the build gate disagreed with the declared per-fixture outcomes: "
         f"{refused}. [When written: the corpus (#686), the authoring surface (#690) and the "
         f"review walk (#696) have not landed, so this case cannot run yet; each corpus-shape "

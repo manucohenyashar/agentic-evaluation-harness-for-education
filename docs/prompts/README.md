@@ -51,6 +51,6 @@ the OCR loader reads the packaged copy from `aeh/ocr_prompts`. Both are offline 
   `aeh-author/transcribe/2` (teacher documents). The 2026-12-14 revision added handwriting,
   table, layout and continuation rules after comparison on the synthetic corpus in
   `tests/fixtures/ocr_prompt_eval/`; a later edit gets a digest-derived identity.
-- The rubric-generation instruction is pinned as `aeh-author/rubric-generation/1`. Bump
+- The rubric-generation instruction is pinned as `aeh-author/rubric-generation/2` (2026-12: the type chooser, analytic criteria and capped lists); the authoring rubric step as `aeh-author/rubric/7`; the inventory step as `aeh-author/inventory/2` (2026-12: a model answer is never the mark scheme). Bump
   that constant when the block changes; the generated rubric is an input to the authoring
   prompts, so a stale replay would be a stale marking guide.

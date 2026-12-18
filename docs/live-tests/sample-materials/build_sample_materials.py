@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the sample tests, rubrics, model answers and student answer sheets as PDFs.
 
-Standard library only. Run it from anywhere:
+Standard library only, except the SCI8-PLANTS-01 answer sheets, whose simulated handwriting
+(`handwriting.py`) needs Pillow and Windows' Ink Free font. Run it from anywhere:
 
     python docs/live-tests/sample-materials/build_sample_materials.py
 
@@ -12,11 +13,13 @@ a changed script.
 Everything the PDFs say is declared once, in the data below. `verify_sample_materials.py` imports
 that same data, so the PDFs and the checks that exercise them cannot drift apart.
 
-What these files are, honestly: TYPED pages. A page that was typed has a clean text layer and
+What these files are, honestly: the physics and English sheets are TYPED pages. A page that was typed has a clean text layer and
 rasterises sharply, which is the easy case for the page-reading model. They are a rehearsal of the
 whole paper trail (headers, names, answer marks, a wrong-test paper, a missing name, a doubled
 mark), not a test of handwriting. For the handwriting question, have two or three real people write
-a sheet by hand and scan it, then add those files beside these.
+a sheet by hand and scan it, then add those files beside these. The SCI8-PLANTS-01 sheets go one
+step further: a printed booklet with the name and answers in SIMULATED handwriting, as images
+with no text layer under them (`handwriting.py` says what that does and does not exercise).
 """
 
 from __future__ import annotations
@@ -117,6 +120,16 @@ ENGLISH_PASSAGE = [
     "steps each evening a little taller than before.",
 ]
 
+#: ENG7 Q1's point list (FR-AUTHOR-07's capped list): any two different points from the list,
+#: one mark each. The wording says what the answer does, never "correct" (an evaluative word
+#: the review screen flags, `aeh.author.descriptors`). The package spec's two aspects are this condition expanded by
+#: `aeh.author.rubric.capped_check_text` ("at least one", "at least two different").
+ENGLISH_Q1_ACCEPT = ("names Tomas", "says he is the lighthouse keeper",
+                     "he climbs the steps", "he wipes or cleans the lens",
+                     "he lights the lamp", "he keeps the lamp burning until dawn")
+ENGLISH_Q1_CONDITION = ("names who the main character is or something he does every "
+                        "evening (accept: " + "; ".join(ENGLISH_Q1_ACCEPT) + ")")
+
 ENGLISH_QUESTIONS = [
     ("Q1", "Who is the main character, and what does he do every evening?"),
     ("Q2", "Why does Tomas keep the lamp burning even though the big ships no longer come? "
@@ -125,21 +138,19 @@ ENGLISH_QUESTIONS = [
 ]
 
 # The English test uses one rubric line of each scoring method the system supports (FR-PKG-24):
-# C1 is an evidence checklist (`evidence_sum`), C2 a band line (`bands`), C3 a line the teacher
-# described in their own words (`general`). A dict detail names its method; the package spec
+# C1 is an evidence checklist (`evidence_sum`) written the way exam boards write a point list
+# ("1 mark for each different point from the list, up to 2"), C2 a band line (`bands`), C3 a line the
+# teacher described in their own words (`general`). A dict detail names its method; the package spec
 # The shipped `config/eng7-read-01.package.toml` carries the same lines in the system's vocabulary
 # under the drafted package's own ids (C_Q1, C_Q1_aspect1, C_Q1_aspect2, C_Q2, C_Q3).
 ENGLISH_RUBRIC = [
-    ("C1", "Q1", "Who and what each evening (evidence checklist)", dict(
-        method="evidence_sum",
-        rule="One point for each item the answer shows; the line's mark is the sum, out of 2.",
-        aspects=[
-            ("C1a", "Names the main character", 1,
-             "Names Tomas as the main character."),
-            ("C1b", "States the evening task", 1,
-             "Says he lights the lamp each evening (climbing the steps or cleaning the lens may "
-             "also be mentioned)."),
-        ])),
+    ("C1", "Q1", "Who and what each evening (a point list with a maximum)", dict(
+        method="capped",
+        rule="1 mark for each different point from the list below, up to 2 marks.",
+        condition=ENGLISH_Q1_CONDITION,
+        accept=ENGLISH_Q1_ACCEPT,
+        reject="\"He lives in a lighthouse\" on its own (it names neither Tomas nor a task).",
+        max_count=2)),
     ("C2", "Q2", "Why the lamp is kept burning", [
         ("Full (3)", "Gives a reason (someone might still need the light, such as a small boat) AND "
                      "supports it with evidence from the passage."),
@@ -293,40 +304,186 @@ ENGLISH_REHEARSAL = [
              "Q3": "He starts out wondering whether it makes a difference. By the end he is proud "
                    "that it does.",
          }, marks=(
-             ("Present", "Names Tomas."),
-             ("Present", "Says he lights the lamp."),
+             ("Present", "Gives a point from the list: names Tomas."),
+             ("Present", "Gives a second, different point: he lights the lamp."),
              ("Adequate", "Gives a reason, but does not point to what happened in the story."),
              ("Change", "Describes a change, but gives no detail from the story to show it."),
          )),
     dict(stem="practice-example-two", test=ENGLISH_ID, student="EX-02", name="Practice Example Two",
          mcq={}, written={
-             "Q1": "The keeper lights the lamp when it gets dark.",
+             "Q1": "He lights the lamp when it gets dark.",
              "Q2": "A fishing boat could hit the rocks; in the storm a boat followed the light to "
                    "the safe channel.",
              "Q3": "A boat appears in the storm and follows the light.",
          }, marks=(
-             ("Absent", "Says 'the keeper' but does not name Tomas."),
-             ("Present", "Says the keeper lights the lamp."),
+             ("Present", "Gives a point from the list: he lights the lamp."),
+             ("Absent", "Gives only one point; it never names Tomas or a second task."),
              ("Full", "Gives a reason and points to the boat finding the safe channel."),
              ("Retell", "Retells an event without saying how Tomas changed."),
          )),
     dict(stem="practice-example-three", test=ENGLISH_ID, student="EX-03", name="Practice Example Three",
          mcq={}, written={
-             "Q1": "Tomas climbs the lighthouse steps.",
+             "Q1": "He climbs the lighthouse steps.",
              "Q2": "He keeps lighting it every evening.",
              "Q3": "At first he doubts that the lamp matters. Afterwards he knows it helped, and "
                    "he walks up the steps a little taller.",
          }, marks=(
-             ("Present", "Names Tomas."),
-             ("Absent", "Mentions the stairs, not lighting the lamp."),
+             ("Present", "Gives a point from the list: he climbs the steps."),
+             ("Absent", "Gives only one point, not two different ones."),
              ("Limited", "Tells what Tomas does, but not why he does it."),
              ("Evidenced", "Shows his change and supports it with the detail about walking taller."),
          )),
 ]
 REHEARSAL_PARTS = (
-    "Q1 (rubric line 1): Names Tomas", "Q1 (rubric line 2): Lights the lamp",
+    "Q1 (rubric line 1): At least one point from the list",
+    "Q1 (rubric line 2): At least two different points from the list",
     "Q2: Gives a reason", "Q3: Explains how Tomas changes",
 )
+
+# --------------------------------------------------------------------------------------------
+# The third test: SCI8-PLANTS-01, the two rubric forms teachers use most beyond plain bands
+# --------------------------------------------------------------------------------------------
+# Q1 is a multiple-choice key; Q2 a point list with a maximum ("1 mark for each different
+# adaptation, up to 3", the exam-board form); Q3 an analytic question marked on two named
+# criteria, Variables and Fair test, each 0-3 and added up; Q4 a plain evidence checklist.
+# Its answer sheets are written in SIMULATED handwriting (`handwriting.py`): printed booklet,
+# handwritten name and answers, as images with no text layer under them.
+
+SCIENCE_ID = "SCI8-PLANTS-01"
+SCIENCE_TITLE = "Grade 8 Science - Plants and Water - Short Test"
+
+#: (question id, prompt, marks, options or None, key or None)
+SCIENCE_QUESTIONS = [
+    ("Q1", "Which part of a plant takes in most of the water the plant needs?", 1,
+     {"A": "the leaves", "B": "the roots", "C": "the flowers", "D": "the seeds"}, "B"),
+    ("Q2", "A cactus lives in a hot, dry desert. Give three ways a cactus is adapted to save "
+           "or store water.", 3, None, None),
+    ("Q3", "Plan a fair test to find out whether the amount of light a bean plant gets changes "
+           "how tall it grows in two weeks. Say what you would change, what you would "
+           "measure, and what you would keep the same.", 6, None, None),
+    ("Q4", "A plant is left in a dark cupboard for three weeks and dies. Explain why.", 2,
+     None, None),
+]
+
+SCIENCE_Q2_ACCEPT = ("spines instead of leaves, so less water is lost",
+                     "a thick, waxy skin",
+                     "a thick stem that stores water",
+                     "long or widespread shallow roots that take in rain quickly",
+                     "stomata (pores) that open only at night",
+                     "few or no leaves")
+SCIENCE_Q2_CONDITION = ("names a different way a cactus saves or stores water (accept: "
+                        + "; ".join(SCIENCE_Q2_ACCEPT) + ")")
+
+#: Q3's two criteria, each a four-level ladder 0-3, best first as the rubric prints them.
+SCIENCE_Q3_CRITERIA = [
+    ("Variables", [
+        ("Full (3)", "Says the amount of light is what changes AND plant height is what is "
+                     "measured AND how it is measured (a ruler, in centimetres, at set times)."),
+        ("Clear (2)", "Says the amount of light is what changes and plant height is what is "
+                      "measured, but not how it is measured."),
+        ("Partial (1)", "Names only one of them: what changes, or what is measured."),
+        ("None (0)", "Names neither what changes nor what is measured."),
+    ]),
+    ("Fair test", [
+        ("Full (3)", "Keeps two or more other things the same (water, soil, pot, kind of "
+                     "plant, temperature) AND uses several plants for each amount of light."),
+        ("Clear (2)", "Keeps two or more other things the same, with one plant each."),
+        ("Partial (1)", "Keeps one other thing the same."),
+        ("None (0)", "Keeps nothing the same, or changes more than the light."),
+    ]),
+]
+
+SCIENCE_RUBRIC = [
+    ("C1", "Q1", "Multiple choice, answer key B", "1 mark, right or wrong. Marked by key lookup."),
+    ("C2", "Q2", "Cactus adaptations (a point list with a maximum)", dict(
+        method="capped",
+        rule="1 mark for each different adaptation, up to 3 marks.",
+        accept=SCIENCE_Q2_ACCEPT,
+        reject="\"it is green\", or spines \"so animals do not eat it\" (that protects the "
+               "plant; it does not save water).",
+        max_count=3)),
+    ("C3", "Q3", "Planning a fair test (marked on two criteria, added up)", dict(
+        method="analytic",
+        rule="Mark Variables and Fair test separately, 0 to 3 each, and add them: out of 6.",
+        criteria=SCIENCE_Q3_CRITERIA)),
+    ("C4", "Q4", "Why the plant dies in the dark (evidence checklist)", dict(
+        method="evidence_sum",
+        rule="One mark for each point the answer makes; the line's mark is the sum, out of 2.",
+        aspects=[
+            ("C4a", "No photosynthesis", 1,
+             "Says that without light the plant cannot photosynthesise."),
+            ("C4b", "No food", 1,
+             "Says that so the plant cannot make its food (sugar or glucose)."),
+        ])),
+]
+
+SCIENCE_MODEL_ANSWER = [
+    "Q1: B. Water is taken in by the roots.",
+    "Q2: Any three of: spines instead of leaves, so less water is lost; a thick waxy skin; a "
+    "thick stem that stores water; long shallow roots that soak up rain quickly; stomata that "
+    "open only at night.",
+    "Q3: I would change only the amount of light: three bean plants on a sunny windowsill, "
+    "three in half shade and three in a dark cupboard. I would measure each plant's height "
+    "with a ruler in centimetres every two days for two weeks. I would keep the same soil, "
+    "the same pot size, the same amount of water each day and the same kind of bean, and "
+    "keep them in the same room.",
+    "Q4: Without light the plant cannot photosynthesise, so it cannot make the sugar "
+    "(glucose) it uses for food, and it dies.",
+]
+
+SCIENCE_GRADE_POLICY = (
+    "The test total is out of 12 points: Q1's key (1), Q2's point list (1 mark for each "
+    "different adaptation, up to 3), Q3's two criteria Variables and Fair test (up to 3 "
+    "each, added up, out of 6) and Q4's evidence checklist (out of 2). 7 or more is a pass; "
+    "below 7 is a fail.")
+
+#: The four handwritten sheets. `marks` is what the teacher's scheme gives each question
+#: (Q3 as Variables + Fair test), so the reference total is their sum.
+SCIENCE_SHEETS = [
+    dict(stem="S8-001-strong", test=SCIENCE_ID, student="S8-001", name="Noa Peretz",
+         note="Strong paper. Three different adaptations, a full fair-test plan, both points "
+              "on Q4.",
+         mcq={"Q1": ["B"]},
+         written={
+             "Q2": "1. It has spines not leaves so it loses less water.\n"
+                   "2. Its stem is fat and stores water.\n3. It has a waxy skin.",
+             "Q3": "I would put 3 bean plants on a sunny window, 3 in half shade and 3 in a "
+                   "dark cupboard so only the light changes. I measure the height of each "
+                   "plant with a ruler in cm every 2 days. I keep the same soil, the same "
+                   "water every day, the same size pot and the same kind of bean.",
+             "Q4": "With no light it cant do photosynthesis so it cant make its own food "
+                   "(glucose) and it starves."},
+         marks={"Q1": 1, "Q2": 3, "Q3": (3, 3), "Q4": 2}, reference_points=12),
+    dict(stem="S8-002-middle", test=SCIENCE_ID, student="S8-002", name="Ravi Menon",
+         note="Middle paper. Two adaptations; a plan that names what changes and what is "
+              "measured, keeps one thing the same and uses one plant each.",
+         mcq={"Q1": ["B"]},
+         written={
+             "Q2": "spines and a thick stem",
+             "Q3": "Put one plant in the light and one in the dark and see which one grows "
+                   "taller. Give them the same water.",
+             "Q4": "It needs light to live."},
+         marks={"Q1": 1, "Q2": 2, "Q3": (2, 1), "Q4": 0}, reference_points=6),
+    dict(stem="S8-003-long-list", test=SCIENCE_ID, student="S8-003", name="Lena Brandt",
+         note="Lists six things for Q2. Three are one point said three ways (spines, spikes, "
+              "prickles) and one is wrong (it is green): the cap and the different-points rule "
+              "both matter. Q3 names the variables but keeps nothing the same.",
+         mcq={"Q1": ["B"]},
+         written={
+             "Q2": "spines, spikes, prickles, a waxy coat, long roots, it is green",
+             "Q3": "Change the light. Measure how tall it grows.",
+             "Q4": "no photosynthesis"},
+         marks={"Q1": 1, "Q2": 3, "Q3": (2, 0), "Q4": 1}, reference_points=7),
+    dict(stem="S8-004-weak", test=SCIENCE_ID, student="S8-004", name="Jonah Ellis",
+         note="Weak paper. A wrong letter, a reason that protects rather than saves water, a "
+              "plan with no variable, and Q4 left empty.",
+         mcq={"Q1": ["A"]},
+         written={
+             "Q2": "It has spikes so animals dont eat it.",
+             "Q3": "I would water it and see if it grows.",
+             "Q4": ""},
+         marks={"Q1": 0, "Q2": 0, "Q3": (0, 0), "Q4": 0}, reference_points=0),
+]
 
 # --------------------------------------------------------------------------------------------
 # A very small PDF writer (standard library only)
@@ -499,6 +656,22 @@ def _rubric_body(d: Doc, rubric: list) -> None:
             for aid, aspect, points, present in detail["aspects"]:
                 d.para(f"{aid}  {aspect} ({points} point): present if the answer {present[0].lower()}"
                        f"{present[1:]}", indent=4)
+        elif isinstance(detail, dict) and detail["method"] == "capped":
+            d.para("Scoring method: a point list with a maximum (evidence checklist). "
+                   + detail["rule"], indent=4)
+            d.para("Accept any of:", indent=4)
+            for point in detail["accept"]:
+                d.para(f"- {point}", indent=6)
+            d.para("Do not accept: " + detail["reject"], indent=4)
+            d.para("Each different point counts once; a point repeated in other words "
+                   "counts once.", indent=4)
+        elif isinstance(detail, dict) and detail["method"] == "analytic":
+            d.para("Scoring method: several criteria on one question (each criterion has its "
+                   "own levels). " + detail["rule"], indent=4)
+            for criterion, levels in detail["criteria"]:
+                d.para(f"Criterion: {criterion}", "b", indent=4)
+                for band, text in levels:
+                    d.para(f"{band}: {text}", indent=6)
         elif isinstance(detail, dict) and detail["method"] == "general":
             d.para("Scoring method: described in the teacher's own words. The teacher wrote:",
                    indent=4)
@@ -538,8 +711,8 @@ def english_test() -> Doc:
 
 
 ENGLISH_TOTAL_SENTENCE = (
-    "The test total is out of 8 points: Q1's evidence checklist (two 1-point items, out of "
-    "2), Q2's band line (out of 3) and Q3's line described in the teacher's own words "
+    "The test total is out of 8 points: Q1's point list (one mark for each different correct "
+    "point, out of 2), Q2's band line (out of 3) and Q3's line described in the teacher's own words "
     "(out of 3).")
 
 #: The shipped rubric's grade table, in words: both grades with their boundary.
@@ -665,7 +838,8 @@ def rehearsal_teacher_reference() -> Doc:
         levels = " ".join(f"{level:<10}" for level, _ in sheet["marks"])
         d.line(f"{sheet['name']:<25}{levels.rstrip()}", "m")
     d.blank()
-    d.para("Q1 has two choices: line 1 checks the name, and line 2 checks what Tomas does. "
+    d.para("Q1 is a point list, 1 mark for each different point from the list, up to 2: "
+           "line 1 asks for at least one point from the list, line 2 for at least two different ones. "
            "The next three pages explain why the simulated teacher chose each level.")
     for sheet in ENGLISH_REHEARSAL:
         d.new_page()
@@ -682,6 +856,81 @@ def rehearsal_teacher_reference() -> Doc:
                 d.para(reason)
             d.blank()
     return d
+
+
+def science_test() -> Doc:
+    d = Doc()
+    _header(d, SCIENCE_ID, SCIENCE_TITLE)
+    d.para("Time: 25 minutes. Total: 12 marks. Put an X in one box for Question 1. Write your "
+           "other answers in the spaces on the answer sheet.")
+    d.blank()
+    for qid, prompt, marks, options, _key in SCIENCE_QUESTIONS:
+        d.para(f"{qid}. {prompt}  [{marks} mark{'s' if marks > 1 else ''}]", "b")
+        for letter, text in (options or {}).items():
+            d.line(f"    {letter}.  {text}")
+        d.blank()
+    return d
+
+
+def science_rubric() -> Doc:
+    d = Doc()
+    _header(d, SCIENCE_ID, "Marking Rubric - " + SCIENCE_TITLE)
+    _rubric_body(d, SCIENCE_RUBRIC)
+    d.line("Grade policy (plain language)", "b")
+    d.para(SCIENCE_GRADE_POLICY)
+    return d
+
+
+def science_model_answer() -> Doc:
+    d = Doc()
+    _header(d, SCIENCE_ID, "Model Answer - " + SCIENCE_TITLE)
+    for line in SCIENCE_MODEL_ANSWER:
+        d.para(line)
+        d.blank()
+    return d
+
+
+def science_blank_sheet() -> Doc:
+    d = Doc()
+    d.line(f"Assessment: {SCIENCE_ID}", "b")
+    d.line("Student: ____________________", "b")
+    d.line("Student ID: ________________", "b")
+    d.line("Answer Sheet - " + SCIENCE_TITLE, "h")
+    d.para("Write your full name (first and last) on the Student line, and your student ID "
+           "if your school uses one, then answer in the spaces below.")
+    d.blank()
+    for qid, prompt, _marks, options, _key in SCIENCE_QUESTIONS:
+        d.para(f"{qid}. {prompt}", "b")
+        if options:
+            d.line("     " + mcq_row([], "".join(options)), "m")
+        else:
+            for _ in range(5 if qid == "Q3" else 3):
+                d.line("  " + "_" * 84, "m")
+        d.blank()
+    return d
+
+
+def science_sheet(sheet: dict) -> bytes:
+    """One SCI8 sheet: the printed booklet with the student's name and answers in simulated
+    handwriting (`handwriting.py`)."""
+    from handwriting import HandwrittenSheet
+
+    page = HandwrittenSheet(seed=sheet["stem"])
+    page.line(f"Assessment: {SCIENCE_ID}", "b")
+    page.label_and_hand("Student:", sheet["name"])
+    page.label_and_hand("Student ID:", sheet["student"])
+    page.line("Answer Sheet - " + SCIENCE_TITLE, "h")
+    page.blank()
+    for qid, prompt, _marks, options, _key in SCIENCE_QUESTIONS:
+        page.para(f"{qid}. {prompt}", "b")
+        if options:
+            page.mark_boxes("".join(options), sheet["mcq"].get(qid, []))
+        elif sheet["written"].get(qid):
+            page.hand_block(sheet["written"][qid])
+        else:
+            page.blank(2)
+        page.blank()
+    return page.render()
 
 
 def build_all() -> dict[str, bytes]:
@@ -701,6 +950,12 @@ def build_all() -> dict[str, bytes]:
         files[f"{PHYSICS_ID}/answer-sheets/{sheet['stem']}.pdf"] = answer_sheet(sheet).render()
     for sheet in ENGLISH_SHEETS:
         files[f"{ENGLISH_ID}/answer-sheets/{sheet['stem']}.pdf"] = answer_sheet(sheet).render()
+    files[f"{SCIENCE_ID}/01-test-paper.pdf"] = science_test().render()
+    files[f"{SCIENCE_ID}/02-model-answer.pdf"] = science_model_answer().render()
+    files[f"{SCIENCE_ID}/03-rubric.pdf"] = science_rubric().render()
+    files[f"{SCIENCE_ID}/04-blank-answer-sheet.pdf"] = science_blank_sheet().render()
+    for sheet in SCIENCE_SHEETS:
+        files[f"{SCIENCE_ID}/answer-sheets/{sheet['stem']}.pdf"] = science_sheet(sheet)
     rehearsal = f"{ENGLISH_ID}/rubric-clarity-examples"
     for sheet in ENGLISH_REHEARSAL:
         files[f"{rehearsal}/upload/{sheet['stem']}.pdf"] = answer_sheet(sheet).render()
