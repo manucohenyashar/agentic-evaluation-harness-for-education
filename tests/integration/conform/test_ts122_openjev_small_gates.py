@@ -46,13 +46,19 @@ class _PairDecider:
         from aeh.prov import Decision, NoulAnswer, ScoreAnswer, derived_confidence
 
         scoring, flipped = self.by_state[request.state]
-        n = len(request.questions[0].levels)
+        band = next(q for q in request.questions if q.key == "band")
+        n = len(band.levels)
         peak = n - 1 if flipped else 1
         probs = tuple(0.94 if i == peak else 0.06 / (n - 1) for i in range(n))
         answers = {"band": ScoreAnswer(float(peak), probs, derived_confidence(probs), "derived"),
                    "evidence_sufficient": NoulAnswer(0.97, 0.97, "derived")}
-        for q in request.questions[2:]:
-            answers[q.key] = NoulAnswer(0.9, 0.9, "derived")
+        # `judge-prompt/7` asks `attempted` and `addressed_to_marker` before the band: a real
+        # attempt, written to nobody, then one cite question per span.
+        noul = {"attempted": 0.99, "addressed_to_marker": 0.01}
+        for q in request.questions:
+            if q.key != "band":
+                p = noul.get(q.key, 0.9)
+                answers[q.key] = NoulAnswer(p, p, "derived")
         return Decision(MappingProxyType(answers), 10, 0, 1, "openjev-small:x@sha256:y", None)
 
 

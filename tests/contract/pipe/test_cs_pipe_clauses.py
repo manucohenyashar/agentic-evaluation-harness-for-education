@@ -109,9 +109,7 @@ def test_tc_pipe_c02_every_pair_is_scored_xor_quarantined(tmp_path, monkeypatch)
 
     def complete(prompt, model_ref, params):
         reply = inner(prompt, model_ref, params)
-        fields = dict(prompt.fields)
-        if (model_ref.role == "judge" and "criterion_id: C1" in str(fields.get("criterion"))
-                and S1_C1 in str(fields.get("submission"))):
+        if model_ref.role == "judge" and pipe_world.judge_request_about(prompt, "C1", S1_C1):
             return dataclasses.replace(reply, text="not a verdict")
         return reply
 

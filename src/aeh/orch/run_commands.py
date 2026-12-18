@@ -366,6 +366,11 @@ class RunCommandsMixin:
             run.ended_at = at
         if state == FINISHING:
             run.phase = PHASE_FINISHING
+        # A transition that continues the same stop (the drain finishing a Pause: PAUSING ->
+        # PAUSED under one reason) names no new cause, so the cause the stop was entered with -
+        # an outage's `ProviderUnavailableError: ...`, the alert's content (FR-ORCH-16/17) -
+        # stays on the run row instead of being replaced by the reason's generic sentence.
+        continued = pause_text is None and reason is not None and reason == run.reason
         run.state, run.reason, run.state_entered_at = state, reason, at
         run.revision += 1
         self._save(tx, run)
@@ -373,7 +378,7 @@ class RunCommandsMixin:
             RUN_CONTROL_STATEMENTS["insert_transition"], run_id=run.run_id,
             revision=run.revision, from_state=came_from, to_state=state, phase=run.phase,
             reason=reason, recorded_at=at)
-        self._mirror(tx, run, at, pause_text)
+        self._mirror(tx, run, at, pause_text, keep_text=continued)
         count_event("transition", state)
         if state == BLOCKED:
             count_event("blocker", str(reason))
@@ -381,16 +386,21 @@ class RunCommandsMixin:
                     run.run_id, came_from, state, run.phase, reason, age)
 
     @staticmethod
-    def _mirror(tx: Any, run: Lifecycle, at: str, pause_text: str | None) -> None:
+    def _mirror(tx: Any, run: Lifecycle, at: str, pause_text: str | None, *,
+                keep_text: bool = False) -> None:
         """Keep `run.status` saying what its existing readers need, within its own five values:
         a run nobody is executing is `paused`, a cancelled one `failed`. A run whose scoring
-        drained stays `complete` until it is cancelled or fails."""
+        drained stays `complete` until it is cancelled or fails. `keep_text`: the transition
+        continues the stop already mirrored, so a row already showing that status keeps its
+        stored reason."""
         text = pause_text or _text_for(run.reason)
         if run.state in (CANCELLED, CANCELLING, FAILED):
             status, completed_at = "failed", at
         elif run.state in (PAUSING, PAUSED, STOPPING, STOPPED, INTERRUPTED, BLOCKED):
             status, completed_at = "paused", None
         else:
+            return
+        if keep_text and status == run.run_status:
             return
         if run.run_status == "complete" and status == "paused":
             tx.execute(RUN_CONTROL_STATEMENTS["mirror_run_pause_reason"], run_id=run.run_id,

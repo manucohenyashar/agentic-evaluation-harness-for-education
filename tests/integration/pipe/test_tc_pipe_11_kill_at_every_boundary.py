@@ -28,6 +28,7 @@ so `recover` reclaims them as it would after a real kill.
 
 from __future__ import annotations
 
+import inspect
 import sqlite3
 import time
 from pathlib import Path
@@ -86,7 +87,12 @@ def _once(monkeypatch, owner, name, *, after=True, when=lambda n, result: True):
             raise SystemExit(f"killed after {name}")
         return result
 
-    monkeypatch.setattr(owner, name, wrapped)
+    # A static method stays static: set as a plain function, the class would pass `self` to
+    # it and the first call would fail with a TypeError instead of reaching the boundary.
+    if isinstance(inspect.getattr_static(owner, name), staticmethod):
+        monkeypatch.setattr(owner, name, staticmethod(wrapped))
+    else:
+        monkeypatch.setattr(owner, name, wrapped)
     return state
 
 

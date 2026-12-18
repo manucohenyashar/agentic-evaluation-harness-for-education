@@ -2348,18 +2348,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if any(pathlib.Path('tests').rglob('test_tc_e2e_21*.py')) else 1)\"",
         ("tests/integration/calib/test_tc_calib_26_b_recorded_cost.py",),
     ),
-    # TC-SETUP-28's "the old 'not used' behaviour is gone": S15 kept the legacy
-    # `store_calibration_papers` (TC-REQ-69 and TC-E2E-01 call it), which still records
-    # `stored_not_used`. A finding, not a missing story: resolves when no M-SETUP module
-    # writes that status.
-    "#902 defect — TC-SETUP-28 legacy store_calibration_papers 'not used'": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "text = ''.join(p.read_text(encoding='utf-8') "
-        "for p in pathlib.Path('src/aeh/setup').rglob('*.py')); "
-        "sys.exit(1 if 'stored_not_used' in text else 0)\"",
-        ("tests/integration/setup/test_tc_setup_28_b_not_used_retired.py",),
-    ),
     # Validity T12 (#909): TC-UI-45 (b). Not a missing story but a defect the blindness
     # census found: Results' `question_stats` (the "Average by question" bars) is worked out
     # before `held_back.hold_back` blanks the drawn lines and names no submission, so a wholly
@@ -2409,25 +2397,9 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # The Daymark T1 (#1080) entry that stood here — the #1077 probe for TC-UI-98/113/114 —
     # is gone because #1072 landed the AI decisions route and the confidence hooks, resolving
     # the probe; the census file is unmarked and no longer written ahead.
-    # --- Daymark T8 (#1087): the kit rule's red fast-tier cases -------------------------------
-    #
-    # TC-UI-60's stylesheet rules are static and belong in the gate, but the screen sheets
-    # moved out of app.css in #1058 still carry literal lengths and one literal shadow. That
-    # is a defect, not a missing story, so the blocker's probe is the case itself: it exits 0
-    # (resolved) exactly when the case goes green, with no early-fire risk. The probe runs
-    # pytest with no marker filter, so the marked case executes — and it must *not* read a
-    # skip as resolved, so a run that reports a skip is treated as unresolved.
-    # (`#1087 money grouping` stood here; `formatMoney` now groups thousands.)
-    "#1087 kit px — TC-UI-60's screen stylesheets carry no literal length": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/artifact/test_tc_ui_60_kit_rule.py"
-        "::test_tc_ui_60_no_screen_stylesheet_has_a_literal_px'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
-        ("tests/artifact/test_tc_ui_60_kit_rule.py",),
-    ),
+    # --- Daymark T8 (#1087): resolved. `formatMoney` groups thousands (TC-UI-64) and the screen
+    # sheets read border widths, the touch target and the progress ring from tokens, with
+    # breakpoints in rem (TC-UI-60); both cases run unmarked and their entries are gone.
     # TS-184 (#982): the unverified required-evidence arm is written ahead of the aggregate
     # hook's accepted-verdict citation check (#998's behavior). The probe is the case itself:
     # it runs with no marker filter and resolves the moment the console read stops calling the
@@ -2443,24 +2415,9 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         ("tests/integration/console/test_tc_live_req_09_run_supervision.py::"
          "test_tc_live_req_09_unverified_required_evidence_is_not_final",),
     ),
-    # TS-182 (#980): two blank-isolation arms still differ from the current #996 behavior.
-    # Each probe is the case itself, with no marker filter, so it resolves when the behavior
-    # and the case agree.
-    "#996 blank isolation (TS-182 remaining arms)": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
-        "::test_tc_live_pipe_02_score_and_unit_completion_commit_together', "
-        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
-        "::test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 else 1)\"",
-        ("tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
-         "test_tc_live_pipe_02_score_and_unit_completion_commit_together",
-         "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
-         "test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete"),
-    ),
+    # TS-182 (#980): the two blank-isolation arms resolved on back-to-green — the atomic-commit
+    # fault now breaks only the nonresponse worker's write, and the all-parked arm reads the
+    # results revision's named `not_marked` outcome (FR-GRADE-24).
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:

@@ -33,9 +33,8 @@ S1_C1_EVIDENCE = "I did not get to th"
 
 
 def _is_target(prompt, model_ref) -> bool:
-    fields = dict(prompt.fields)
-    return (model_ref.build_id == ARM and "criterion_id: C1" in str(fields.get("criterion"))
-            and S1_C1_EVIDENCE in str(fields.get("submission")))
+    return (model_ref.build_id == ARM
+            and pipe_world.judge_request_about(prompt, "C1", S1_C1_EVIDENCE))
 
 
 def _drive(root: Path, monkeypatch, failures: int | None):

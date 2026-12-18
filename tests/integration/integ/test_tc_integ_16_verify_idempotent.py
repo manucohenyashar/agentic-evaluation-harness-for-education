@@ -268,9 +268,12 @@ def test_tc_integ_16_route_c_a_passing_cell_is_never_retried_or_queued(tmp_data_
 def test_tc_integ_16_the_passing_route_records_its_pass(tmp_data_dir):
     """The other half of route (c)'s divergence, pinned so it is a decision and not a drift.
 
-    The pass route writes one gate-owned `done` extract unit. This asserts that it does —
-    because if it stopped, route (c)'s "no retries, no review items" above would still pass
-    while a passing cell became indistinguishable from one the gate never reached.
+    The pass route marks the cell's own extraction `done` and writes no gate-owned unit: a
+    second marker unit would be `done` with no payload, which FR-PIPE-02 forbids
+    (`integ/gate.py`, the pass branch). This pins that the pass is still recorded - the cell's
+    extraction reads `done` - because if it stopped, route (c)'s "no retries, no review items"
+    above would still pass while a passing cell became indistinguishable from one the gate
+    never reached.
     """
     store, handle, run_id, gate = _scenario(
         tmp_data_dir, spans=[_real_span()], panel=PanelFlags((True, True, True)),
@@ -282,11 +285,16 @@ def test_tc_integ_16_the_passing_route_records_its_pass(tmp_data_dir):
             "SELECT status FROM work_unit WHERE run_id = :r AND work_id LIKE 'integ-unit-%'",
             r=run_id,
         )
-        assert len(owned) == 1, (
-            f"the passing route wrote {len(owned)} gate-owned unit(s), not one"
+        assert owned == [], (
+            f"the passing route wrote {len(owned)} gate-owned unit(s); a payload-less marker "
+            "unit is what FR-PIPE-02 forbids")
+        extraction = handle.query(
+            "SELECT status FROM work_unit WHERE run_id = :r AND submission_id = :s "
+            "AND criterion_id = :c AND stage = 'extract'",
+            r=run_id, s=SUBMISSION, c=CRITERION,
         )
-        assert str(owned[0]["status"]) == "done", (
-            f"the gate's own unit for a passing cell is {owned[0]['status']!r}, not 'done'"
+        assert extraction and {str(row["status"]) for row in extraction} == {"done"}, (
+            f"the passing cell's extraction is {[dict(row) for row in extraction]}, not 'done'"
         )
     finally:
         store.close()

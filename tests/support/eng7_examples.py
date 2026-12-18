@@ -91,12 +91,45 @@ def _join_timeout() -> float:
     return float(os.environ.get(JOIN_TIMEOUT_ENV, "300"))
 
 
+#: Each sheet's Q2 and Q3 answers (`build_sample_materials.ENGLISH_SHEETS`). Under
+#: `judge-prompt/7` a judge request carries only the answer to its own question, so a request
+#: about Q2 or Q3 never quotes the Q1 answer above; these identify the paper there. A blank
+#: answer identifies nothing by its words: `blank_answer_paper` covers that case.
+_LATER_ANSWERS: dict[str, tuple[str, ...]] = {
+    "E7-001-strong": ("A small fishing boat came out of the dark",
+                      "he climbs the steps a little taller"),
+    "E7-002-middle": ("Because somebody might need it to be safe at night.",
+                      "He was sad at the start and happy at the end."),
+    "E7-003-weak": ("He lights it every night.", "A boat came and the man shook his hand."),
+}
+
+#: The sheets that leave a question blank, by question: within ENG7 a blank answer to Q2 or
+#: Q3 is E7-004's and no other sheet's.
+_BLANK_ANSWERS: dict[str, str] = {"Q2": "E7-004-mostly-blank", "Q3": "E7-004-mostly-blank"}
+
+
 def paper_of(text: str) -> str | None:
-    """The ENG7 sheet whose answers `text` carries, or None."""
+    """The ENG7 sheet whose answers `text` carries, or None. Whitespace is compared loosely: a
+    question-scoped answer is laid out from the page, and its line breaks are the page's."""
+    flat = " ".join(text.split())
     for stem, answer in sorted(_Q1_ANSWERS.items(), key=lambda kv: -len(kv[1])):
-        if answer in text:
+        if answer in flat:
+            return stem
+    for stem, answers in _LATER_ANSWERS.items():
+        if any(answer in flat for answer in answers):
             return stem
     return None
+
+
+def blank_answer_paper(answer: str, criterion: str | None) -> str | None:
+    """The sheet a blank question-scoped answer belongs to, when only one sheet leaves that
+    criterion's question blank; else None. Called only after `paper_of` found no sheet's words:
+    the scoped block still carries the printed question and the next heading, so a blank answer
+    is recognised as one that quotes no sheet, not as an empty block."""
+    if criterion is None or paper_of(answer) is not None:
+        return None
+    question = criterion.removeprefix("C_").split("_", 1)[0]
+    return _BLANK_ANSWERS.get(question)
 
 
 def _document_of(submission_field: str) -> str:
@@ -119,14 +152,21 @@ def _answer_span(document: str, prompt_text: str) -> dict | None:
     if not regions:
         # New grading requests send clean layout. The scripted reader still includes
         # the actual question headings, so use those instead of the old OCR wrappers.
+        # A question-scoped layout (`judge-prompt/7`) opens with the asked question's printed
+        # prompt and answer, and ends at the next question's heading: the text before the
+        # first heading is a region too.
         headings = list(re.finditer(r"(?m)^## Q\d+\s*$", document))
-        regions = [(heading.end(), headings[i + 1].start() if i + 1 < len(headings)
-                    else len(document)) for i, heading in enumerate(headings)] or [(0, len(document))]
+        bounds = [0] + [h.end() for h in headings]
+        ends = [h.start() for h in headings] + [len(document)]
+        regions = list(zip(bounds, ends))
     for low, high in regions:
         body = document[low:high]
         if not prompt_text or prompt_text[:30] not in body:
             continue
         line = body.strip().splitlines()[-1].strip() if body.strip() else ""
+        if prompt_text and line.startswith(prompt_text):
+            # The printed prompt and the answer share the line: the answer is what follows.
+            line = line[len(prompt_text):].strip()
         if not line:
             return None
         at = low + body.rindex(line)
@@ -170,8 +210,9 @@ def install_examples_transport(fake: Any, rule: Callable[[], "JudgeRule | None"]
             current = rule()
             band = None
             if current is not None and criterion is not None:
-                band = current(paper_of(judge_wire.submission_text(fields)) or "",
-                               criterion, bands, judge_wire.bands_text(fields))
+                answer = judge_wire.submission_text(fields)
+                paper = paper_of(answer) or blank_answer_paper(answer, criterion) or ""
+                band = current(paper, criterion, bands, judge_wire.bands_text(fields))
             if band is None:
                 return response
             body = json.loads(response.body)

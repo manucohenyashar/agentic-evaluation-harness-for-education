@@ -672,6 +672,7 @@ class JourneyWorld(SynthWorld):
         self.resolved = self._resolved
         self.run_id = self.orchestrator.create_run(
             self.cohort_id, self.version, self._resolved, run_id=self.run_id)
+        self.pin_run_manifest()
         self.enumeration = self.orchestrator.enumerate_units(self.run_id)
         self._stage_spans()
         return self.run_id
@@ -1398,23 +1399,18 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             dialog = _dialog(page)
             _wait_for(page, lambda: dialog.count() > 0 and dialog.first.is_visible(),
                       "the start confirmation to open")
-            # The profile's name rides the preview read's banner, composed onto the
-            # run's own frozen configuration — the confirmation carries it (FR-CONSOLE-43).
+            # FR-UI-86: the confirmation is the teacher's - it repeats the cost, says the
+            # run outlives the browser, and names no settings profile id. (It once carried
+            # the operator banner verbatim under FR-CONSOLE-43, with the profile's name;
+            # #1069 replaced that with plain words, so it is scanned like any screen.)
             dialog_text = dialog.first.inner_text()
-            assert "dev-ci" in dialog_text, (
-                f"{label}: the start confirmation names no profile: {dialog_text!r}")
-            # This dialog is deliberately NOT scanned: FR-CONSOLE-43 pins its content to
-            # the preview read's banner, which is the OPERATOR start-up banner the run
-            # would print (FR-CONF-16's `format_profile_banner` — `HARNESS_PROFILE:` lines
-            # and the canonical `profile_summary` JSON), and RunStart.tsx renders it
-            # verbatim ("the banner the started run would show"). TC-CONSOLE-74's
-            # forbidden-term list therefore cannot hold on this one surface without
-            # overruling FR-CONSOLE-43 — a plan-vs-design discrepancy (like TC-CONSOLE-74's
-            # own Q\d row, disclosed above in RAW_PATTERNS) for /create-test-plan to
-            # settle: either the confirmation gets a teacher-worded banner (a design delta
-            # and a /fix-issue), or the plan exempts the run-start confirmation. Scanning
-            # it here would fail the journey on vocabulary the design itself places.
-            # visited.append(("/run start confirm", dialog_text))
+            assert "The run keeps going if you close the browser." in dialog_text, (
+                f"{label}: the start confirmation does not say the run outlives the "
+                f"browser (FR-UI-86): {dialog_text!r}")
+            assert "dev-ci" not in dialog_text, (
+                f"{label}: the start confirmation names the settings profile id "
+                f"(FR-UI-86): {dialog_text!r}")
+            visited.append(("/run start confirm", dialog_text))
             confirm = [dialog.first.get_by_role("button", name=re.compile(
                 r"^\s*start", re.I)).nth(i)
                 for i in range(dialog.first.get_by_role(

@@ -342,10 +342,10 @@ def test_tc_calib_23_three_disagreements_run_discover_triage_elicit(tmp_path, mo
     assert set(groups) == {"rubric_ambiguity"}, groups
     assert sorted((d["example"], d["your_mark"], d["system_mark"])
                   for d in groups["rubric_ambiguity"]) == [
-        (f"{stem}.pdf", "full", "none") for stem in SHEETS[:3]], groups
+        (f"{stem}.pdf", "Full", "None") for stem in SHEETS[:3]], groups
     assert len(questions["questions"]) == 1 <= CALIB_MAX_QUESTIONS, questions
     assert (questions["questions"][0]["part"], questions["questions"][0]["level"]) == ("Q2",
-                                                                                       "full")
+                                                                                       "Full")
 
 
 def test_tc_calib_23_max_plus_two_ambiguities_ask_exactly_max_questions(
@@ -387,7 +387,7 @@ def test_tc_calib_23_an_answer_mints_r1_pending_through_the_lock(tmp_path, monke
                                    answers={"q1": "broaden"})
         (revision,) = catalog.calibration_revisions(r0)
         r1 = revision["revision_version_id"]
-        r0_full = [b for b in catalog.bands("C_Q2") if b["band"] == "full"]
+        r0_full = [b for b in catalog.bands("C_Q2") if b["band"] == "Full"]
         locked = (catalog.is_locked(r0), catalog.is_locked(r1))
         delivered = catalog.delivered_version()
         r1_text = __import__("aeh.calib.first_class", fromlist=["rubric_text"]).rubric_text(

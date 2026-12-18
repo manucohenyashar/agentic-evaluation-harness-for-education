@@ -125,9 +125,14 @@ def test_tc_integ_07_one_insufficient_judge_routes_for_re_extraction(tmp_data_di
 
 
 def test_tc_integ_07_repeated_insufficiency_escalates_to_a_human(tmp_data_dir):
-    """`TC-INTEG-07`'s repeat half — the same insufficiency again: the escalation shape
-    appears (score units beyond the panel's original three, the shape #60's
-    `enqueue_escalation` writes), still with no band written."""
+    """`TC-INTEG-07`'s repeat half — the same insufficiency again: another re-extraction is
+    requested and still no band is written.
+
+    The gate used to widen the panel itself here with two anonymous score units. They named
+    no judge, so no live worker could dispatch them, and their escalation origin made the
+    regular widening read the cell as already widened (owner report 2026-12-09, 161ff4b5).
+    Widening is M-ORCH's, asked for by the aggregate hook through the configured seats while
+    the cell stays unsettled; the gate inserts no score unit of its own."""
     store, handle, run_id, gate = _scenario(
         tmp_data_dir, PanelFlags((False, False, True))
     )
@@ -149,10 +154,9 @@ def test_tc_integ_07_repeated_insufficiency_escalates_to_a_human(tmp_data_dir):
         )
     gate.verify(run_id, "SUB-201", "C1")
     score_units = _score_units(store, run_id)
-    assert len(score_units) > _PANEL_SIZE, (
-        f"two insufficiency rounds left {len(score_units)} score units — the repeat "
-        "must escalate to a human, and the escalation is the widened panel the ledger "
-        "already knows how to express"
+    assert len(score_units) == _PANEL_SIZE, (
+        f"two insufficiency rounds left {len(score_units)} score units; the gate widens "
+        "nothing itself - the aggregate hook owns widening through the configured seats"
     )
     assert not _score_rows(store, run_id), (
         "the escalation path wrote a band — a human queue and a verdict are mutually "

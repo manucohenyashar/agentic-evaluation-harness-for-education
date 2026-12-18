@@ -218,7 +218,7 @@ def test_tc_req_132_a_composite_package_dispatches_exactly_its_aspect_criteria(
     warm = warm_judged_modules()
     ExtractAssemble, ExtractWorker = warm["extract"]
     ExtractPromptFields = warm["extract_prompt_fields"]
-    from aeh.judge import ScoringWorker, prompt_fields  # deferred: the seam import
+    from aeh.judge import ScoringWorker, judge_payload as prompt_fields  # deferred: the seam import
 
     store = open_store(tmp_data_dir)
     counting: _CallsByUnit | None = None

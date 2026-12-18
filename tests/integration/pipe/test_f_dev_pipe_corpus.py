@@ -125,6 +125,18 @@ def test_f_dev_pipe_records_every_call_the_plan_names() -> None:
         f"both narrative levels must be recorded, found {sorted(levels)}")
 
 
+def _is_about_c2(fields: dict) -> bool:
+    """Whether a judge request is about C2. Before `judge-prompt/7` the request named the
+    criterion id; a `/7` request names none, and is told apart by C2's own descriptors in its
+    band block (each criterion words its own, `dev_pipe.CRITERIA`)."""
+    from tests.support.judge_wire import bands_text, is_docs_request
+
+    if not is_docs_request(fields):
+        return "C2" in fields.get("criterion", "")
+    block = bands_text(fields)
+    return all(band.descriptor in block for band in dev_pipe.BY_ID["C2"].bands)
+
+
 def test_f_dev_pipe_panel_on_c2_is_the_plans_two_four_four() -> None:
     """The declared panel, and the bands actually recorded for it.
 
@@ -140,7 +152,7 @@ def test_f_dev_pipe_panel_on_c2_is_the_plans_two_four_four() -> None:
         for document in _recordings()
         if document["request"]["model_ref"]["role"] == "judge"
         and not document["request"]["model_ref"]["build_id"].startswith("escalation-arm-")
-        and "C2" in dict(document["request"]["fields"]).get("criterion", "")
+        and _is_about_c2(dict(document["request"]["fields"]))
     }
     assert recorded == expected, (
         f"C2's recorded panel carries {sorted(recorded)}, not the plan's (2,4,4) -> "

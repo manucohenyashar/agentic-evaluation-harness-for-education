@@ -88,7 +88,7 @@ def test_tc_req_27_persist_is_idempotent_and_a_shuffled_batch_keeps_one_prefix(t
     shuffled order. Every assembled prompt's prefix (the fields before the submission) is
     byte-identical in both orders, since the prefix property cannot rely on intra-batch order,
     which is not promised. Persisting the same verdict twice for one `work_id` leaves one row."""
-    from aeh.judge import ScoringWorker, prompt_fields
+    from aeh.judge import ScoringWorker, judge_payload as prompt_fields
     from tests.contract.judge import _drive
 
     store = open_store(tmp_data_dir)
@@ -104,7 +104,7 @@ def test_tc_req_27_persist_is_idempotent_and_a_shuffled_batch_keeps_one_prefix(t
             out = set()
             for unit in order:
                 fields = list(prompt_fields(ScoringWorker(store, provider, refs[unit.judge]).assemble(unit)).fields)
-                cut = next(i for i, (name, _v) in enumerate(fields) if "submission" in name)
+                cut = next(i for i, (name, _v) in enumerate(fields) if name == "student_answer")
                 out.add(json.dumps(fields[:cut]))
             return out
 

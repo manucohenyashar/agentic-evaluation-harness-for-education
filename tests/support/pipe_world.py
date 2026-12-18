@@ -705,6 +705,25 @@ DECISION_OUTCOMES: dict[tuple[str, str], dict[str, Any]] = {
 DEFAULT_DECISION_OUTCOME: dict[str, Any] = {"kind": "accepted", "gate": 0.95, "cite": {}}
 
 
+def judge_request_about(prompt: Any, criterion_id: str, answer_text: str) -> bool:
+    """Whether an F-DEV-PIPE judge prompt is about `criterion_id` on an answer holding
+    `answer_text` - for a fault a test injects into one cell's calls.
+
+    Before `judge-prompt/7` the prompt named the criterion id and carried the paper. A `/7`
+    prompt names no id: the criterion is told by its own descriptors in the band block (each
+    F-DEV-PIPE criterion words its own, `dev_pipe.CRITERIA`), and the answer is the
+    question-scoped `student_answer`."""
+    from tests.support.judge_wire import bands_text, is_docs_request, submission_text
+
+    fields = dict(prompt.fields)
+    if not is_docs_request(fields):
+        return (f"criterion_id: {criterion_id}" in str(fields.get("criterion"))
+                and answer_text in str(fields.get("submission")))
+    block = bands_text(fields)
+    return (all(band.descriptor in block for band in dev_pipe.BY_ID[criterion_id].bands)
+            and answer_text in submission_text(fields))
+
+
 def decision_response(request: Any, outcome: dict[str, Any], reference_ordinal: int) -> dict:
     """The §1.2 response document for one cell's declared outcome. The band's probability mass
     sits on the cell's reference ordinal (an argmax tie splits it with the next band), so an
