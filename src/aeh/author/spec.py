@@ -195,12 +195,12 @@ def _question_block(assembly: Assembly, spec: dict[str, Any], question: dict[str
             in_draft=False))
     if question.get("type") == "mixed" and question.get("points") is not None \
             and question.get("key_points") is None:
-        # The paper does not say how the mixed question's marks split: the choice counts
+        # The documents do not say how the mixed question's marks split: the choice counts
         # one mark (`key_share`), named so the teacher sees the assumption — an optional
         # gap, like unstated points, so the draft still builds.
         assembly.gaps.append(Gap(
             item_id=f"split {qid}",
-            reason="the paper does not say how the question's marks split between the "
+            reason="the documents do not say how the question's marks split between the "
                    "choice and the written answer; the choice counts 1 mark",
             supply=f"how many of question {qid}'s marks the choice is worth",
             in_draft=False))

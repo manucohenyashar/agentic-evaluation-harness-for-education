@@ -73,9 +73,12 @@ def test_tc_author_62_af26_builds_each_mixed_question_on_the_paper_s_split(
     text = result.draft_path.read_text(encoding="utf-8")
     assert text.count("<<PLACEHOLDER") == 1 and "<<PLACEHOLDER: approved_by>>" in text, (
         "AF-26 drafts with only the sign-off left to fill")
-    spec = tmp_path / "draft.toml"
-    spec.write_text(text.replace('"<<PLACEHOLDER: approved_by>>"', '"Ms Okafor"'),
-                    encoding="utf-8")
+    # The unstated split is a note, not a question: review asks only for the sign-off.
+    review = make_service(author, chain_from_config(), make_fixture_provider(RECORDINGS)) \
+        .review(draft_path=result.draft_path,
+                answers=[author.ReviewAnswer(item_id="approved_by", value="Ms Okafor")])
+    assert review.ready and review.remaining == (), review
+    spec = result.draft_path
     data_dir = tmp_path / "data"
     capsys.readouterr()
     code = cli.main(["package", "build", "--data-dir", str(data_dir), "--spec", str(spec)])
