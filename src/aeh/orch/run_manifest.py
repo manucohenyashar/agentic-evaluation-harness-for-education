@@ -349,6 +349,23 @@ def _qualifying_blanks(read: Reader, submission_id: str, revision: str, package_
     return tuple(found)
 
 
+def pin_new_run(cohort: Any, run_id: str, now: Any = None) -> RunManifest:
+    """Pin a run that is started directly with `Orchestrator.start()`, the way a Start
+    command's `_adopt` pins it (FR-ORCH-52), and return the manifest.
+
+    `judge-prompt/7` extraction and judging read each answer from the manifest's admitted
+    revision (`pinned_document`), so a run started without one cannot grade a region-marked
+    paper: every such unit quarantines. Call this after `create_run` and before `start`, while
+    the run has no units, so the manifest is `frozen`, not `legacy`. Insert-once, like
+    `freeze_manifest`: pinning an already pinned run writes nothing.
+    """
+    from datetime import datetime, timezone
+
+    stamp = now or datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    with cohort.transaction() as tx:
+        return freeze_manifest(tx.execute, run_id, stamp)
+
+
 __all__ = [
     "BLANK_POLICY_LEGACY",
     "BLANK_POLICY_OFF",
@@ -362,5 +379,6 @@ __all__ = [
     "RunManifest",
     "freeze_manifest",
     "load_manifest",
+    "pin_new_run",
     "replay_hold",
 ]

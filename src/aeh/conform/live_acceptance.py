@@ -335,6 +335,7 @@ def _drive_live_pipeline(
     """
     from aeh.orch import Orchestrator
     from aeh.orch.cohorts import create_cohort
+    from aeh.orch.run_manifest import pin_new_run
     from aeh.pipeline.driver import run_to_completion
     from aeh.pipeline.intake import answer_sheet_files, ingest_files
     from aeh.pipeline.packages import (
@@ -379,6 +380,9 @@ def _drive_live_pipeline(
         run_id = orchestrator.create_run(
             cohort.cohort_id, built.package_version, run_config,
             escalation_refs=tuple((judge_refs or {}).values()))
+        # FR-ORCH-52: a direct start has no Start command to pin the run, and a `/7` run
+        # with no manifest grades no region-marked answer (every unit quarantines).
+        pin_new_run(store.cohort(cohort.cohort_id), run_id)
         orchestrator.start(run_id)
         result = run_to_completion(
             store, run_id, provider=provider, run_config=run_config,

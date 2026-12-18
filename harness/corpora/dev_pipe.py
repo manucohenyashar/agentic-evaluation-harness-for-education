@@ -72,14 +72,45 @@ PAGES_PER_SUBMISSION = 1
 #: The six-band open scale, ordered by ordinal ascending (`CT-PKG-04`). Six because `(2,4,4)`
 #: must be expressible as ordinals and 4 does not exist on the reference package's four-band
 #: scale; even and within 2..6, as `FR-SETUP-04` requires.
-OPEN_BANDS: tuple[tuple[str, int, float, str], ...] = (
-    ("absent", 0, 0.0, "No work addressing this criterion appears."),
-    ("minimal", 1, 1.0, "The work gestures at the idea without stating it."),
-    ("emerging", 2, 2.0, "The work names the idea but does not carry it through."),
-    ("developing", 3, 3.0, "The work carries the idea through with a stated gap."),
-    ("secure", 4, 4.0, "The work carries the idea through and states its grounds."),
-    ("comprehensive", 5, 5.0, "The work carries the idea through and states its limits."),
+#:
+#: Each judged criterion words its own descriptors, as a teacher's analytic rubric does. The
+#: package stores no criterion text of its own, so under `judge-prompt/7` a criterion reaches
+#: the judge only as its question and its bands: two criteria on one question with the same
+#: descriptors would send byte-identical requests, and no judge (nor this corpus's capture)
+#: could tell which one it was marking.
+OPEN_BAND_NAMES: tuple[tuple[str, int, float], ...] = (
+    ("absent", 0, 0.0),
+    ("minimal", 1, 1.0),
+    ("emerging", 2, 2.0),
+    ("developing", 3, 3.0),
+    ("secure", 4, 4.0),
+    ("comprehensive", 5, 5.0),
 )
+
+OPEN_DESCRIPTORS: Mapping[str, tuple[str, ...]] = {
+    "C1": (
+        "No force acting on the crate is named.",
+        "The forces are gestured at without being named.",
+        "Some forces on the crate are named, but one is missing.",
+        "Every force is named, with one wrong direction or one force that is not there.",
+        "Every force is named with its direction, and no absent force is added.",
+        "Every force is named with its direction and with what exerts it.",
+    ),
+    "C2": (
+        "No reason is given for the crate staying put.",
+        "The crate is said to be balanced without saying how.",
+        "Friction is named as the reason, but not the weight's pull along the ramp.",
+        "Friction is balanced against the pull along the ramp, with a stated gap.",
+        "Friction is balanced against the pull along the ramp as equal and opposite forces.",
+        "The balance is explained and said to hold only while friction stays under its limit.",
+    ),
+}
+
+
+def open_bands(criterion_id: str) -> tuple[tuple[str, int, float, str], ...]:
+    """A judged criterion's six-band scale, worded for that criterion."""
+    return tuple((name, ordinal, points, descriptor) for (name, ordinal, points), descriptor
+                 in zip(OPEN_BAND_NAMES, OPEN_DESCRIPTORS[criterion_id], strict=True))
 
 #: The two-band MCQ scale, named `incorrect` / `correct` rather than `FR-SETUP-04`'s
 #: `met` / `not_met` default.
@@ -125,7 +156,7 @@ _MCQ_SPECS: tuple[tuple[str, str, str, str], ...] = (
 )
 
 CRITERIA: tuple[Criterion, ...] = tuple(
-    Criterion(cid, qid, "open", text, _bands(OPEN_BANDS)) for cid, qid, text in _OPEN_SPECS
+    Criterion(cid, qid, "open", text, _bands(open_bands(cid))) for cid, qid, text in _OPEN_SPECS
 ) + tuple(
     Criterion(cid, qid, "mcq", text, _bands(MCQ_BANDS), answer_key=(key,))
     for cid, qid, text, key in _MCQ_SPECS

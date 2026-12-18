@@ -599,6 +599,7 @@ class TeachersDayWorld(SynthWorld):
         self.resolved = resolved
         self.run_id = self.orchestrator.create_run(
             self.cohort_id, self.version, resolved, run_id=self.run_id)
+        self.pin_run_manifest()
         self.enumeration = self.orchestrator.enumerate_units(self.run_id)
         self._stage_spans()
         return self.run_id

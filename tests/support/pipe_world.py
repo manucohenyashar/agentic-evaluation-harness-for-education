@@ -193,6 +193,33 @@ class StrictReplayProvider:
         return Decimal("0.001")
 
 
+
+def _answer_lines(text: str) -> list[str]:
+    """An answer's own lines, stripped, without the question headings around them."""
+    return [line.strip() for line in text.splitlines()
+            if line.strip() and not line.strip().startswith("#")]
+
+
+def _question_view(markdown: str, question_id: str) -> str:
+    """The paper's answer to one question, as `judge-prompt/7` reads it (`project_ocr`)."""
+    from aeh.ingest.layout_text import OcrLayoutError, project_ocr
+
+    try:
+        return project_ocr(markdown, question_id=question_id).text
+    except OcrLayoutError:
+        return ""
+
+
+def _criteria_questions() -> dict[str, str]:
+    from harness.corpora import reference_package
+
+    return {c.criterion_id: c.question_id
+            for c in (*dev_pipe.CRITERIA, *reference_package.CRITERIA)}
+
+
+#: Which question each corpus criterion sits on: a `/7` request is scoped to it.
+_QUESTION_OF: dict[str, str] = _criteria_questions()
+
 class PipeWorld(SynthWorld):
     """`SynthWorld` over `PKG-DEV-PIPE`: 3 submissions, 2 judged criteria and one MCQ.
 
@@ -550,6 +577,21 @@ def capture(destination: Path | None = None, *,
         assert result.status == "complete", (
             f"the capture drive did not complete: status={result.status!r} "
             f"reason={result.pause_reason!r}")
+        # A run whose every judged unit quarantined still completes, so "complete" alone would
+        # keep a corpus that records nothing a judge said. Refuse it.
+        quarantined = [
+            (row["stage"], row["criterion_id"], row["last_error"])
+            for row in world.handle.query(
+                "SELECT stage, criterion_id, last_error FROM work_unit "
+                "WHERE status = 'quarantined'")]
+        assert not quarantined, f"the capture drive quarantined units: {quarantined[:5]}"
+        unscored = world.handle.query(
+            "SELECT DISTINCT w.submission_id, w.criterion_id FROM work_unit w "
+            "WHERE w.criterion_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM criterion_score s "
+            "WHERE s.submission_id = w.submission_id AND s.criterion_id = w.criterion_id)")
+        assert not unscored, (
+            "the capture drive left cells unscored: "
+            f"{[(r['submission_id'], r['criterion_id']) for r in unscored][:5]}")
         world.store.close()
 
         written = sorted(staging.rglob("*.json"))
@@ -688,6 +730,14 @@ def decision_response(request: Any, outcome: dict[str, Any], reference_ordinal: 
             }
         elif isinstance(question, NoulQuestion) and question.key == "evidence_sufficient":
             answers[question.key] = {"type": "noul", "noul": 0.99}
+        elif isinstance(question, NoulQuestion) and question.key == "attempted":
+            # `judge-prompt/7`: every corpus answer is a real attempt ...
+            answers[question.key] = {"type": "noul", "noul": 0.99}
+        elif isinstance(question, NoulQuestion) and question.key == "addressed_to_marker":
+            # ... and none is written to the marker. (These two used to fall through to the
+            # `cite_` branch below and read 0.9, which sent every decision below the gate as
+            # "addressed to the marker", so no recorded decision was ever accepted.)
+            answers[question.key] = {"type": "noul", "noul": 0.01}
         elif isinstance(question, NoulQuestion):
             label = question.key[len("cite_"):]
             answers[question.key] = {"type": "noul", "noul": float(outcome["cite"].get(label, 0.9))}
@@ -765,7 +815,7 @@ class CaptureProvider:
             return self._inner.decide(request, model_ref)
         except FixtureMissingError:
             pass
-        sid, cid = self._cell({"criterion": request.state, "submission": request.state})
+        sid, cid = self._decision_cell(request)
         corpus_id = self._world.cohort[self._world.index_by_sid[sid] - 1].submission_id
         outcome = getattr(self._world, "decision_outcomes", {}).get(
             (corpus_id, cid), DEFAULT_DECISION_OUTCOME)
@@ -816,28 +866,106 @@ class CaptureProvider:
         raise AssertionError(
             f"the capture has no reply for a {role!r} request: fields {sorted(fields)[:6]}")
 
+    def _resolve(self, band_text: str, answer: str) -> tuple[str, str] | None:
+        """The (store submission id, criterion id) a `judge-prompt/7` request is about.
+
+        A `/7` request names no id. Three things in it say which cell it is: the criterion's
+        descriptors (in the band text or the band question's levels), the paper's answer to
+        that criterion's question (the `Submission` block), and the evidence extraction
+        approved for that cell (the `Extracted evidence` block). A cell matches when all
+        three do. Two cells that match the same request send byte-identical requests and
+        share one recording, so they are accepted only when they agree on what a reply
+        depends on (`_cell_signature`); otherwise None."""
+        inside = answer.split("<untrusted_student_content>", 1)[-1].rsplit(
+            "</untrusted_student_content>", 1)[0]
+        evidence_part, _, body = inside.partition("Submission\n")
+        if not _:
+            evidence_part, body = "", inside
+        lines = _answer_lines(body)
+        evidence = sorted(match.group(1).strip() for match in
+                          re.finditer(r"^\[[a-z]+\]\s*(.+)$", evidence_part, re.M))
+        criteria = [c for c in self._world.package.CRITERIA
+                    if c.bands and all(b.descriptor in band_text for b in c.bands)]
+        cells = []
+        for criterion in criteria:
+            for sid, md in self._world.stored_markdown.items():
+                if not lines or _answer_lines(
+                        _question_view(md, criterion.question_id)) != lines:
+                    continue
+                words = sorted(self._span_words(sid, criterion.criterion_id))
+                if evidence_part.strip() and words != evidence:
+                    continue
+                cells.append((sid, criterion.criterion_id))
+        if len(cells) == 1:
+            return cells[0]
+        if cells and len({self._cell_signature(*cell) for cell in cells}) == 1:
+            return cells[0]
+        return None
+
+    def _span_words(self, sid: str, cid: str) -> list[str]:
+        spans = self._world.spans_by_cell.get((sid, cid), ())
+        return [str(span.get("text") if isinstance(span, dict)
+                    else getattr(span, "text", span)).strip() for span in spans]
+
+    def _decision_cell(self, request: Any) -> tuple[str, str]:
+        """The (store submission id, criterion id) a decision request is about, from its band
+        question's levels and the answer in its state (`_resolve`)."""
+        levels = " ".join(str(level) for question in request.questions
+                          for level in (getattr(question, "levels", None) or ()))
+        cell = self._resolve(levels, request.state)
+        if cell is None:
+            raise AssertionError(
+                "the capture cannot tell which cell a decision request is about")
+        return cell
+
+    def _owner(self, text: str, cid: str | None = None) -> str | None:
+        """The stored paper a question-scoped request's answer comes from, or None.
+
+        `judge-prompt/7` sends only the answer's own lines (no page header naming the paper):
+        the paper is a stored document holding every one of them. When several do (two papers
+        with the same answer to a question, e.g. the same blank line), their requests are
+        byte-identical and share one recording, so any of them answers for all - but only when
+        they agree on the cell: the same evidence and the same reference band for `cid`.
+        Otherwise None."""
+        body = text.split("<untrusted_student_content>", 1)[-1].rsplit(
+            "</untrusted_student_content>", 1)[0]
+        lines = _answer_lines(body)
+        question = _QUESTION_OF.get(cid or "")
+        owners = [sid for sid, md in self._world.stored_markdown.items()
+                  if lines and (_answer_lines(_question_view(md, question)) == lines
+                                if question else all(line in md for line in lines))]
+        if len(owners) == 1:
+            return owners[0]
+        if len(owners) > 1 and cid is not None and len(
+                {self._cell_signature(sid, cid) for sid in owners}) == 1:
+            return owners[0]
+        return None
+
+    def _cell_signature(self, sid: str, cid: str) -> tuple:
+        """What a cell's recorded replies depend on: its evidence's words and its band."""
+        words = tuple(sorted(self._span_words(sid, cid)))
+        submission = self._world.cohort[self._world.index_by_sid[sid] - 1]
+        return words, self._world._ordinal_for(submission, cid)
+
     def _cell(self, fields: dict) -> tuple[str, str]:
         """The (store submission id, criterion id) this request is about, from the request."""
-        from tests.support.judge_wire import band_names, is_docs_request
+        from tests.support.judge_wire import bands_text, is_docs_request
 
         if is_docs_request(fields):
-            # `judge-prompt/7`: the criterion is resolved by its declared band names; the
-            # submission by the answer body it carries (the `/7` request has no ids).
-            bands = band_names(fields)
-            cid = next((c.criterion_id for c in dev_pipe.CRITERIA
-                        if tuple(b.band for b in c.bands) == bands), None)
-            answer = fields.get("student_answer", "") or ""
-            body = answer.split("Submission\n", 1)[-1].rsplit(
-                "</untrusted_student_content>", 1)[0].strip()
-            sid = next((sid for sid, md in self._world.stored_markdown.items()
-                        if body and body in md), None)
-            if cid is not None and sid is not None:
-                return sid, cid
-            submission = self._SUBMISSION.search(answer)
+            # `judge-prompt/7` names no id: the cell is resolved from what the request says.
+            cell = self._resolve(bands_text(fields), fields.get("student_answer", "") or "")
+            if cell is not None:
+                return cell
+            cid, submission = None, None
         else:
             criterion = self._CRITERION.search(fields.get("criterion", "") or "")
-            submission = self._SUBMISSION.search(fields.get("submission", "") or "")
+            text = fields.get("submission", "") or ""
+            submission = self._SUBMISSION.search(text)
             cid = criterion.group(1) if criterion else None
+            if cid is not None and submission is None:
+                owner = self._owner(text, cid)
+                if owner is not None:
+                    return owner, cid
         if cid is None or submission is None:
             raise AssertionError(
                 "the capture cannot tell which cell a request is about: "
@@ -852,7 +980,37 @@ class CaptureProvider:
     def _extraction(self, fields: dict, model_ref: Any) -> Any:
         sid, cid = self._cell(fields)
         spans = self._world.spans_by_cell[(sid, cid)]
+        if self._SUBMISSION.search(fields.get("submission", "") or "") is None:
+            spans = self._visible_spans(sid, cid, spans)
         return span_completion(spans, build_id=model_ref.build_id)
+
+    def _visible_spans(self, sid: str, cid: str, spans: list) -> list:
+        """The cell's spans in the coordinates of the question-scoped text the extractor saw.
+
+        A `judge-prompt/7` extractor counts bytes over `extraction_layout`'s text, not the
+        stored document, and cites the exact place it quotes. The same sentence can sit in
+        that text more than once (three criteria left blank on one question), so the quote
+        alone does not say where: the cited occurrence is the one whose canonical span is the
+        cell's own."""
+        from aeh.ingest.layout_text import extraction_layout
+
+        layout = extraction_layout(self._world.stored_markdown[sid], None,
+                                   self._world.student_ref_by_sid.get(sid),
+                                   question_id=_QUESTION_OF.get(cid, ""))
+        visible = layout.text.encode("utf-8")
+        moved = []
+        for span in spans:
+            needle = str(span["text"]).encode("utf-8")
+            offset = visible.find(needle)
+            while offset >= 0 and layout.canonical_span(
+                    offset, offset + len(needle)) != (span["start"], span["end"]):
+                offset = visible.find(needle, offset + 1)
+            if offset < 0:
+                raise AssertionError(
+                    f"the capture cannot place cell ({sid}, {cid})'s span "
+                    f"{span['text']!r} in the text the extractor saw")
+            moved.append({**span, "start": offset, "end": offset + len(needle)})
+        return moved
 
     def _verdict(self, fields: dict, model_ref: Any) -> Any:
         sid, cid = self._cell(fields)

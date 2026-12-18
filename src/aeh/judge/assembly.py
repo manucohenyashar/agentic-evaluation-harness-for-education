@@ -82,9 +82,18 @@ def _canonical_document_bytes(store: Any, submission_id: str, *,
         else:
             from aeh.extract.assembly import pinned_document
 
+            from aeh.ingest.layout_text import OcrLayoutError, REGION_OPEN
+
             cohort = _find_cohort(store, work_id)
             run_id = cohort.query(JUDGE_STATEMENTS["select_work_unit"], work_id=work_id)[0]["run_id"]
-            head = pinned_document(cohort, run_id, submission_id)
+            try:
+                head = pinned_document(cohort, run_id, submission_id)
+            except OcrLayoutError:
+                # The worker's own rule (`ScoringWorker.assemble`): a plain (text-layer or
+                # synthetic) document has no pinned scope to lose, so the judge read it whole
+                # and its citations verify against it. A region-marked one stays unresolved.
+                raw = document_bytes(store, _current_document(store, submission_id))
+                return None if REGION_OPEN.encode("utf-8") in raw else raw
         return document_bytes(store, head)
     except Exception:
         return None
@@ -369,8 +378,16 @@ def assemble(unit: Any, *, store: Any = None, layout: bool = False,
             document_id = str(head["document_id"])
             raw = document_bytes(store, head)
             question_id = _unit_question_id(store, work_id, str(criterion_id))
-            view = project_ocr(raw.decode("utf-8"), question_id=question_id or "")
-            transcript, scope = view.text, view.canonical_ranges()
+            from aeh.ingest.layout_text import REGION_OPEN
+
+            if REGION_OPEN.encode("utf-8") in raw:
+                view = project_ocr(raw.decode("utf-8"), question_id=question_id or "")
+                transcript, scope = view.text, view.canonical_ranges()
+            else:
+                # A plain (text-layer or synthetic) pinned answer has no question regions to
+                # project: the whole pinned document is the answer, as extraction reads it
+                # (`extract/worker.py`). Projecting it would hand the judge an empty answer.
+                transcript, scope = raw.decode("utf-8"), ((0, len(raw)),)
         run_rows = cohort.query(JUDGE_STATEMENTS["select_judge_run"], run_id=run_id)
         if run_rows:
             criterion, question = _rubric_of(store, run_rows[0], str(criterion_id))
