@@ -449,9 +449,14 @@ def _serve_and_drive(store, console_dir: Path, cfg: dict, version: str,
             before = spa.store_digest(console_dir)
             _go(page, origin, "run_start")
             banner_text = spa.main_text(page)
-            assert "dev-ci" in banner_text, (
-                f"TC-E2E-06: the run-start screen names no profile — the banner the "
-                f"preview read answers is not rendered: {banner_text!r}")
+            # FR-UI-86: a summary with the estimated cost as its hero, and the settings
+            # in plain words - never the settings profile's id.
+            assert "Estimated cost" in banner_text, (
+                f"TC-E2E-06: the run-start screen shows no estimated cost (FR-UI-86): "
+                f"{banner_text!r}")
+            assert "dev-ci" not in banner_text, (
+                f"TC-E2E-06: the run-start screen names the settings profile id "
+                f"(FR-UI-86): {banner_text!r}")
             after = spa.store_digest(console_dir)
             assert not spa.changed_tables(before, after), (
                 "TC-E2E-06: opening the run-start screen wrote rows — a no-op until "
