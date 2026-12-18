@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from typing import Mapping, Sequence
 
-from aeh.ingest import DocumentId
 from aeh.pkg import GradePolicy, default_grade_policy
 
 from .settings import _estimate_tokens, LOGGER, _now, _prefix_ceiling
@@ -310,34 +309,3 @@ class KeysAndPolicyMixin:
             v, ceiling, len(dropped), residual,
         )
         return report
-
-    def store_calibration_papers(self, document_ids: Sequence[DocumentId]) -> None:
-        """Store the teacher-marked calibration papers and record that they were stored, and that
-        nothing was derived from them (FR-SETUP-15).
-
-        The papers travel with the package version as a step record naming every
-        uploaded document; no ambiguity discovery runs over them here, and the
-        record says so explicitly: the ambiguity-discovery claim cannot exist until
-        M-CALIB ships (`TC-SETUP-18`'s intake test is deferred with it). Nothing is
-        read, judged or scored — storage of the fact, not use of the papers."""
-        v = self._require_draft_version()
-        ids = [str(document_id) for document_id in document_ids]
-        if not ids:
-            raise SetupError(
-                "store_calibration_papers with an empty list stores nothing — name "
-                "at least one uploaded document id."
-            )
-        self._catalog.record_step(
-            v, step_id="calibration_papers", status="stored_not_used",
-            payload=json.dumps({
-                "document_ids": ids,
-                "used": False,
-                "note": "no ambiguity discovery ran and none can claim to until "
-                        "M-CALIB ships (FR-SETUP-15)",
-            }, sort_keys=True),
-            recorded_at=_now(),
-        )
-        LOGGER.info(
-            "stored %d calibration paper(s) for version %s — unused, pending "
-            "M-CALIB (FR-SETUP-15)", len(ids), v,
-        )

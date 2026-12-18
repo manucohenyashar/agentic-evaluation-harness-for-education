@@ -102,9 +102,10 @@ REFERENCE_MD = (
     "Q3. A 2 kg cart: draw the free-body diagram, then read the acceleration.\n"
 )
 
-#: The teacher-marked calibration paper (kind `submission` through the one gateway, but
-#: a setup artifact with no cohort unit behind it - `FR-SETUP-15` stores the fact and
-#: derives nothing: no ambiguity discovery runs until M-CALIB ships).
+#: A teacher-marked paper uploaded with the setup documents (kind `submission` through the one
+#: gateway). Setup records nothing for it: the withdrawn "stored, not used" step is gone
+#: (CT-SETUP-11 amended), and marked examples are entered and graded through the examples
+#: step (FR-SETUP-20, FR-CALIB-17), which this journey does not walk.
 CALIBRATION_MD = (
     "Marked calibration paper - student 2101, marked 6/10\n"
     "\n"
@@ -342,8 +343,8 @@ def _published_manifest(journey: SetupJourney, version: str, budget) -> dict:
     Every field is read through M-PKG's own surfaces; nothing is copied from the
     journey's inputs, so a setup chain that lost a step cannot reproduce the frozen
     artifact. Nondeterministic identifiers are normalized out deliberately: the
-    version id and the document ids are minted per run (`uuid4`), so the calibration
-    step's payload freezes a COUNT, not ids, and the prefix step's payload drops
+    version id and the document ids are minted per run (`uuid4`), so a step payload's
+    document ids freeze as a COUNT, not ids, and the prefix step's payload drops
     `ceiling_tokens` (an env knob, not package content - its over/under facts stay).
     The manifest freezes the package's CONTENT - the confirmed inventory, criteria,
     bands, keys, options, dependencies, the policy the version carries, and every
@@ -379,8 +380,7 @@ def _published_manifest(journey: SetupJourney, version: str, budget) -> dict:
     policy = catalog.grade_policy(version)
     steps = {}
     for step_id in ("inventory", "answer_keys", "rubric_readback",
-                    "decomposability", "grade_policy", "prefix_budget",
-                    "calibration_papers"):
+                    "decomposability", "grade_policy", "prefix_budget"):
         record = catalog.step_record(version, step_id)
         if record is None:
             steps[step_id] = None
@@ -517,7 +517,6 @@ def test_tc_e2e_01_four_pdfs_to_a_published_locked_version(
     _stage_chain_replies(journey)
     readback, criteria, proposals, policy, budget = _drive_setup_chain(
         journey, rubric, assessment)
-    journey.service.store_calibration_papers([reference, calibration])
 
     version = journey.service.publish("teacher-e2e")
 
@@ -599,7 +598,6 @@ def test_tc_e2e_01_rubric_v0_failure_surfaces_to_the_teacher_and_setup_resumes(
     _stage_chain_replies(journey)
     readback, criteria, proposals, policy, budget = _drive_setup_chain(
         journey, rubric, assessment)
-    journey.service.store_calibration_papers([reference, calibration])
     version = journey.service.publish("teacher-e2e")
     assert journey.catalog.is_locked(version), (
         "TC-E2E-01: the resumed chain did not publish a locked version - the V0 "

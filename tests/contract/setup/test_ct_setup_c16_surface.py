@@ -160,8 +160,6 @@ def test_tc_setup_c16_write_operations_refuse_on_a_finished_package(tmp_data_dir
         ("set_answer_keys", lambda: chain.service.set_answer_keys({"MCQ-1": ["A"]})),
         ("set_grade_policy", lambda: chain.service.set_grade_policy(None)),
         ("check_prefix_budget", chain.service.check_prefix_budget),
-        ("store_calibration_papers",
-         lambda: chain.service.store_calibration_papers((chain.doc,))),
         ("classify_decomposability",
          lambda: chain.service.classify_decomposability(criterion_draft)),
         ("confirm_classifications",
