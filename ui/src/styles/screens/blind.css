@@ -31,7 +31,7 @@
 
 .blind-seat {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xs);
   margin: 0 0 var(--space-md);
@@ -46,7 +46,7 @@
 /* The answer reads as the paper it was read from: a warm raised surface, not a quote rule. */
 .blind-paper {
   background-color: var(--color-surface-sunken);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-sm);
   margin: var(--space-xs) 0;
   padding: var(--space-3) var(--space-4);
@@ -94,7 +94,7 @@
 .blind-level-card {
   align-items: flex-start;
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
   border-radius: var(--radius-md);
   cursor: pointer;
   display: flex;
@@ -132,7 +132,7 @@
 }
 
 /* Below the shell's mobile breakpoint the level cards stack, one per row (FR-UI-100). */
-@media (max-width: 767px) {
+@media (max-width: 47.99rem) {
   .blind-levels {
     grid-template-columns: 1fr;
   }
@@ -175,7 +175,7 @@
 }
 
 /* Phone: the pair stacks; the cost still sits directly under Skip. */
-@media (max-width: 767px) {
+@media (max-width: 47.99rem) {
   .blind-footer {
     flex-wrap: wrap;
   }

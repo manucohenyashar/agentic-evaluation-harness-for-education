@@ -26,7 +26,7 @@
 
 .settings-row textarea {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
   font-family: var(--font-family-body);
@@ -71,14 +71,14 @@
 .settings-list {
   margin: 0;
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   padding: var(--space-sm) var(--space-md);
 }
 
 .settings-list .settings-row {
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: var(--border-width-hairline) solid var(--color-line);
 }
 
 .settings-list .settings-row:last-child {
@@ -123,7 +123,7 @@
   gap: var(--space-1);
   padding: var(--space-sm) var(--space-md);
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   color: var(--color-ink);
   font-family: var(--font-family-body);
@@ -220,7 +220,7 @@
 
 .class-field textarea {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
   font-family: var(--font-family-body);
@@ -228,7 +228,7 @@
   padding: var(--space-xs) var(--space-sm);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 47.99rem) {
   .class-layout {
     grid-template-columns: minmax(0, 1fr);
   }

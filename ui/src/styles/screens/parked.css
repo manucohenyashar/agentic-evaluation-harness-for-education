@@ -12,7 +12,7 @@
 
 .parked-card {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   padding: var(--space-md);
@@ -43,14 +43,14 @@
   display: block;
   max-width: 100%;
   max-height: 12rem;
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
 }
 
 /* Severity stripe per card (VI-150): the reason carries a colour and an icon, never colour
  * alone. */
 .parked-card {
-  border-left-width: 4px;
+  border-left-width: var(--border-width-bar);
 }
 
 .parked-warning {
@@ -90,6 +90,6 @@
   display: block;
   max-width: 90vw;
   max-height: 80vh;
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
 }

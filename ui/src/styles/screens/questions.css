@@ -18,7 +18,7 @@
   row-gap: var(--space-6);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .questions-layout {
     grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   }
@@ -82,7 +82,7 @@
 
 .answer-row {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -96,7 +96,7 @@
 
 .answer-evidence blockquote {
   background-color: var(--color-surface-sunken);
-  border-left: 3px solid var(--color-line);
+  border-left: var(--border-width-accent) solid var(--color-line);
   margin: 0 0 var(--space-1);
   padding: var(--space-1) var(--space-3);
 }
@@ -164,9 +164,9 @@
 
 
 /* Phone: a level label is a touch target in its own right (NFR-UI-09, WCAG 2.5.8). */
-@media (max-width: 767px) {
+@media (max-width: 47.99rem) {
   .answer-level-choice label {
-    min-height: 44px;
+    min-height: var(--size-touch-target);
   }
 }
 
