@@ -62,7 +62,7 @@ TC-AUTHOR-02 and TC-AUTHOR-30 can tell a transcription call from a reasoning cal
 AF-10's scanned pages call it), and so do `tests/support/console_redesign_world.py`'s
 recorded-build constants.
 
-* AF-01..AF-13, AF-24 and AF-25: one invocation each through the corpus configuration,
+* AF-01..AF-13 and AF-24..AF-26: one invocation each through the corpus configuration,
   documents in sorted order (the order TC-REQ-136 hands them in):
 
       python scripts/capture_authoring_recordings.py           --config tests/support/author-corpus.dev-ci.toml           --docs <the fixture's documents, sorted> --out <scratch> --fixture-dir <scratch>
@@ -96,3 +96,22 @@ replies, and records each under the key the service asks for).
 **The placeholder arm** lists every recording captured for the fixtures whose contracts
 declare placeholders (AF-06, AF-07, AF-08, AF-09, AF-11, AF-12), disjoint from the fallback
 keys.
+
+## The mixed-split re-capture (2026-12-18)
+
+Choose-and-explain questions now come through authoring as `mixed`, with the mark split the
+paper states (`key_points`). That bumped the Inventory prompt to `aeh-author/inventory/5` and
+the Rubric prompt to `aeh-author/rubric/10`, so the whole tree, the journeys and the fallback
+arm were captured again the same way as above, through the same builds. AF-26 joined the
+corpus. The Rubric step was also told that a sentence stating how a mixed question's marks
+split is part of the band lines, not the teacher's grading prose: AF-26's first capture had
+quoted it as prose. The Inventory step now reads a question's marks from the mark scheme as
+well as the paper: told "the marks the paper awards", luna had left every ENG7-READ-01 mark
+null, because that paper prints none and its rubric states them. And a sentence saying what a
+correct answer contains is that question's model answer (AF-01's Q4 had come back without
+one, though Q1..Q3, worded the same way, had theirs). The Rubric step was told the other
+half: such a sentence is a model answer, never a grading description, so it is not quoted as
+the teacher's prose and gives no bands on its own (AF-06's Q4, which its memo leaves out, had
+come back as an invented full-or-nothing scale). "I mark it on two separate criteria and add
+them up" joined the scale sentences that are band lines, not prose (AF-24's analytic question
+had come back unresolved with it quoted beside its criteria).

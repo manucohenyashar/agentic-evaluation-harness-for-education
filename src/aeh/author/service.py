@@ -598,7 +598,8 @@ class AuthoringService:
             if qtype not in ("mcq", "open", "mixed"):
                 continue  # a question the inventory could not type: its gaps stand as sentinels
             block = {key: question[key] for key in
-                     ("id", "type", "points", "text", "options", "model_answer")
+                     ("id", "type", "points", "key_points", "text", "options",
+                      "model_answer")
                      if key in question}
             value, row = self._propose(
                 "rubric", qid, attempts, call,
@@ -727,7 +728,7 @@ def _derive_keys(text: str, questions: list[dict[str, Any]]) -> dict[str, list[s
             if not 0 <= index < len(questions):
                 continue
             question = questions[index]
-            if question.get("type") != "mcq":
+            if question.get("type") not in ("mcq", "mixed"):
                 continue
             options = [str(option).upper() for option in (question.get("options") or {})]
             letter = letter.upper()

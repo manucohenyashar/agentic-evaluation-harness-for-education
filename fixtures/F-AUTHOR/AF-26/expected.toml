@@ -1,0 +1,10 @@
+af = "AF-26"
+description = "one document; choose-and-explain questions with a mark split"
+documents = ["sci8-heat-01-test.pdf"]
+outcome = "partial"
+placeholders = []
+build = "publishes"
+notes = "Q2..Q4 are mixed: the key line takes the split the paper states (Q2 1 of 4, Q3 2 of 6) and the written part the rest; Q4 states no split, so its choice counts 1 of 3 and the draft names the optional `split Q4` gap; Q1 is a plain mcq; every key is derived from the ANSWERS line"
+
+[review.answers]
+"approved_by" = "Sample-materials teacher"

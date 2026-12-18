@@ -59,7 +59,7 @@ GENERATOR = CORPUS / "build_authoring_fixtures.py"
 #: with the rubric's grade table left out, or naming *pass* with no boundary
 #: (`console_clarity_test_plan.md` §2.4). Their own checks are
 #: `test_tc_author_44_clarity_fixtures.py`; here they join the census like any fixture.
-EXPECTED_AF_IDS = [f"AF-{i:02d}" for i in range(1, 26)]
+EXPECTED_AF_IDS = [f"AF-{i:02d}" for i in range(1, 27)]
 OUTCOME_DOMAIN = {"resolved", "partial", "unresolved", "refused"}
 BUILD_DOMAIN = {"publishes", "refused"}
 #: §3.1.1's `IntakeWarning` vocabulary — the codes `expected.toml` may require.

@@ -39,12 +39,12 @@
     }
   },
   "completion": {
-    "text": "# AF-10 - scanned test description\n\nPage 2 of 2 - photocopy, no text layer\n\nTOTAL: 6 POINTS.  \nGRADE A: 5-6 POINTS. GRADE B: 4 POINTS.  \nGRADE C: 3 POINTS.  \nGRADE D: BELOW 3 POINTS.\n\n## MODEL ANSWERS\n\nQ1: 436218. Q2: ABOUT 12 KM. Q3: ABOUT  \n045 DEGREES.",
+    "text": "# AF-10 - scanned test description\n\nPage 2 of 2 - photocopy, no text layer\n\nTOTAL: 6 POINTS.  \nGRADE A: 5-6 POINTS. GRADE B: 4 POINTS.  \nGRADE C: 3 POINTS.  \nGRADE D: BELOW 3 POINTS.\n\n## MODEL ANSWERS\n\nQ1: 436218. Q2: ABOUT 12 KM. Q3: ABOUT 045 DEGREES.",
     "tokens_in": 5197,
     "tokens_out": 103,
-    "latency_ms": 3057,
+    "latency_ms": 2660,
     "resolved_build": "openai/gpt-6.2-sol",
-    "cached_prefix_tokens": 0,
+    "cached_prefix_tokens": 5194,
     "cost": null
   }
 }

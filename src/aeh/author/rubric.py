@@ -34,7 +34,7 @@ from .validation import validate_draft
 #: The versioned rubric prompt (FR-AUTHOR-20). A bump invalidates the affected recordings
 #: on purpose: the request key covers the payload, so a changed prompt misses loudly instead
 #: of replaying. The wording lives in `docs/prompts/author-prompts.md`.
-AUTHOR_RUBRIC_TEMPLATE_V = "aeh-author/rubric/7"
+AUTHOR_RUBRIC_TEMPLATE_V = "aeh-author/rubric/10"
 
 AUTHOR_RUBRIC_TEMPLATE = load_prompt("author-prompts.md", heading="Rubric")
 _RUBRIC_ODD_BAND_REMINDER = load_prompt(
@@ -139,6 +139,11 @@ def parse_rubric(question: dict[str, Any], reply: str) -> tuple[dict[str, Any], 
                         "teacher's grading description states — or reply with all fields "
                         "null ONLY when the documents state no grading description for this "
                         "question at all."]
+        if key is not None:
+            # A stated key with no written-part scheme: the key stands (an mcq is complete;
+            # a mixed question's written part stays a named placeholder) — never dropped.
+            return {"key": key, "bands": None, "aspects": None, "criteria": None,
+                    "derivation_description": None}, []
         return {}, []  # the clean gap: no grading description stated (and no stated key)
 
     mini_spec = _mini_spec(question, key=key, bands=bands, aspects=aspects,
@@ -287,9 +292,19 @@ def _check_aspects(question: dict[str, Any], data: dict[str, Any],
 
 #: A key line's points when the draft states none: `plan_package` reads a missing
 #: `points` on a key line as 1 (`pipeline/packages.py`). A mixed question's selected part is
-#: worth exactly this; its written part takes the rest (`written_points`), so the question's
-#: maximum is its points.
+#: worth this when the paper does not split the question's marks (`key_share`); its written
+#: part takes the rest (`written_points`), so the question's maximum is its points.
 _KEY_LINE_POINTS = 1.0
+
+
+def key_share(question: dict[str, Any]) -> float:
+    """The marks a mixed question's choice is worth: the split the paper states
+    (`key_points`, read by the inventory step), or `_KEY_LINE_POINTS` when it states none —
+    the draft then names the assumption as the optional `split <qid>` gap."""
+    stated = question.get("key_points")
+    if isinstance(stated, (int, float)) and not isinstance(stated, bool) and stated > 0:
+        return float(stated)
+    return _KEY_LINE_POINTS
 
 
 def _check_criteria(question: dict[str, Any], data: dict[str, Any],
@@ -343,14 +358,14 @@ def _check_criteria(question: dict[str, Any], data: dict[str, Any],
 
 def written_points(question: dict[str, Any]) -> float:
     """The points the question's judged part is worth: the question's own — less
-    `_KEY_LINE_POINTS` on a mixed question, whose option part is a key line — or 2 (two
+    `key_share` on a mixed question, whose option part is a key line — or 2 (two
     one-point aspects) when the question's marks are themselves unstated, a gap the draft
     already names. The one share the rubric step checks every written-part shape against
     and the draft assembler renders, so a mixed question's maximum is its points."""
     points = question.get("points")
     if isinstance(points, (int, float)) and not isinstance(points, bool) and points > 0:
         if question.get("type") == "mixed":
-            return float(points) - _KEY_LINE_POINTS
+            return float(points) - key_share(question)
         return float(points)
     return 2.0
 
@@ -375,7 +390,7 @@ def _check_mixed_bands(question: dict[str, Any], bands: list[dict[str, Any]] | N
     top, share = float(bands[-1].get("points")), written_points(question)
     if top != share:
         complaints.append(f"the top band is worth {top:g}, not the written part's points "
-                          f"{share:g}; the answer key is worth {_KEY_LINE_POINTS:g} of the "
+                          f"{share:g}; the answer key is worth {key_share(question):g} of the "
                           f"question's {float(points):g}.")
 
 

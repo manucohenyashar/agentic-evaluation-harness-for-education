@@ -275,6 +275,14 @@ but they are harder to mark cleanly. If a question has both, write a key for the
 selected part and a checklist or levels for the written part. Splitting it into two
 questions is often clearer.
 
+State how the marks split between the two parts, the way you would on a printed paper:
+"1 mark for the correct choice, 3 marks for the explanation", or "(2 + 4)". The system
+gives the key exactly the marks you state, and the written part the rest, so the
+question is still worth its full marks. The split can be on the paper or in your mark
+scheme. If you do not state a split anywhere, the choice counts one mark and the
+written part takes the rest. The authoring report names this assumption; to change it,
+state the split and draft again.
+
 ### 3.4 Match marks to difficulty
 
 - A two-mark question should have two things to earn, or one clear yes/no decision.
@@ -472,7 +480,22 @@ the proposal. Your words remain the authority.
 **Why this matters.** You do not have to write a table. A clear paragraph is enough,
 as long as it says what the answer must do and does not contradict itself.
 
-### Example 7: A full test description
+### Example 7: A choice with an explanation
+
+**Your words.** "Question 3 (4 marks). Which material is the best insulator for a hot
+drink cup? A metal, B glass, C polystyrene, D thin plastic. Explain your choice.
+Mark scheme: C, 1 mark. Explanation, 3 marks: 3 for linking trapped air to slower heat
+transfer, 2 for naming trapped air or a poor conductor, 1 for saying it keeps the drink
+hot, 0 otherwise."
+
+**What the system does.** It reads one question with two parts. The answer key C is
+worth the one mark you gave it. The explanation gets levels worth 0 to 3, the three
+marks that are left. The question's maximum stays 4.
+
+**Why this matters.** The split comes from your paper, not from the system. Leave it
+out and the choice counts one mark, which the authoring report tells you about.
+
+### Example 8: A full test description
 
 This is an example of how to write a complete test and rubric in plain words.
 
@@ -547,6 +570,7 @@ the proposal before it is used.
 | Criteria whose top levels do not add up to the question's marks | The system refuses the scheme | Give each criterion its share of the marks |
 | "Any three, 1 mark each" with no list | The judge cannot tell which points count | List the answers you accept |
 | A list question with marks for every acceptable answer | The total is more than the question is worth | State the maximum: "up to three marks" |
+| A choice-and-explain question with no mark split | The choice counts one mark and the authoring report names the assumption | State the split: "1 mark for the choice, 3 for the explanation" |
 
 ---
 

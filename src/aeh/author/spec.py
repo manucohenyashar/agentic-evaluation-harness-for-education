@@ -25,7 +25,7 @@ from aeh.pipeline.spec_export import _assign, _toml_key, _toml_str
 from .descriptors import descriptor_gap_reason, descriptor_gap_supply, \
     mark_missing_descriptors, parse_descriptor_item_id
 from .questions import gap_question, lowest_grade, question_label
-from .rubric import _KEY_LINE_POINTS, analytic_lines, composite_lines, written_points
+from .rubric import analytic_lines, composite_lines, key_share, written_points
 
 #: The sentinel the draft carries for a field it could not determine (`FR-AUTHOR-11`):
 #: `<<PLACEHOLDER: <field>>>`, with the `# PLACEHOLDER(<reason>):` comment above it. The
@@ -193,6 +193,17 @@ def _question_block(assembly: Assembly, spec: dict[str, Any], question: dict[str
             item_id=f"points {qid}", reason="the paper states no marks for the question",
             supply=f"the marks question {qid} is worth",
             in_draft=False))
+    if question.get("type") == "mixed" and question.get("points") is not None \
+            and question.get("key_points") is None:
+        # The paper does not say how the mixed question's marks split: the choice counts
+        # one mark (`key_share`), named so the teacher sees the assumption — an optional
+        # gap, like unstated points, so the draft still builds.
+        assembly.gaps.append(Gap(
+            item_id=f"split {qid}",
+            reason="the paper does not say how the question's marks split between the "
+                   "choice and the written answer; the choice counts 1 mark",
+            supply=f"how many of question {qid}'s marks the choice is worth",
+            in_draft=False))
     if question.get("text"):
         block["text"] = question["text"]
     else:
@@ -261,17 +272,24 @@ def _criterion_blocks(assembly: Assembly, criteria: list[dict[str, Any]],
             key_value = letters[0] if len(letters) == 1 else letters
             line: dict[str, Any] = {"id": f"C_{qid}_key", "question": qid, "key": key_value}
             if qtype == "mixed":
-                # The selected part of a mixed question is worth `_KEY_LINE_POINTS`; the
-                # written part takes the rest (`written_points`), so the question's maximum
-                # is its points — never the key line's whole-question points on top.
-                line.update(points=_KEY_LINE_POINTS)
+                # The selected part of a mixed question is worth the split the paper states,
+                # or 1 when it states none (`key_share`); the written part takes the rest
+                # (`written_points`), so the question's maximum is its points — never the key
+                # line's whole-question points on top.
+                share = key_share(question)
+                line.update(points=int(share) if share.is_integer() else share)
             elif question.get("points") is not None:
                 # update(), not a subscript: TC-PKG-C05's static half greps any `["points"]` subscript in `src/aeh`; this is a draft spec field, not the band-points column.
                 line.update(points=question.get("points"))
             criteria.append(line)
         else:
-            criteria.append({"id": f"C_{qid}_key", "question": qid,
-                             "key": sentinel("key")})
+            line = {"id": f"C_{qid}_key", "question": qid, "key": sentinel("key")}
+            if qtype == "mixed":
+                # The share holds while the key is a placeholder too: the teacher fills the
+                # letter, and the choice keeps the marks the paper gives it.
+                share = key_share(question)
+                line.update(points=int(share) if share.is_integer() else share)
+            criteria.append(line)
             gap = Gap(
                 item_id="key",
                 reason="the answer key is not stated in the documents, and a key is never "

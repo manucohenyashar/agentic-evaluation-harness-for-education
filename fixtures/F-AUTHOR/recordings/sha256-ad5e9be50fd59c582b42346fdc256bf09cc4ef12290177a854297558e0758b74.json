@@ -42,9 +42,9 @@
     "text": "AF-10 - scanned test description  \nPage 1 of 2 - photocopy, no text layer\n\n# GEO7-MAPWORK-01 - GRID REFERENCES AND SCALE\n\n## QUESTION 1 (2 MARKS)\nLOOK AT MAP SHEET 3. GIVE THE 6-FIGURE GRID REFERENCE OF THE CHURCH.\n\n## QUESTION 2 (2 MARKS)\nMEASURE THE LENGTH OF THE RIVER FROM THE BRIDGE TO THE SEA, IN KM.  \nUSE THE SCALE LINE.\n\n## QUESTION 3 (2 MARKS)\nWHAT IS THE BEARING OF THE LIGHTHOUSE FROM THE HARBOUR?\n\n## HOW I GRADE THIS TEST\nEACH QUESTION IS MARKED OUT OF 2 ON A 2-BAND SCALE.  \nBAND 2: THE ANSWER IS CORRECT, WITH THE METHOD SHOWN.  \nBAND 1: THE ANSWER IS WRONG OR THE METHOD IS MISSING.  \nBAND 1 IS THE LOWEST MARK.",
     "tokens_in": 5197,
     "tokens_out": 205,
-    "latency_ms": 4112,
+    "latency_ms": 4130,
     "resolved_build": "openai/gpt-6.2-sol",
-    "cached_prefix_tokens": 0,
+    "cached_prefix_tokens": 5194,
     "cost": null
   }
 }

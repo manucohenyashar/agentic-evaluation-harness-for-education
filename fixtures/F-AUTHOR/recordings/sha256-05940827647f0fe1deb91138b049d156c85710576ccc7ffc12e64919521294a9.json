@@ -31,10 +31,10 @@
     }
   },
   "completion": {
-    "text": "{\"grades\":{\"A\":null,\"B\":null,\"C\":null,\"D\":null}}",
+    "text": "{\"grades\":{\"A\":null,\"B\":null,\"C\":null,\"D\":0}}",
     "tokens_in": 1143,
-    "tokens_out": 107,
-    "latency_ms": 2119,
+    "tokens_out": 181,
+    "latency_ms": 3617,
     "resolved_build": "openai/gpt-6-luna",
     "cached_prefix_tokens": 1140,
     "cost": null

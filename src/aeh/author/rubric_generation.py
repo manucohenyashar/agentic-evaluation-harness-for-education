@@ -237,14 +237,23 @@ def _check_rubric_composition(qid: str, qtype: str, points: float | None,
         complaints.append(f"question {qid!r} is mixed: it takes one answer_key rubric for "
                           "the selected part and a written-part scheme.")
         return
+    key_points = [rubric.get("points") for rubric in present
+                  if rubric.get("type") == "answer_key"]
+    if qtype == "mixed" and points is not None and key_points \
+            and key_points[0] is not None and float(key_points[0]) >= float(points):
+        # The choice takes only the marks the paper gives it: a share as large as the whole
+        # question leaves the written part nothing (authoring's `key_points` rule).
+        complaints.append(f"question {qid!r} is mixed: its answer key is worth "
+                          f"{float(key_points[0]):g} of the question's {float(points):g} "
+                          "marks, leaving nothing for the written part; give the key only "
+                          "the marks the documents give the choice.")
+        return
     if len(written) == 1:
         if written[0].get("criterion") is not None:
             complaints.append(f"question {qid!r}: a single levels rubric names no "
                               "\"criterion\"; criteria are named only when two or three "
                               "score one question.")
         return
-    key_points = [rubric.get("points") for rubric in present
-                  if rubric.get("type") == "answer_key"]
     if points is not None and key_points:
         # The selected part's marks come off the question's total: the criteria share the
         # rest. An unstated key share leaves the split for the gap the prompt names.
@@ -545,6 +554,8 @@ def render_rubric_document(value: Mapping[str, Any]) -> str:
             lines.append(f"Expected answer: {question.get('expected_answer')}")
         if question.get("scheme_reason"):
             lines.append(f"Why this rubric type: {question.get('scheme_reason')}")
+        if qtype == "mixed":
+            lines.append(_mixed_split_line(question))
         lines.extend(_render_rubrics(question.get("rubrics") or ()))
         lines.append("")
     grades = value.get("grades")
@@ -562,6 +573,22 @@ def render_rubric_document(value: Mapping[str, Any]) -> str:
         lines.extend(f"- {gap}" for gap in gaps)
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _mixed_split_line(question: Mapping[str, Any]) -> str:
+    """A mixed question's mark split, in the words a teacher writes on a paper ("1 mark for
+    the choice, 3 marks for the written answer"), so authoring reads the same split back from
+    this guide (its inventory step's `key_points`). Unstated, the choice counts 1 mark — the
+    authoring default — and the guide says so."""
+    points = question.get("points")
+    key = next((r.get("points") for r in question.get("rubrics") or ()
+                if isinstance(r, Mapping) and r.get("type") == "answer_key"), None)
+    if isinstance(points, (int, float)) and isinstance(key, (int, float)) \
+            and not isinstance(key, bool) and 0 < key < points:
+        return (f"Marks: {_marks(key)} for the choice, {_marks(float(points) - float(key))} "
+                "for the written answer.")
+    return ("Marks: the documents do not say how the marks split between the choice and the "
+            "written answer; the choice counts 1 mark.")
 
 
 def _render_rubrics(rubrics: Any) -> list[str]:

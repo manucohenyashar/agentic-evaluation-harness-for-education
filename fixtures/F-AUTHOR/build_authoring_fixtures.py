@@ -6,7 +6,7 @@ are the package-authoring delta's §5.1 matrix; AF-14..AF-21 are the console-red
 §5.1 intake matrix, built by #753 ahead of the intake tier (#754); AF-22/AF-23 are the
 console-clarity variants of the ENG7 sample test (#812). One directory per fixture:
 
-    fixtures/F-AUTHOR/AF-01 .. AF-25/   one or more teacher documents + an expected.toml
+    fixtures/F-AUTHOR/AF-01 .. AF-26/   one or more teacher documents + an expected.toml
     fixtures/F-AUTHOR/adversarial/      the refusal-matrix files that are not fixture-shaped
                                         (password-wrapped, .rtf, a magic-byte mismatch)
     fixtures/F-AUTHOR/rosters/          the class/cohort roster CSVs (TC-CONSOLE-65's inputs)
@@ -386,6 +386,54 @@ offspring over many generations.
 
 GRADE BOUNDARIES (OUT OF 8)
 Pass: 4. Not yet: 0.
+"""
+
+AF26_TEST = """\
+SCI8-HEAT-01 - YEAR 8 SCIENCE: KEEPING WARM
+
+QUESTION 1 (1 MARK)
+Which process carries heat along a metal spoon standing in hot tea?
+A) conduction  B) convection  C) radiation  D) evaporation
+
+QUESTION 2 (4 MARKS)
+Which material makes the best cup for keeping a drink hot?
+A) metal  B) glass  C) polystyrene  D) thin plastic
+Circle one answer, then explain your choice.
+Marks: 1 mark for the choice, 3 marks for the explanation.
+Explanation:
+3 marks - links the air trapped in polystyrene to heat leaving the drink more slowly.
+2 marks - names the trapped air, or says polystyrene is a poor conductor of heat.
+1 mark - says the cup keeps the drink hot, with no reason.
+0 marks - no explanation, or an explanation about another material.
+Model answer: C. Polystyrene is full of trapped air, which is a poor conductor, so heat
+leaves the drink more slowly.
+
+QUESTION 3 (6 MARKS: 2 + 4)
+Which of these keeps a hiker warmest on a cold, windy day?
+A) a thin cotton shirt  B) a wool jumper  C) a padded jacket with a windproof outer layer
+D) a wet raincoat
+Tick one box (2 marks). Then give reasons for your choice (4 marks).
+1 mark for each different reason, up to 4.
+Accept: the padding traps a layer of air; trapped air is a poor conductor; the
+windproof layer stops the wind carrying warm air away; the jacket stays dry, and wet
+clothes lose heat faster; it covers more of the body.
+Model answer: C. The padding traps air, and air is a poor conductor. The windproof layer
+stops the wind carrying the warm air away. It stays dry, and wet clothes lose heat
+faster. It covers the arms as well as the body.
+
+QUESTION 4 (3 MARKS)
+Which car roof heats up fastest in strong sunshine?
+A) white  B) silver  C) black  D) pale yellow
+Choose one and explain why.
+Award 1 mark if the answer says dark surfaces absorb more of the sun's radiation.
+Award 1 mark if the answer says light or shiny surfaces reflect more of it.
+Model answer: C. A black roof absorbs more of the sun's radiation, while white and
+silver roofs reflect more of it.
+
+ANSWERS: 1-A, 2-C, 3-C, 4-C
+
+GRADE BOUNDARIES (OUT OF 14)
+Pass: 7. Not yet: 0.
 """
 
 AF06_PAPER = """\
@@ -1547,6 +1595,18 @@ Q1: 436218. Q2: ABOUT 12 KM. Q3: ABOUT 045 DEGREES.
             "aspects; Q3 to a plain evidence checklist",
             review_answers=dict(REVIEW_ANSWERS)),
     },
+    "AF-26": {
+        "description": "one document; choose-and-explain questions with a mark split",
+        "documents": [("sci8-heat-01-test.pdf", AF26_TEST)],
+        "expected": _expected(
+            "AF-26", "one document; choose-and-explain questions with a mark split",
+            ["sci8-heat-01-test.pdf"], "partial", [], "publishes",
+            "Q2..Q4 are mixed: the key line takes the split the paper states (Q2 1 of 4, Q3 "
+            "2 of 6) and the written part the rest; Q4 states no split, so its choice counts "
+            "1 of 3 and the draft names the optional `split Q4` gap; Q1 is a plain mcq; "
+            "every key is derived from the ANSWERS line",
+            review_answers=dict(REVIEW_ANSWERS)),
+    },
     "AF-23": {
         "description": "the four ENG7 PDFs; the rubric names pass with no boundary",
         "documents": [(name, data, "raw") for name, data in ENG7_VARIANTS["AF-23"].items()],
@@ -1612,14 +1672,14 @@ def build(root: Path = CORPUS_ROOT) -> None:
 _CORPUS_README = """\
 # fixtures/F-AUTHOR -- the authoring fixture corpus (TC-AUTHOR-28)
 
-Twenty-five teacher test descriptions, `AF-01`..`AF-25`, one directory each: the documents a
+Twenty-six teacher test descriptions, `AF-01`..`AF-26`, one directory each: the documents a
 teacher would hand a colleague, plus an `expected.toml` stating the **outcome class** the
 tests assert -- which items resolve, which placeholder, whether the build publishes or is
 refused. AF-01..AF-13 are the package-authoring delta's §5.1 matrix; AF-14..AF-21 are the
 console-redesign delta's §5.1 intake matrix (built by #753 ahead of the intake tier, #754);
 AF-22/AF-23 are the console-clarity variants of the ENG7 sample test (#812): its four PDFs,
 rendered by `docs/live-tests/sample-materials/build_sample_materials.py`, with the rubric's
-grade table left out (AF-22) or naming *pass* with no boundary (AF-23). AF-24 and AF-25 (2026-12) carry the two rubric forms the rubric-literature review added: an analytic question scored on two named criteria (AF-24) and exam-board point lists with a maximum (AF-25). Alongside the numbered fixtures sit the adversarial intake set (`adversarial/`) and the
+grade table left out (AF-22) or naming *pass* with no boundary (AF-23). AF-24 and AF-25 (2026-12) carry the two rubric forms the rubric-literature review added: an analytic question scored on two named criteria (AF-24) and exam-board point lists with a maximum (AF-25). AF-26 carries choose-and-explain questions: a choice scored by its key and a written part, with the mark split the paper states (and one question where it states none). Alongside the numbered fixtures sit the adversarial intake set (`adversarial/`) and the
 roster CSVs (`rosters/`). The double-honesty rule (test-plan §4.2) lives in `recordings/`.
 
 **Generated, not edited by hand.** Regenerate with:
@@ -1643,7 +1703,7 @@ TC-AUTHOR-28's census instead, which re-runs this script and diffs the bytes.
 
 | key | meaning |
 |---|---|
-| `af` | the fixture id, `AF-01`..`AF-25` |
+| `af` | the fixture id, `AF-01`..`AF-26` |
 | `description` | what the fixture exercises (§5.1's wording) |
 | `documents` | the document filenames in this directory, in hand-in order |
 | `outcome` | `resolved` (fully drafted), `partial` (named placeholders), `unresolved` (not converging after all attempts), `refused` (the intake refuses the hand-in, FR-AUTHOR-28) |
@@ -1768,7 +1828,7 @@ TC-AUTHOR-02 and TC-AUTHOR-30 can tell a transcription call from a reasoning cal
 AF-10's scanned pages call it), and so do `tests/support/console_redesign_world.py`'s
 recorded-build constants.
 
-* AF-01..AF-13, AF-24 and AF-25: one invocation each through the corpus configuration,
+* AF-01..AF-13 and AF-24..AF-26: one invocation each through the corpus configuration,
   documents in sorted order (the order TC-REQ-136 hands them in):
 
       python scripts/capture_authoring_recordings.py \
@@ -1804,6 +1864,25 @@ replies, and records each under the key the service asks for).
 **The placeholder arm** lists every recording captured for the fixtures whose contracts
 declare placeholders (AF-06, AF-07, AF-08, AF-09, AF-11, AF-12), disjoint from the fallback
 keys.
+
+## The mixed-split re-capture (2026-12-18)
+
+Choose-and-explain questions now come through authoring as `mixed`, with the mark split the
+paper states (`key_points`). That bumped the Inventory prompt to `aeh-author/inventory/5` and
+the Rubric prompt to `aeh-author/rubric/10`, so the whole tree, the journeys and the fallback
+arm were captured again the same way as above, through the same builds. AF-26 joined the
+corpus. The Rubric step was also told that a sentence stating how a mixed question's marks
+split is part of the band lines, not the teacher's grading prose: AF-26's first capture had
+quoted it as prose. The Inventory step now reads a question's marks from the mark scheme as
+well as the paper: told "the marks the paper awards", luna had left every ENG7-READ-01 mark
+null, because that paper prints none and its rubric states them. And a sentence saying what a
+correct answer contains is that question's model answer (AF-01's Q4 had come back without
+one, though Q1..Q3, worded the same way, had theirs). The Rubric step was told the other
+half: such a sentence is a model answer, never a grading description, so it is not quoted as
+the teacher's prose and gives no bands on its own (AF-06's Q4, which its memo leaves out, had
+come back as an invented full-or-nothing scale). "I mark it on two separate criteria and add
+them up" joined the scale sentences that are band lines, not prose (AF-24's analytic question
+had come back unresolved with it quoted beside its criteria).
 """
 
 
