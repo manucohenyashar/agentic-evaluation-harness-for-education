@@ -60,11 +60,27 @@ def criterion_labels(criteria_rows: Iterable[Any]) -> dict[str, str]:
     """Each criterion's teacher-facing name: the question it grades, as the package spells its
     `question_id`, falling back to the criterion id only when the package names no question
     (the console's `CT-CONSOLE-31` rule, so the screens and the exports agree)."""
-    return {
-        str(row["criterion_id"]): str(_row_value(row, "question_id") or "")
-        or str(row["criterion_id"])
-        for row in criteria_rows
-    }
+    rows = list(criteria_rows)
+    # An analytic question scores two or three named criteria (FR-AUTHOR-07): each keeps its
+    # question's name and adds its own (`construct_tag`), so "Q2 — Reason" and
+    # "Q2 — Evidence" never read as one line twice. A question with one line keeps the
+    # question's name alone; an evidence-checklist aspect is part of its composite.
+    standalone: dict[str, int] = {}
+    for row in rows:
+        if not _row_value(row, "component_of") and \
+                _row_value(row, "score_method") != "evidence_sum":
+            question = str(_row_value(row, "question_id") or "")
+            standalone[question] = standalone.get(question, 0) + 1
+    labels: dict[str, str] = {}
+    for row in rows:
+        question = str(_row_value(row, "question_id") or "")
+        label = question or str(row["criterion_id"])
+        tag = str(_row_value(row, "construct_tag") or "").strip()
+        if tag and question and standalone.get(question, 0) > 1 \
+                and not _row_value(row, "component_of"):
+            label = f"{question} — {tag}"
+        labels[str(row["criterion_id"])] = label
+    return labels
 
 
 class GradingService(

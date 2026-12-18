@@ -55,10 +55,14 @@ from tests.support.spa import store_digest
 
 pytestmark = pytest.mark.integration
 
-#: The AF-11 draft's two review items, and the teacher-shaped answer the walk accepts for
-#: the first (the approving teacher's name, as the fixture's expected answers carry).
+#: The AF-11 draft's review items, and the teacher-shaped answer the walk accepts for the
+#: first (the approving teacher's name, as the fixture's expected answers carry). Since the
+#: 2026-12-17 re-capture AF-11's contract also declares `model_answer` (its paper states no
+#: answers), so the items left standing after that answer are the grades and model answers.
 ITEM_APPROVER = "approved_by"
 ITEM_GRADES = "grades"
+ITEM_MODEL_ANSWER = "model_answer"
+STANDING_AFTER_APPROVER = {ITEM_GRADES, ITEM_MODEL_ANSWER}
 APPROVER_ANSWER = "Prof. Dana Whitfield"
 
 
@@ -91,10 +95,10 @@ def test_tc_console_62_an_answer_rewrites_the_draft_in_place_and_says_what_still
     assert answer["dispatched"] is True
     assert answer["refused"] is False
     assert "the answer was recorded" in answer["detail"]
-    # The AF-11 draft's standing review items after the answer are the `grades`
-    # placeholder and the `spec` validation issue the review walk reports — the shipped
-    # outcome counts both, which is what the review screen asks about.
-    assert "2 review item(s) still stand (grades, spec)" in answer["detail"], (
+    # The AF-11 draft's standing review items after the answer are the `grades` and
+    # `model_answer` placeholders and the `spec` validation issue the review walk reports —
+    # the shipped outcome counts all three, which is what the review screen asks about.
+    assert "3 review item(s) still stand (grades, model_answer, spec)" in answer["detail"], (
         f"the outcome did not report the standing review item(s): {answer['detail']!r}")
     assert answer["next_action"] == "answer the remaining review items on the review screen."
 
@@ -104,9 +108,9 @@ def test_tc_console_62_an_answer_rewrites_the_draft_in_place_and_says_what_still
     assert path.is_file(), "the answer replaced the draft file instead of rewriting it"
     rewritten = draft_read(port)["draft"]
     standing = {item["item_id"] for item in rewritten["placeholders"]}
-    assert standing == {ITEM_GRADES}, (
+    assert standing == STANDING_AFTER_APPROVER, (
         f"the draft's open items after the answer are {standing}; the answered "
-        "sentinel must be gone and the untouched one standing")
+        "sentinel must be gone and the untouched ones standing")
 
 
 def test_tc_console_62_a_second_action_while_one_is_mid_flight_is_refused_by_the_draft_lock(
@@ -158,7 +162,7 @@ def test_tc_console_62_a_second_action_while_one_is_mid_flight_is_refused_by_the
     assert first_outcome["dispatched"] is True
     # The first answer still landed exactly once: the sentinel it answered is gone.
     standing = {item["item_id"] for item in draft_read(port)["draft"]["placeholders"]}
-    assert standing == {ITEM_GRADES}
+    assert standing == STANDING_AFTER_APPROVER
     assert _file_digest(path) != before
 
 
@@ -181,7 +185,7 @@ def test_tc_console_62_answers_survive_a_full_server_restart(served_authoring):
         _host, new_port = restarted.socket.getsockname()[:2]
         after = draft_read(new_port)["draft"]
         standing = {item["item_id"] for item in after["placeholders"]}
-        assert standing == {ITEM_GRADES}, (
+        assert standing == STANDING_AFTER_APPROVER, (
             f"after the restart the draft's open items are {standing}; the answered "
             "item must have survived the process ending")
         assert after["package_id"] == package_id

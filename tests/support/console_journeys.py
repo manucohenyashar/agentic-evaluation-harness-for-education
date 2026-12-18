@@ -22,18 +22,20 @@ configuration made the same move (`docs/live-tests/config/live-test.dev-ci.toml`
 The AF-14..21 recordings are therefore captured on — and their replays pin —
 `JOURNEY_AUTHORING_BUILD`. The request key hashes the build id with the rest of the
 request, so a capture and the test that replays it must name the same build: both read
-it from here. The corpus's older recordings are untouched (their keys still carry the
-qwen builds they were captured under, and the tests that replay them still pin those
-constants).
+it from here. Since the 2026-12-17 re-capture (the rubric-forms prompts) the corpus's own
+fixtures AF-01..13 and AF-24/25 also key on luna, through `author-corpus.dev-ci.toml`'s
+full dev-ci build id (`openrouter/openai/gpt-6-luna@2026-06-01`); the qwen-era recordings
+are gone. The journeys keep this vendor-qualified string, so the two key families stay
+distinct (`fixtures/F-AUTHOR/recordings/README.md`).
 
 The capture divergence the journeys disclose
 --------------------------------------------
 
-The captured chains for AF-17 and AF-21 leave grade-boundary placeholders their
-`expected.toml` contracts do not declare (`placeholders = []`): the capture model read
-AF-17's "a D is less" and AF-21's merged grade tables as boundaries not numerically
-stated, and the extraction never invents one (FR-AUTHOR-08). AF-14's capture satisfies
-its contract exactly. A journey runs the review walk the captured draft actually asks
+The captured chain for AF-21 leaves grade-boundary placeholders its `expected.toml`
+contract does not declare (`placeholders = []`): the capture model read AF-21's merged
+grade tables as boundaries not numerically stated, and the extraction never invents one
+(FR-AUTHOR-08). AF-14's and AF-17's captures (2026-12-17) satisfy their contracts
+exactly. A journey runs the review walk the captured draft actually asks
 for — the corpus's `[review.answers]` plus the journey-disclosed boundary answers —
 and reports the divergence rather than editing the generated corpus to match. See
 `fixtures/F-AUTHOR/recordings/README.md`. AF-17's captured rubric also writes its 0-point
@@ -161,7 +163,8 @@ class JourneySpec:
     cohort_id: str
     run_id: str
     #: The build ids the phase-A replays must ask under — the AF-14..21 captures key
-    #: on `JOURNEY_AUTHORING_BUILD`, the corpus's PDF fixtures on the older qwen pin.
+    #: on `JOURNEY_AUTHORING_BUILD`, the corpus's PDF fixtures on the corpus pin
+    #: (`console_redesign_world.RECORDED_*`, luna through dev-ci's full build id).
     transcriber_build: str
     judge_build: str
     #: Review answers this journey discloses beyond the corpus's `[review.answers]` —

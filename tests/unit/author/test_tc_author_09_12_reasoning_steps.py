@@ -270,9 +270,9 @@ def _check_inventory_fields(af_id, questions, paper):
                 f"TC-AUTHOR-09 ({af_id}): question {index} carries no {field!r} — "
                 "FR-AUTHOR-06's inventory field set is incomplete"
             )
-        assert question["type"] in ("mcq", "open"), (
+        assert question["type"] in ("mcq", "open", "mixed"), (
             f"TC-AUTHOR-09 ({af_id}): question {index} has type {question['type']!r} — "
-            "the inventory types are mcq or open (FR-AUTHOR-06)"
+            "the inventory types are mcq, open or mixed (FR-AUTHOR-06)"
         )
         assert isinstance(question["points"], int) and question["points"] > 0, (
             f"TC-AUTHOR-09 ({af_id}): question {index} carries points "
@@ -282,8 +282,8 @@ def _check_inventory_fields(af_id, questions, paper):
             assert str(question[field]).strip(), (
                 f"TC-AUTHOR-09 ({af_id}): question {index}'s {field!r} is blank"
             )
-        assert ("options" in question) == (question["type"] == "mcq"), (
-            f"TC-AUTHOR-09 ({af_id}): question {index} — options ride mcq questions only "
+        assert ("options" in question) == (question["type"] in ("mcq", "mixed")), (
+            f"TC-AUTHOR-09 ({af_id}): question {index} — options ride mcq and mixed questions only "
             "(FR-AUTHOR-06), and an mcq question without options cannot take a key"
         )
         assert _no_sentinel(question), (

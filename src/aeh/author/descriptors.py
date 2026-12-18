@@ -62,6 +62,17 @@ def descriptor_item_id(band: str, qid: str) -> str:
     return f"{DESCRIPTOR_FIELD} {safe} {qid}"
 
 
+def band_label(criterion: Mapping[str, Any], band: Mapping[str, Any]) -> str:
+    """The name a band is asked about: its own name, prefixed with the criterion's name
+    (`construct_tag`) on an analytic question, where two criteria may each carry a band of
+    the same name — "Reason: None" and "Evidence: None" must stay two open questions."""
+    name = str(band.get("name") or "")
+    tag = criterion.get("construct_tag")
+    if isinstance(tag, str) and tag.strip() and not criterion.get("component_of"):
+        return f"{tag.strip()}: {name}"
+    return name
+
+
 def parse_descriptor_item_id(item_id: str, spec: Mapping[str, Any],
                              owner_qid: str | None = None) -> tuple[str, str | None]:
     """`(band, qid)` for a `descriptor <band> <qid>` id. The question is `owner_qid` when
@@ -114,7 +125,7 @@ def lacks_descriptor(band: Mapping[str, Any]) -> bool:
 def open_descriptors(spec: Mapping[str, Any]) -> list[tuple[str, str]]:
     """The judged bands still lacking a descriptor, as `(qid, band name)` in document
     order — what the approval gate refuses on (FR-AUTHOR-33, CT-AUTHOR-28)."""
-    return [(str(criterion.get("question") or ""), str(band.get("name") or ""))
+    return [(str(criterion.get("question") or ""), band_label(criterion, band))
             for criterion, band in judged_bands(spec) if lacks_descriptor(band)]
 
 
@@ -128,7 +139,7 @@ def mark_missing_descriptors(spec: Mapping[str, Any]) -> list[str]:
     for criterion, band in judged_bands(spec):
         if not lacks_descriptor(band):
             continue
-        item_id = descriptor_item_id(str(band.get("name") or ""),
+        item_id = descriptor_item_id(band_label(criterion, band),
                                      str(criterion.get("question") or ""))
         sentinel = f"<<PLACEHOLDER: {item_id}>>"
         if band.get("descriptor") == sentinel:

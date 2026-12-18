@@ -66,6 +66,11 @@ def main() -> int:
                         help="the teacher documents to draft from (fixture paths)")
     parser.add_argument("--out", required=True, metavar="DIR",
                         help="scratch directory for the draft and report")
+    parser.add_argument("--config", default=None, metavar="TOML",
+                        help="capture through this config instead of the journey config; the "
+                             "corpus fixtures AF-01..13 and AF-22..25 are captured through "
+                             "tests/support/author-corpus.dev-ci.toml, the file their replays "
+                             "read")
     parser.add_argument("--fixture-dir", default=str(REPO_ROOT / "fixtures" / "F-AUTHOR" / "recordings"),
                         help="where the recordings are written (default: the corpus)")
     args = parser.parse_args()
@@ -78,7 +83,10 @@ def main() -> int:
     capture_dir = Path(args.out)
     capture_dir.mkdir(parents=True, exist_ok=True)
     config_path = capture_dir / "capture.dev-ci.toml"
-    _config_toml(config_path)
+    if args.config:
+        config_path.write_bytes(Path(args.config).read_bytes())
+    else:
+        _config_toml(config_path)
     cfg = tomllib.loads(config_path.read_text(encoding="utf-8"))
 
     live = OpenRouterProvider()

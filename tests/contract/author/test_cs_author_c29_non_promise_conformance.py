@@ -80,7 +80,7 @@ def _rules_hold(author, spec: dict) -> None:
     assert questions, "a draft with no questions cannot be a package"
     for question in questions:
         assert QUESTION_FIELDS <= set(question), f"{question.get('id')}: missing question fields"
-        if question["type"] == "mcq":
+        if question["type"] in ("mcq", "mixed"):
             assert question.get("options"), f"{question['id']}: an mcq with no options"
     criteria = spec["criterion"]
     assert criteria, "a draft with no criteria cannot be graded"

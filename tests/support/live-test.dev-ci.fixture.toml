@@ -60,11 +60,13 @@ HARNESS_JEV_BUILD = "openrouter/typesafe/jev-1.14@2026-11-20"
 #     export HARNESS_DECISION_ENGINE=off           (macOS / Linux)
 #     $env:HARNESS_DECISION_ENGINE = "off"         (Windows PowerShell)
 
-# The model that reads the page images and turns them into text.
+# The model that reads the page images and turns them into text. The F-AUTHOR recordings
+# were captured with this transcriber (tests/support/author-corpus.dev-ci.toml, 2026-12-17):
+# a different build from the panel's, so a transcription call is told apart by its build.
 [profiles.dev-ci.transcriber]
 role = "transcriber"
 provider = "openrouter"
-build_id = "openrouter/openai/gpt-6-luna@2026-06-01"
+build_id = "openrouter/openai/gpt-6.2-sol@2026-12-07"
 
 # The judge panel. The size must be 1, 3 or 5 (never 2 or 4: an even panel cannot break a tie).
 # One judge is the smallest working test, but with one judge the system has nobody to disagree

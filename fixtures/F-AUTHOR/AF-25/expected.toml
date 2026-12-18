@@ -1,0 +1,10 @@
+af = "AF-25"
+description = "one document; exam-board point lists with a maximum"
+documents = ["bio9-adapt-01-test.pdf"]
+outcome = "resolved"
+placeholders = []
+build = "publishes"
+notes = "Q1 and Q2 map to capped conditions (max_count), expanded into cumulative aspects; Q3 to a plain evidence checklist"
+
+[review.answers]
+"approved_by" = "Sample-materials teacher"

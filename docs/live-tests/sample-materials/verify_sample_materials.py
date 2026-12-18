@@ -83,6 +83,7 @@ LIVE_CONFIG = CONFIG / "live-test.dev-ci.toml"
 MATERIALS = {
     sm.PHYSICS_ID: (CONFIG / "ps9-forces-01.package.toml", CONFIG / "ps9-roster.txt"),
     sm.ENGLISH_ID: (CONFIG / "eng7-read-01.package.toml", CONFIG / "eng7-roster.txt"),
+    sm.SCIENCE_ID: (CONFIG / "sci8-plants-01.package.toml", CONFIG / "sci8-roster.txt"),
 }
 
 # The scoring method of each rubric line, in the live-test guide's words. `key` is a
@@ -92,6 +93,13 @@ EXPECTED_METHODS = {
                     "C6": "bands"},
     sm.ENGLISH_ID: {"C_Q1": "evidence_sum", "C_Q1_aspect1": "aspect of C_Q1",
                     "C_Q1_aspect2": "aspect of C_Q1", "C_Q2": "bands", "C_Q3": "general"},
+    # A capped point list (C_Q2: three cumulative checks) and an analytic question (C_Q3_1
+    # Variables, C_Q3_2 Fair test: two standalone band lines, added up).
+    sm.SCIENCE_ID: {"C_Q1_key": "key", "C_Q2": "evidence_sum",
+                    "C_Q2_aspect1": "aspect of C_Q2", "C_Q2_aspect2": "aspect of C_Q2",
+                    "C_Q2_aspect3": "aspect of C_Q2", "C_Q3_1": "bands", "C_Q3_2": "bands",
+                    "C_Q4": "evidence_sum", "C_Q4_aspect1": "aspect of C_Q4",
+                    "C_Q4_aspect2": "aspect of C_Q4"},
 }
 
 TRANSCRIBER = ModelRef(role="transcriber", provider="local", build_id="scripted-reader@sha256:0",
@@ -105,6 +113,7 @@ EXPECTED_STATUS = {
     "S9-005-wrong-test": "unmatched_assessment",     # names another test: right-test gate (V4) mismatch
     "S9-006-no-name": "incomplete",                  # no student name: identity gate (V3) unmatched
     "E7-001-strong": "ok", "E7-002-middle": "ok", "E7-003-weak": "ok", "E7-004-mostly-blank": "ok",
+    "S8-001-strong": "ok", "S8-002-middle": "ok", "S8-003-long-list": "ok", "S8-004-weak": "ok",
 }
 
 
@@ -166,6 +175,11 @@ def assessment_transcript(test_id: str) -> str:
         _q, stem, a_part, _opts, _k, b_part = sm.PHYSICS_Q5
         lines += [region("transcribed_text", "Q5a", f"{stem} {a_part}"), ""]
         lines += [region("transcribed_text", "Q5b", b_part), ""]
+    elif test_id == sm.SCIENCE_ID:
+        for qid, prompt, _marks, options, _key in sm.SCIENCE_QUESTIONS:
+            body = prompt + ("" if not options else " " + "; ".join(
+                f"{k}. {v}" for k, v in options.items()))
+            lines += [region("transcribed_text", qid, body), ""]
     else:
         lines += [region("transcribed_text", "PASSAGE", " ".join(sm.ENGLISH_PASSAGE)), ""]
         for qid, prompt in sm.ENGLISH_QUESTIONS:
@@ -184,7 +198,14 @@ def sheet_transcript(sheet: dict) -> str:
         out.append(f"Student: {sheet['name']}")
         out.append(f"Student ID: {sheet['student']}")
     out.append("")
-    if sheet["test"] == sm.PHYSICS_ID or sheet["mcq"]:
+    if sheet["test"] == sm.SCIENCE_ID:
+        for qid, prompt, _marks, options, _key in sm.SCIENCE_QUESTIONS:
+            if options:
+                out += [f"## {qid}", "", mcq_region(qid, sheet["mcq"].get(qid, [])), ""]
+            else:
+                out += [f"## {qid}", "", written_region(
+                    qid, prompt, sheet["written"].get(qid, "").replace("\n", " ")), ""]
+    elif sheet["test"] == sm.PHYSICS_ID or sheet["mcq"]:
         for qid, _prompt, options, _key in sm.PHYSICS_MCQ:
             out += [f"## {qid}", "", mcq_region(qid, sheet["mcq"].get(qid, [])), ""]
         out += ["## Q4", "", written_region("Q4", sm.PHYSICS_Q4[1], sheet["written"].get("Q4", "")), ""]
@@ -291,7 +312,8 @@ def main() -> int:
         # leaves the random extra-judge sample off, as the one-judge live walkthrough does.
         os.environ.pop("HARNESS_PROFILE", None)
         os.environ["HARNESS_ORCH_RANDOM_ARM_RATE"] = "0"
-        worlds = [(sm.PHYSICS_ID, sm.PHYSICS_SHEETS), (sm.ENGLISH_ID, sm.ENGLISH_SHEETS)]
+        worlds = [(sm.PHYSICS_ID, sm.PHYSICS_SHEETS), (sm.ENGLISH_ID, sm.ENGLISH_SHEETS),
+                  (sm.SCIENCE_ID, sm.SCIENCE_SHEETS)]
         for test_id, sheets in worlds:
             catalog, version = build_package_from_spec(store, test_id)
             cohort = f"coh-{test_id.lower()}"
@@ -343,8 +365,9 @@ def main() -> int:
             print("  -", failure)
         return 1
     print("OK: every sample sheet behaved at intake as the live-test guide says it will.")
-    print("OK: the two packages carry every rubric method (key, bands, evidence_sum, general), "
-          "and a run grades every line but the evidence-sum composite, which is its aspects' sum.")
+    print("OK: the three packages carry every rubric method (key, bands, evidence_sum, general), "
+          "a capped point list and a question marked on two named criteria, and a run grades "
+          "every line but the evidence-sum composites, which are their aspects' sums.")
     return 0
 
 

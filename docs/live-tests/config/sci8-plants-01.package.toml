@@ -1,0 +1,100 @@
+# Package spec — SYSTEM-EMITTED by `aeh package export` (FR-PKG-27).
+# A teacher never authors this file: the console publishes the package directly from
+# the setup flow's confirmed state. `aeh package build --spec` accepts it unchanged;
+# it is kept as the debugging/export inverse of the build command.
+
+package = "SCI8-PLANTS-01"
+approved_by = "Sample-materials teacher"
+
+[[question]]
+id = "Q1"
+type = "mcq"
+points = 1.0
+text = "Which part of a plant takes in most of the water the plant needs?"
+options = {"A" = "the leaves", "B" = "the roots", "C" = "the flowers", "D" = "the seeds"}
+model_answer = "B. Water is taken in by the roots."
+
+[[question]]
+id = "Q2"
+type = "open"
+points = 3.0
+text = "A cactus lives in a hot, dry desert. Give three ways a cactus is adapted to save or store water."
+model_answer = "Any three of: spines instead of leaves, so less water is lost; a thick waxy skin; a thick stem that stores water; long shallow roots that soak up rain quickly; stomata that open only at night."
+
+[[question]]
+id = "Q3"
+type = "open"
+points = 6.0
+text = "Plan a fair test to find out whether the amount of light a bean plant gets changes how tall it grows in two weeks. Say what you would change, what you would measure, and what you would keep the same."
+model_answer = "I would change only the amount of light: three bean plants on a sunny windowsill, three in half shade and three in a dark cupboard. I would measure each plant's height with a ruler in centimetres every two days for two weeks. I would keep the same soil, the same pot size, the same amount of water each day and the same kind of bean, and keep them in the same room."
+
+[[question]]
+id = "Q4"
+type = "open"
+points = 2.0
+text = "A plant is left in a dark cupboard for three weeks and dies. Explain why."
+model_answer = "Without light the plant cannot photosynthesise, so it cannot make the sugar (glucose) it uses for food, and it dies."
+
+[[criterion]]
+id = "C_Q1_key"
+question = "Q1"
+points = 1.0
+key = ["B"]
+
+[[criterion]]
+id = "C_Q2"
+question = "Q2"
+score_method = "evidence_sum"
+points = 3.0
+
+[[criterion]]
+id = "C_Q2_aspect1"
+question = "Q2"
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least one point that meets this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+component_of = "C_Q2"
+
+[[criterion]]
+id = "C_Q2_aspect2"
+question = "Q2"
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least two different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+component_of = "C_Q2"
+
+[[criterion]]
+id = "C_Q2_aspect3"
+question = "Q2"
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least three different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+component_of = "C_Q2"
+
+[[criterion]]
+id = "C_Q3_1"
+question = "Q3"
+bands = [{ name = "None", points = 0.0, descriptor = "Names neither what changes nor what is measured." }, { name = "Partial", points = 1.0, descriptor = "Names only one of them: what changes, or what is measured." }, { name = "Clear", points = 2.0, descriptor = "Says the amount of light is what changes and plant height is what is measured, but not how it is measured." }, { name = "Full", points = 3.0, descriptor = "Says the amount of light is what changes AND plant height is what is measured AND how it is measured (a ruler, in centimetres, at set times)." }]
+construct_tag = "Variables"
+
+[[criterion]]
+id = "C_Q3_2"
+question = "Q3"
+bands = [{ name = "None", points = 0.0, descriptor = "Keeps nothing the same, or changes more than the light." }, { name = "Partial", points = 1.0, descriptor = "Keeps one other thing the same." }, { name = "Clear", points = 2.0, descriptor = "Keeps two or more other things the same, with one plant each." }, { name = "Full", points = 3.0, descriptor = "Keeps two or more other things the same (water, soil, pot, kind of plant, temperature) AND uses several plants for each amount of light." }]
+construct_tag = "Fair test"
+
+[[criterion]]
+id = "C_Q4"
+question = "Q4"
+score_method = "evidence_sum"
+points = 2.0
+
+[[criterion]]
+id = "C_Q4_aspect1"
+question = "Q4"
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "No photosynthesis: present if the answer says that without light the plant cannot photosynthesise." }]
+component_of = "C_Q4"
+
+[[criterion]]
+id = "C_Q4_aspect2"
+question = "Q4"
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "No food: present if the answer says that so the plant cannot make its food (sugar or glucose)." }]
+component_of = "C_Q4"
+
+[grades]
+"fail" = 0.0
+"pass" = 7.0

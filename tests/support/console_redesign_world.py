@@ -57,12 +57,13 @@ from aeh.store import open_store
 from tests.support.author_vocabulary import RECORDINGS, af
 
 #: The transcriber build the F-AUTHOR corpus was recorded against (the recordings' own
-#: `model_ref.build_id`s; see the module docstring's reconcile).
-RECORDED_TRANSCRIBER = "openrouter/qwen/qwen3-vl-8b-instruct@2026-06-01"
+#: `model_ref.build_id`s; see the module docstring's reconcile). Since the 2026-12-17
+#: re-capture, the same pin as `tests/support/author-corpus.dev-ci.toml`'s transcriber.
+RECORDED_TRANSCRIBER = "openrouter/openai/gpt-6.2-sol@2026-12-07"
 
 #: The reasoning-chain head the F-AUTHOR corpus was recorded against — the recorded
 #: dev-ci profile's single judge (`[[panel]]`, no `[[escalation_judge]]` section).
-RECORDED_JUDGE = "openrouter/qwen/qwen3-30b-a3b@2026-06-01"
+RECORDED_JUDGE = "openrouter/openai/gpt-6-luna@2026-06-01"
 
 
 def recorded_authoring_config() -> dict[str, Any]:

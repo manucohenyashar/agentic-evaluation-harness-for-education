@@ -28,15 +28,10 @@ the engine module's):
   that names itself — schema-legal rubric output, not a defect); the papers the world
   writes quote the band's name where no descriptor was written. The adopted-shape gate
   asks for a label per band, not a descriptor per band.
-* One review answer is journey-disclosed rather than corpus-declared: the captured
-  draft (the only kind there is — the recordings replay it byte-exactly) asks
-  `grades D` in addition to `approved_by`, because the capture model read "a D is less"
-  as no stated numeric boundary and the extraction never invents one (FR-AUTHOR-08),
-  where AF-17's `expected.toml` declares `placeholders = []`. The corpus contract and
-  the capture disagree; this journey answers the boundary the way the document's own
-  sentence reads it (a D is everything below C's floor of two, so the minimum mark is
-  0), reports the divergence to the coordinator, and does not edit the corpus's
-  generated `expected.toml` to match.
+* The journey once answered a `grades D` boundary its capture asked for and AF-17's
+  contract does not declare. The 2026-12-17 re-capture resolves every boundary, as the
+  contract says (`placeholders = []`), so the walk answers the corpus's own
+  `[review.answers]` only.
 
 Issue #773 says "Written ahead of implementation: no" and every dependency is merged,
 so this test is NOT marked ``writtenahead`` and carries no ``WRITTEN_AHEAD_BLOCKERS``
@@ -77,7 +72,6 @@ SPEC = cj.JourneySpec(
     judge_build=cj.JOURNEY_AUTHORING_BUILD,
     expected_warning=(
         "We guessed where the headings are — check the outline on the next screen."),
-    extra_answers={"grades D": "0"},
 )
 
 
