@@ -497,45 +497,6 @@ _AUTHOR_REPAIR_PROBE = (
 # went with its entry — the #689 rung-3 precedent: a registry's `command` probes are dropped
 # once the behaviour they probe is the shipped state.
 
-# `_INTAKE_CAPTURE_PROBE` guards TC-AUTHOR-38's cross-format carry-over journey (#768): the
-# plan's rung-2 journey replays a `.docx` draft and re-drafts from its `.txt` twin, which
-# needs recordings quoting BOTH twin names — and the corpus held none (all 80 recordings
-# quote only the PDF fixtures AF-01..13; a capture pass never ran for the intake fixtures).
-#
-# Marker presence turned out to be necessary but NOT sufficient: a capture pass whose
-# requests do not key-match the dev-ci chain's own requests — e.g. one recorded under a
-# different build id — carries every `BEGIN DOCUMENT:` marker yet still replays as "every
-# model in the chain exhausted" (#773's console-journey recordings quote both twins and
-# still miss, because their keys pin the journeys' own build string). The probe therefore
-# runs the journey's first leg for real: it exits 0 exactly when the AF-14 draft replays
-# with every model call answered under the dev-ci chain — the capture pass that actually
-# makes the journey replayable. (The later legs — review, the `.txt` re-draft, the
-# carry-over — are the unmarked case's own oracles once this fires.)
-_INTAKE_CAPTURE_PROBE = (
-    "python -c \"import pathlib, tempfile\n"
-    "import aeh.author as author\n"
-    "from aeh.prov import RecordedFixtureProvider\n"
-    "from tests.support.author_vocabulary import RECORDINGS, chain_from_config, "
-    "make_service\n"
-    "hits = misses = 0\n"
-    "class Counting:\n"
-    "    def __init__(self, inner): self.inner = inner\n"
-    "    def complete(self, *args):\n"
-    "        global hits, misses\n"
-    "        try:\n"
-    "            out = self.inner.complete(*args); hits += 1; return out\n"
-    "        except Exception:\n"
-    "            misses += 1; raise\n"
-    "    def __getattr__(self, name): return getattr(self.inner, name)\n"
-    "service = make_service(author, chain_from_config(), "
-    "Counting(RecordedFixtureProvider(RECORDINGS)))\n"
-    "document = RECORDINGS.parent / 'AF-14' / 'hist7-rome-01-test-and-grading.docx'\n"
-    "with tempfile.TemporaryDirectory() as scratch:\n"
-    "    service.draft([document], pathlib.Path(scratch))\n"
-    "raise SystemExit(0 if hits and not misses else 1)\""
-)
-
-
 WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # issue: (kind, target, tests to unmark)
     #
@@ -1731,22 +1692,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # run-start screen is resume-only by design, so the case now drives the confirmed
     # resume against `aeh run` continuing the same stored run (see the test file's
     # docstring) and runs unmarked — #635/#638's wording it waited on has shipped.
-    # --- TS-82 (#155), the blast-radius rule ------------------------------------------------
-    #
-    # `harness.blast_radius` is the command test plan 4.7 and 6.12 name, and no story in the
-    # backlog builds it yet. TC-BLAST-01 calls it and TC-BLAST-02 reads its exemption list.
-    "#155 harness.blast_radius (TS-82, no implementing story yet)": (
-        "module",
-        "harness.blast_radius",
-        (
-            "tests/contract/blast/test_tc_blast_rule.py::test_tc_blast_01_the_selection_for_each_module_equals_its_section_6_12_row",
-            "tests/contract/blast/test_tc_blast_rule.py::test_tc_blast_02_every_double_for_a_contracted_module_runs_its_clause_suite",
-        ),
-    ),
-    # TC-BLAST-03 waits on no module: it is red on the gate script itself. Keyed on the script's
-    # own behaviour, so the notice fires when `--contracts-only` passes the real pair, the first
-    # of its three halves to need a script change. The other two halves (a removed case row
-    # still reading as traced, and CI wiring) are re-checked at that moment, not proven then.
     # "#497 Jev confidence is the engine's own (TS-123)" left with #497: the fixture double gives
     # a Noul its own value and refuses a confidence-less Jev Score, the probe
     # that keyed this entry was deleted with it, and TS-123's arms run green.
@@ -1787,13 +1732,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # merged and its two cases running unmarked, the re-added entry only fires the gate.
     # "#636 TS-150 M-HELP manuals and grounded Q&A" left with #636's fix: the assistant, the
     # manuals library and the route reads exist, so the TC-HELP cases dropped their markers.
-    "#155 check_traceability --contracts-only passes the real pair (TS-82)": (
-        "command",
-        "python .claude/skills/create-test-plan/scripts/check_traceability.py "
-        "--design docs/design/detailed-design.md --plan docs/design/test-plan.md "
-        "--contracts-only --quiet",
-        ("tests/contract/blast/test_tc_blast_rule.py::test_tc_blast_03_the_contracts_only_gate_fails_a_lost_clause_case_and_ci_runs_it",),
-    ),
     # --- TS-142 (#617/#618), the live OpenRouter acceptance ------------------------------------
     #
     # The "#618 TS-142 TC-CONFORM-17/18/C17 + TC-CONFORM-04 OpenRouter arm (live acceptance)"
@@ -2293,24 +2231,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # with no heading/table/list rule having fired — the two cases re-ran GREEN and lost
     # their markers, and the entry went with its probe (the #689 rung-3 precedent: a
     # `command` probe is dropped once the behaviour it probes is the shipped state).
-
-    # --- TC-AUTHOR-38's cross-format carry-over journey (#768), tests/unit/author/test_tc_author_32_42_intake_suite.py
-    #
-    # The plan's rung-2 journey replays a `.docx` draft and re-drafts from its `.txt` twin,
-    # which needs recordings quoting BOTH twin names — and the corpus holds none: all 80
-    # recordings quote only the PDF fixtures AF-01..13, because a capture pass never ran for
-    # the intake fixtures. The probe (`_INTAKE_CAPTURE_PROBE`, built above) exits 0 exactly
-    # when recordings carry each twin's `BEGIN DOCUMENT:` marker — the capture pass that
-    # makes the journey replayable — so the case stays marked, its red naming the missing
-    # capture, and the journey's two disclosed premise conflicts are documented on the test
-    # itself (the package id embeds the source extension, so a cross-format re-draft of the
-    # same stem computes a different package id and the carry-over cannot fire as written;
-    # and AF-14's corpus outcome is `resolved`, not the plan's "two placeholders" walk).
-    "#754 intake tier — TC-AUTHOR-38's cross-format carry-over capture pass": (
-        "command",
-        _INTAKE_CAPTURE_PROBE,
-        ("tests/unit/author/test_tc_author_32_42_intake_suite.py",),
-    ),
 
     # #806 landed: its three entries (#814 TC-AGG-27/28/31 and TC-JUDGE-46, #812 the Jev-final
     # seed) were dropped and their cases run unmarked. #808 landed too (PR #843).

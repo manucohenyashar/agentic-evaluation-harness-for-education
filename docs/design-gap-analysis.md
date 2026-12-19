@@ -815,7 +815,7 @@ Every "A" defect in the register (compiled 2026-09-08 at `8f26b65`) is **closed*
 
 - **Stale written-ahead keys.**
   - `#68 TC-EXTRACT-14 purge` waits on `aeh.stats:promote_cohort`, a name nothing will ship; promotion exists as `ValidationStats.promote`.
-  - `#155` `harness.blast_radius` and the `check_traceability --contracts-only` command are test-plan §6.12 tooling with no implementing story.
+  - `#155` `harness.blast_radius` and the `check_traceability --contracts-only` command were test-plan §6.12 tooling with no implementing story; withdrawn 2026-12-18.
 
   Neither is a design gap. Each needs re-keying or an owning story, or the test stays outside the gate forever.
 - **Test double with the wrong signature.** `tests/support/conform_vocabulary.CountingProvider.complete(request, **kwargs)` does not match `complete(prompt, model_ref, params)`, so the "zero model calls" oracle in `tests/contract/conform/test_ct_conform_corpus.py` can never observe a call (PR #342).

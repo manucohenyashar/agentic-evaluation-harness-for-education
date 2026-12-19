@@ -58,7 +58,7 @@ aeh = ["console_assets/*", "console_assets/spa/**/*", "help_assets/manuals/*.md"
 testpaths = ["tests"]
 
 # `src` holds the implementation package (`aeh.*`); `.` holds the `harness.*` tooling
-# package that test-plan §4.7 reserves for blast_radius / conform / mvvp entry points.
+# package that test-plan §4.7 reserves for conform / mvvp entry points.
 pythonpath = ["src", "."]
 
 # --strict-markers turns a typo'd marker into an error rather than a silently unselected

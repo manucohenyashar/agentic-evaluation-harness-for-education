@@ -356,7 +356,7 @@ Any other base clause case that goes red while the delta lands is **an implement
 | `LedgerEvidenceView` | `StoreExtractionView` | None expected: it must pass TC-INTEG-C17 unchanged, including raising on a faulted read | A double that cannot raise on a faulted read hides CT-INTEG-01's fail-closed path in every integrity e2e case built on it. TC-INTEG-C17 then fails the double, not the suite. |
 | Storeless console audit double | M-CONSOLE on a real store | All of CT-CONSOLE-26 | Storeless suites prove rendering and surface only; action effects are proven only by TC-CONSOLE-44 and TC-CONSOLE-C26 at rung 3 |
 
-**Blast-radius rows** are in §6.12. `python -m harness.blast_radius` does not exist yet (base TS-82; `WRITTEN_AHEAD_BLOCKERS["#155 harness.blast_radius"]`). Until it does, §6.12 is the manual selection list a PR author runs.
+**Blast-radius rows** are in §6.12. It is the manual selection list a PR author runs; the planned `harness.blast_radius` command (base TS-82) was withdrawn unbuilt.
 
 ---
 

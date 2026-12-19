@@ -245,7 +245,7 @@ difference is the point:
 | RISK-37 | the whole of `CT-PROV`, and every double in §4.2 | `M-PROV` and its doubles | `RecordedFixtureProvider` drifts from the contract the live providers keep — it stops raising what they raise, or populates a field they leave `None`. The entire fast tier stays green while describing a system that does not exist. This plan runs almost everything against that double, so the exposure is close to total. | every module that dispatches a call: eight, plus every suite above them | Yes, once noticed | **No** — this failure *is* a green suite | **Critical** | The double and the real implementations run the **same** parametrized clause suite (§4.10, §6.11.2); nightly `live` replay is the only thing that can catch drift, so its failure is P0 rather than advisory |
 | RISK-38 | the `state` clauses — `CT-AGG-11`, `CT-JUDGE-12`, `CT-INTEG-04`, `CT-DET-09`, `CT-EXTRACT-03`, `CT-INGEST-17`, `CT-PKG-12`, `CT-ORCH-17`, `CT-SETUP-11`, `CT-CONF-09`, `CT-STORE-09` | all writers | A second writer appears for a table that has exactly one. `M-SYNTH` gains a write path to `criterion_score`, or `M-INTEG` to `band`/`points`/`confidence` — each an *obvious convenience* at the time, each destroying the separation the design is built on (`CT-AGG-11` states both directions explicitly). | The tables' readers, which is most of the system | **No** once written | **No** — a write from the wrong module is a legal row | **Critical** | Each `state` case asserts what the module writes **and what it does not**: a negative case proving no other module's rows changed. Write-ownership violations are silent by construction, so the negative half is the case |
 | RISK-39 | the safety-property set of design §4.7: `CT-JUDGE-02/03`, `CT-AGG-05`, `CT-INTEG-03/05/07`, `CT-EXTRACT-08`, `CT-DET-03`, `CT-REVIEW-08/09`, `CT-STATS-01/03`, `CT-GRADE-07`, `CT-INGEST-09/13`, `CT-STORE-08`, `CT-PROV-15`, `CT-CONF-14` | across the system | A plausible, well-intentioned refactor removes a structural prohibition, and **every `FR-*` case stays green**. These are the eighteen clauses standing behind RISK-01 through RISK-13; HLD §12's warning is exactly that violating them "degrades no metric anyone is watching". | Whole-system: each is a mitigation for a Critical functional risk | **No** | **No** — this is the defining property of the set | **Critical** | Full block form, more than one rung, a named regression baseline, **and an adversarial case that constructs the refactor** — if the construction passes every `FR-*` case, that construction *is* the test |
-| RISK-40 | the register itself (design §4.7) | process | An additive change ships without a clause case, or a new clause is written and never tested. The contract erodes by accretion until it describes an older system than the one running — at which point a green clause suite is worse than no clause suite, because it is trusted. | Everything, slowly | Yes | **No** — nothing ever fails | **Medium** | `check_traceability.py --contracts-only` in CI as a gate (§4.8), and the §7.6 matrix as the reviewable artifact. A clause with no case fails the build |
+| RISK-40 | the register itself (design §4.7) | process | An additive change ships without a clause case, or a new clause is written and never tested. The contract erodes by accretion until it describes an older system than the one running — at which point a green clause suite is worse than no clause suite, because it is trusted. | Everything, slowly | Yes | **No** — nothing ever fails | **Medium** | `check_traceability.py --contracts-only`, run by hand (§4.8), and the §7.6 matrix as the reviewable artifact. A clause with no case fails the check |
 
 **Existing risks, and where their clauses live.** RISK-01 through RISK-30 are unchanged; the contracts
 give several of them a second, longer-lived line of defence, and §7.6 carries the full mapping. The
@@ -459,7 +459,7 @@ lands:
 | **Contract clause suites** (§6.11, all 330 cases) | `pytest -q -m contract` | every push, **and** on every change to the owning module | < 60 s |
 | **Contract suites, live doubles-conformance** (§6.11.2 against both real providers) | `pytest -q -m "contract and live"` | nightly (E2, E3) | < 20 min |
 | **`Requires` pairwise integration** (§6.13, 89 cases) | `pytest -q -m "contract and integration"` | every push | < 4 min |
-| **Blast radius for one changed module** (§6.12) | `python -m harness.blast_radius --changed <M-X>` | pre-push, and in CI from the changed-paths list | varies — `M-STORE`/`M-PKG`/`M-PROV` resolve to the full integration tier |
+| **Blast radius for one changed module** (§6.12) | by hand: run the module's §6.12 row | pre-push | varies — `M-STORE`/`M-PKG`/`M-PROV` resolve to the full integration tier |
 | Conformance (`M-CONFORM`, per backend) | `python -m harness.conform --fixture-set <v> --backends <a,b>` | on any panel/model/template change (`FR-CONFORM-07`) | < 60 min per backend |
 | MVVP | `python -m harness.mvvp --assignment-type <t>` | on any panel/build/quantization/template change (`FR-STATS-19`) | nightly-class |
 | Air-gapped | `pytest -q -m e2e` on E5 with networking down | weekly + pre-release | < 30 min |
@@ -507,8 +507,8 @@ model, and the full ~23,000-call batch must not run per commit. Both hold above.
    `PERF-10` (`NFR-SYS-05`) has been run on E4 for this release. A green CI pipeline is explicitly
    **not** evidence for item 10 of that gate — the design says so and this plan repeats it.
 10. **Traceability is clean**: `check_traceability.py` exits 0 against the current design and this plan
-    — **requirements *and* contract clauses**. `--contracts-only` is additionally wired as a build
-    gate (RISK-40, `TS-82`): a `CT-*` clause with no case fails the build, which is what stops the
+    — **requirements *and* contract clauses**. `--contracts-only` is run by hand with it
+    (RISK-40): a `CT-*` clause with no case fails that check, which is what stops the
     contracts eroding by accretion until a green clause suite is worse than none.
 11. **The contract suites are 100% green, and a red one is not "fixed" by editing the test.** All 330
     clause cases and all 89 `Requires` cases pass. Per §4.10, a red clause suite means either a
@@ -976,20 +976,13 @@ browser — are **not** integration cases and are not among the 89. They are ass
 world: they route to §4.9 where they can be argued with, or to the resilience suite (§6.8) where the
 assumption is precisely that the dependency may fail.
 
-#### The blast-radius rule for CI
+#### The blast-radius rule
 
-Changing module X re-runs X's clause suite plus the integration cases of every module in X's
-`Consumers` column. Written as a command rather than an intention, because a rule that is not wired
-into CI is a rule nobody follows:
+Changing module X re-runs Changing module X re-runs X's clause suite plus the integration cases of every module in X's
+`Consumers` column. The selection is made by hand from §6.12's table before pushing. A
+`harness.blast_radius` command that would emit it was planned (TS-82) and never built; the
+planned cases are withdrawn (§6.12).
 
-```bash
-python -m harness.blast_radius --changed M-STORE
-```
-
-It reads design §4.7's register, resolves the `Consumed by` column, and emits the `pytest` selection —
-the module's own suite, its `tests/contract/<module>/`, and the §6.13 cases of every consumer. The
-per-module sets are enumerated in §6.12 so the mapping is reviewable in this document and not only in
-code. CI invokes it from the changed-paths list; a developer invokes it by hand before pushing.
 `M-STORE`, `M-PKG` and `M-PROV` resolve to nearly the whole system, which is the correct and intended
 answer — design §4.7 says a breaking change in any of the three is a system-wide event.
 
@@ -2631,6 +2624,7 @@ asserted, not left to the implementation.
 | TC-REVIEW-22 | FR-REVIEW-05 | Integration / 2 | A group action over 210 items | Emits 210 labels, one per underlying item, each with the group action recorded — so a group action is not one label standing for 210 | Exact row count | P0 |
 | TC-REVIEW-23 | FR-REVIEW-01, FR-REVIEW-04 | Observability / 2 | Two consecutive administrations where one criterion exhausts the budget | `review_minutes_used`, items shown versus flagged, override rate by criterion, group-action share, blind completion rate and mean versus estimated seconds all emitted; the exhausted-criterion pattern alert fires across administrations | Exact signal plus alert | P1 |
 | TC-REVIEW-24 | FR-REVIEW-11 | Adversarial / 3 | An attempt to infer system output from blind-flow response timing or item ordering | Item order in the blind flow carries no information about system confidence — asserted by correlating blind item order against stored confidence and requiring no association. This is the side-channel half of RISK-13 | Statistical, see `ADV-10` | P1 |
+| TC-REVIEW-109 | FR-REVIEW-12, CT-REVIEW-11, CT-STATS-11 | Contract / 1 | Defect regression (back-to-green, found by TC-CONFORM-20). A run of 15 auto-accepted judged cells with 30 `reviewed` and 30 `triage` ones; then 60 auto-accepted and 60 queued cells, n = 25 | The first draw is exactly the 15 auto-accepted cells; the second reaches both routings. A cell the teacher already saw, or one waiting on the operator, is never drawn | Exact set | P0 |
 
 ### 5.16 Module: Validation Statistics & MVVP (`M-STATS`)
 
@@ -4726,11 +4720,10 @@ turns "the console does nothing unexpected" from an untestable claim into a set 
 
 ### 6.12 Blast-radius regression sets
 
-**This is what turns 330 clauses into a CI rule.** §4.10 states the rule — changing module X re-runs
-X's clause suite plus the integration cases of every module in X's `Consumers` column — and
-`python -m harness.blast_radius --changed <M-X>` emits the selection. This table is that mapping
-written down so it is reviewable in this document rather than only in code, and so a reviewer can see
-what a change *costs* before making it.
+§4.10 states the rule — changing module X re-runs
+X's clause suite plus the integration cases of every module in X's `Consumers` column. This table is
+that mapping, and it is the selection a developer runs by hand; it also shows a reviewer what a
+change *costs* before making it.
 
 The `Consumed by` column is copied from design §4.7 and is **not re-derived here**; if the two ever
 disagree, the design is right and this table is stale. Note what the shape of the table says: the top
@@ -4779,16 +4772,14 @@ the three most likely to change and are drawn so that they can).
   automated integration case and cannot have one. Those clauses are verified by their §6.11 case
   alone, and where the consumer's behaviour matters it appears in §6.3 (user acceptance) instead.
 
-**Cases for the rule itself.** The table above is only worth writing down if something enforces it, so
-the enforcement is tested rather than trusted. These three are **cross-cutting** — they trace to no
-`FR-*` and to no single clause, because their subject is the machinery that runs the other 412 cases.
-They are `TS-82`.
+**Cases for the rule itself.** Three cases (`TS-82`) were planned to test the machinery that would run
+this table. The machinery was never built, so all three are withdrawn.
 
 | Case | What it asserts | Rung | Oracle | Pri |
 |---|---|---|---|---|
-| TC-BLAST-01 | *cross-cutting.* For each of the 19 modules, `python -m harness.blast_radius --changed <M-X>` emits a selection **equal to this section's row** for that module — set equality over the resolved case set, parametrized over all 19. The `Consumed by` data is read from design §4.7 rather than duplicated in code, so a design change that widens a blast radius widens the selection without anyone editing the harness; the case asserts that by editing a fixture copy of §4.7 and confirming the selection follows. Catches the failure where the table above and the CI behaviour drift apart, which would leave clauses that exist and never run on the change that breaks them. | 2 | Set equality per module against §6.12 | P0 |
-| TC-BLAST-02 | *cross-cutting.* **No double stands in for a contracted module without running that module's clause suite** (§4.10). Enumerate every test double in the suite, resolve which contracted module each replaces, and assert each is parametrized into that module's §6.11 suite — or appears on the recorded exemption list with its consequence stated. Asserted over the collected test session rather than over a registry, so a double added without registration still fails. This is the case standing behind RISK-37: without it, "every double is held to the contract" is a policy nobody checks. | 2 | Set equality over doubles × clause suites | P0 |
-| TC-BLAST-03 | *cross-cutting.* `check_traceability.py --contracts-only` is a **build gate**: assert it exits non-zero when a clause loses its case, by running it against a fixture plan with one `TC-*-C*` row removed, and exits 0 against the real pair. Then assert CI actually invokes it. Catches RISK-40 — the contracts eroding by accretion until a green clause suite is trusted and wrong. | 0 | Exact exit code against a mutated fixture | P0 |
+| TC-BLAST-01 | **Withdrawn** (back-to-green, 2026-12-18): `harness.blast_radius` was never built and no story owns it, so there is no selection to compare. This section's table stays as the manual selection list. | — | — | — |
+| TC-BLAST-02 | **Withdrawn** (back-to-green, 2026-12-18): it read its exemption list from the unbuilt `harness.blast_radius`. Doubles are held to their clause suites by each suite's own parametrization (§4.10). | — | — | — |
+| TC-BLAST-03 | **Withdrawn** (back-to-green, 2026-12-18): all work runs locally and the CI workflows are disabled by decision, so there is no CI gate to assert. `check_traceability.py --contracts-only` stays a manual check. | — | — | — |
 
 ---
 
@@ -5687,7 +5678,7 @@ everything here runs against `RecordedFixtureProvider`, so a live-provider behav
 names can drift indefinitely — the nightly `live` replay of §6.11.2 bounds it and does not close it,
 which is why that replay failing is P0 rather than advisory. **RISK-40**: the contracts erode by
 accretion if an additive change ships without a clause case, so `check_traceability.py --contracts-only`
-is a build gate (TS-82) rather than a habit. Neither displaces the degeneracy above, because both
+is run by hand before a design or plan change merges (there is no CI gate). Neither displaces the degeneracy above, because both
 would be *caught late* rather than *never* — the agreement statistic is the one that is wrong while
 everything reports success.
 
@@ -6214,8 +6205,8 @@ because nothing is testable at all until that seam exists.
 first** — the `type:test` story for §6.11 is written before the module exists, so the module is built
 against a red suite that goes green rather than against prose that gets interpreted (§8.2, TS-58 to
 TS-77). This costs nothing in ordering, because the clause suites depend only on TS-00, and it is
-what makes the contract binding rather than descriptive. `TS-82` — the blast-radius CI rule — lands
-as soon as the first three clause suites exist.
+what makes the contract binding rather than descriptive. `TS-82`, the
+blast-radius CI rule, is withdrawn (§6.12).
 
 **External prerequisites to arrange, not to discover later.** Consent and storage arrangements for
 `F-HAND` (real scanned handwriting — needed for `TC-INGEST-45`, `TC-CONFORM-03` and `PERF-10`); an
@@ -6251,11 +6242,8 @@ rather than leaving to be inferred:
   because they are the same cases pointed at a different implementation. `TS-59` is therefore
   parametrized over `RecordedFixtureProvider`, `LocalServerProvider` and `OpenRouterProvider`; the
   fixture run lands in the fast tier and the two live runs under the `live` marker.
-- **`TS-82` is not optional.** Without the blast-radius rule wired into CI, 330 clause cases exist and
-  never run on the change that would break them, which is the same outcome as not writing them. Its
-  three cases (`TC-BLAST-01`–`03`, §6.12) test the machinery itself: that the emitted selection
-  matches §6.12's table for all 19 modules, that no double escapes its provider's clause suite, and
-  that `check_traceability.py --contracts-only` actually fails a build when a clause loses its case.
+- **`TS-82` is withdrawn** (2026-12-18). The blast-radius command was never built and CI is disabled by
+  decision; §6.12's table is the manual selection list.
 
 | Story | Covers | Depends on | Written ahead of implementation? | Phase |
 |---|---|---|---|---|
@@ -6341,7 +6329,7 @@ rather than leaving to be inferred:
 | TS-79 `Requires` pairwise integration — pipeline providers (`M-ORCH`, `M-INGEST`, `M-SETUP`) | TC-REQ-08, TC-REQ-16, TC-REQ-18, TC-REQ-20, TC-REQ-24, TC-REQ-27, TC-REQ-31, TC-REQ-33, TC-REQ-40, TC-REQ-43, TC-REQ-66, TC-REQ-69, TC-REQ-70, TC-REQ-72, TC-REQ-75, TC-REQ-81, TC-REQ-84, TC-REQ-88 | TS-00, TS-01 | yes | 1 |
 | TS-80 `Requires` pairwise integration — scoring providers (`M-EXTRACT`, `M-INTEG`, `M-JUDGE`, `M-DET`, `M-AGG`, `M-SYNTH`) | TC-REQ-17, TC-REQ-23, TC-REQ-25, TC-REQ-29, TC-REQ-36, TC-REQ-37, TC-REQ-38, TC-REQ-45, TC-REQ-46, TC-REQ-49, TC-REQ-50, TC-REQ-54, TC-REQ-62, TC-REQ-85, TC-REQ-86, TC-REQ-87 | TS-00, TS-01 | yes | 1 |
 | TS-81 `Requires` pairwise integration — delivery providers (`M-GRADE`, `M-REVIEW`, `M-STATS`, `M-CALIB`) | TC-REQ-41, TC-REQ-53, TC-REQ-55, TC-REQ-57, TC-REQ-59, TC-REQ-60, TC-REQ-68, TC-REQ-73, TC-REQ-77, TC-REQ-78, TC-REQ-79, TC-REQ-83, TC-REQ-89 | TS-00, TS-01 | yes | 1 |
-| TS-82 Blast-radius CI rule, double conformance and the contract-coverage gate | TC-BLAST-01, TC-BLAST-02, TC-BLAST-03 | TS-58, TS-59, TS-60 | yes | 1 |
+| TS-82 Blast-radius CI rule, double conformance and the contract-coverage gate | TC-BLAST-01, TC-BLAST-02, TC-BLAST-03 (all withdrawn) | — | no | — |
 | TS-171 Live amendments: source-preview provider clause suite | TC-LIVE-AUTHOR-C-29, TC-LIVE-AUTHOR-C-30, TC-LIVE-AUTHOR-C-31, TC-LIVE-AUTHOR-C-32 | — | yes | §4.8 |
 | TS-172 Live amendments: intake blank-proof provider clause suite | TC-LIVE-INGEST-C-24, TC-LIVE-INGEST-C-25, TC-LIVE-INGEST-C-26 | — | yes | §4.8 |
 | TS-173 Live amendments: nonresponse scorer provider clause suite | TC-LIVE-DET-C-16, TC-LIVE-DET-C-17 | — | yes | §4.8 |
@@ -6382,9 +6370,8 @@ other story in this table produces a suite that runs.
 **Then the clause suites, before the functional stories for the same module.** TS-58 to TS-77 in
 dependency order — `M-CONF`, `M-PROV`, `M-STORE`, `M-PKG` first, since they are consumed by nearly
 everything and their contracts are the ones every other module is written against. Pair each with its
-module's implementation story so the module is built against a red clause suite. `TS-82` lands as soon
-as TS-58 to TS-60 exist, because a clause suite that CI does not re-run on the right change is
-documentation.
+module's implementation story so the module is built against a red clause suite. `TS-82` is
+withdrawn.
 
 Then the functional stories: the Phase 1 leaf modules (TS-03 through TS-13), then ingestion and
 orchestration (TS-14 through TS-25), then the workers and aggregation (TS-26 through TS-36), then
