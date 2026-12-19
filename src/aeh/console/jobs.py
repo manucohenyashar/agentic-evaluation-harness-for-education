@@ -14,9 +14,12 @@ surface: no payload here names a value `band`, `confidence` or `scoring_engine` 
 
 from __future__ import annotations
 
+import logging
 import threading
+import traceback
 from typing import Any
 
+LOGGER = logging.getLogger("aeh.console")
 
 #: The closed state set `CT-CONSOLE-37` pins. Adding a value is additive (`CT-CONSOLE-38`):
 #: the SPA maps an unknown one to its neutral "needs attention" label rather than erroring.
@@ -71,14 +74,22 @@ def job_record(
 
 
 def job_failure_detail(error: BaseException, fallback: str) -> str:
-    """Recognize operational failure categories without copying exception payloads."""
-    return {
+    """Recognize operational failure categories without copying exception payloads.
+
+    The job's record carries only the category, and its next step sends the operator to the
+    server log, so the log gets what the record leaves out: the error's type and where it was
+    raised. Never its message, which can hold a student's words or a build id."""
+    kinds = [kind.__name__ for kind in type(error).__mro__]
+    LOGGER.error("a background job failed: %s\n%s", type(error).__name__,
+                 "".join(traceback.format_tb(error.__traceback__)).rstrip())
+    details = {
         "ProviderUnavailableError": "The model service could not answer.",
         "BuildChangedError": "The model service answered with a different version than expected.",
-        "ConfigurationError": "The job’s settings could not be used.",
+        "RunConfigError": "The job’s settings could not be used.",
         "RateLimitedError": "The model service is receiving too many requests.",
         "TransportError": "The model service connection failed.",
-    }.get(type(error).__name__, fallback)
+    }
+    return next((details[kind] for kind in kinds if kind in details), fallback)
 
 
 class JobsRegistry:
