@@ -5121,7 +5121,7 @@ python .claude/skills/create-test-plan/scripts/check_traceability.py --design do
 | FR-ORCH-24 | TC-ORCH-27 | Unit | P1 |
 | FR-ORCH-25 | TC-ORCH-28, TC-ORCH-29 | Integration, Unit | P0 |
 | FR-ORCH-26 | TC-ORCH-21, RES-08 | Integration, Resilience | P0 |
-| NFR-ORCH-01 | TC-ORCH-30, PERF-01, PERF-03 | Performance | P1 |
+| NFR-ORCH-01 | TC-ORCH-30, TC-ORCH-64, PERF-01, PERF-03 | Performance | P1 |
 | NFR-ORCH-02 | TC-ORCH-04, RES-04 | Resilience | P0 |
 | NFR-ORCH-03 | TC-ORCH-31 | Resilience | P0 |
 | NFR-ORCH-04 | TC-ORCH-32 | Art | P0 |

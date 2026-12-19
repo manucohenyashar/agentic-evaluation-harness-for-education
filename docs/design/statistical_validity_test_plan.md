@@ -1270,6 +1270,8 @@ and `reserved_for_blind_minutes` are read from the service, never hard-coded in 
     `label` row; the completion outcome's `next` lists the whole-grade sample after the blind
     sample.
   Rung 3.
+  A paper whose stored lines were all accepted but which is still missing a mark is never drawn
+  (back-to-green, 2026-12-19).
 - **TC-UI-48** (FR-UI-49, FR-CONSOLE-06) — the screen is reachable from the completion banner and
   from Results; it shows the drawn grades end to end, the one question, **Yes, they do**, **Open
   a student**, and **Skip** with its cost sentence in the same view (R62).

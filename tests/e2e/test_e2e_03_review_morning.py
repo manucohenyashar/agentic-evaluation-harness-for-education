@@ -59,19 +59,11 @@ Drive-shape disclosures, made once here:
   count. The criterion breaker is off (the composed world's default) - it was
   the walks' device for keeping cells OUT of an injected auto routing, and with
   no injection there is nothing for it to hold back.
-* **The whole-grade sample's population is what the shipped policy makes it,
-  and says so.** `whole_grade_sample` draws only from submissions whose every
-  scored criterion routed `auto` (`CT-REVIEW-11`'s membership rule,
-  unchanged). At the shipped thresholds no judged cell routes auto, so that
-  population is the quarantined submissions - their mcq cells scored by the
-  deterministic evaluator, their judged cells never run (journey 2's baseline
-  pins the same coverage counters) - and the morning's whole-grade offer is
-  drawn from it. The membership assertions below are unchanged and still
-  exact; what changed is which submissions satisfy them, and this disclosure
-  is that change. (Finding, carried to the PR: `select_auto_grades` admits a
-  submission with MISSING criteria rows - a quarantined grade is neither
-  complete nor final, which `FR-REVIEW-14`'s "complete final grades" names;
-  the walks' injected population masked the edge.)
+* **The whole-grade sample is empty here, and says so.** `whole_grade_sample` draws only
+  complete grades whose every line routed `auto` (`CT-REVIEW-11`, `FR-REVIEW-14`). This
+  journey's policy sends every judged cell to the teacher, so no paper qualifies. Until
+  2026-12-19 the query also admitted papers that were still missing marks, and this journey
+  drew its sample from those.
 * **The agreement pair is the recorded-not-shown protocol.** The blind flow's
   labels are one-sided by construction (`#111`: `system_band` NULL - the flow
   cannot reach a score row, and the honest label says so). The kappa the
@@ -142,8 +134,7 @@ ISSUE = "#144"
 #: The variant scale - the journeys' reduced execution scale (the same reading
 #: journey 2's variants take; see that module's docstring). Sixty: enough
 #: submissions that the queue's signature groups and the blind draw both exist
-#: at the shipped threshold, and the quarantine population (indices 10 and 40
-#: at this scale) gives the whole-grade sample its population.
+#: at the shipped threshold, with two papers set aside at intake (indices 10 and 40).
 COHORT_N = 60
 
 #: The review window the world's package carries (`ADR-3` per-package data) and
@@ -520,37 +511,20 @@ def test_tc_e2e_03_review_morning_shows_its_residual_and_collects_its_evidence(
         "with the system's stored band recorded onto the same label"
     )
 
-    # The whole-grade sample draws from the auto-accepted population - the
-    # membership rule is unchanged (CT-REVIEW-11), and under the shipped policy
-    # the population is the quarantined submissions' deterministic-only rows
-    # (the module docstring's disclosure): no judged cell routes auto at the
-    # shipped thresholds, so the submissions whose every scored criterion
-    # routed auto are exactly the ones whose judged cells never ran. The offer
-    # is presented as the student would receive it (FR-REVIEW-14), and the
-    # rule's exclusion is asserted per draw.
+    # The whole-grade sample draws complete grades whose every line the system accepted on its
+    # own (CT-REVIEW-11, FR-REVIEW-14). This journey's frozen multiplier sends every judged
+    # cell to the teacher, so no paper qualifies and the offer is honestly empty; a paper with
+    # only its answer-key lines marked is not a whole grade and must not stand in for one.
+    # (The sample over a class that does qualify is TC-CONSOLE-119's.)
+    qualifying = world.handle.query(
+        "SELECT COUNT(*) AS n FROM submission_grade g WHERE g.run_id = :r AND g.is_current = 1 "
+        "AND g.criteria_missing = 0 AND NOT EXISTS (SELECT 1 FROM criterion_score s WHERE "
+        "s.run_id = g.run_id AND s.submission_id = g.submission_id AND s.routing <> 'auto')",
+        r=world.run_id)[0]["n"]
     sample = service.whole_grade_sample(E2E_COHORT_ID, n=10)
-    assert sample, (
-        "the whole-grade sample drew nothing - the cohort's quarantined "
-        "submissions have every scored criterion routed auto, and the draw's "
-        "population was to be non-empty at this scale"
-    )
-    for grade in sample:
-        non_auto = world.handle.query(
-            "SELECT COUNT(*) AS n FROM criterion_score WHERE submission_id = :s "
-            "AND routing <> 'auto'",
-            s=grade.submission_id,
-        )[0]["n"]
-        assert non_auto == 0, (
-            f"the sample drew {grade.submission_id!r}, which holds {non_auto} "
-            "non-auto rows - sampling a reviewed submission would measure the "
-            "review, not the system (CT-REVIEW-11's membership assertion)"
-        )
-        assert grade.criterion_bands and grade.points >= 0
-        assert grade.rendered_as_student_sees_it, (
-            "the whole-grade offer is not marked as the student-facing render - "
-            "the sample shows the grade, not the system's internal view "
-            "(FR-REVIEW-14)"
-        )
+    assert len(sample) == qualifying == 0, (
+        f"the whole-grade sample drew {[g.submission_id for g in sample]} against "
+        f"{qualifying} papers whose every line was accepted and none is missing")
 
     # The class finalizes in ONE action naming its coverage BEFORE it is taken
     # (FR-GRADE-09, CT-GRADE-09's batch limb - asserted on the pre-action

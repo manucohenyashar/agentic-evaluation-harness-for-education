@@ -148,12 +148,17 @@ REVIEW_STATEMENTS: dict[str, Statement] = {
     # declared literal — a `.query`, never a runtime assembly (SEC-15), and
     # never a join to anything the blind flow can reach. In-memory services
     # filter their own rows instead.
+    # FR-REVIEW-14 says *complete* grades: a paper still missing a mark has no row for the line
+    # that is missing, so its routing alone cannot say so and its current grade has to.
     "select_auto_grades": Statement(
         "SELECT submission_id, criterion_id, band FROM criterion_score "
         "WHERE run_id = :run_id AND routing = 'auto' "
         "AND submission_id NOT IN "
         "(SELECT submission_id FROM criterion_score "
-        "WHERE run_id = :run_id AND routing <> 'auto')"
+        "WHERE run_id = :run_id AND routing <> 'auto') "
+        "AND submission_id NOT IN "
+        "(SELECT submission_id FROM submission_grade "
+        "WHERE run_id = :run_id AND is_current = 1 AND criteria_missing > 0)"
     ),
     # #359 (CT-AGG-20): every score read names its run. The store flow names the
     # cohort, not a run, so the score reads resolve the cohort's newest run — the
