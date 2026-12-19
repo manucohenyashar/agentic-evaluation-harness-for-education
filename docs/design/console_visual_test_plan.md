@@ -1293,7 +1293,7 @@ latency are unchanged by this delta and are not re-tested.
 | FR-UI-69 | TC-UI-63 |
 | FR-UI-70 | TC-UI-64 |
 | FR-UI-71 | TC-UI-65, TC-UI-113 |
-| FR-UI-72 | TC-UI-66, TC-UI-67 |
+| FR-UI-72 | TC-UI-66, TC-UI-67, TC-UI-116 |
 | FR-UI-73 | TC-UI-68, TC-UI-113 |
 | FR-UI-74 | TC-UI-69 |
 | FR-UI-75 | TC-UI-70 |

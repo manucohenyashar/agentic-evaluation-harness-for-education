@@ -427,7 +427,7 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             with store.cohort(seed.cohort_id).transaction() as tx:
                 tx.execute(
                     "UPDATE run_lifecycle SET state = 'blocked', revision = 5, "
-                    "reason = 'results_not_committed' WHERE run_id = :r", r=seed.run_id)
+                    "phase = 'finishing', reason = 'results_not_committed' WHERE run_id = :r", r=seed.run_id)
                 tx.execute("UPDATE run SET started_at = :at WHERE run_id = :r", r=seed.run_id,
                            at="2026-12-05T14:07:03+00:00")
             page.goto(origin + f"/#/monitor?run={seed.run_id}")
@@ -488,7 +488,7 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             response = posted.value
             command = response.request.post_data_json
             assert command["cohort_id"] == seed.cohort_id and command["run_id"] == seed.run_id
-            assert command["expected_revision"] == 4 and command["command_id"]
+            assert command["expected_revision"] == 5 and command["command_id"]
             assert response.status == 202, response.text()
 
             # An unavailable read is named as unavailable, never as a running run.

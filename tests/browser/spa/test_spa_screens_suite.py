@@ -2305,6 +2305,35 @@ def _switch(page: Any, select: str, value: str) -> None:
     page.select_option(select, value)
 
 
+def test_tc_ui_116_a_link_keeps_the_class_and_run_being_read(
+        tmp_data_dir, network_guard, monkeypatch):
+    """`TC-UI-116` / FR-UI-72 (P0) — two classes, and the one being read is not the console's
+    newest run. Opening a student from Results, then the logo, keeps that class and run: the
+    student's marks are this run's. A bare link used to drop the choice, and the student page
+    then read the newest run and said the paper had no grading points."""
+    _require_bundle()
+    with _console(tmp_data_dir, network_guard, monkeypatch,
+                  seed=lambda store: _two_run_world(store)[1].run_id) as served:
+        finished_class, finished_run, _class, _run = _two_ids(served)
+        with spa.spa_page(served.origin) as (page, log):
+            problems: list[str] = []
+            _goto(page, served.origin,
+                  f"/results?tab=students&class={finished_class}&run={finished_run}")
+            page.locator("tr.result-student a").first.click()
+            page.wait_for_url("**/results/students/**")
+            spa.wait_for_screen(page)
+            if page.locator("details.override").count() == 0:
+                problems.append("the student page shows none of this run's grading points")
+            if f"run={finished_run}" not in page.url or "tab=" in page.url:
+                problems.append(f"the student page's address is {page.url!r}")
+            page.locator("a.context-home").click()
+            page.wait_for_url(lambda url: "/results" not in url)
+            if f"run={finished_run}" not in page.url or f"class={finished_class}" not in page.url:
+                problems.append(f"the logo dropped the choice: {page.url!r}")
+            problems += _health(page, log, "kept selection")
+            _fail_with(problems)
+
+
 def test_tc_ui_19_no_select_or_toggle_posts_until_an_explicit_confirm(
         tmp_data_dir, network_guard, monkeypatch):
     """`TC-UI-19` / CT-UI-09, RS-11 (P0) — the blind-sample defect's generalized regression:
@@ -2352,12 +2381,10 @@ def test_tc_ui_19_no_select_or_toggle_posts_until_an_explicit_confirm(
             _goto(page, served.origin, f"/results?class={finished_class}&run={finished_run}")
             page.get_by_role("tab", name="Students").click()
             page.locator("tr.result-student a").first.click()
+            page.locator("details.override summary").first.click()
             _wait_for(problems, "results", page,
                       lambda: page.locator("select[name^='criterion-band-']").count() > 0,
                       "the override's band selects to render")
-            override = page.locator("details.override").first
-            if override.count():
-                override.locator("summary").first.click()
             # Every student's override carries its own band selects, so the change targets
             # the opened override's first one.
             _change_select(page, problems, "results",

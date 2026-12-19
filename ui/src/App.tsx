@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentType, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactElement } from "react";
 import { flushSync } from "react-dom";
 import type { ContextDoc } from "./api";
 import { ContextDocContext } from "./components/GradeFooter";
@@ -121,6 +121,8 @@ export function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const { context, failed, retry } = useContextPoll();
+  /** True once the current click has navigated through `goTo`. */
+  const navigated = useRef(false);
 
   useEffect(() => {
     const follow = (): void => {
@@ -213,7 +215,13 @@ export function App() {
   const goTo = (path: string, patch?: SelectionPatch): void => {
     const mark = path.indexOf("?");
     const base = mark === -1 ? path : path.slice(0, mark);
-    const params = new URLSearchParams(address.params);
+    // Another screen keeps the selection and nothing else: this screen's own view (its tab, its
+    // filters) means nothing there. The same screen keeps its view, unless it is asked for by its
+    // bare route, which is its first view.
+    const sameView = base === address.path && (mark !== -1 || patch !== undefined);
+    const params = new URLSearchParams(
+      [...address.params].filter(([key]) =>
+        sameView || (SELECTION_KEYS as readonly string[]).includes(key)));
     if (mark !== -1) {
       for (const [key, value] of new URLSearchParams(path.slice(mark + 1))) {
         params.set(key, value);
@@ -231,8 +239,35 @@ export function App() {
       }
     }
     const query = params.toString();
+    navigated.current = true;
     window.location.hash = `#${base}${query === "" ? "" : `?${query}`}`;
   };
+
+  // A plain click on an in-app link keeps the chosen class, test and run. Without this the
+  // browser follows the link's bare address after the screen's own navigation and drops them:
+  // the next screen then shows whichever run is newest, not the one the teacher was reading.
+  useEffect(() => {
+    const begin = (): void => {
+      navigated.current = false;
+    };
+    const follow = (event: MouseEvent): void => {
+      const link = event.target instanceof Element ? event.target.closest("a[href^='#/']") : null;
+      if (link === null || event.defaultPrevented || event.button !== 0
+        || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      if (!navigated.current) {
+        window.location.hash = stageHref((link.getAttribute("href") ?? "#/").slice(1));
+      }
+    };
+    document.addEventListener("click", begin, true);
+    document.addEventListener("click", follow);
+    return () => {
+      document.removeEventListener("click", begin, true);
+      document.removeEventListener("click", follow);
+    };
+  }, [stageHref]);
 
   const student = STUDENT_ROUTE.exec(address.path);
   let screen: ReactElement;
