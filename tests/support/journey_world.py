@@ -781,7 +781,14 @@ def canonical_tier_rows(data_dir: Path, *, mask: dict[str, str] | None = None,
         rows[key] = [_LABEL_TIMESTAMP_CELL.sub("", line) for line in rows[key]]
         rows[key] = [_AMENDMENT_AT_CELL.sub(r'"at": "<when>"', line)
                      for line in rows[key]]
+        if key.endswith(":validation_record"):
+            rows[key] = sorted(_VALIDATION_RECORD_ID_CELL.sub(
+                "('validation_record_id', '<minted>')", line) for line in rows[key])
     return rows
+
+
+#: A `validation_record`'s id is eight random bytes, drawn per row: never the same twice.
+_VALIDATION_RECORD_ID_CELL = re.compile(r"\('validation_record_id', '[0-9A-F]{16}'\)")
 
 
 def _sort_panel_state(match: Any) -> str:

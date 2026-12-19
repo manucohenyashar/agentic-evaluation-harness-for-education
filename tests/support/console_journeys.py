@@ -855,6 +855,24 @@ def _work_review_queue(store, run_id: str, cohort_id: str) -> None:
         review.close()
 
 
+def _skip_blind_sample(store, run_id: str, cohort_id: str) -> None:
+    """The blind sample's leg, on BOTH twins: drawn, then skipped, through the M-REVIEW door
+    the console's Skip performs. A drawn sample holds its papers' marks back until the teacher
+    marks or skips it (ADR-58), and the console draws it whenever it first shows the run
+    finished: without this step the drill-down is readable or hidden by the poll's timing."""
+    from aeh.pipeline import promote_administration
+    from aeh.review import open_review
+
+    review = open_review(store.data_dir, run_id=run_id, actor="teacher",
+                         catalog=_run_catalog(store, cohort_id, run_id))
+    try:
+        review.blind_sample(run_id)
+        review.skip_blind_sample(run_id)
+    finally:
+        review.close()
+    promote_administration(store, run_id, "skip")
+
+
 def _review_and_finalize(store, run_id: str, cohort_id: str) -> None:
     """The review and finalize legs: the same queue walk, then the batch settle
     through ``GradingService`` — the library the console's ``finalize batch`` control
@@ -862,6 +880,7 @@ def _review_and_finalize(store, run_id: str, cohort_id: str) -> None:
     from aeh.grade import GradingService
 
     _work_review_queue(store, run_id, cohort_id)
+    _skip_blind_sample(store, run_id, cohort_id)
     GradingService(store).finalize_batch(run_id, actor="teacher")
 
 
@@ -1463,6 +1482,7 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             _goto(page, "/review")
             assert spa.main_text(page), f"{label}: the review screen renders nothing"
             _work_review_queue(store, run_id, spec.cohort_id)
+            _skip_blind_sample(store, run_id, spec.cohort_id)
             status, outcome = post_json(
                 port, "/api/v1/actions/finalize-batch",
                 {"run_id": run_id, "actor": "teacher"})

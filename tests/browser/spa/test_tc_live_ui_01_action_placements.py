@@ -323,9 +323,10 @@ def test_tc_live_ui_01_every_placement_reaches_its_declared_action(
         class_dialog.get_by_label("made-up practice work").check()
         class_dialog.get_by_label("One student per line").fill("Ada Lovelace\tS9-101")
         class_dialog.get_by_role("button", name="Make the class").click()
-        _wait(page, lambda: page.get_by_role("status").count() > 0,
-              "the legacy reply's outcome")
-        outcome = page.get_by_role("status").first.inner_text()
+        # The papers' own toast may still be fading, so wait for the one that names the class.
+        banner = page.get_by_role("status").filter(has_text="class")
+        _wait(page, lambda: banner.count() > 0, "the legacy reply's outcome")
+        outcome = banner.first.inner_text()
         assert "Refused:" in outcome and "the class was not made" in outcome, (
             "TC-LIVE-UI-01: a legacy `dispatched:false` reply was not reported as a "
             f"failure; the banner said {outcome!r}")

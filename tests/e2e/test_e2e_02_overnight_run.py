@@ -55,6 +55,10 @@ and the identifier shapes are asserted separately; timestamps are excluded and n
 prose carries digests, because the baseline's business is what was produced, not the
 scripted wording.
 
+Recaptured 2026-12-19 for two deliberate rule changes, every difference accounted for: a
+cell its five judges agree on is accepted (FR-AGG-23), and a paper set aside at intake is
+not marked at all. No band, mark or total moved on the 341 graded papers.
+
 **Variants** (each a separate execution at reduced scale, compared against an in-test
 control run at the same scale — the control is the composed drive, and `recover` is the
 restart in both):
