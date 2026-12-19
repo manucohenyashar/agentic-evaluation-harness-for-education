@@ -548,12 +548,6 @@ def _project_document(document: AuthoringDocument) -> dict[str, Any]:
             "text": text,
         })
         words += len(text.split())
-    if document.pages:
-        warnings.append({
-            "code": "preview_scope",
-            "message": "This preview reads the text layer only; tables and pictures are "
-                       "not detected yet.",
-        })
     return {
         "name": document.name,
         "accepted": True,
