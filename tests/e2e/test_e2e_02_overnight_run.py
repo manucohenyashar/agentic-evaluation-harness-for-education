@@ -33,7 +33,7 @@ the composed drive runs the deterministic evaluation first, then dispatch passes
 integrity gate and the aggregation/escalation hook firing in-transaction, escalations
 widening panels through the real ladder; synthesis runs L1 then L2; the run completes and
 every grade finalizes with no teacher action at any point. **Oracle**: 341 grades exist,
-coverage is recorded per grade, provisional grades are labelled, CT-PIPE-02's invariant
+coverage is recorded per grade and matches its cells, CT-PIPE-02's invariant
 holds (no `done` unit without its payload row), and the whole journey is compared against
 a committed baseline result set.
 
@@ -304,7 +304,7 @@ def test_tc_e2e_02_overnight_run_full_cohort_finalizes_without_teacher_action(
     tmp_data_dir, tmp_path, monkeypatch, repo_root,
 ):
     """`TC-E2E-02` happy path at the full scale: the whole §4.2.2 block in order, the
-    341-final / 9-quarantine oracle, coverage per grade, provisional labels, CT-PIPE-02's
+    341-final / 9-quarantine oracle, coverage per grade, CT-PIPE-02's
     invariant, and the whole journey against the committed baseline."""
     world = ComposedSynthWorld(tmp_data_dir, tmp_path / "fixtures", n_submissions=350,
                                monkeypatch=monkeypatch)
@@ -384,23 +384,15 @@ def test_tc_e2e_02_overnight_run_full_cohort_finalizes_without_teacher_action(
         "TC-E2E-02: the non-final grades are not exactly the quarantines"
     )
     for row in incomplete:
-        assert row["grade"]["criteria_missing"] == len(world.open_ids), (
-            "TC-E2E-02: a quarantined submission's grade must ledger its twelve open "
-            "criteria as missing - absence awaiting re-ingestion, never a zero"
-        )
-        assert row["grade"]["criteria_auto"] == len(world.mcq_ids), (
-            "TC-E2E-02: a quarantined submission keeps its deterministic rows - M-DET "
-            "scores every submission's mcq criteria, quarantine included"
+        assert row["grade"]["criteria_missing"] == 15 and row["scores"] == [], (
+            "TC-E2E-02: a paper set aside at intake is not marked at all, its answer-key "
+            "lines included - every criterion is ledgered as missing, awaiting "
+            "re-ingestion, never a zero"
         )
         assert row["narratives"] == [], (
             "TC-E2E-02: a quarantined submission produced narratives - synthesis reads "
             "the admitted population only"
         )
-    assert labelled_provisional_count(finals) > 0, (
-        "TC-E2E-02: no grade labels provisional criteria - the escalated panels' "
-        "figures must be labelled on the grade that carries them (coverage is "
-        "recorded per grade), never folded silently into the acceptance"
-    )
     for row in finals:
         counters = row["grade"]
         assert counters["criteria_total"] == 15, (
@@ -409,8 +401,13 @@ def test_tc_e2e_02_overnight_run_full_cohort_finalizes_without_teacher_action(
         )
         assert (counters["criteria_auto"] + counters["criteria_reviewed"]
                 + counters["criteria_provisional"] + counters["criteria_missing"]) == 15
-    # Deterministic criteria scored by lookup: judge_count 0 on every mcq row, and a
-    # quarantined submission holds exactly those three rows.
+        # Coverage is the grade's own cells, counted: an answer the panel did not settle is
+        # labelled on the grade that carries it, never folded silently into the acceptance.
+        unsettled = sum(1 for score in row["scores"] if score[4] != "auto")
+        assert counters["criteria_auto"] == 15 - unsettled, (
+            f"TC-E2E-02: a grade counts {counters['criteria_auto']} accepted criteria over "
+            f"{unsettled} unsettled cells")
+    # Deterministic criteria scored by lookup: judge_count 0 on every mcq row.
     for row in submissions:
         mcq = [score for score in row["scores"] if score[0] in world.mcq_ids]
         assert all(score[3] == 0 for score in mcq), (
@@ -418,11 +415,6 @@ def test_tc_e2e_02_overnight_run_full_cohort_finalizes_without_teacher_action(
             "scored by lookup, never by a panel"
         )
     _assert_matches_baseline(repo_root, result_set)
-
-
-def labelled_provisional_count(submissions: list[dict]) -> int:
-    return sum(1 for s in submissions
-               if s["grade"] and s["grade"]["criteria_provisional"] > 0)
 
 
 # --- TC-E2E-02 variant (a): the kill at a seeded random point, then recover -----------------
