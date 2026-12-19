@@ -364,3 +364,53 @@ def test_tc_orch_64_a_dispatch_pass_never_measures_the_data_directory(tmp_data_d
     assert spy.calls > 0, "control: the pass dispatched nothing"
     assert report["concurrency"] >= 1
     assert walks == [], "a dispatch pass measured the data directory"
+
+
+def test_tc_orch_65_ranking_waiting_second_opinions_grows_with_the_class_not_its_square(
+        tmp_data_dir):
+    """`TC-ORCH-65` / NFR-ORCH-01 (P1) — every pass ranks the cells waiting for a widened panel.
+    Four times the waiting cells cost about four times the database's work, not sixteen: the
+    row-by-row join this replaced took four seconds a pass at 350 papers. Counted in SQLite's
+    own steps, so a slow machine cannot fail it. The ranking itself stays one row per cell,
+    valued at the cell's highest request, and 0.0 for a cell with none."""
+    import sqlite3
+
+    from aeh.orch import ORCH_STATEMENTS
+
+    statement = ORCH_STATEMENTS["select_pending_escalation_pairs"].sql
+    store = open_store(tmp_data_dir)
+    store.cohort("coh-ranking").query("SELECT COUNT(*) AS n FROM work_unit")
+    store.close()
+    (path,) = (tmp_data_dir / "cohorts").glob("*ranking*.sqlite")
+
+    def ranked(cells: int) -> tuple[int, dict]:
+        connection = sqlite3.connect(path)
+        try:
+            connection.execute("DELETE FROM work_unit")
+            connection.execute("DELETE FROM escalation_request")
+            connection.executemany(
+                "INSERT INTO work_unit (work_id, run_id, submission_id, criterion_id, stage, "
+                "status, origin, judge_id) VALUES (?, 'r', ?, 'C1', 'score', 'pending', "
+                "'escalation', 'arm-4')", [(f"w{i}", f"s{i:05d}") for i in range(cells)])
+            # Cell 0 has no request; every other has two, the later one worth more.
+            connection.executemany(
+                "INSERT INTO escalation_request (request_id, run_id, submission_id, "
+                "criterion_id, expected_value, admitted, requested_at) "
+                "VALUES (?, 'r', ?, 'C1', ?, 0, 'now')",
+                [(f"q{i}-{k}", f"s{i:05d}", i + k / 10) for i in range(1, cells) for k in (1, 2)])
+            steps = [0]
+            connection.set_progress_handler(
+                lambda: steps.__setitem__(0, steps[0] + 1), 100)
+            rows = connection.execute(statement, {"run_id": "r"}).fetchall()
+            return steps[0], {row[0]: row[2] for row in rows}
+        finally:
+            connection.rollback()
+            connection.close()
+
+    small, _values = ranked(200)
+    large, values = ranked(800)
+    assert len(values) == 800, "a cell was ranked twice or dropped"
+    assert values["s00000"] == 0.0 and values["s00007"] == pytest.approx(7.2), values["s00007"]
+    assert small > 0, "control: the step counter never ran"
+    assert large < small * 7, (
+        f"four times the waiting cells cost {large / small:.1f} times the work")

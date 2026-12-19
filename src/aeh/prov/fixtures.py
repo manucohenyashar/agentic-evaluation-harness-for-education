@@ -111,6 +111,7 @@ class RecordedFixtureProvider:
             # Nothing is billed, so nothing is measured (CT-PROV-03).
             cost_per_token=None,
         )
+        self._replace_retries = _fixture_replace_retries()
 
     @property
     def fixture_dir(self) -> Path:
@@ -139,7 +140,7 @@ class RecordedFixtureProvider:
         key = request_key(prompt, model_ref, params)
         path = self._path_for(key)
         try:
-            raw = _read_recording(path)
+            raw = _read_recording(path, self._replace_retries)
         except FileNotFoundError:
             # FileNotFoundError only. A permission error is an environment problem and
             # surfaces as itself: reporting it as a miss would send whoever reads the failure
@@ -244,7 +245,7 @@ class RecordedFixtureProvider:
         key = decision_request_key(request, model_ref)
         path = self._path_for(key)
         try:
-            raw = _read_recording(path)
+            raw = _read_recording(path, self._replace_retries)
         except FileNotFoundError:
             raise FixtureMissingError(
                 f"no decision recording for request {key} under {self._fixture_dir}. The key "
@@ -366,7 +367,7 @@ class RecordedFixtureProvider:
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
                 json.dump(document, stream, ensure_ascii=False, indent=2)
-            _place_recording(Path(temporary), path)
+            _place_recording(Path(temporary), path, self._replace_retries)
         except BaseException:
             # A temp file left behind is not a recording, but it is litter in a directory the
             # nightly regeneration diffs by hand.
@@ -382,13 +383,12 @@ class RecordedFixtureProvider:
         return self._fixture_dir / f"{key.replace(':', '-')}.json"
 
 
-def _read_recording(path: Path) -> str:
+def _read_recording(path: Path, attempts: int) -> str:
     """A recording's text. On Windows the open is refused (`PermissionError`) for the instant
     another thread is replacing the file, so it is retried the same bounded number of times as
     the replace itself; a file that stays unreadable raises as itself."""
     import time
 
-    attempts = _fixture_replace_retries()
     for attempt in range(attempts + 1):
         try:
             return path.read_text(encoding="utf-8")
@@ -399,7 +399,7 @@ def _read_recording(path: Path) -> str:
     raise AssertionError("unreachable")  # pragma: no cover - the loop returns or raises
 
 
-def _place_recording(temporary: Path, path: Path) -> None:
+def _place_recording(temporary: Path, path: Path, attempts: int) -> None:
     """Move a finished recording into place.
 
     On Windows `os.replace` is refused (`PermissionError`) while another thread holds the
@@ -411,7 +411,6 @@ def _place_recording(temporary: Path, path: Path) -> None:
     """
     import time
 
-    attempts = _fixture_replace_retries()
     for attempt in range(attempts + 1):
         try:
             os.replace(temporary, path)

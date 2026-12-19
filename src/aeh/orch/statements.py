@@ -421,9 +421,13 @@ ORCH_STATEMENTS: dict[str, Statement] = {
         "SELECT w.submission_id, w.criterion_id, "
         "COALESCE(MAX(q.expected_value), 0.0) AS expected_value "
         "FROM work_unit w "
-        "LEFT JOIN escalation_request q "
-        "ON q.run_id = w.run_id AND q.submission_id = w.submission_id "
-        "AND q.criterion_id = w.criterion_id "
+        # The requests are summarised per cell before the join. Joined row by row, every waiting
+        # cell read every request of the run, and the cost of a pass grew with the square of
+        # the class (four seconds a pass at 350 papers).
+        "LEFT JOIN (SELECT submission_id, criterion_id, MAX(expected_value) AS expected_value "
+        "FROM escalation_request WHERE run_id = :run_id "
+        "GROUP BY submission_id, criterion_id) q "
+        "ON q.submission_id = w.submission_id AND q.criterion_id = w.criterion_id "
         "WHERE w.run_id = :run_id AND w.origin = 'escalation' "
         "AND w.status = 'pending' "
         # One candidate per cell: a cell may now carry a request per rung (2026-12-09),

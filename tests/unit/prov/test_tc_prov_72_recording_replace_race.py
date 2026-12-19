@@ -68,8 +68,9 @@ def test_tc_prov_72_a_held_target_is_retried_then_written(
 
 def test_tc_prov_72_the_retry_bound_is_a_knob_and_exhaustion_raises(
         make_fixture_provider, monkeypatch, tmp_path):
-    provider = make_fixture_provider(tmp_path / "rec")
+    # Read once, when the provider is built (CT-PROV-04): set it first.
     monkeypatch.setenv("HARNESS_FIXTURE_REPLACE_RETRIES", "2")
+    provider = make_fixture_provider(tmp_path / "rec")
     replace, calls = _refusing(times=10 ** 6)
     monkeypatch.setattr(os, "replace", replace)
     with pytest.raises(PermissionError):
@@ -83,9 +84,9 @@ def test_tc_prov_72_a_replay_that_meets_the_replace_retries_the_read(
         make_fixture_provider, monkeypatch, tmp_path):
     from pathlib import Path
 
+    monkeypatch.setenv("HARNESS_FIXTURE_REPLACE_RETRIES", "2")
     provider = make_fixture_provider(tmp_path / "rec")
     provider.record(PROMPT, REF, PARAMS, REPLY)
-    monkeypatch.setenv("HARNESS_FIXTURE_REPLACE_RETRIES", "2")
     real = Path.read_text
     refusals = {"left": 2, "seen": 0}
 
