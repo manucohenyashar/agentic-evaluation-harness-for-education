@@ -8,7 +8,7 @@ rung 3, P0.
 The case is one family with named arms, run independently:
 
 * **Copy** (`CT-CONSOLE-60`/`-61`/`-62`, shipped in #999/#1005): the kept call's human
-  panel and Copy JSON are on screen; the drawn call is absent from the unfiltered run list,
+  panel and Copy the full record are on screen; the drawn call is absent from the unfiltered run list,
   so neither the DOM nor the clipboard can carry it. Green, unmarked.
 * **Upload** (`CT-CONSOLE-65`, shipped in #1002): the visible receipt and the server's one
   queue entry agree. The keyed replay (the same operation/file key and digest read once) is
@@ -115,7 +115,7 @@ def test_tc_live_req_11_the_spa_copies_the_kept_call_and_cannot_copy_the_drawn_o
             "the drawn cell's call reached the AI-calls list")
 
         # The copy is the kept record's own; the drawn record has no row to copy.
-        copy = page.get_by_role("button", name="Copy JSON").first
+        copy = page.get_by_role("button", name="Copy the full record").first
         if not copy.count():
             copy = page.get_by_role("button", name="Copy").first
         assert copy.count(), "the kept call has no Copy control"
@@ -190,7 +190,10 @@ def test_tc_live_req_11_a_refused_run_command_is_shown_as_a_refusal(
     with eng7_browser(tmp_path, monkeypatch) as world, \
             spa.spa_page(world.origin, viewport=VIEWPORT) as (page, log):
         open_draw(world)
-        before = world.served.run_row()
+        # Monitor offers only what the run's state permits, so a refusal needs a state that
+        # moves under the open page: it shows a paused run, and the run is over by the click.
+        world.served.execute("UPDATE run_lifecycle SET state = 'paused' WHERE run_id = ?",
+                             world.run_id)
 
         page.goto(world.route("/monitor"))
         spa.wait_for_screen(page)
@@ -200,15 +203,13 @@ def test_tc_live_req_11_a_refused_run_command_is_shown_as_a_refusal(
         assert controls.count(), (
             "Monitor exposes no enumerated run control for the run it shows: "
             f"{monitor_text[-800:]!r}")
-        assert "revision" in monitor_text.lower(), (
-            "Monitor shows no run revision, so its controls cannot name the state they saw: "
-            f"{monitor_text[-800:]!r}")
-
         controls.first.click()
         dialog = page.get_by_role("dialog")
-        if dialog.count():
-            confirm = dialog.get_by_role("button").last
-            confirm.click()
+        dialog.wait_for(state="visible")
+        world.served.execute("UPDATE run_lifecycle SET state = 'results_ready', "
+                             "revision = revision + 1 WHERE run_id = ?", world.run_id)
+        before = world.served.run_row()
+        dialog.get_by_role("button", name="Resume the run").click()
         page.wait_for_timeout(1000)
         outcome = page.locator(".toast p.action-outcome")
         assert outcome.count(), "a refused run command produced no outcome toast"

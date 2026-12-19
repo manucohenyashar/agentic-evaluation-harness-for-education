@@ -314,8 +314,11 @@ def test_tc_ui_43_differences_by_cause_three_questions_fixed_sentence_and_no_rat
                         r"^The system: \S", row_text, re.M), (
                         f"a difference under {headings[i]!r} is not side by side:\n{row_text}")
             failure = causes.nth(1).inner_text()
-            assert "E7-003-weak.pdf" in failure and "You: evidenced" in failure \
-                and "The system: none" in failure, (
+            assert "quotes located" not in page.locator("main").inner_text(), (
+                "the judge's audit line is shown as the system's reason")
+            # The levels read as the package words them, whatever their capital.
+            assert "E7-003-weak.pdf" in failure and "You: evidenced" in failure.lower().replace(
+                "you:", "You:") and "the system: none" in failure.lower(), (
                     f"the model-failure group does not show E7-003's Q3:\n{failure}")
             paired = causes.nth(2).locator("ul.examples-differences > li").first
             sides = paired.locator(".examples-side")
@@ -326,15 +329,15 @@ def test_tc_ui_43_differences_by_cause_three_questions_fixed_sentence_and_no_rat
             # id orders them, and that order is per ingest, not a contract. Assert the rule, not
             # which paper happened to be first.
             first, second = sides.nth(0).inner_text(), sides.nth(1).inner_text()
-            assert "E7-001-strong.pdf" in first and re.search(r"^You: retell$", first, re.M), (
+            assert "E7-001-strong.pdf" in first and re.search(r"^You: retell$", first, re.M | re.I), (
                 f"the first side is not E7-001 marked retell:\n{first}")
             assert any(name in second for name in (
                 "E7-002-middle.pdf", "E7-003-weak.pdf", "E7-004-mostly-blank.pdf")), (
                     f"the paired side is not another example:\n{second}")
-            assert re.search(r"^The system: none$", second, re.M), (
+            assert re.search(r"^The system: none$", second, re.M | re.I), (
                 f"the paired side is not at the same system level:\n{second}")
             paired_teacher = re.search(r"^You: (\S+)$", second, re.M)
-            assert paired_teacher and paired_teacher.group(1) != "retell", (
+            assert paired_teacher and paired_teacher.group(1).lower() != "retell", (
                 f"the paired side does not show a different teacher mark:\n{second}")
 
             # The questions: "Question N of 3", options, two examples each.

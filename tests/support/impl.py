@@ -2252,52 +2252,12 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if any(pathlib.Path('tests').rglob('test_tc_e2e_21*.py')) else 1)\"",
         ("tests/integration/calib/test_tc_calib_26_b_recorded_cost.py",),
     ),
-    # Validity T12 (#909): TC-UI-45 (b). Not a missing story but a defect the blindness
-    # census found: Results' `question_stats` (the "Average by question" bars) is worked out
-    # before `held_back.hold_back` blanks the drawn lines and names no submission, so a wholly
-    # drawn question's average and full/no-marks counts give its drawn points away
-    # (CT-CONSOLE-56 r2). The probe resolves once the stats stop being worked out from the
-    # unheld students — `screen_reads.py` no longer calls `question_stats(questions, students)`
-    # as it does today — or the hold-back / stats builder names the draw (`question_stats` in
-    # `held_back.py`; `hidden_until_blind` or `HIDDEN_KEY` in `question_results.py`). The
-    # case's own oracle then decides.
-    "#909 defect — Results question averages reveal drawn points": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "c = pathlib.Path('src/aeh/console'); "
-        "r = lambda n: (c / n).read_text(encoding='utf-8'); "
-        "q = r('question_results.py'); "
-        "sys.exit(0 if 'question_stats(questions, students)' not in r('screen_reads.py') "
-        "or 'question_stats' in r('held_back.py') "
-        "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
-        ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
-    ),
     # TS-176 (#974): its two written-ahead cases (TC-LIVE-PIPE-C-19/C-20) were unmarked when
     # #996 and #998 landed.
     # --- TS-178/TS-185/TS-186 ---------------------------------------------------------
     # C-15, REQ-11's refused-command arm and UI-03's R arm were unmarked when #1006
     # and #1007 landed; the shipped bundle now carries the named run states and
     # the enumerated run controls those cases assert.
-    # --- TS-186 (#984), a defect found while writing TC-LIVE-UI-02 --------------------------
-    #
-    # Not a missing story: #1004's ToastHost is on main, but its `focusWithin` state is set by
-    # the host's `onFocus` and cleared only by its `onBlur`; a keyboard dismissal removes the
-    # focused dismiss control and the restore effect focuses `main h1`, so no `focusout`
-    # reaches the host and every later toast is treated as focused, dropping its five-second
-    # timer. The red regression is `test_tc_live_ui_02_auto_dismiss_after_a_dismissal`. The
-    # probe reads the host's removal path (from `const dismiss =` to the component's first
-    # `return (`) for a `setFocusWithin(false)` reset, or accepts a second reset anywhere;
-    # today the file has exactly one, in `onBlur`. The dispatcher surfaces the fix issue.
-    "ToastHost focusWithin reset after keyboard dismissal": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "t = pathlib.Path('ui/src/state/StateDisplay.tsx').read_text(encoding='utf-8'); "
-        "body = t.split('const dismiss =', 1)[-1].split('return (', 1)[0]; "
-        "sys.exit(0 if 'setFocusWithin(false)' in body "
-        "or t.count('setFocusWithin(false)') >= 2 else 1)\"",
-        ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
-         "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
-    ),
     # The Daymark T1 (#1080) entry that stood here — the #1077 probe for TC-UI-98/113/114 —
     # is gone because #1072 landed the AI decisions route and the confidence hooks, resolving
     # the probe; the census file is unmarked and no longer written ahead.

@@ -172,6 +172,7 @@ def test_tc_ui_89_student_detail(served):
         assert vs.open_route(
             page, served["origin"],
             f"/results/students/{world.submissions[vw.KEIKO]}") == "Student"
+        page.locator(".student-name").filter(has_text=vw.KEIKO).wait_for()
         keiko_nav = page.locator(".student-nav")
         assert keiko_nav.get_by_role("link", name="Next student").count() == 0, (
             "the last student's → is enabled")
@@ -256,6 +257,7 @@ def test_tc_ui_89_student_detail(served):
 
         # 6. VI-131: the <unresolved> quote as an unclear-word span, never raw.
         vs.open_route(page, served["origin"], f"/results/students/{world.submissions[vw.KEIKO]}")
+        page.locator(".student-name").filter(has_text=vw.KEIKO).wait_for()
         unclear = page.locator(".criterion-card .unclear:visible")
         assert unclear.count() >= 1, "the unresolved word renders no unclear span"
         assert unclear.first.inner_text().strip() == "wo..."

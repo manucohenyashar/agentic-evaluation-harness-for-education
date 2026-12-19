@@ -10,7 +10,7 @@ Three arms, one served ENG7 world:
 
 * **J — the log projection (FR-UI-58).** The AI-calls tab renders the served display's
   named sections ("Question sent to Jev" / "Jev's answer"), the explicitly labelled
-  **Copy JSON** with its student-work warning, and "(not recorded)" for an absent reply.
+  **Copy the full record** with its student-work warning, and "(not recorded)" for an absent reply.
 * **D — the authoring preview (FR-UI-59).** A previewed PDF renders its semantic blocks
   *and* the separate source-layout view; the view's absence on main is the failure #1006
   fixes (its unavailable-page fallback belongs to the same surface).
@@ -132,7 +132,7 @@ def test_tc_live_ui_c15_the_browser_renders_the_served_truth(tmp_path, monkeypat
         with spa.spa_page(origin, viewport=VIEWPORT) as (page, log):
             problems: list[str] = []
 
-            # --- J: the log projection's named sections, fallback and Copy JSON -------------
+            # --- J: the log projection's named sections, fallback and Copy the full record -------------
             page.goto(origin + f"/#/logs?run={seed.run_id}&tab=ai-calls")
             spa.wait_for_screen(page)
             _wait(page, lambda: page.locator("li.ai-call-row").count() > 0,
@@ -142,9 +142,9 @@ def test_tc_live_ui_c15_the_browser_renders_the_served_truth(tmp_path, monkeypat
                 ("Question sent to Jev", "the Jev request panel"),
                 ("Jev's answer", "the Jev answer panel"),
                 ("(not recorded)", "the absent-reply fallback"),
-                ("Copy JSON", "the explicitly labelled JSON copy"),
-                ("Copy JSON takes the complete recorded call, which may contain the "
-                 "student's work.", "the Copy JSON student-work warning"),
+                ("Copy the full record", "the explicitly labelled JSON copy"),
+                ("The full record is everything in this call, which may contain the "
+                 "student's work.", "the Copy the full record student-work warning"),
             ):
                 if phrase not in logs_text:
                     problems.append(f"J: {what} is missing from the log view")
@@ -205,13 +205,16 @@ def test_tc_live_ui_c15_the_browser_renders_the_served_truth(tmp_path, monkeypat
                 if "Running" in row_text:
                     problems.append(
                         "R: the interrupted run's Jobs row still reads Running")
-                row_buttons = run_row.first.get_by_role("button")
-                names = [row_buttons.nth(i).inner_text().strip()
-                         for i in range(row_buttons.count())]
-                if "Cancel" not in names or "Delete" not in names:
+                # The row keeps its one next step; the other commands are in its ⋯ menu.
+                run_row.first.locator("[aria-haspopup=menu]").click()
+                names = [name.strip() for name in
+                         page.get_by_role("menu").get_by_role("menuitem").all_inner_texts()]
+                page.keyboard.press("Escape")
+                # Delete is offered only once the run is stopped (FR-UI-87).
+                if "Cancel the run" not in names or "Delete the run" in names:
                     problems.append(
-                        "R: the interrupted run's row offers no Cancel and Delete controls "
-                        f"with their differing consequences (FR-UI-60); its buttons are {names!r}")
+                        "R: the interrupted run's row must offer Cancel and not yet Delete "
+                        f"(FR-UI-60, FR-UI-87); its commands are {names!r}")
 
             problems += [f"an uncaught page error: {error!r}" for error in log.page_errors]
             problems += [f"a request left the console's origin: {url}"

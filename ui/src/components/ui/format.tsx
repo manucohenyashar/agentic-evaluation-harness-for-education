@@ -115,6 +115,33 @@ export function Highlighted({ text, terms }: { text: string; terms: string[] }) 
   );
 }
 
+/**
+ * A quotation from a paper. The reader's unresolved-word markup is shown as an "unclear word"
+ * token — a dotted word with a tooltip — never as the raw `<unresolved>` tag (VI-131). `terms`
+ * are marked as `Highlighted` marks them.
+ */
+export function QuoteText({ text, terms = [] }: { text: string; terms?: string[] }) {
+  return (
+    <>
+      {text.split(/(<unresolved>[\s\S]*?<\/unresolved>)/g).map((piece, index) => {
+        const marked = /^<unresolved>([\s\S]*?)<\/unresolved>$/.exec(piece);
+        return marked === null ? (
+          // A malformed or unmatched tag still never reaches the teacher raw.
+          <Highlighted key={index} text={piece.replace(/<\/?unresolved>/g, "")} terms={terms} />
+        ) : (
+          <span
+            key={index}
+            className="unclear"
+            title="Unclear word — the reader was not sure of this word"
+          >
+            <Highlighted text={marked[1] ?? ""} terms={terms} />
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 /** A money figure as text, in the one format. */
 export function MoneyText({ amount, className }: { amount: number | string | null | undefined; className?: string }) {
   return <span className={className ? `money ${className}` : "money"}>{formatMoney(amount)}</span>;

@@ -172,7 +172,7 @@ def _served_with_runs(root: Path, *, teacher_actions: bool = False,
 
 
 def _append_ai_call(store: Any, world: Any) -> None:
-    """One journaled grading call, so the AI-calls tab has a recorded call with **Copy JSON**."""
+    """One journaled grading call, so the AI-calls tab has a recorded call with **Copy the full record**."""
     from aeh.prov.journal import CallRecord, JsonlCallJournal
 
     JsonlCallJournal(store.data_dir).append(CallRecord(
@@ -881,14 +881,14 @@ def _plan_copy_json(page: Any, origin: str, control: vc.Control,
     page.wait_for_timeout(400)
     locator = _locate(page, control)
     if locator is None:
-        return ["Copy JSON is not reachable on the AI-calls tab"]
+        return ["Copy the full record is not reachable on the AI-calls tab"]
     locator.click()
     page.wait_for_timeout(300)
     copied = str(page.evaluate("navigator.clipboard.readText()"))
     try:
         json.loads(copied)
     except ValueError:
-        return [f"Copy JSON left a non-JSON payload {copied[:80]!r}"]
+        return [f"Copy the full record left a non-JSON payload {copied[:80]!r}"]
     return []
 
 
@@ -923,7 +923,7 @@ A_PLANS: dict[tuple[str, str], Callable[..., list[str]]] = {
     ("/status", "Check again"): _plan_check_again,
     ("/settings", "Copy id"): _plan_copy_id,
     ("/logs", "Copy for support"): _plan_copy_support,
-    ("/logs", "Copy JSON"): _plan_copy_json,
+    ("/logs", "Copy the full record"): _plan_copy_json,
     ("/help", "Ask the assistant"): _plan_ask,
 }
 

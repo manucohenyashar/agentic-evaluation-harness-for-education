@@ -170,10 +170,10 @@ def _abc_spec(tmp_path: Path, monkeypatch: Any) -> None:
     """Point the ENG7 world at a copy of the shipped spec whose boundary table is the plan's
     A >= 80, B >= 70, C >= 60 (TC-UI-49's seed)."""
     text = ENG7_SPEC.read_text(encoding="utf-8")
-    old = '[grades]\npass = 6\n"not yet" = 0'
+    old = '[grades]\n"fail" = 0.0\n"pass" = 6.0\n'
     assert old in text, "the ENG7 spec's boundary table moved; re-anchor the rewrite"
     path = tmp_path / "eng7-abc.package.toml"
-    path.write_text(text.replace(old, "[grades]\nA = 80\nB = 70\nC = 60"), encoding="utf-8")
+    path.write_text(text.replace(old, "[grades]\nA = 80\nB = 70\nC = 60\n"), encoding="utf-8")
     import tests.support.eng7_sample as eng7_sample
 
     monkeypatch.setattr(eng7_sample, "ENG7_SPEC", path)
@@ -525,24 +525,30 @@ def test_tc_ui_49_ranges_and_the_finalize_sentence(tmp_path, monkeypatch):
                      if s["submission_id"] == not_at_risk)
 
         world.open(page, "/results")
-        page.locator("li.result-row").first.wait_for()
-        rows = {row.locator(".result-head a").inner_text(): row
-                for row in page.locator("li.result-row").all()}
+        page.get_by_role("tab", name="Students").click()
+        page.locator("tr.result-student").first.wait_for()
+        rows = {row.locator(".student-cell a").inner_text(): row
+                for row in page.locator("tr.result-student").all()}
         assert rows[names[at_risk]].locator(".grade-range").inner_text() == (
-            "Total grade: 68–74 (C–B) until 2 answers are checked")
+            "Provisional (range 68–74)")
         # The not-at-risk twin has a stored span but the gate keeps it a grade, not a range.
         assert rows[names[not_at_risk]].locator(".grade-range").count() == 0, (
             "a student whose grade cannot move shows a range")
         assert rows[names[not_at_risk]].locator(".total-grade").inner_text() == (
-            f"Total grade: {other['total_points']:g} / {other['total_max']:g}"
-            + (f" — {other['grade']}" if other.get("grade") else ""))
+            f"{other['total_points']:g} / {other['total_max']:g}")
 
         # The filter shows the one student whose grade could move.
         page.locator("select[name='flag-filter']").select_option("could_move_grade")
         page.wait_for_function(
-            "() => document.querySelectorAll('li.result-row').length === 1")
-        (only,) = page.locator("li.result-row").all()
-        assert only.locator(".result-head a").inner_text() == names[at_risk]
+            "() => document.querySelectorAll('tr.result-student').length === 1")
+        (only,) = page.locator("tr.result-student").all()
+        assert only.locator(".student-cell a").inner_text() == names[at_risk]
+        # The student's own page says what the range waits for, with the letters at its ends.
+        only.locator(".student-cell a").click()
+        page.locator(".student-header").wait_for()
+        sentence = page.locator("p.grade-range").inner_text()
+        assert "68–74 of " in sentence and "(C–B) until 2 answers are checked" in sentence, sentence
+        world.open(page, "/results")
 
         # The finalize dialog's sentence with n and k = 1.
         page.get_by_role("button", name="Approve all grades").click()
@@ -562,8 +568,7 @@ def test_tc_ui_49_ranges_and_the_finalize_sentence(tmp_path, monkeypatch):
         world.open(page, f"/results/students/{at_risk}")
         range_text = page.locator(".grade-range")
         range_text.wait_for()
-        assert range_text.inner_text() == (
-            "Total grade 68–74 (C–B) until 2 answers are checked.")
+        assert range_text.inner_text() == sentence
         assert_clean(page, log)
 
 
@@ -600,7 +605,8 @@ def test_tc_ui_49_b_the_no_boundary_twin_reads_in_points(tmp_path, monkeypatch):
                        at="2026-11-24T00:00:00+00:00", run=administration.run_id,
                        s=at_risk, rev=row["revision"])
             row.update(revision=row["revision"] + 1, is_current=1, superseded_at=None,
-                       boundary_at_risk=1, score_low=68.0, score_high=74.0)
+                       boundary_at_risk=1, score_low=68.0, score_high=74.0,
+                       state="provisional")
             columns = ", ".join(row)
             values = ", ".join(f":{column}" for column in row)
             tx.execute(f"INSERT INTO submission_grade ({columns}) VALUES ({values})", **row)
@@ -609,13 +615,15 @@ def test_tc_ui_49_b_the_no_boundary_twin_reads_in_points(tmp_path, monkeypatch):
             origin = f"http://127.0.0.1:{_served.port}"
             with spa.spa_page(origin, viewport=VIEWPORT) as (page, log):
                 open_screen(page, origin, "/results", administration)
-                range_text = page.locator("li.result-row .grade-range")
-                range_text.wait_for()
-                assert range_text.inner_text() == (
-                    "Total grade: 68–74 points until 2 answers are checked"), (
-                    range_text.inner_text())
-                assert "(" not in range_text.inner_text(), (
-                    f"a no-boundary range carries grade letters: {range_text.inner_text()}")
+                page.get_by_role("tab", name="Students").click()
+                row = page.locator("tr.result-student").filter(has=page.locator(".grade-range"))
+                row.wait_for()
+                assert row.locator(".grade-range").inner_text() == "Provisional (range 68–74)"
+                row.locator(".student-cell a").click()
+                page.locator(".student-header").wait_for()
+                sentence = page.locator("p.grade-range").inner_text()
+                assert "68–74" in sentence and (
+                    "points until 2 answers are checked" in sentence), sentence
                 assert_clean(page, log)
     finally:
         world.close()
@@ -679,6 +687,9 @@ def test_tc_ui_51_the_monitor_position_and_no_per_student_element(tmp_path, monk
             spa.spa_page(world.origin, viewport=VIEWPORT) as (page, log):
         world.served.execute("UPDATE run SET status = 'running' WHERE run_id = ?",
                              world.run_id)
+        world.served.execute(
+            "UPDATE run_lifecycle SET state = 'running', phase = 'scoring', ended_at = NULL, "
+            "lease_expires_at = '2099-01-01T00:00:00+00:00' WHERE run_id = ?", world.run_id)
         world.served.execute("UPDATE work_unit SET status = 'done' WHERE run_id = ? AND "
                              "criterion_id = 'C_Q1_aspect1' AND stage = 'score'", world.run_id)
         world.served.execute("UPDATE work_unit SET status = 'pending' WHERE run_id = ? AND "

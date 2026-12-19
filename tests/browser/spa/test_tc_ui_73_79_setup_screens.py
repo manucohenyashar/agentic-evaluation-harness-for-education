@@ -618,7 +618,7 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
             upload.set_input_files([str(path) for path in pdfs])
             for path in pdfs:
                 page.get_by_text(path.name, exact=True).wait_for(timeout=120000)
-            understood = page.get_by_text("Understood", exact=True)
+            understood = page.locator("span.upload-state-ok")
             understood.first.wait_for(timeout=120000)
             page.wait_for_function(
                 "() => document.querySelectorAll('span.upload-state-ok').length === 3",

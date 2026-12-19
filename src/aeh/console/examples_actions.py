@@ -593,6 +593,13 @@ def _cost_text(cost: Any) -> str:
     return text + "."
 
 
+def _teacher_reason(reason: str) -> str:
+    """The system's reason as the teacher may read it: the docs judge records a deterministic
+    audit inventory ("conditions: …; band: …; quotes located: …") in the same field, and that
+    is a record for support, not a reason."""
+    return "" if reason.startswith("conditions: ") else reason
+
+
 def differences_read(console: Any, app: Any, query: Mapping[str, Any]) -> dict[str, Any]:
     """`GET /api/v1/calibration/differences` (FR-CONSOLE-87): per difference, the example, the
     part, the answer, the teacher's mark, the system's mark and its reason, grouped by cause.
@@ -620,7 +627,7 @@ def differences_read(console: Any, app: Any, query: Mapping[str, Any]) -> dict[s
             "answer": difference.answer,
             "your_mark": difference.teacher_band,
             "system_mark": difference.system_band,
-            "system_reason": difference.system_reason,
+            "system_reason": _teacher_reason(difference.system_reason),
         }
         if difference.paired_with is not None:
             item["side_by_side_with"] = (difference.paired_with.file_name

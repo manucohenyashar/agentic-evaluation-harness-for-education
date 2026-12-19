@@ -47,10 +47,10 @@ const ABSENT_WORDS: Record<string, string> = {
   unavailable: "(not available)",
 };
 
-/** What a Copy JSON action says (§4.8.8): the complete recorded field may contain the
+/** What a "Copy the full record" action says (§4.8.8): the complete recorded field may contain the
  * student's work — copying it is the explicitly labeled action, never the default. */
 const JSON_WARNING =
-  "Copy JSON takes the complete recorded call, which may contain the student's work.";
+  "The full record is everything in this call, which may contain the student's work.";
 
 const RUN_LOG_KINDS = [
   { id: "problem", label: "Problem" },
@@ -68,7 +68,7 @@ function verbatim(payload: unknown): string {
 
 /** The copy button (FR-UI-35): the panel's text onto the clipboard, with the same
  * refusal sentence the support copy uses when the browser says no. The plain **Copy**
- * takes the panel's visible human text; the explicitly named **Copy JSON** takes the
+ * takes the panel's visible human text; the explicitly named **Copy the full record** takes the
  * complete recorded field and carries the student-work warning with it (§4.8.8). */
 function CopyButton({ text, label = "Copy", warn = false }:
                     { text: string; label?: string; warn?: boolean }) {
@@ -340,7 +340,7 @@ function DisplayBody({ item, display, asked, answered }:
         ))}
         <div className="ai-call-actions">
           <CopyButton text={partText(sections, "request")} />
-          {requestJson !== null && <CopyButton text={requestJson} label="Copy JSON" warn />}
+          {requestJson !== null && <CopyButton text={requestJson} label="Copy the full record" warn />}
         </div>
       </section>
       <section className="ai-call-panel">
@@ -350,7 +350,7 @@ function DisplayBody({ item, display, asked, answered }:
         ))}
         <div className="ai-call-actions">
           <CopyButton text={partText(sections, "response")} />
-          {responseJson !== null && <CopyButton text={responseJson} label="Copy JSON" warn />}
+          {responseJson !== null && <CopyButton text={responseJson} label="Copy the full record" warn />}
         </div>
       </section>
       {sections.filter((section) => section.part === "outcome").map((section, index) => (
@@ -378,7 +378,7 @@ function VerbatimBody({ item, asked, answered }:
         <h4>{asked}</h4>
         <pre className="ai-call-verbatim">{requestText}</pre>
         <div className="ai-call-actions">
-          <CopyButton text={requestText} label="Copy JSON" warn />
+          <CopyButton text={requestText} label="Copy the full record" warn />
         </div>
       </section>
       <section className="ai-call-panel">
@@ -389,7 +389,7 @@ function VerbatimBody({ item, asked, answered }:
         {responseText !== null && (
           <div className="ai-call-actions">
             <CopyButton text={responseText}
-                        label={typeof item.response === "string" ? "Copy" : "Copy JSON"} warn />
+                        label={typeof item.response === "string" ? "Copy" : "Copy the full record"} warn />
           </div>
         )}
       </section>

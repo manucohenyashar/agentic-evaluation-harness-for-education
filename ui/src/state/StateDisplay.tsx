@@ -96,12 +96,16 @@ export function ToastHost({ children }: { children: ReactNode }) {
   // The focus restore after a user-initiated removal: the next toast's dismiss control, or
   // the page's own heading (a stable visible target, §4.8.8) when the stack is empty.
   useEffect(() => {
-    if (!restoreFocus.current) return;
-    restoreFocus.current = false;
     const host = hostRef.current;
     if (host === null) return;
     const active = host.ownerDocument.activeElement;
-    if (active !== null && host.contains(active)) return; // focus stayed on a live control
+    const inside = active !== null && host.contains(active);
+    // Removing the focused control fires no blur, so the pause is settled here: without this
+    // a toast raised later would believe the teacher is still in the stack and never leave.
+    setFocusWithin(inside);
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    if (inside) return; // focus stayed on a live control
     const nextControl = host.querySelector<HTMLElement>(".toast-dismiss");
     if (nextControl !== null) {
       nextControl.focus();

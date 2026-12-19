@@ -324,13 +324,6 @@
   padding-left: var(--space-3);
 }
 
-/* The reader's unresolved-word markup, as a token with a tooltip (VI-131). */
-.unclear {
-  border-bottom: var(--border-width-strong) dotted var(--color-warning);
-  cursor: help;
-  font-style: inherit;
-}
-
 /* Each grader's level and its own confidence, read in one line. */
 .grader-strip {
   display: flex;

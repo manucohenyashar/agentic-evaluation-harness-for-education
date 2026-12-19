@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { fetchRead, performAction, type ActionResult, type TestRubricsDoc } from "../api";
+import { FormatLine } from "../components/Field";
 import { isRefused } from "../components/Outcome";
 import { useToast } from "../state/StateDisplay";
 import { GradeFooter } from "../components/GradeFooter";
 import { ReadScreen } from "../components/ReadScreen";
-import { Card, ConfidenceMeter, ConfidenceText, Dialog, StatusPill, Tabs, VoteDots, type Tone } from "../components/ui";
+import { Card, ConfidenceMeter, ConfidenceText, Dialog, QuoteText, StatusPill, Tabs, VoteDots, type Tone } from "../components/ui";
 import { useNavigate } from "../navigate";
 import { useRunParams, useSelection } from "../selection";
 import { studentName } from "../studentNames";
@@ -106,6 +107,7 @@ function AnswerActions({ row, runId, levels, onLanded }: {
   const [busy, setBusy] = useState(false);
   const raiseToast = useToast();
   const name = `level-${row.submission_id}-${row.criterion_id}`;
+  const formatId = useId();
   const post = (decision: "accept" | "edit"): void => {
     if (busy) return;
     setBusy(true);
@@ -146,11 +148,13 @@ function AnswerActions({ row, runId, levels, onLanded }: {
               value={level}
               checked={chosen === level}
               disabled={busy}
+              aria-describedby={formatId}
               onChange={() => setChosen(level)}
             />
             {level}
           </label>
         ))}
+        <FormatLine id={formatId} spec="Choose one level" />
       </fieldset>
       <p className="answer-action-buttons">
         <button type="button" className="button button-primary" disabled={busy}
@@ -354,7 +358,7 @@ export function GradesByQuestion() {
                                   <div className="answer-evidence" data-field="questions.quotes">
                                     {(row.quotes ?? []).length === 0
                                       ? <span className="q-muted">No quote was recorded.</span>
-                                      : (row.quotes ?? []).map((quote) => <blockquote key={quote}>{quote}</blockquote>)}
+                                      : (row.quotes ?? []).map((quote) => <blockquote key={quote}><QuoteText text={quote} /></blockquote>)}
                                   </div>
                                   <div className="answer-grade">
                                     <span data-field="questions.final_level">{row.criterion_band ?? "—"}</span>
@@ -401,7 +405,7 @@ export function GradesByQuestion() {
                         {(detailRow.quotes ?? []).length > 0 && (
                           <ul>
                             {(detailRow.quotes ?? []).map((quote) => (
-                              <li key={quote}><blockquote>“{quote}”</blockquote></li>
+                              <li key={quote}><blockquote>“<QuoteText text={quote} />”</blockquote></li>
                             ))}
                           </ul>
                         )}

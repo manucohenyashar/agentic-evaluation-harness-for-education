@@ -122,6 +122,7 @@ def _open(page: Any, origin: str, route: str, world: Any, name: str = vw.AMARA) 
             "(name) => { const main = document.querySelector('main');"
             " return !!main && main.innerText.includes(name); }", arg=name)
     page.locator(marker).first.wait_for(state="visible")
+    spa.settle_reads(page)
     page.wait_for_load_state("networkidle")
     assert page.locator("main h1").first.inner_text().strip() == heading
 
@@ -250,7 +251,9 @@ def _coverage_problems(snapshot: dict[str, Any], expected: tuple[int, int] | Non
     if "No confidence recorded" in snapshot["mainText"]:
         problems.append(f"{label}: a null confidence reads 'No confidence recorded', not "
                         f"'—' with 'Not recorded'")
-    if re.search(r"(?<!\d)0%", snapshot["mainText"]):
+    # A level nobody reached reads "absent 0 (0%)": a counted share of the class, not a
+    # confidence.
+    if re.search(r"(?<!\d)0%", re.sub(r"\b0 \(0%\)", "", snapshot["mainText"])):
         problems.append(f"{label}: the text '0%' appears where the VIS world has no zero "
                         f"confidence")
     return problems
@@ -296,12 +299,12 @@ def test_tc_ui_91_null_confidence_renders_a_dash_not_zero(served):
                 f"{route}: a null confidence renders a percentage")
             assert not re.search(r"(?<!\d)0%", snapshot["mainText"]), (
                 f"{route}: a zero percentage is shown for a null confidence")
-        # The same cell on the grades-by-question row: Jonas's part-3 answer is the VIS world's
+        # The same cell on the grades-by-question row: Jonas's part-2 answer is the VIS world's
         # one null confidence, and it too must read "—" / "Not recorded" (FR-UI-93).
         _open(page, served["origin"], "/results/questions", world)
         rows = (page.locator("[data-final-level]")
-                .filter(has_text=vw.JONAS).filter(has_text="Part 3"))
-        assert rows.count() == 1, f"grades by question: {rows.count()} Jonas part-3 rows"
+                .filter(has_text=vw.JONAS).filter(has_text="Part 2"))
+        assert rows.count() == 1, f"grades by question: {rows.count()} Jonas part-2 rows"
         none = rows.first.locator(".conf-none")
         assert none.count() == 1, (
             "grades by question: the null-confidence row has no '—' component "

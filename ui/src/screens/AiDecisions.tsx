@@ -32,7 +32,7 @@ import {
   ConfidenceSwatch,
   ConfidenceText,
   Dialog,
-  Highlighted,
+  QuoteText,
   IconButton,
   SegmentedControl,
   StatusPill,
@@ -621,7 +621,7 @@ function PaperDialog({ row, part, onClose }: {
           <p>No quotation was recorded for this answer.</p>
         ) : (
           row.quotes.map((quote) => (
-            <blockquote key={quote} className="paper-quote">{quote}</blockquote>
+            <blockquote key={quote} className="paper-quote"><QuoteText text={quote} /></blockquote>
           ))
         )}
       </div>
@@ -1022,7 +1022,7 @@ function AnswerRow({ row, part, index, selected, onSelect, terms }: {
         <span className="decision-quote" data-field="logs.row.quote">
           {quote === ""
             ? <span className="decision-muted">No quotation recorded.</span>
-            : <Highlighted text={quote} terms={terms} />}
+            : <QuoteText text={quote} terms={terms} />}
         </span>
       </span>
       <span className="decision-graders">

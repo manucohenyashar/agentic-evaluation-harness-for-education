@@ -179,7 +179,7 @@ def test_tc_ui_88_results_students_and_downloads(served):
         for name, (total, lowest, flags) in EXPECTED_ROWS.items():
             row = page.locator("tr.result-student").filter(has_text=name).first
             assert row.locator(".total-grade").inner_text().split()[0] == str(total), name
-            assert row.locator(".conf-chip").first.inner_text().startswith(lowest), name
+            assert row.locator(".lowest-confidence .conf-t").first.inner_text().startswith(lowest), name
             assert tuple(sorted(badge.strip() for badge in
                                 row.locator(".flag-cell .pill").all_inner_texts())) == flags, name
 

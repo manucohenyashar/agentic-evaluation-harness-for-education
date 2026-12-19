@@ -2622,3 +2622,42 @@ def test_tc_ui_21_the_new_bundle_meets_the_load_and_transition_budgets(
             problems += _health(page, log, "budgets")
             problems += _egress_problems(log, "budgets")
             _fail_with(problems)
+
+
+def test_tc_ui_115_the_read_back_names_each_page_once(
+        tmp_path, tmp_data_dir, network_guard, monkeypatch):
+    """`TC-UI-115` (P1) — the read-back of an uploaded PDF says "Page 1" once, on its own line
+    above that page's text, and "Page 2" where the second page starts; no line of the document
+    carries a page number of its own (FR-UI-102)."""
+    import importlib.util
+
+    _require_bundle()
+    samples = Path(__file__).resolve().parents[3] / "docs/live-tests/sample-materials"
+    spec = importlib.util.spec_from_file_location("sm", samples / "build_sample_materials.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    doc = module.Doc()
+    for line in ("Question 1. Name a force.", "Question 2. Name a unit."):
+        doc.line(line)
+    doc.new_page()
+    for line in ("Question 3. Name a planet.", "Question 4. Name a star."):
+        doc.line(line)
+    source = tmp_path / "two-pages.pdf"
+    source.write_bytes(doc.render())
+    with _console(tmp_data_dir, network_guard, monkeypatch, authoring=True,
+                  cfg=crw.recorded_authoring_config()) as served, \
+            spa.spa_page(served.origin) as (page, _log):
+        _goto(page, served.origin, "/package/author")
+        page.locator('input[aria-label="Choose files to upload"]').set_input_files([source])
+        page.get_by_role("button", name="Show what we understood").click()
+        understood = page.locator("section[aria-label='What we understood']")
+        understood.get_by_text("Show all the text").click()
+        blocks = understood.locator(".preview-raw .preview-blocks")
+        blocks.wait_for()
+        assert blocks.locator(".preview-page").all_inner_texts() == ["Page 1", "Page 2"]
+        shown = [line for line in blocks.inner_text().splitlines() if line.strip()]
+        assert shown[0] == "Page 1" and "Question 1" in shown[1], shown
+        assert "Question 3" in shown[shown.index("Page 2") + 1], shown
+        # The sheet prints its own footer ("Page 1 of 2"), so only the bare lines are ours.
+        assert [line for line in shown if re.match(r"Page \d+(?! of)", line)] == [
+            "Page 1", "Page 2"], shown

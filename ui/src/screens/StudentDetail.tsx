@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type {
   CriterionDetail,
@@ -16,6 +16,7 @@ import {
   Avatar,
   ConfidenceMeter,
   ConfidenceText,
+  QuoteText,
   StatusPill,
   confidenceBasisSentence,
 } from "../components/ui";
@@ -83,31 +84,6 @@ function levelIndex(criterion: CriterionDetail, line: TestRubric | undefined): n
  * design words them. The screen formats these fields; it never recomputes a confidence and
  * never holds a band threshold. Shared with the review queue (`confidenceBasisSentence`).
  */
-
-/** The quote's reader markup as an "unclear word" token — a dotted word with a tooltip, never
- * the raw `<unresolved>` tag (VI-131, N9). */
-function QuoteText({ text }: { text: string }) {
-  const pieces = text.split(/(<unresolved>[\s\S]*?<\/unresolved>)/g);
-  return (
-    <>
-      {pieces.map((piece, index) => {
-        const marked = /^<unresolved>([\s\S]*?)<\/unresolved>$/.exec(piece);
-        return marked === null ? (
-          // A malformed or unmatched tag still never reaches the teacher raw (VI-131).
-          <Fragment key={index}>{piece.replace(/<\/?unresolved>/g, "")}</Fragment>
-        ) : (
-          <span
-            key={index}
-            className="unclear"
-            title="Unclear word — the reader was not sure of this word"
-          >
-            {marked[1]}
-          </span>
-        );
-      })}
-    </>
-  );
-}
 
 /** The question's score bar in the `lv*` scale (FR-UI-92): fill against the question's max. */
 function ScoreBar({ awarded, max }: { awarded: number | null; max: number }) {

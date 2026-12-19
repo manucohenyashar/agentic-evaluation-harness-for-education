@@ -144,6 +144,9 @@ def test_tc_reg_34_final_grades_show_no_range_and_no_grade_shows_zero_percent(se
         for tab in ("Overview", "Students"):
             page.get_by_role("tab", name=tab).click()
             text = page.locator("main").inner_text()
+            # A level no student reached reads "absent 0 (0%)": a counted share of the class,
+            # not a grade or a confidence.
+            text = re.sub(r"\b0 \(0%\)", "", text)
             zero = ZERO_PERCENT.search(text)
             assert zero is None, f"{tab} shows 0%: {text[max(0, zero.start() - 40):][:90]!r}"
 

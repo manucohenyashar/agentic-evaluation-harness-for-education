@@ -39,6 +39,8 @@ ALLOWED_API_PATHS = (
     # The redesign's shell (FR-CONSOLE-47/48): the wizard polls its own state reads on every
     # screen — the context feed and the stepper's supplements — whatever panel is open.
     "/api/v1/context", "/api/v1/parked", "/api/v1/jobs", "/api/v1/impact", "/api/v1/papers",
+    # The sidebar's badges (FR-UI-76): the results, review and log states of the selected run.
+    "/api/v1/results/screen", "/api/v1/review-queue", "/api/v1/logs",
     # TC-UI-18 (FR-HELP-06): the panel names the screen's own manual section, read from the
     # manuals index. Still forbidden: `cli-help`, and any M-HELP read beyond the manuals.
     "/api/v1/manuals",

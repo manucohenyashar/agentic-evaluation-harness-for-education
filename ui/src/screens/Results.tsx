@@ -299,7 +299,8 @@ function SuccessMetrics({ doc }: { doc: ResultsDoc }) {
     const counts = new Map<string, number>();
     let graded = 0;
     for (const student of doc.students) {
-      if (student.hidden_until_blind === true) continue;
+      // Line by line: a student with one drawn line still counts on the others, or the card
+      // would say nothing is graded while the sample is open.
       const line = student.criteria.find((entry) => entry.criterion_id === scale.criterion_id);
       if (line === undefined || line.hidden_until_blind === true) continue;
       if (!scale.levels.includes(line.criterion_band)) continue;
@@ -328,7 +329,9 @@ function SuccessMetrics({ doc }: { doc: ResultsDoc }) {
   }).filter((row) => row.graded > 0);
 
   if (rows.length === 0) {
-    return <p className="step-note">No graded answers yet.</p>;
+    return anyHeldBack(doc.students)
+      ? <p className="step-note"><HeldBack /></p>
+      : <p className="step-note">No graded answers yet.</p>;
   }
   return (
     <ul className="success-metrics" data-field="results.success">
@@ -1140,6 +1143,7 @@ function MarksQuick({ doc, revision, onRevision, children }: {
       {children}
       <a
         className="button button-primary"
+        aria-describedby="csv-words"
         href={exportHref("/api/v1/results/export", {
           run_id: runId, revision: rev, format: "csv",
         })}
@@ -1147,6 +1151,7 @@ function MarksQuick({ doc, revision, onRevision, children }: {
       >
         Marks file (CSV)
       </a>
+      <FormatLine id="csv-words" spec="CSV means comma-separated values: a plain table that any spreadsheet program opens" />
     </div>
   );
 }
@@ -1187,11 +1192,13 @@ function Downloads({ doc, revision, onRevision }: {
             Marks spreadsheet (Excel)
           </a>
         </MarksQuick>
+
       </Card>
       <Card title="Confidence">
         {/* FR-GRADE-26: one row per student and grading point, with each confidence. */}
         <a
           className="button"
+          aria-describedby="csv-words"
           href={exportHref("/api/v1/results/export", { run_id: runId, format: "confidence_csv" })}
           download={`grades-with-confidence-${runId}.csv`}
         >
