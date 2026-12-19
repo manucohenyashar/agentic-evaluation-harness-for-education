@@ -66,7 +66,7 @@ def test_the_payload_carries_the_version_and_both_quoted_sources() -> None:
     assert "ANSWER 1" in fields["documents"]
 
 
-def test_the_parser_accepts_all_four_schemes_and_renders_a_marking_guide() -> None:
+def test_the_parser_accepts_several_rubric_types_and_renders_a_marking_guide() -> None:
     reply = json.dumps({
         "package": "FORCES-1",
         "questions": [
@@ -81,7 +81,7 @@ def test_the_parser_accepts_all_four_schemes_and_renders_a_marking_guide() -> No
                 "id": "Q3", "type": "open", "text": "Name the variables.",
                 "points": 2, "options": None, "expected_answer": "A and B.",
                 "rubrics": [{
-                    "type": "checklist", "points": 2,
+                    "type": "evidence_checklist", "points": 2,
                     "aspects": [
                         {"condition": "names the variable changed", "points": 1},
                         {"condition": "names the variable measured", "points": 1},
@@ -98,7 +98,7 @@ def test_the_parser_accepts_all_four_schemes_and_renders_a_marking_guide() -> No
     assert [question["id"] for question in value["questions"]] == ["Q1", "Q2", "Q3"]
     text = render_rubric_document(value)
     assert "Answer key: B" in text
-    assert "Checklist (add up the marks):" in text
+    assert "Evidence checklist (add up the marks):" in text
     assert "Levels (lowest first):" in text
     assert "## Grade boundaries" in text
 
@@ -124,11 +124,12 @@ def test_the_parser_refuses_a_bad_key_odd_bands_and_a_bad_checklist_total() -> N
     bad_checklist = _question(
         points=3,
         rubrics=[{
-            "type": "checklist", "points": 3,
-            "aspects": [{"condition": "names A", "points": 1}],
+            "type": "evidence_checklist", "points": 3,
+            "aspects": [{"condition": "names A", "points": 1},
+                        {"condition": "names B", "points": 1}],
         }])
     _value, complaints = parse_rubric_generation(_reply([bad_checklist]))
-    assert any("do not add up" in complaint for complaint in complaints)
+    assert any("adds up to 2 marks" in complaint for complaint in complaints)
 
 
 def test_the_service_generated_rubric_is_read_and_saved_beside_the_draft(tmp_path: Path) -> None:

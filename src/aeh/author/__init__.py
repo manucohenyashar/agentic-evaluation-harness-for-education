@@ -54,12 +54,13 @@ from .preview_types import (
     SourceReasonCode,
     UnsupportedConstruct,
 )
-from .progress import commit_artifacts
+from .progress import commit_artifacts, remove_artifacts
 from .rendition import render_source_page
 from .inventory import AUTHOR_INVENTORY_TEMPLATE_V, slugify_package_id
 from .rubric import AUTHOR_RUBRIC_TEMPLATE_V
 from .rubric_generation import AUTHOR_RUBRIC_GENERATION_TEMPLATE_V, \
     GENERATED_RUBRIC_NAME, generated_rubric_filename
+from .rubric_types import question_rubric_type
 from .questions import GapQuestion, check_gap_answer, gap_question, missing_points
 from .review import run_review
 from .service import PROMPT_VERSIONS, AuthoringService, authoring_service
@@ -199,6 +200,8 @@ __all__ = [
     "AUTHOR_RUBRIC_GENERATION_TEMPLATE_V",
     "GENERATED_RUBRIC_NAME",
     "generated_rubric_filename",
+    # the rubric type a built question is marked with, by its one name (FR-AUTHOR-43)
+    "question_rubric_type",
     "AUTHOR_TRANSCRIBE_TEMPLATE_V",
     "TRANSCRIBE_MIN_TEXT_LAYER_CHARS",
     "PROMPT_VERSIONS",
@@ -217,6 +220,7 @@ __all__ = [
     # library through its one public surface
     "run_review",
     "commit_artifacts",
+    "remove_artifacts",
     # the missing pieces as plain questions (FR-AUTHOR-31/32): the teacher fields derived
     # from a gap's item id and the draft, and the server's answer check (CT-AUTHOR-27)
     "GapQuestion",

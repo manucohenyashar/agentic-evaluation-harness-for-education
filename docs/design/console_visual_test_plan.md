@@ -538,7 +538,7 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
     - After the three files are uploaded, each has a summary card (pages, words, questions
       found, warnings) equal to `/api/v1/authoring/preview`.
     - The raw text is inside a closed `details`/Disclosure.
-    - **Make the draft** is disabled, with a reason, while any file is still reading, and
+    - **Make Draft** is disabled, with a reason, while any file is still reading, and
       enabled once all are "Understood".
     - During drafting there are four steps with elapsed time, and the current step is marked.
     - No visible text matches `authoring-[0-9a-f]{6,}`.

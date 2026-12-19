@@ -115,7 +115,7 @@ WALK_LOCATOR_STEPS: dict[WalkLocator, tuple[Expect, ...]] = {
         (Expect("author", "page", ONE_VISIBLE),),
     _key("locator", "\"section[aria-label='What we understood']\""):
         (Expect("author-preview", "page", ONE_VISIBLE),),
-    _key("get_by_role", "'button'", "name='Make the draft'"):
+    _key("get_by_role", "'button'", "name='Make Draft'"):
         (Expect("author-preview", "page", ONE_VISIBLE),
          Expect("author-confirm", "dialog", ONE_VISIBLE)),
     _key("locator", "'#answer-value'"): (Expect("review", "page", ONE_VISIBLE),),
@@ -169,7 +169,7 @@ def _names(kind: str, *names: str) -> tuple[KeptName, ...]:
 #: `docs/design/console-visual-rebuild-plan.md` B.10, verbatim ("Read the papers / Read them"
 #: and "Start a new grading run / Start" and "Import the test / Import" are two names each).
 B10_NAMES: tuple[KeptName, ...] = (
-    *_names("button", "Make the class", "Show what we understood", "Make the draft",
+    *_names("button", "Make the class", "Show what we understood", "Make Draft",
             "Send the answer", "Approve the package", "Read the papers", "Read them",
             "Start a new grading run", "Start", "Mark the sample", "Skip and see results",
             "Finish", "Resume", "Import the test", "Import", "Ask the assistant",
@@ -197,7 +197,7 @@ B10_CHECKED_HERE: dict[KeptName, str] = {
     KeptName("label", "made-up practice work"): "class",
     KeptName("button", "Show what we understood"): "author",
     KeptName("region", "What we understood"): "author-preview",
-    KeptName("button", "Make the draft"): "author-preview",
+    KeptName("button", "Make Draft"): "author-preview",
     KeptName("button", "Send the answer"): "review",
     KeptName("button", "Approve the package"): "review-approvable",
     KeptName("label", "Test version"): "run",

@@ -43,6 +43,9 @@ function questionMeta(question: TestRubricQuestion): string {
   if (question.points !== null) {
     parts.push(`${scoreText(question.points)} points`);
   }
+  if (question.rubric_type !== "") {
+    parts.push(`Rubric type: ${question.rubric_type}`);
+  }
   return parts.join(" · ");
 }
 

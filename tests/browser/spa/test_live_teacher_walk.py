@@ -209,9 +209,9 @@ def _drive(page, origin: str, console: Console, log) -> dict:
     preview.click()
     _wait(lambda: page.locator("section[aria-label='What we understood']").count() > 0,
           "the document preview")
-    page.get_by_role("button", name="Make the draft").click()
+    page.get_by_role("button", name="Make Draft").click()
     confirm = dialog(page)
-    confirm.get_by_role("button", name="Make the draft").click()
+    confirm.get_by_role("button", name="Make Draft").click()
     _wait(lambda: any(job.get("kind") == "authoring_draft" and job.get("state") in
                       ("succeeded", "failed") for job in _get(console.port, "/api/v1/jobs")["jobs"]),
           "the draft job to settle", timeout=600)

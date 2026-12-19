@@ -241,6 +241,10 @@ CONSOLE_CAPABILITY_PARITY: dict[str, str] = {
         "console-only: M-INGEST's `remove_paper` (through M-PIPE) takes an ungraded paper out "
         "so `aeh ingest` or the papers screen can read the scan again"
     ),
+    "discard draft package": (
+        "console-only: a terminal author names the draft file and deletes it; the console "
+        "reopens the standing draft by itself, so it needs a control that clears it"
+    ),
     "replace test paper": (
         "console-only: M-INGEST's `remove_test_paper` (through M-PIPE) removes the class's "
         "test paper while nothing is graded; `aeh ingest --assessment` then reads the right one"

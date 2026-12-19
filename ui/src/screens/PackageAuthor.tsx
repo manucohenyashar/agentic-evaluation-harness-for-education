@@ -14,11 +14,11 @@ import {
   type PreviewCellDoc,
   type PreviewDocument,
 } from "../api";
-import { ConfirmDialog, useActionState } from "../components/Confirm";
+import { ConfirmDialog, useActionState, type PendingAction } from "../components/Confirm";
 import { Field, FormatLine, formatIdFor } from "../components/Field";
 import { Screen } from "../components/Screen";
 import { useNavigate } from "../navigate";
-import { durationLabel, missingPiecesLabel, placeholderLocationLabel } from "../wizard/vocabulary";
+import { durationLabel, missingPiecesLabel, packageName, placeholderLocationLabel } from "../wizard/vocabulary";
 import { plural } from "../components/ui/format";
 import { Button, Disclosure, FileDropzone, SegmentedProgress, type Segment } from "../components/ui";
 import "../styles/screens/author.css";
@@ -669,10 +669,12 @@ function DraftingView({
 function ReportView({
   draft,
   onContinue,
+  onStartFresh,
   warnings,
 }: {
   draft: NonNullable<AuthoringDraftDoc["draft"]>;
   onContinue: () => void;
+  onStartFresh: () => void;
   warnings: string[];
 }) {
   return (
@@ -727,18 +729,47 @@ function ReportView({
       )}
       <button type="button" className="button button-primary" onClick={onContinue}>
         Continue to review
+      </button>{" "}
+      <button type="button" className="button" onClick={onStartFresh}>
+        Start fresh
       </button>
     </section>
   );
 }
 
-export function PackageAuthor({ packageId }: { packageId: string | null }) {
+/** FR-CONSOLE-111: starting fresh. Names every unfinished draft it removes, so nothing the
+ * teacher has not been told about goes. */
+export function startFreshAction(unfinished: string[]): PendingAction {
+  const names = unfinished.map((id) => packageName(id)).join(", ");
+  return {
+    title: "Start fresh",
+    description:
+      `Starting fresh discards your unfinished ${unfinished.length === 1 ? "draft" : "drafts"} of ` +
+      `${names}, with every answer and change you made. It cannot be undone. ` +
+      "Published tests stay as they are.",
+    confirm: "Start fresh",
+    danger: true,
+    action: "discard draft package",
+    body: { package_ids: unfinished },
+    said: "The unfinished draft was discarded.",
+  };
+}
+
+/** `upload`: open on the file chooser even when a drafted result is waiting (the review
+ * screen's "Re-draft from my documents"). The screen reads the newest draft, never the
+ * selected test's: the selection names the test being graded, not the one being written. */
+export function PackageAuthor({ upload = false }: { upload?: boolean }) {
   const navigate = useNavigate();
   const action = useActionState();
 
   const [phase, setPhase] = useState<Phase>("loading");
   const [ceiling, setCeiling] = useState<number | null>(null);
+  // The unfinished draft, if one stands. A published test's own draft is not one: the next
+  // test starts on a clean file chooser.
   const [existing, setExisting] = useState<AuthoringDraftDoc["draft"]>(null);
+  // Whether any draft file stands, published ones included: the next draft may replace it.
+  const [standing, setStanding] = useState(false);
+  const [unfinished, setUnfinished] = useState<string[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobRecord | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -766,6 +797,12 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
   const [testPaperKey, setTestPaperKey] = useState<string | null>(null);
   const [answerSheetKey, setAnswerSheetKey] = useState<string | null>(null);
 
+  const takeDraft = (doc: AuthoringDraftDoc): void => {
+    setExisting((doc.draft?.published ?? null) === null ? doc.draft : null);
+    setStanding(doc.draft !== null);
+    setUnfinished(doc.unfinished ?? []);
+  };
+
   // First load: the draft read answers the upload ceiling (`CT-CONSOLE-36`) and whether a
   // draft already stands; the jobs read says whether a draft job of this console is still
   // on the wire, so a reload mid-drafting re-attaches to the server's job rather than
@@ -774,14 +811,14 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     const controller = new AbortController();
     let alive = true;
     Promise.all([
-      fetchAuthoringDraft(controller.signal, packageId),
+      fetchAuthoringDraft(controller.signal),
       fetchJobs(controller.signal),
     ]).then(
       ([draftDoc, jobsDoc]) => {
         if (!alive || controller.signal.aborted) return;
         setLoadFailed(false);
         setCeiling(draftDoc.doc_max_bytes);
-        setExisting(draftDoc.draft);
+        takeDraft(draftDoc);
         const authoring = jobsDoc.jobs.filter((entry) =>
           entry.kind === "authoring_draft" || entry.kind.startsWith("authoring"),
         );
@@ -794,7 +831,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
           setPhase("drafting");
           return;
         }
-        if (draftDoc.draft !== null &&
+        if (!upload && draftDoc.draft !== null && (draftDoc.draft.published ?? null) === null &&
             authoring.some((entry) => entry.state === "succeeded")) {
           setPhase("report");
           return;
@@ -820,7 +857,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     };
     // The retry re-runs the whole first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [packageId, mounted]);
+  }, [upload, mounted]);
 
   // The drafting job's poll (`ADR-47`): the one job's read every three seconds, until the
   // job leaves the wire.
@@ -842,10 +879,10 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
             stopped = true;
             if (detail.state === "succeeded") {
               // The draft stands: re-read it, then show the report's sections.
-              fetchAuthoringDraft(controller.signal, packageId).then(
+              fetchAuthoringDraft(controller.signal).then(
                 (draftDoc) => {
                   if (controller.signal.aborted) return;
-                  setExisting(draftDoc.draft);
+                  takeDraft(draftDoc);
                   setPhase("report");
                 },
                 () => setPhase("upload"),
@@ -872,7 +909,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
       if (timer !== undefined) window.clearTimeout(timer);
       controller.abort();
     };
-  }, [phase, jobId, packageId]);
+  }, [phase, jobId]);
 
   const accept = (list: FileList | File[] | null): void => {
     if (list === null) return;
@@ -1013,7 +1050,6 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
       (file) => file.base64 !== null &&
         (file.status === "ready" || file.status === "understood"),
     );
-    const replace = existing !== null;
     const generationReady = generateRubric && testPaperKey !== null &&
       answerSheetKey !== null && testPaperKey !== answerSheetKey;
     const roleFor = (file: PickedFile): string | undefined => {
@@ -1027,17 +1063,17 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
         "first, and you can download it as a PDF when the draft is ready."
       : "";
     action.open({
-      title: replace ? "Make the draft again" : "Make the draft",
+      title: "Make Draft",
       description:
         `The console will read your ${plural(ready.length, "file")} and write a first draft of ` +
         `the test package.${generated} This can take a few minutes; you can stop it while ` +
         "it runs." +
-        (replace
+        (existing !== null
           ? " Your files are read again and the draft is written from the start; " +
             "answers you already gave are kept where the content still matches, and " +
             "you will be asked to confirm the kept ones."
           : ""),
-      confirm: replace ? "Make the draft again" : "Make the draft",
+      confirm: "Make Draft",
       action: "draft package from documents",
       body: {
         documents: ready.map((file) => {
@@ -1047,7 +1083,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
             ...(role !== undefined ? { role } : {}),
           };
         }),
-        ...(replace ? { replace: true } : {}),
+        ...(standing ? { replace: true } : {}),
         ...(generationReady ? { generate_rubric: true } : {}),
       },
     });
@@ -1078,6 +1114,26 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     });
   };
 
+  const startFresh = (): void => action.open(startFreshAction(unfinished));
+
+  // The draft is gone: so are the files and choices of the attempt it came from.
+  const clearAttempt = (): void => {
+    setFiles([]);
+    previewSeq.current += 1;
+    setPreview(null);
+    setPreviewFiles([]);
+    setPreviewBusy(false);
+    setPreviewError(null);
+    setPreviewShown(false);
+    setGenerateRubric(false);
+    setTestPaperKey(null);
+    setAnswerSheetKey(null);
+    setJob(null);
+    setJobId(null);
+    setPhase("loading");
+    setMounted((value) => value + 1);
+  };
+
   // A confirmed action's aftermath: a dispatched draft job moves the screen to its
   // progress view; a dispatched from-scratch start moves on to the editor.
   const afterAction = (result: ActionResult): void => {
@@ -1088,6 +1144,10 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
       setJobId(result.job_id);
       setJob(null);
       setPhase("drafting");
+      return;
+    }
+    if (result.action === "discard draft package") {
+      clearAttempt();
       return;
     }
     if (result.dispatched === true && result.action === "draft package from scratch") {
@@ -1169,7 +1229,18 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
         <ReportView
           draft={existing}
           warnings={reportWarnings}
-          onContinue={() => navigate("/package/review")}
+          onContinue={() => navigate("/package/review", { package: existing.package_id })}
+          onStartFresh={startFresh}
+        />
+      )}
+      {phase === "report" && action.pending !== null && (
+        <ConfirmDialog
+          pending={action.pending}
+          onClose={action.close}
+          onDone={(result) => {
+            action.finish(result);
+            afterAction(result);
+          }}
         />
       )}
       {phase === "upload" && (
@@ -1200,9 +1271,12 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
               <button
                 type="button"
                 className="button"
-                onClick={() => navigate("/package/review")}
+                onClick={() => navigate("/package/review", { package: existing.package_id })}
               >
                 Open the review
+              </button>{" "}
+              <button type="button" className="button" onClick={startFresh}>
+                Start fresh
               </button>
             </section>
           )}
@@ -1326,7 +1400,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
                 reason={makeReason}
                 onClick={startDraft}
               >
-                {existing !== null ? "Make the draft again" : "Make the draft"}
+                Make Draft
               </Button>
             </div>
             {previewError !== null && (

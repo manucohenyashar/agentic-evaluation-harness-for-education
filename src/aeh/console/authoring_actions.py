@@ -74,13 +74,14 @@ from aeh.author import (
     commit_artifacts,
     content_digest,
     generated_rubric_filename,
+    remove_artifacts,
     run_review,
     with_approval_marker,
 )
 from aeh.author import slugify_package_id
 from aeh.author import check_gap_answer, descriptor_item_id, gap_question, missing_points, \
     open_descriptors
-from aeh.author.report import draft_filename
+from aeh.author.report import draft_filename, report_filename
 from aeh.pipeline.packages import (
     PLACEHOLDER_SENTINEL,
     PackageSpecError,
@@ -92,7 +93,7 @@ from aeh.pkg import TEACHER_SCORING_CHOICES, draft_line_scoring
 
 from .html import _now
 from .authoring_reads import _load_draft, _walk_placeholders, find_draft_for
-from .authoring_reads import _with_scoring_confirmations, owner_qid
+from .authoring_reads import _with_scoring_confirmations, is_published_draft, owner_qid
 from .records import ControlOutcome
 from .version_labels import (
     PackageVersionLabel,
@@ -105,7 +106,7 @@ from .spa_reads import _strip_exception_name
 from .write_rows import _rows_for
 
 
-#: The five actions this module owns — the control-surface entries whose effect is not a
+#: The actions this module owns — the control-surface entries whose effect is not a
 #: store row the console writes itself. `perform` dispatches here before the row
 #: machinery; the enumeration (`CT-CONSOLE-02`) already declared them in the vocabulary.
 AUTHORING_CONTROL_ACTIONS: frozenset[str] = frozenset(
@@ -116,6 +117,7 @@ AUTHORING_CONTROL_ACTIONS: frozenset[str] = frozenset(
         "edit draft package",
         "approve draft package",
         "cancel job",
+        "discard draft package",
     }
 )
 
@@ -127,7 +129,7 @@ _DOCUMENT_ROLES = frozenset({"test_paper", "answer_sheet", "rubric", "other"})
 def apply_authoring_action(
     app: Any, action: str, params: Mapping[str, Any]
 ) -> ControlOutcome:
-    """The dispatch `perform` calls for the six authoring actions. Every teacher-facing
+    """The dispatch `perform` calls for the authoring actions. Every teacher-facing
     refusal returns an outcome (never a raise), so the sweep that performs each action
     bare sees a refusal, not an exception."""
     if action == "draft package from documents":
@@ -142,6 +144,8 @@ def apply_authoring_action(
         return _approve_draft_package(app, params)
     if action == "cancel job":
         return _cancel_job(app, params)
+    if action == "discard draft package":
+        return _discard_draft_package(app, params)
     raise KeyError(f"{action!r} is not an authoring control action")
 
 
@@ -248,7 +252,10 @@ def _draft_package_from_documents(
             detail=(
                 f"the draft job for these documents is already {existing['state']} "
                 f"(job {base_id}); its progress is on the jobs page."))
-    if existing is not None and existing["state"] == "succeeded" and not params.get("replace"):
+    written = app._authoring_drafts.get(base_id)
+    if (existing is not None and existing["state"] == "succeeded"
+            and not params.get("replace")
+            and (written is None or written.is_file())):
         return ControlOutcome(
             rows_written=(), refused=False, dispatched=False,
             next_action="open the draft on the authoring screen.",
@@ -381,6 +388,7 @@ def _draft_worker(
             if generated_path.is_file():
                 current += f"; the generated rubric stands at {generated_path.name}"
         registry.update(job_id, current=current)
+        app._authoring_drafts[base_id] = result.draft_path
         registry.finish(job_id, state="succeeded", finished_at=_now())
     except AuthoringCancelled as stopped:
         registry.finish(
@@ -680,6 +688,51 @@ def _edit_draft_package(app: Any, params: Mapping[str, Any]) -> ControlOutcome:
                 "stand untouched."))
 
     return _with_draft_lock(app, path, data_dir, "edit", run)
+
+
+def _discard_draft_package(app: Any, params: Mapping[str, Any]) -> ControlOutcome:
+    """Start fresh (FR-CONSOLE-111): remove the named unfinished drafts, each with its
+    report — so no earlier answer is carried into the next draft — and its generated rubric.
+    A draft that stands published is refused, and nothing is removed with it."""
+    data_dir = _data_dir(app)
+    if data_dir is None:
+        return _refused("no store is attached; there is no draft to discard.")
+    named = params.get("package_ids")
+    if not isinstance(named, list) or not named:
+        return _refused(
+            "the action names no draft: start fresh from the test package screen.")
+    ids = list(dict.fromkeys(str(entry) for entry in named))
+
+    def run() -> ControlOutcome:
+        paths: list[Path] = []
+        for package_id in ids:
+            path = find_draft_for(data_dir, package_id)
+            if path is None:
+                continue  # already gone: starting fresh twice is not a mistake
+            if is_published_draft(path):
+                return _refused(
+                    f"{package_id} is already published, so there is no unfinished draft "
+                    "of it to discard. Nothing was removed.")
+            paths.append(path)
+        if not paths:
+            return _refused("no unfinished draft stands here; there is nothing to discard.")
+        try:
+            for package_id, path in ((p.name.removesuffix(".package.draft.toml"), p)
+                                     for p in paths):
+                # The draft goes last: while it stands, the same press finishes the job.
+                remove_artifacts([path.with_name(report_filename(package_id)),
+                                  path.with_name(generated_rubric_filename(package_id)),
+                                  path])
+        except OSError:
+            return _refused(
+                "the unfinished draft could not be removed.",
+                next_action="close the draft's files if another program has them open, "
+                            "then start fresh again.")
+        return ControlOutcome(
+            rows_written=(), refused=False, dispatched=True,
+            detail="The unfinished draft was discarded.")
+
+    return _with_draft_lock(app, Path(data_dir, "authoring"), data_dir, "discard", run)
 
 
 def _approve_draft_package(app: Any, params: Mapping[str, Any]) -> ControlOutcome:

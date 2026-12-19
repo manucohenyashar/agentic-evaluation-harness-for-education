@@ -35,6 +35,13 @@ points = 2.0
 text = "A plant is left in a dark cupboard for three weeks and dies. Explain why."
 model_answer = "Without light the plant cannot photosynthesise, so it cannot make the sugar (glucose) it uses for food, and it dies."
 
+[[question]]
+id = "Q5"
+type = "open"
+points = 1.0
+text = "Which gas does a plant take in from the air to make its food?"
+model_answer = "Carbon dioxide."
+
 [[criterion]]
 id = "C_Q1_key"
 question = "Q1"
@@ -50,19 +57,19 @@ points = 3.0
 [[criterion]]
 id = "C_Q2_aspect1"
 question = "Q2"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least one point that meets this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least one point that meets this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long roots, or shallow roots that spread wide; stomata (pores) that open only at night; few or no leaves)" }]
 component_of = "C_Q2"
 
 [[criterion]]
 id = "C_Q2_aspect2"
 question = "Q2"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least two different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least two different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long roots, or shallow roots that spread wide; stomata (pores) that open only at night; few or no leaves)" }]
 component_of = "C_Q2"
 
 [[criterion]]
 id = "C_Q2_aspect3"
 question = "Q2"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least three different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least three different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long roots, or shallow roots that spread wide; stomata (pores) that open only at night; few or no leaves)" }]
 component_of = "C_Q2"
 
 [[criterion]]
@@ -86,15 +93,27 @@ points = 2.0
 [[criterion]]
 id = "C_Q4_aspect1"
 question = "Q4"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "No photosynthesis: present if the answer says that without light the plant cannot photosynthesise." }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer says that without light the plant cannot photosynthesise." }]
 component_of = "C_Q4"
 
 [[criterion]]
 id = "C_Q4_aspect2"
 question = "Q4"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "No food: present if the answer says that so the plant cannot make its food (sugar or glucose)." }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer says that so the plant cannot make its food (sugar or glucose)." }]
 component_of = "C_Q4"
+
+[[criterion]]
+id = "C_Q5"
+question = "Q5"
+score_method = "evidence_sum"
+points = 1.0
+
+[[criterion]]
+id = "C_Q5_aspect1"
+question = "Q5"
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer names carbon dioxide" }]
+component_of = "C_Q5"
 
 [grades]
 "fail" = 0.0
-"pass" = 7.0
+"pass" = 8.0

@@ -87,6 +87,7 @@ CONTROL_SURFACE_ACTIONS: tuple[str, ...] = (
     "move paper to student",         # FR-CONSOLE-66
     "remove paper",                  # FR-CONSOLE-67
     "replace test paper",            # FR-CONSOLE-68
+    "discard draft package",         # FR-CONSOLE-111
     # The statistical-validity delta r2 (FR-CONSOLE-97): a reading job stops at its cost limit
     # and **Resume** continues it from the next unread file. Its own row rather than a widened
     # `pause/resume`, which addresses a run's control queue; a reading job has no run.
@@ -426,6 +427,8 @@ CONSOLE_WRITE_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     "remove paper": ("submission.submission_id", "document.document_id"),
     "replace test paper": ("document.document_id", "submission.submission_id"),
+    # FR-CONSOLE-111: a draft's state is its files (`ADR-45`); starting fresh removes them.
+    "discard draft package": (),
     # FR-CONSOLE-97: Resume restarts the class's reading worker on the files its pause kept —
     # console memory (`ADR-47`), no store row; the read itself writes through M-INGEST.
     "resume reading": (),

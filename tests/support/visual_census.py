@@ -524,7 +524,7 @@ ACTIONS: tuple[Action, ...] = (
     _a("/package/author", r"Show what we understood", BUTTON, "A", kept=True,
        when="authoring_files"),
     _a("/package/author", r"Show all the text", VIEW, "V", when="authoring_files"),
-    _a("/package/author", r"Make the draft", BUTTON, "A", kept=True, when="authoring_files"),
+    _a("/package/author", r"Make Draft", BUTTON, "A", kept=True, when="authoring_files"),
     _a("/package/author", r"Generate a rubric from the test paper and answer sheet", INPUT,
        "input"),
     _a("/package/author", r"Stop drafting", BUTTON, "D", when="drafting"),

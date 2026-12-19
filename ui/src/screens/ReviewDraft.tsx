@@ -35,6 +35,7 @@ import {
 } from "../wizard/vocabulary";
 import { plural } from "../components/ui/format";
 import { RubricMatrix, type RubricRow } from "../components/ui/Data";
+import { startFreshAction } from "./PackageAuthor";
 import { positionName } from "./TestRubrics";
 import "../styles/screens/review-draft.css";
 
@@ -590,11 +591,12 @@ function PackageSummaryView({ summary }: { summary: PackageSummary }) {
           {summary.questions.map((question) => (
             <li key={question.number}>
               {question.number}.{" "}
+              {/* Several rubrics on one question: one line each, or their levels run together. */}
               {scoredLines(question.rubric).length === 0
                 ? "No grading point yet"
-                : scoredLines(question.rubric).map((line, index) => (
-                    <span key={line.criterion_id}>
-                      {index > 0 && "; "}
+                : scoredLines(question.rubric).map((line, index, all) => (
+                    <span key={line.criterion_id}
+                      className={all.length > 1 ? "scoring-line" : undefined}>
                       {line.correct_option !== undefined && (
                         <SummaryValue piece={line.correct_option} />
                       )}
@@ -602,6 +604,7 @@ function PackageSummaryView({ summary }: { summary: PackageSummary }) {
                       {line.levels !== undefined && (
                         <SummaryValue piece={line.levels} />
                       )}
+                      {index < all.length - 1 && ";"}
                     </span>
                   ))}
             </li>
@@ -806,10 +809,19 @@ export function ReviewDraft({ packageId }: { packageId: string | null }) {
                   <button
                     type="button"
                     className="button"
-                    onClick={() => navigate("/package/author")}
+                    onClick={() => navigate("/package/author?view=upload")}
                   >
                     Re-draft from my documents
                   </button>{" "}
+                  {published === null && (
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => action.open(startFreshAction([draft.package_id]))}
+                    >
+                      Start fresh
+                    </button>
+                  )}{" "}
                   <a
                     href="#/package/edit"
                     onClick={() => navigate("/package/edit")}
@@ -824,7 +836,13 @@ export function ReviewDraft({ packageId }: { packageId: string | null }) {
               <ConfirmDialog
                 pending={action.pending}
                 onClose={action.close}
-                onDone={action.finish}
+                onDone={(result) => {
+                  const fresh = action.pending?.action === "discard draft package";
+                  action.finish(result);
+                  if (fresh && result.refused !== true && result.error === undefined) {
+                    navigate("/package/author");
+                  }
+                }}
               />
             )}
           </>

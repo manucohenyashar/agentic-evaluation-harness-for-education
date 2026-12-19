@@ -61,8 +61,8 @@ named here, and never silently weakened):
   the browser.
 * **Re-draft carry-over (`TC-UI-11` (c))** — the plan's "confirm copy" is the carry-over
   sentence in the teacher's language; it is asserted where the redesign renders it: the review
-  screen's own re-draft section, and — from a from-scratch draft, because a world whose draft
-  job already succeeded lands on the authoring screen's report view (the shipped phase rule) —
+  screen's own re-draft section, whose button opens the file chooser even when a drafting
+  result stands (FR-CONSOLE-111), and — from a from-scratch draft —
   the authoring screen's existing-draft copy and the re-draft dispatch's confirmation, which
   carries the same sentence.
 * **The per-student log panel (`TC-UI-14` (b))** — SHIPPED DEFECT, flagged on #772 for
@@ -972,9 +972,8 @@ def test_tc_ui_11_the_review_walk_answers_survives_and_names_the_carry_over(
 
         # (c) the carry-over copy, in the teacher's language (RS-03): the review screen's own
         # re-draft section, and the re-draft *confirm* the dispatch opens on the authoring
-        # screen — reached from a from-scratch draft, because a world whose draft job already
-        # succeeded lands on the authoring screen's report view, not its upload phase (the
-        # shipped screen's own phase rule).
+        # screen. The button opens the file chooser, never the finished draft's result
+        # (FR-CONSOLE-111: a teacher who asks to re-draft is asking to choose documents).
         with spa.spa_page(served.origin) as (page, log):
             problems = []
             _goto(page, served.origin, "/package/review")
@@ -992,15 +991,17 @@ def test_tc_ui_11_the_review_walk_answers_survives_and_names_the_carry_over(
             main.get_by_role("button", name="Re-draft from my documents").click()
             spa.wait_for_screen(page)
             _wait_for(problems, "arm (c)", page,
-                      lambda: "What we understood" in page.locator("main").inner_text(),
-                      "the re-draft handover to land on the authoring screen's report view")
+                      lambda: page.locator("main").get_by_role(
+                          "button", name="Make Draft").count() == 1,
+                      "the re-draft handover to open the authoring screen's file chooser")
+            if "What we understood" in page.locator("main").inner_text():
+                problems.append("arm (c): the re-draft handover shows the old drafting result")
             problems += _health(page, log, "arm (c)")
             problems += _egress_problems(log, "arm (c)")
             _fail_with(problems)
 
-    # (c, continued) the re-draft confirm itself: a from-scratch draft leaves no succeeded
-    # authoring job, so the authoring screen keeps its upload phase and offers the re-draft
-    # dispatch, whose confirmation carries the carry-over copy. The dispatch arms only once
+    # (c, continued) the re-draft confirm itself: from a from-scratch draft the authoring
+    # screen offers the re-draft dispatch, whose confirmation carries the carry-over copy. The dispatch arms only once
     # documents are chosen, so the walk chooses the recorded AF-02 papers first.
     pdfs = []
     for index, source in enumerate(sorted(crw.af("AF-02").glob("*.pdf"))):
@@ -1035,7 +1036,7 @@ def test_tc_ui_11_the_review_walk_answers_survives_and_names_the_carry_over(
                         not in text:
                     problems.append(f"arm (c): the existing-draft copy reads {text!r}, not the "
                                     f"carry-over in the teacher's language")
-                confirm = page.get_by_role("button", name="Make the draft again")
+                confirm = page.get_by_role("button", name="Make Draft")
                 if not confirm.count():
                     problems.append("arm (c): the re-draft dispatch is missing")
                 else:
@@ -1055,7 +1056,7 @@ def test_tc_ui_11_the_review_walk_answers_survives_and_names_the_carry_over(
                         pass
                     else:
                         dialog_text = dialog.first.inner_text()
-                        if "Make the draft again" not in dialog_text:
+                        if "Make Draft" not in dialog_text:
                             problems.append(f"arm (c): the confirmation does not name the "
                                             f"re-draft: {dialog_text!r}")
                         if "answers you already gave are kept where the content still " \

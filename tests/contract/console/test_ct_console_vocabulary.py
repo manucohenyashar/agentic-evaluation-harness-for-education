@@ -781,6 +781,7 @@ def test_the_corrections_control_actions_are_the_requirements_that_add_them(repo
         "move paper to student": "FR-CONSOLE-66",
         "remove paper": "FR-CONSOLE-67",
         "replace test paper": "FR-CONSOLE-68",
+        "discard draft package": "FR-CONSOLE-111",
     }, "a corrections control action was added or removed: that is a design decision, cite it"
     for action, requirement in CORRECTIONS_CONTROL_ACTIONS.items():
         assert f"| {requirement.lower()} |" in delta, f"{requirement} is not defined in the delta"

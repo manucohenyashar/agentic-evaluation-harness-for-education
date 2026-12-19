@@ -54,17 +54,41 @@ the levels or answer keys, the marks, the grade boundaries, and the evidence a j
 should look for. A judge is a model that reads one answer against one criterion. A
 panel combines several judges' decisions.
 
-### 2.1 Four rubric types
+### 2.1 The seven rubric types
 
-| Type | Use it for | What you describe | Marks |
+Each type has its own name, and each name means one way of earning marks. Use these names
+in your rubric and the system will read it the way you meant it.
+
+| Type | How marks are earned | What you write |
+|---|---|---|
+| **Answer key** | The student picks the right printed option | The correct letter or letters |
+| **Simple evidence** | One specific piece of evidence is in the answer, or it is not. All the marks, or none | One condition. No list, no maximum |
+| **Evidence checklist** | Several specific pieces of evidence, each with its own marks. A full answer has all of them | One condition for each piece, with its marks. No maximum |
+| **Points up to a maximum** | A mark for each different correct point, until the maximum is reached. More points are acceptable than earn marks | The points you accept, the marks for each, and the maximum |
+| **Levels** | The whole answer is placed on one ladder, because the marks depend on how well it is done | Two, four or six levels, each with a name, a description and marks |
+| **Separate skills** | Two or three named skills are each placed on their own ladder, and the marks are added | The name of each skill, and its own levels |
+| **Teacher's own words** | You describe how you mark in a paragraph; the system draws a ladder from it for you to approve | Your paragraph, as you would say it to a colleague |
+
+A question uses one type. Do not give an open question both levels and evidence
+conditions. Do not give a multiple-choice question levels; it needs a key.
+
+**Start with the simplest type that is fair.** Simple evidence and the evidence checklist
+are the quickest to write, the easiest for a colleague to check, and the most reliable for
+the system to mark. Many questions need nothing more.
+
+#### The three evidence types side by side
+
+These three all ask "is it there?", never "how good is it?". They differ in how many pieces
+of evidence there are and whether the student needs all of them.
+
+| | Simple evidence | Evidence checklist | Points up to a maximum |
 |---|---|---|---|
-| **Answer key** | Multiple-choice questions | The correct option letter or letters from the printed options | The question's marks |
-| **Levels** | Open questions with levels of quality | Two, four, or six levels. Each level has a name, a short description, and marks. For a longer answer, two or three named criteria, each with its own levels | Marks rise with the level. One criterion: the top level has the question's full marks. Several criteria: the top levels add up to the question's marks |
-| **Levels from your prose** | Open questions where you wrote a paragraph about how you mark | Your own marking words, quoted as written | The top level has the question's full marks |
-| **Checklist** | Open questions where separate points earn separate marks | One condition for each mark or group of marks. A condition can say "for each different point, up to" a maximum | The conditions add up to the question's marks |
-
-A question uses one type. Do not give an open question both levels and a checklist.
-Do not give a multiple-choice question levels; it needs a key.
+| Pieces of evidence that earn marks | One | Two or more, each one named | Any from a longer list |
+| Does a full-mark answer need all of them? | Yes, the one | Yes, every one | No, only as many as the maximum |
+| Do you need a list of accepted answers? | No | No | Yes |
+| Do you need a maximum? | No | No | Yes |
+| Example question | "Which gas does a plant take in to make its food?" (1 mark) | "A plant is left in a dark cupboard and dies. Explain why." (2 marks) | "Give three ways a cactus saves water." (3 marks) |
+| Example rubric | 1 mark if the answer names carbon dioxide | 1 mark for saying it cannot photosynthesise. 1 mark for saying it cannot make its food | 1 mark for each different way, up to 3, from a list of six |
 
 #### How to choose the type for each question
 
@@ -74,11 +98,12 @@ at the first row that fits.
 | If the question... | Use | Example |
 |---|---|---|
 | Prints options and the student picks one or more | **Answer key** | "Which force stops the crate sliding? A / B / C / D" |
-| Asks for named facts, steps or items, and each correct one earns a mark | **Checklist** | "State what is changed, what is measured and one thing kept the same" (3 marks) |
-| Asks for a number of points from a wider set of acceptable answers ("give two...", "name three...") | **Checklist with a maximum** | "Name three ways a cactus survives dry places" (1 each, up to 3, from a list of five) |
-| Asks for an explanation, reasoning, comparison or judgement, and the marks depend on how well it is done | **Levels** (one criterion) | "Explain why the crate does not slide" (four levels) |
-| Asks for a longer answer that shows two or three separate skills you would give separate feedback on | **Levels with several criteria** | "Explain why Tomas keeps the lamp burning, using evidence": Reason, and Evidence |
-| You already mark it from a paragraph in your own words | **Levels from your prose** | "Full marks for a position with two linked pieces of evidence..." |
+| Is one you already mark from a paragraph in your own words | **Teacher's own words** | "Full marks for a position with two linked pieces of evidence..." |
+| Is earned by one specific fact, term or idea | **Simple evidence** | "Which gas does a plant take in to make its food?" (1 mark) |
+| Is earned by a few specific facts, steps or ideas, and a full answer has them all | **Evidence checklist** | "State what is changed, what is measured and one thing kept the same" (3 marks) |
+| Asks for a number of points from a wider set of acceptable answers ("give two...", "name three...") | **Points up to a maximum** | "Name three ways a cactus survives dry places" (1 each, up to 3, from a list of five) |
+| Asks for an explanation, reasoning, comparison or judgement, and the marks depend on how well it is done | **Levels** | "Explain why the crate does not slide" (four levels) |
+| Asks for a longer answer that shows two or three skills you would give separate feedback on | **Separate skills** | "Explain why Tomas keeps the lamp burning, using evidence": Reason, and Evidence |
 | Has a selected part and a written part | **Answer key** for the selected part, plus **one** of the above for the written part | "Circle the true statement, then explain your choice" |
 
 The command word is a good first signal:
@@ -86,28 +111,29 @@ The command word is a good first signal:
 | Command word | Usually marked with |
 |---|---|
 | choose, circle, tick, select | Answer key |
-| state, name, give, list, identify, label | Checklist (with a maximum when more answers are acceptable than marks) |
-| describe, outline | Checklist for separate features; levels when the marks depend on how complete or connected the description is |
-| explain, compare, justify, evaluate, discuss, "to what extent" | Levels; several criteria for a longer answer that shows separate skills |
+| state, name, give, list, identify, label | Simple evidence for one thing; evidence checklist for several named things; points up to a maximum when more answers are acceptable than marks |
+| describe, outline | Evidence checklist for separate features; levels when the marks depend on how complete or connected the description is |
+| explain | Evidence checklist when you can name the exact ideas that earn the marks; levels when you are judging how well it is explained |
+| compare, justify, evaluate, discuss, "to what extent" | Levels; separate skills for a longer answer |
 
-The marks are the second signal. A one- or two-mark question is almost always a key or
-a checklist. A question worth four marks or more that asks for reasoning is almost
-always levels.
+The marks are the second signal. A one- or two-mark question is almost always a key or one
+of the evidence types. A question worth four marks or more that asks for reasoning is
+almost always levels or separate skills.
 
 Some quick tests help with the close calls:
 
-- **Could two correct answers look completely different?** If yes, use levels. A
-  checklist assumes the expected route and can penalise an unusual but valid answer.
-- **Can you list every point that earns a mark?** If yes, a checklist is clearer and
+- **Could two correct answers look completely different?** If yes, use levels. The evidence
+  types assume the expected route and can penalise an unusual but valid answer.
+- **Can you name every idea that earns a mark?** If yes, an evidence type is clearer and
   more reliable than levels.
-- **Is the list of acceptable points longer than the marks?** Use a checklist with a
-  maximum.
+- **Are there more acceptable points than marks?** Use points up to a maximum. If not, you
+  do not need a list or a maximum: use simple evidence or an evidence checklist.
 - **Would you write "good reason but weak evidence" in feedback?** Then reason and
-  evidence are two criteria.
-- **Is the question worth one or two marks?** One criterion, or a short checklist.
-  Several criteria need room: four marks or more.
-- **Still unsure?** Use one criterion with four levels. It is the most widely
-  understood scheme for an open question.
+  evidence are separate skills.
+- **Is the question worth one or two marks?** Use an evidence type. Separate skills need
+  room: four marks or more.
+- **Still unsure?** Use four levels. It is the most widely understood scheme for an open
+  question.
 
 ### 2.2 Rules for levels
 
@@ -141,47 +167,59 @@ describe observable evidence, as the wording rules in 2.5 explain.
 The system does not accept an odd set. It may combine the two lowest levels, or ask you
 to settle the scheme, rather than leave a middle level that invites drift.
 
-### 2.3 Several criteria on one question
+### 2.3 Rules for separate skills
 
 A longer answer often shows more than one skill. You can score each skill on its own
-levels. This is called an analytic rubric.
+levels. Teachers also call this an analytic rubric.
 
-- Use **two or three criteria**, no more. Give each one a short name, such as "Reason"
+- Use **two or three skills**, no more. Give each one a short name, such as "Reason"
   or "Evidence from the passage".
-- Each criterion follows the rules for levels: two, four, or six levels, marks rising,
+- Each skill follows the rules for levels: two, four, or six levels, marks rising,
   and a description of what the answer does at each level.
-- Each criterion's top level is that criterion's share of the marks. The shares add up
+- Each skill's top level is that skill's share of the marks. The shares add up
   to the question's marks. For example, a six-mark question could give "Reason" up to
   three marks and "Evidence" up to three marks.
-- Make the criteria clearly different. If two criteria would reward the same sentence,
+- Make the skills clearly different. If two of them would reward the same sentence,
   merge them.
 
-Use one criterion for a short answer. Use two or three when you would honestly give
-the student separate feedback on each skill.
+Use levels for a short answer. Use separate skills when you would honestly give the
+student separate feedback on each one.
 
-### 2.4 Rules for checklists
+### 2.4 Rules for the three evidence types
 
-- Write one condition for each mark or group of marks. For example, "award one mark if
-  the answer names the independent variable."
-- Each condition is either present or absent. There is no partial credit inside one
-  condition.
-- The conditions must add up to the question's marks. A three-mark question needs
-  conditions that total three marks.
+One rule holds for all three: a condition is either present or absent. There is no partial
+credit inside one condition. If you find yourself wanting to give half, split the condition
+in two or use levels.
 
-**Lists with a maximum.** Many questions accept any of several correct points, such as
-"Give three ways a cactus survives in dry places." Write this as one condition with a
-maximum: "Award one mark for each different adaptation, up to three marks. Accept:
-spines instead of leaves, a thick waxy skin, a swollen stem that stores water, long
-shallow roots, stomata that open at night." List the answers you will accept. The list
-can be longer than the maximum, and the student only needs as many as the marks.
+**Simple evidence.** Write one condition and its marks.
 
-The system turns the maximum into simple checks: "gives at least one different
-adaptation", "at least two", "at least three". Each check earns one mark, so the
-student can never earn more than the maximum. The capped total counts toward the
-question's marks, like any other condition.
+- "1 mark if the answer names carbon dioxide."
+- The condition carries all the question's marks.
+- If you accept another wording of the same idea, say so in the same sentence: "names
+  carbon dioxide, or gives its formula". That is still one piece of evidence, not a list.
 
-Use a checklist when marks are for separate points. Use levels when marks are for how
-well the points are explained or connected.
+**Evidence checklist.** Write one condition for each piece of evidence, with its marks.
+
+- "1 mark if the answer says that without light the plant cannot photosynthesise. 1 mark if
+  it says that so the plant cannot make its food."
+- The conditions add up to the question's marks. A three-mark question needs conditions
+  that total three marks.
+- There is no maximum to state: a full answer has every piece.
+
+**Points up to a maximum.** Write the points you accept, the marks for each, and the
+maximum.
+
+- "1 mark for each different adaptation, up to 3 marks. Accept: spines instead of leaves,
+  a thick waxy skin, a swollen stem that stores water, long shallow roots, stomata that
+  open at night."
+- The list can be longer than the maximum. The student only needs as many as the marks.
+- The marks for each point, times the maximum number of points, are the question's marks.
+- The system turns the maximum into simple checks: "gives at least one different
+  adaptation", "at least two", "at least three". Each check earns one mark, so the student
+  can never earn more than the maximum, and a point repeated in other words counts once.
+
+Use an evidence type when marks are for separate ideas. Use levels when marks are for how
+well the ideas are explained or connected.
 
 ### 2.5 Wording rules
 
@@ -272,7 +310,7 @@ answers. Make the task clear:
 
 **Mixed questions** have both a selected part and a written part. They are supported,
 but they are harder to mark cleanly. If a question has both, write a key for the
-selected part and a checklist or levels for the written part. Splitting it into two
+selected part and one other type for the written part. Splitting it into two
 questions is often clearer.
 
 State how the marks split between the two parts, the way you would on a printed paper:
@@ -289,9 +327,8 @@ state the split and draft again.
 - A six-mark question needs room for several levels of quality.
 - If the top level is four marks, the question should be worth four marks. Do not
   write six levels for a two-mark question.
-- Keep the number of criteria small. One criterion is clearest for a short answer.
-  Two or three criteria suit a longer answer that shows separate skills. Many criteria
-  on one short answer usually count the same evidence more than once.
+- Use separate skills only for a longer answer, and no more than three of them. Several
+  skills on one short answer usually count the same evidence more than once.
 - A list question ("give three ways...") is worth as many marks as the points you ask
   for, not as many as the points you would accept.
 
@@ -330,10 +367,11 @@ proposal.
 For each question, write:
 
 1. The question and its marks.
-2. The rubric type: levels, checklist, or answer key. If you are not sure which, see
-   "How to choose the type for each question" in section 2.1.
-3. For several criteria, the name of each criterion and its share of the marks.
-4. The levels or conditions, in order. For a list with a maximum, the answers you
+2. The rubric type, by its name: answer key, simple evidence, evidence checklist, points up
+   to a maximum, levels, separate skills, or teacher's own words. If you are not sure
+   which, see "How to choose the type for each question" in section 2.1.
+3. For separate skills, the name of each skill and its share of the marks.
+4. The levels or conditions, in order. For points up to a maximum, the answers you
    accept and the maximum.
 5. What the answer must do at each level or for each condition.
 6. The top level or the total marks.
@@ -343,15 +381,15 @@ For the whole test, add the grade boundaries.
 
 ### 4.2 Wording that works
 
-- "Award one mark if the answer names the force of friction."
+- "Simple evidence: award one mark if the answer names the force of friction."
 - "Level 3 (3 marks): the answer names friction and explains that it balances the
   pull down the ramp."
 - "Level 1 (0 marks): the answer names no force, or names a force but does not link
   it to the crate's motion."
 - "The answer must use the source, not only general knowledge."
-- "Award one mark for each different adaptation, up to three marks. Accept: spines,
+- "Points up to a maximum: award one mark for each different adaptation, up to three marks. Accept: spines,
   waxy skin, a stem that stores water, shallow roots."
-- "Criterion Reason (up to 3 marks) ... Criterion Evidence (up to 3 marks) ..."
+- "Separate skills: Reason (up to 3 marks) ... Evidence (up to 3 marks) ..."
 
 ### 4.3 Wording to avoid
 
@@ -365,7 +403,7 @@ For the whole test, add the grade boundaries.
 - "Any three, 1 mark each" with no list of acceptable answers. The judge cannot tell a
   valid point from a guess. List what you accept, and say whether other valid points
   also count.
-- Four or more criteria on one question. Use two or three, or split the question.
+- Four or more skills on one question. Use two or three, or split the question.
 
 ---
 
@@ -373,7 +411,7 @@ For the whole test, add the grade boundaries.
 
 Each example below is an example, not a required template.
 
-### Example 1: A multiple-choice answer key
+### Example 1: Answer key
 
 **Question.** Which process releases oxygen into the air? (1 mark)
 
@@ -387,7 +425,7 @@ D. Decay
 **Why it works.** The key is one of the printed options. The question has one best
 answer. The marks equal the question total.
 
-### Example 2: An open question with four levels
+### Example 2: Levels
 
 **Question.** Explain why the crate does not slide down the ramp. (4 marks)
 
@@ -402,24 +440,31 @@ answer. The marks equal the question total.
 the full four marks. Each description says what the answer does. There are no quality
 labels and no numbers in the descriptions.
 
-### Example 3: An evidence checklist
+### Example 3: Simple evidence
 
-**Question.** Describe how you would test whether light is needed for
-photosynthesis. (3 marks)
+**Question.** Which gas does a plant take in from the air to make its food? (1 mark)
+
+**Rubric.** Award one mark if the answer names carbon dioxide.
+
+**Why it works.** One idea earns the mark. There is nothing to add up, no list to keep and
+no maximum to explain, so it is quick to write and two markers will always agree.
+
+### Example 4: Evidence checklist
+
+**Question.** A plant is left in a dark cupboard for three weeks and dies. Explain why.
+(2 marks)
 
 **Rubric.**
 
-- Award one mark if the answer names the thing you change (light present or absent).
-- Award one mark if the answer names the thing you measure (for example, starch or
-  oxygen).
-- Award one mark if the answer names one thing you keep the same (for example,
-  temperature or leaf type).
+- Award one mark if the answer says that without light the plant cannot photosynthesise.
+- Award one mark if the answer says that so the plant cannot make its food (sugar or
+  glucose).
 
-**Why it works.** The three conditions are separate and observable. They add up to
-three marks. A student who plans a good test but forgets a control still earns
-partial credit.
+**Why it works.** The question says "explain", but the marks are for two ideas you can
+name. The two conditions are separate and observable, and they add up to two marks. A
+student who writes only "no photosynthesis" earns one of them.
 
-### Example 4: A list with a maximum
+### Example 5: Points up to a maximum
 
 **Question.** Give three ways a cactus is adapted to living in a dry place. (3 marks)
 
@@ -437,12 +482,12 @@ writes five correct points still earns three marks. A student who repeats the sa
 point twice in different words earns one mark, because each check counts different
 adaptations.
 
-### Example 5: One question scored on two criteria
+### Example 6: Separate skills
 
 **Question.** Why does Tomas keep the lamp burning even though the big ships no longer
 come? Use evidence from the passage. (6 marks)
 
-**Criterion: Reason (up to 3 marks)**
+**Skill: Reason (up to 3 marks)**
 
 | Level | Marks | Description |
 |---|---:|---|
@@ -451,7 +496,7 @@ come? Use evidence from the passage. (6 marks)
 | Clear | 2 | Says someone might still need the light. |
 | Developed | 3 | Says someone might still need the light and explains why that matters to Tomas. |
 
-**Criterion: Evidence from the passage (up to 3 marks)**
+**Skill: Evidence from the passage (up to 3 marks)**
 
 | Level | Marks | Description |
 |---|---:|---|
@@ -460,12 +505,12 @@ come? Use evidence from the passage. (6 marks)
 | Detail | 2 | Gives one detail from the passage, such as the small fishing boat. |
 | Linked | 3 | Gives a detail from the passage and says how it supports the reason. |
 
-**Why it works.** Each criterion has four levels and rising marks. The two top levels
-add up to the question's six marks. The criteria are different skills, so no sentence
+**Why it works.** Each skill has four levels and rising marks. The two top levels
+add up to the question's six marks. The skills are different, so no sentence
 earns marks twice, and the student gets separate feedback on the reason and on the
 evidence.
 
-### Example 6: Levels taken from your own words
+### Example 7: Teacher's own words
 
 **Your words.** "I want students to take a position, use two pieces of evidence from
 the source, and explain how each piece supports the position. A one-sided answer that
@@ -480,7 +525,7 @@ the proposal. Your words remain the authority.
 **Why this matters.** You do not have to write a table. A clear paragraph is enough,
 as long as it says what the answer must do and does not contradict itself.
 
-### Example 7: A choice with an explanation
+### Example 8: A choice with an explanation
 
 **Your words.** "Question 3 (4 marks). Which material is the best insulator for a hot
 drink cup? A metal, B glass, C polystyrene, D thin plastic. Explain your choice.
@@ -495,7 +540,7 @@ marks that are left. The question's maximum stays 4.
 **Why this matters.** The split comes from your paper, not from the system. Leave it
 out and the choice counts one mark, which the authoring report tells you about.
 
-### Example 8: A full test description
+### Example 9: A full test description
 
 This is an example of how to write a complete test and rubric in plain words.
 
@@ -517,37 +562,50 @@ Use four levels, lowest first:
   balances the pull down the ramp.
 The top level has 4 marks, the question total.
 
-Question 3 (3 marks, open, checklist)
+Question 3 (1 mark, open, simple evidence)
+Name the unit used to measure force.
+- Award 1 mark if the answer names the newton.
+
+Question 4 (3 marks, open, evidence checklist)
+Describe how you would test whether a steeper ramp makes a trolley go faster.
 Award the marks separately:
 - Award 1 mark if the answer states what is changed.
 - Award 1 mark if the answer states what is measured.
 - Award 1 mark if the answer states one thing kept the same.
 The conditions total 3 marks, the question total.
 
-Question 4 (2 marks, open, checklist with a maximum)
+Question 5 (2 marks, open, points up to a maximum)
 Give two forces that can slow a moving bicycle.
 Award 1 mark for each different force, up to 2 marks. Accept: friction, air
 resistance (drag), the brakes' friction on the wheel, rolling resistance.
 
-Question 5 (6 marks, open, two criteria)
+Question 6 (6 marks, open, separate skills)
 Explain how a seat belt protects a passenger in a sudden stop.
-Criterion Physics idea (up to 4 marks), four levels, lowest first:
+Skill Physics idea (up to 4 marks), four levels, lowest first:
 - 0 marks: names no force or motion idea.
 - 1 mark: says the belt holds the passenger, with no physics idea.
 - 2 marks: says the passenger keeps moving forward when the car stops.
 - 4 marks: says the passenger keeps moving forward and the belt applies a force that
   stops them over a longer time.
-Criterion Use of terms (up to 2 marks), two levels, lowest first:
+Skill Use of terms (up to 2 marks), two levels, lowest first:
 - 0 marks: uses no physics terms, or uses them wrongly.
 - 2 marks: uses force, motion or inertia correctly.
-The criteria total 6 marks, the question total.
+The skills total 6 marks, the question total.
+
+Question 7 (4 marks, open, teacher's own words)
+Is it safer to drive slowly on a wet road? Explain your view.
+I give full marks when the student says yes and links less grip on a wet road to a longer
+stopping distance. If they mention less grip but do not say what it does to stopping, that
+is half. If they only say it is safer, with no reason from the lesson, they get a little.
+A blank answer or one about something else gets nothing.
 
 Grade boundaries: A 80% and above; B 70–79%; C 60–69%; D 50–59%; E below 50%.
 ```
 
-The system will propose the key for Question 1, four levels for Question 2, three
-checklist conditions for Question 3, a capped list for Question 4, two criteria for
-Question 5, and the grade boundaries. You review and correct
+The test uses each rubric type once. The system will propose the key for Question 1, four
+levels for Question 2, one piece of evidence for Question 3, three checklist conditions for
+Question 4, points up to a maximum for Question 5, two skills for Question 6, four levels
+drawn from your paragraph for Question 7, and the grade boundaries. You review and correct
 the proposal before it is used.
 
 ---
@@ -561,13 +619,14 @@ the proposal before it is used.
 | Marks fall as the level rises | The proposal is repaired or refused | Keep marks rising with the level |
 | A description says "good" or "excellent" | The judge may grade overall quality instead of the criterion | Say what the answer does |
 | A description says "3 examples" | The number is read as a marks scale | Say "several relevant examples" or name them |
-| Levels and a checklist for one question | The system sees two schemes | Choose one type |
+| Levels and evidence conditions for one question | The system sees two schemes | Choose one type |
+| A list and a maximum for a question with one or two fixed answers | More to write, and more for the system to count, with no gain | Use simple evidence or an evidence checklist |
 | Two mark totals or two level counts | The system quotes the contradiction and asks you to settle it | State which scheme is current |
 | No grade boundaries | The package leaves a placeholder | State the boundaries, or fill them in during review |
 | A question cannot show the difference between levels | The rubric has nothing to separate the levels | Rewrite the question so the difference can appear |
-| Many criteria on one short answer | The same evidence is counted more than once | Use one criterion, or make the criteria clearly different |
-| Four or more criteria on one question | The system refuses the scheme | Use two or three criteria, or split the question |
-| Criteria whose top levels do not add up to the question's marks | The system refuses the scheme | Give each criterion its share of the marks |
+| Several skills on one short answer | The same evidence is counted more than once | Use levels, or make the skills clearly different |
+| Four or more skills on one question | The system refuses the scheme | Use two or three skills, or split the question |
+| Skills whose top levels do not add up to the question's marks | The system refuses the scheme | Give each skill its share of the marks |
 | "Any three, 1 mark each" with no list | The judge cannot tell which points count | List the answers you accept |
 | A list question with marks for every acceptable answer | The total is more than the question is worth | State the maximum: "up to three marks" |
 | A choice-and-explain question with no mark split | The choice counts one mark and the authoring report names the assumption | State the split: "1 mark for the choice, 3 for the explanation" |
@@ -644,14 +703,13 @@ These are practical lessons from assessment research. They support the rules abo
 - [ ] Every multiple-choice question has one clear key from its printed options.
 - [ ] Each question's rubric type fits the answer it asks for (see "How to choose the
       type for each question" in 2.1).
-- [ ] Every question's rubric type matches what the question asks for (section 2.1).
 - [ ] Every open question uses one rubric type.
-- [ ] A question with several criteria has two or three named criteria whose top
-      levels add up to the question's marks.
-- [ ] A list question states its maximum and the answers you accept.
+- [ ] A separate-skills question has two or three named skills whose top levels add up
+      to the question's marks.
+- [ ] A points-up-to-a-maximum question states its maximum and the answers you accept.
 - [ ] Levels come in twos, fours, or sixes.
 - [ ] Marks rise with the level, and the top level has the question's full marks.
-- [ ] Checklist conditions add up to the question's marks.
+- [ ] Evidence checklist conditions add up to the question's marks.
 - [ ] Descriptions say what the answer does. They avoid good, excellent, weak,
       adequate, "out of", and numbers.
 - [ ] Each question has one settled scheme.

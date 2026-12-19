@@ -84,6 +84,9 @@ class ConsoleApp(StoreReadsMixin, ScreenRenderingMixin, SetupScreensMixin, RunSc
         self._authoring_locks: dict[str, str] = {}
         self._authoring_threads: dict[str, Any] = {}
         self._authoring_attempts: dict[str, int] = {}
+        #: The draft each finished drafting job wrote, so a discarded draft's documents can be
+        #: drafted again (FR-CONSOLE-111).
+        self._authoring_drafts: dict[str, Any] = {}
         self._authoring_lock_guard = threading.Lock()
         #: The papers' reading (B4): uploaded scans waiting to be read, one queue per class,
         #: each drained by one worker thread whose progress is a `paper_intake` job in the

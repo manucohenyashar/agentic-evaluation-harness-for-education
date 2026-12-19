@@ -280,11 +280,11 @@ def _row_2a_author(page: Any, port: int, origin: str) -> None:
     preview.wait_for(timeout=120_000)
     assert preview.locator(".preview-file").count() == 3, (
         "the preview shows fewer than the three documents")
-    # Make the draft: the four-step stepper and its elapsed time, and no job id.
-    page.get_by_role("button", name="Make the draft").click()
+    # Make Draft: the four-step stepper and its elapsed time, and no job id.
+    page.get_by_role("button", name="Make Draft").click()
     dialog = page.get_by_role("dialog").last
     dialog.wait_for()
-    dialog.get_by_role("button", name="Make the draft").click()
+    dialog.get_by_role("button", name="Make Draft").click()
     progress = page.locator("section[aria-label='Drafting progress']")
     progress.wait_for(timeout=60_000)
     assert progress.locator("ol.segmented-progress li.segment").count() == 4, (

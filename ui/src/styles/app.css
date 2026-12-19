@@ -1924,6 +1924,11 @@ html {
   padding-left: 1.25rem;
 }
 
+/* One rubric of a question marked on several. */
+.scoring-line {
+  display: block;
+}
+
 .summary-source {
   color: var(--color-muted);
   font-size: var(--font-size-sm);

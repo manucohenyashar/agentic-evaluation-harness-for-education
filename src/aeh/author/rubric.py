@@ -29,6 +29,7 @@ from aeh.prompt_docs import load_prompt
 from aeh.prov import PromptPayload, json_from_reply
 
 from .prompts import STEP_REPAIR_TEMPLATE
+from .rubric_types import COUNTED_CHECK_OPENING
 from .validation import validate_draft
 
 #: The versioned rubric prompt (FR-AUTHOR-20). A bump invalidates the affected recordings
@@ -425,8 +426,8 @@ def _is_ladder(bands: list[dict[str, Any]]) -> bool:
 def capped_check_text(condition: str, n: int) -> str:
     """The `n`-th cumulative check of a capped condition, in words (no digits)."""
     if n == 1:
-        return f"the answer gives at least one point that meets this condition: {condition}"
-    return (f"the answer gives at least {_COUNT_WORDS[n - 1]} different points that each "
+        return f"{COUNTED_CHECK_OPENING}one point that meets this condition: {condition}"
+    return (f"{COUNTED_CHECK_OPENING}{_COUNT_WORDS[n - 1]} different points that each "
             f"meet this condition: {condition}")
 
 

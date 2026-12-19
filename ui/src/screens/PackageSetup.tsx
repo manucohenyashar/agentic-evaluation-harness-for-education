@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import {
+  fetchAuthoringDraft,
   fileToBase64,
   performAction,
   type ActionResult,
@@ -29,6 +30,7 @@ import {
 import { packageName, versionName } from "../wizard/vocabulary";
 import { useScreenRead } from "../useScreenRead";
 import { useNavigate } from "../navigate";
+import { startFreshAction } from "./PackageAuthor";
 import "../styles/screens/package-hub.css";
 
 const IMPORT_FORMAT =
@@ -53,6 +55,45 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
   const [importing, setImporting] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [naming, setNaming] = useState(false);
+  // FR-CONSOLE-111: the new test chosen while an unfinished draft still stands.
+  const [startAfter, setStartAfter] = useState<(() => void) | null>(null);
+
+  // A new test never opens the last attempt: an unfinished draft is continued or discarded
+  // first. A console that cannot answer does not hold the teacher up.
+  const startNew = (go: () => void): void => {
+    fetchAuthoringDraft().then(
+      (doc) => {
+        const unfinished = doc.unfinished ?? [];
+        if (unfinished.length === 0) go();
+        else {
+          const fresh = startFreshAction(unfinished);
+          setStartAfter(() => go);
+          action.open({
+            ...fresh,
+            title: "You have an unfinished draft",
+            description: `Continue where you left off, or start fresh. ${fresh.description}`,
+            detail: (
+              <p>
+                {unfinished.map((id) => (
+                  <Button
+                    key={id}
+                    variant="secondary"
+                    onClick={() => {
+                      action.close();
+                      navigate("/package/review", { package: id });
+                    }}
+                  >
+                    {`Continue ${packageName(id)}`}
+                  </Button>
+                ))}
+              </p>
+            ),
+          });
+        }
+      },
+      go,
+    );
+  };
 
   const openPublish = (): void => {
     if (read.data === null || read.data.draft === null) {
@@ -75,8 +116,8 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
   };
 
   const newTest: MenuItem[] = [
-    { label: "From documents", onSelect: () => navigate("/package/author") },
-    { label: "Empty", onSelect: () => setNaming(true) },
+    { label: "From documents", onSelect: () => startNew(() => navigate("/package/author")) },
+    { label: "Empty", onSelect: () => startNew(() => setNaming(true)) },
     { label: "Import file", onSelect: () => setImporting(true) },
   ];
 
@@ -213,7 +254,11 @@ export function PackageSetup({ context }: { context: ContextDoc | null }) {
               onClose={action.close}
               onDone={(result) => {
                 const scratch = action.pending?.action === "draft package from scratch";
+                const fresh = action.pending?.action === "discard draft package";
                 action.finish(result);
+                if (fresh && result.refused !== true && result.error === undefined) {
+                  startAfter?.();
+                }
                 if (scratch && result.refused !== true && result.error === undefined) {
                   navigate("/package/edit");
                 }

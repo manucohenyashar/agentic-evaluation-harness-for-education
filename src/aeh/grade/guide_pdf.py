@@ -58,10 +58,11 @@ _KEEP_WITH = 46
 _RULE_SPACE = 16
 
 _HEADINGS = (("#### ", "criterion"), ("### ", "part"), ("## ", "question"), ("# ", "title"))
-#: "Answer key: B", "Levels (lowest first):", and a level's own name are set in bold.
+#: "Answer key: B", "Levels (lowest first):", and a level's own name are set in bold. The
+#: names are the rubric types' own (`aeh.author.rubric_types`), each with its short note.
 _LEAD_IN = re.compile(
-    r"\A(Answer key|Levels(?: \(lowest first\))?|Checklist(?: \(add up the marks\))?|"
-    r"Marks|Teacher's grading words):")
+    r"\A((?:Answer key|Simple evidence|Evidence checklist|Points up to a maximum|Levels|"
+    r"Separate skills|Teacher's own words)(?: \([^)]*\))?|Marks):")
 
 
 def _width(text: str, style: _Style, *, bold: bool = False) -> float:

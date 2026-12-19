@@ -405,7 +405,7 @@ COVERED_ELSEWHERE: dict[tuple[str, str], str] = {
     ("/package/author", "Browse files"): "TC-UI-77 (the native file chooser)",
     ("/package/author", "Choose files to upload"): "TC-UI-77 (file selection)",
     ("/package/author", "Show what we understood"): "TC-UI-77 (the authoring preview)",
-    ("/package/author", "Make the draft"): "TC-UI-77 (the drafting job)",
+    ("/package/author", "Make Draft"): "TC-UI-77 (the drafting job)",
     ("/package/examples", "Skip this step"): "TC-UI-75 (the examples skip)",
     ("/package/examples", "Upload the examples"): "TC-UI-75 (the example upload)",
     ("/package/examples", "Answer sheets"): "TC-UI-75 (scan upload)",
