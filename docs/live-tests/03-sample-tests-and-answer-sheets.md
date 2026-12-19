@@ -1,6 +1,6 @@
 # Sample tests and answer sheets for the first live test
 
-*Three short tests, ready to use, with student answer sheets that behave like a real class: strong papers, middle papers, weak papers, and the awkward ones every teacher knows (the paper with no name, the wrong test, the doubled tick).*
+*Four tests, ready to use, with student answer sheets that behave like a real class: strong papers, middle papers, weak papers, and the awkward ones every teacher knows (the paper with no name, the wrong test, the doubled tick).*
 
 Everything here is **made up**. The students do not exist, so these papers are marked `synthetic`, which is what lets them go to OpenRouter without anyone's consent (see [01, section 7](01-hosting-and-configuration.md)).
 
@@ -24,20 +24,27 @@ sample-materials/pdf/
 │   ├── 03-rubric.pdf
 │   ├── 04-blank-answer-sheet.pdf
 │   └── answer-sheets/              four finished sheets (E7-001 Ines Moreau … E7-004 Luis Ortega)
-└── SCI8-PLANTS-01/                 Grade 8 Science: Plants and Water (12 marks; a point list with a
-    │                               maximum, and a question marked on two named criteria)
+├── SCI8-PLANTS-01/                 Grade 8 Science: Plants and Water (12 marks; a point list with a
+│   │                               maximum, and a question marked on two named criteria)
+│   ├── 01-test-paper.pdf
+│   ├── 02-model-answer.pdf
+│   ├── 03-rubric.pdf
+│   ├── 04-blank-answer-sheet.pdf
+│   └── answer-sheets/              four sheets in simulated handwriting (S8-001 Noa Peretz … S8-004 Jonah Ellis)
+└── HIS8-CIVIL-WAR-01/              Grade 8 History: The American Civil War (24 marks; a three-page essay
+    │                               marked on facts, structure and language)
     ├── 01-test-paper.pdf
     ├── 02-model-answer.pdf
     ├── 03-rubric.pdf
     ├── 04-blank-answer-sheet.pdf
-    └── answer-sheets/              four sheets in simulated handwriting (S8-001 Noa Peretz … S8-004 Jonah Ellis)
+    └── answer-sheets/              four essays, three handwritten pages each (H8-001 Maya Lindqvist … H8-004 Caleb Whitfield)
 ```
 
-Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`, `sci8-plants-01.package.toml`), the ready-made backups the console imports (`ps9-forces-01.aehpkg`, `eng7-read-01.aehpkg`, `sci8-plants-01.aehpkg`), and the class list (`ps9-roster.txt`, `eng7-roster.txt`, `sci8-roster.txt`: a comma-separated values (CSV) file with a `full_name,student_ref` header). Between them, the three tests use every way the system can score a rubric line, and the two rubric forms teachers use most beyond a plain set of levels: a point list with a maximum, and one answer marked on several named criteria (section 4a).
+Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`, `sci8-plants-01.package.toml`, `his8-civil-war-01.package.toml`), the ready-made backups the console imports (`ps9-forces-01.aehpkg`, `eng7-read-01.aehpkg`, `sci8-plants-01.aehpkg`, `his8-civil-war-01.aehpkg`), and the class list (`ps9-roster.txt`, `eng7-roster.txt`, `sci8-roster.txt`, `his8-roster.txt`: a comma-separated values (CSV) file with a `full_name,student_ref` header). Between them, the three tests use every way the system can score a rubric line, and the two rubric forms teachers use most beyond a plain set of levels: a point list with a maximum, and one answer marked on several named criteria (section 4a).
 
 The four setup files per test are the ones the design says a teacher uploads: **test paper, model answer, rubric** (and, optionally, marked papers). The `answer-sheets/` are the "students" for the run.
 
-**Honest limit:** the physics and English sheets are *typed*, not handwritten. A typed page is the easy case for a page-reading model. These sheets rehearse the paper trail (names, ticks, wrong tests, blanks), not handwriting. The science sheets are a step closer: a printed booklet with the name, the tick and every answer in **simulated** handwriting (a handwriting font in blue ink with a small wobble, as images with no text layer underneath). That exercises the image path, but a font is far tidier than a real student's hand. To test handwriting, print the `04-blank-answer-sheet.pdf`, have two or three people fill it in by pen, scan to PDF, and add those files next to these. Keep the printed `Assessment: …` and `Student: …` lines legible; the student identifier (ID) line, labelled `Student ID:`, is optional.
+**Honest limit:** the physics and English sheets are *typed*, not handwritten. A typed page is the easy case for a page-reading model. These sheets rehearse the paper trail (names, ticks, wrong tests, blanks), not handwriting. The science and history sheets are a step closer: a printed booklet with the name, the tick and every answer in **simulated** handwriting (a handwriting font in blue ink with a small wobble, as images with no text layer underneath). That exercises the image path, but a font is far tidier than a real student's hand. To test handwriting, print the `04-blank-answer-sheet.pdf`, have two or three people fill it in by pen, scan to PDF, and add those files next to these. Keep the printed `Assessment: …` and `Student: …` lines legible; the student identifier (ID) line, labelled `Student ID:`, is optional.
 
 ## 2. Test 1: Grade 9 Physical Science, "Forces and Motion" (`PS9-FORCES-01`)
 
@@ -146,6 +153,33 @@ What the test is there to prove in a live run:
 * **Two criteria on one answer.** Q3's two lines are graded separately, so a plan that names the variables but keeps nothing the same (Lena Brandt: 2 + 0) is told so, rather than averaged into one level.
 * **Handwriting, simulated.** The sheets carry no text layer under the student's writing, so the page reader has to read the ink. See the honest limit in section 1.
 
+## 3c. Test 4: Grade 8 History, "The American Civil War" (`HIS8-CIVIL-WAR-01`): a three-page essay
+
+One question, 24 marks: an essay of about three pages on what caused the war, how different groups saw it, and how it changed the United States. Every answer sheet is three pages of simulated handwriting on ruled lines. The text of the four essays is in [`sample-materials/essays/`](sample-materials/essays/).
+
+The one answer is marked on **three named criteria, added up**:
+
+| Line | Name | Points | Levels, lowest first |
+|---|---|---|---|
+| `C_Q1_1` | Historical facts and perspectives | 0 / 4 / 8 / 12 | no correct fact … the causes, several groups' views and the results, all correct |
+| `C_Q1_2` | Essay structure | 0 / 2 / 4 / 6 | no order … introduction, several body paragraphs, each with its own point, and a conclusion |
+| `C_Q1_3` | Language | 0 / 2 / 4 / 6 | cannot be followed … clear, varied and almost free of errors |
+
+The exact wording is in `03-rubric.pdf`. Grade policy: *total out of 24; 14 or more is a "pass", below 14 is a "fail".*
+
+| Sheet | Student | Facts | Structure | Language | Expected total | Intake (checked) |
+|---|---|---|---|---|---|---|
+| `H8-001-strong` | Maya Lindqvist | 12 | 6 | 6 | **24, pass** | admitted |
+| `H8-002-facts-without-structure` | Owen Castellano | 12 | 2 | 4 | **18, pass** | admitted |
+| `H8-003-well-written-wrong-facts` | Priya Raman | 4 | 6 | 6 | **16, pass** | admitted |
+| `H8-004-weak` | Caleb Whitfield | 4 | 2 | 2 | **8, fail** | admitted |
+
+What the test is there to prove in a live run:
+
+* **Separate marks for separate qualities.** Owen Castellano's and Priya Raman's essays are opposites. A grader that gives one overall impression gets both wrong.
+* **Long handwritten papers.** Three pages per student have to be read, kept in order, and graded as one answer.
+* **The right-test check on an essay.** A three-page answer uses far more words than its question, so the check compares long answers by the printed test code instead of by shared words.
+
 ## Rubric clarity examples: keep separate
 
 The three made-up papers are already filled in. They contain answers but **no teacher marks**. You do not need to copy, print, or scan anything.
@@ -194,6 +228,7 @@ Aisha Bello,S9-001
 * `PS9-FORCES-01` cohort: Aisha Bello … Farah Nasser (refs `S9-001` … `S9-006`), in [`config/ps9-roster.txt`](config/ps9-roster.txt)
 * `ENG7-READ-01` cohort: Ines Moreau … Luis Ortega (refs `E7-001` … `E7-004`), in [`config/eng7-roster.txt`](config/eng7-roster.txt)
 * `SCI8-PLANTS-01` cohort: Noa Peretz, Ravi Menon, Lena Brandt, Jonah Ellis (refs `S8-001` … `S8-004`), in [`config/sci8-roster.txt`](config/sci8-roster.txt)
+* `HIS8-CIVIL-WAR-01` cohort: Maya Lindqvist, Owen Castellano, Priya Raman, Caleb Whitfield (refs `H8-001` … `H8-004`), in [`config/his8-roster.txt`](config/his8-roster.txt)
 
 The `student_ref` is the internal handle the tools and traces use; the screens, reports and these guides show the name. Cohort identifiers used by the check script are `coh-ps9-forces-01` and `coh-eng7-read-01`; the deployment tutorial's walkthrough uses `ps9-class` and `eng7-class`. Mark both `synthetic`. Note that Farah Nasser is on the roster even though their page carries no name; that is the point.
 
@@ -206,10 +241,11 @@ Each test has a package spec in [`config/`](config/), built and published with `
 | [`ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml) | 4 multiple-choice keys, 2 four-band lines | key lookup, `bands` |
 | [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml) | 1 point list with a maximum (an evidence checklist of 2 cumulative items), 1 four-band line, 1 line in the teacher's own words | `evidence_sum`, `bands`, `general` |
 | [`sci8-plants-01.package.toml`](config/sci8-plants-01.package.toml) | 1 multiple-choice key, 1 point list with a maximum (3 cumulative items), 1 question on two named criteria (two four-band lines), 1 evidence checklist (2 items) | key lookup, `evidence_sum`, `bands` with `construct_tag` |
-| [`eng7-read-01.aehpkg`](config/eng7-read-01.aehpkg), [`ps9-forces-01.aehpkg`](config/ps9-forces-01.aehpkg), [`sci8-plants-01.aehpkg`](config/sci8-plants-01.aehpkg) | The same packages as console-importable `.aehpkg` backups (Route B in [05](05-console-teacher-walk.md)) | Console **Set up a test package → Import a test** |
+| [`his8-civil-war-01.package.toml`](config/his8-civil-war-01.package.toml) | 1 essay question on three named criteria (three four-band lines) | `bands` with `construct_tag` |
+| [`eng7-read-01.aehpkg`](config/eng7-read-01.aehpkg), [`ps9-forces-01.aehpkg`](config/ps9-forces-01.aehpkg), [`sci8-plants-01.aehpkg`](config/sci8-plants-01.aehpkg), [`his8-civil-war-01.aehpkg`](config/his8-civil-war-01.aehpkg) | The same packages as console-importable `.aehpkg` backups (Route B in [05](05-console-teacher-walk.md)) | Console **Set up a test package → Import a test** |
 | [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml), [`ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml) | The same two packages as the exchangeable `.package.toml` test file (the questions and rubrics, no student work) | Console **Set up a test package → Import a test** |
 
-**Run both to grade every kind of rubric line the system supports.** The comments in each file say what every field means.
+**The physics and English tests together grade every kind of rubric line the system supports.** Science and history add handwriting, the point list with a maximum, and several named criteria on one answer. The comments in each file say what every field means.
 
 ## 5. The rules these sheets follow (and yours must too)
 

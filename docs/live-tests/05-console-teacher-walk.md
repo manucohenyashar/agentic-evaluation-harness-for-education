@@ -15,7 +15,26 @@
 
 The reading and the grading go through exactly the same code as the terminal commands: the console's papers upload calls the same intake door `aeh ingest` uses (same page reader, same five checks, same parking), and its run start is the same run `aeh run` starts.
 
-**Where this was checked, honestly.** The console path was driven end to end in a browser on 2026-10-18 against a stand-in for OpenRouter that answers each page with the sample script's transcript (the same stand-in `aeh ingest`'s own checks use): class from the typed list → the English sheets read (4 of 4 ready) → priced run start. The intake half is a permanent regression case (`TC-CONSOLE-77`). It has **not yet been run against real OpenRouter**; that is what this walk is for. Record it as a first run.
+**Where this was checked, honestly.** The console path was driven end to end in a browser on 2026-10-18 against a stand-in for OpenRouter that answers each page with the sample script's transcript (the same stand-in `aeh ingest`'s own checks use): class from the typed list → the English sheets read (4 of 4 ready) → priced run start. The intake half is a permanent regression case (`TC-CONSOLE-77`). The English test has also been run against real OpenRouter by [the paid acceptance check](#the-paid-acceptance-check-engineers-before-a-release). The other three tests have **not** been walked in the console against real OpenRouter: record them as first runs.
+
+## The four sample tests, at a glance
+
+Steps 1 to 6 below walk through one test, the English one. The session is complete only when **all four** tests have gone through the same steps: each shows something the others do not. Every file is in [`sample-materials/pdf/`](sample-materials/pdf/) (one folder per test) and [`config/`](config/).
+
+| Order | Test (folder and printed code) | What only this test shows | Class name | Class list file | Ready-made test (route B) | Answer sheets | Expect after reading |
+|---|---|---|---|---|---|---|---|
+| 1 | English reading, `ENG7-READ-01` (8 marks) | Every scoring method; a nearly empty paper | `eng7-class` | `eng7-roster.txt` | `eng7-read-01.aehpkg` | 4 | 4 ready, 0 parked |
+| 2 | Physics, `PS9-FORCES-01` (10 marks) | Ticked answers; three papers that must be parked | `ps9-class` | `ps9-roster.txt` | `ps9-forces-01.aehpkg` | 6 | 3 ready, 3 parked |
+| 3 | Science, `SCI8-PLANTS-01` (12 marks) | Handwriting; a point list with a maximum; two criteria on one question | `sci8-class` | `sci8-roster.txt` | `sci8-plants-01.aehpkg` | 4 | 4 ready, 0 parked |
+| 4 | History essay, `HIS8-CIVIL-WAR-01` (24 marks) | Three-page handwritten essays; one answer marked on facts, structure and language | `his8-class` | `his8-roster.txt` | `his8-civil-war-01.aehpkg` | 4 (3 pages each) | 4 ready, 0 parked |
+
+**One class per test.** Make all four classes in the same console and the same data folder, and switch between them with *Class* in the top bar. Finish one test (steps 1 to 6) before starting the next, so a problem is found on a short test and not on the essays.
+
+**Short of time?** Do tests 1 and 2 first (they cover the whole flow and the parked papers), then 4 (the hardest reading), then 3.
+
+**Which route for the test package?** Use route A (from the documents) for at least one test, because that is what a teacher does. Use route B (import) for every test whose marks you want to compare with the expected marks below: those marks were written for the ready-made version.
+
+**Cost and time.** Reading costs one call per page: 5, 7, 5 and 13 pages for tests 1 to 4, the blank test paper included. A paper that a backup page reader has to read again costs its pages again. Grading costs more than reading. The confirmation before each run gives its estimate; write the estimate and the real cost of every run on the record sheet in [04](04-test-day-plan.md). `HARNESS_COST_CEILING` in the config file is the limit **for one run**, not for the session.
 
 ## Step 0: start the console (operator, the one terminal step)
 
@@ -129,19 +148,93 @@ Open **Load papers** (`/#/papers`).
 
 The files are sent one by one, then read on the console's own worker, so you can leave the page. A progress bar shows *N of 5 done* and the last file's outcome; the same job is on **Jobs** as *Reading the papers*. This calls OpenRouter once per page.
 
-**Expect:** *5 file(s) done: 4 paper(s) ready to grade, 0 parked, 0 already read, 0 not read.* Every student says *paper read*. Home stages 5 and 6 are *Done*.
+**Expect:** *5 file(s) done: 4 paper(s) ready to grade, 0 parked, 0 already read, 0 not read.* (The fifth file is the test paper.) Every student says *paper read*. Home stages 5 and 6 are *Done*.
 
 Sending a sheet again is harmless: it is reported *already read* and never graded twice.
 
 ### The physics class (the parking drill)
 
-Repeat steps 1–3 for physics: class `ps9-class` from `docs\live-tests\config\ps9-roster.txt`, package `PS9-FORCES-01` (route A from `…\PS9-FORCES-01\`'s three documents, or route B: import `ps9-forces-01.aehpkg`), and the test paper plus the six sheets in `…\PS9-FORCES-01\answer-sheets\`.
+Repeat steps 1 to 3 with these values, then go on to steps 4 to 6 for the same class:
 
-**Expect:** *3 paper(s) ready to grade, 3 parked* — Dalia Haddad (S9-004, `incomplete`, a doubled tick), Elif Demir (S9-005, `unmatched assessment`, the wrong test), Farah Nasser (S9-006, `incomplete`, no name). The screen links to **Parked**, where each paper is resolved with a note that is recorded with your name and the time:
+| Field | Value |
+|---|---|
+| Class name and list | `ps9-class`, from `docs\live-tests\config\ps9-roster.txt` |
+| Test package | Route A: the three documents `01`, `02` and `03` in `…\PS9-FORCES-01\`. Route B: import `ps9-forces-01.aehpkg` |
+| The test paper | `…\PS9-FORCES-01\01-test-paper.pdf` |
+| Answer sheets | all six files in `…\PS9-FORCES-01\answer-sheets\` |
+
+**Expect:** *7 file(s) done: 3 paper(s) ready to grade, 3 parked* — Dalia Haddad (S9-004, `incomplete`, a doubled tick), Elif Demir (S9-005, `unmatched assessment`, the wrong test), Farah Nasser (S9-006, `incomplete`, no name). The screen links to **Parked**, where each paper is resolved with a note that is recorded with your name and the time:
 
 * **Farah Nasser (no name):** *This paper belongs to* → choose them (only students with no paper yet are offered; with the shipped roster that is Farah Nasser) → **Give it to this student**. It is graded as theirs.
 * **Dalia Haddad (doubled tick):** write which tick you read in the note (for example *Q1 is C — the second tick was crossed out*) and **Release to scoring**; correct that mark later on the student's result if it needs it.
 * **Elif Demir (wrong test):** **Close as unresolvable**, note which test it is, and upload it on the right class's **Load papers**.
+
+**Check on Results:** the four ticked questions are marked by the answer key and must be exact. Expected totals, out of 10: Aisha Bello 10, Daniel Kim 7, Mateo Rossi 3. Farah Nasser, once given their paper, 10. Dalia Haddad 6 or 7, once Q1 is decided.
+
+### The science class (handwriting, a point list, two criteria)
+
+| Field | Value |
+|---|---|
+| Class name and list | `sci8-class`, from `docs\live-tests\config\sci8-roster.txt` |
+| Test package | Route A: the three documents `01`, `02` and `03` in `…\SCI8-PLANTS-01\`. Route B: import `sci8-plants-01.aehpkg` |
+| The test paper | `…\SCI8-PLANTS-01\01-test-paper.pdf` |
+| Answer sheets | all four files in `…\SCI8-PLANTS-01\answer-sheets\` |
+
+**Expect:** *5 file(s) done: 4 paper(s) ready to grade, 0 parked.*
+
+| Student | Q1 (1) | Q2 (3) | Q3 Variables (3) | Q3 Fair test (3) | Q4 (2) | Total (12, pass 7) |
+|---|---|---|---|---|---|---|
+| Noa Peretz | 1 | 3 | 3 | 3 | 2 | **12, pass** |
+| Ravi Menon | 1 | 2 | 2 | 1 | 0 | **6, fail** |
+| Lena Brandt | 1 | 3 | 2 | 0 | 1 | **7, pass** |
+| Jonah Ellis | 0 | 0 | 0 | 0 | 0 | **0, fail** |
+
+**Check on Results:**
+
+* Lena Brandt listed six things for Q2 and gets 3, never more.
+* Q3 shows two separate lines, *Variables* and *Fair test*, each with its own reason.
+* Open one paper and compare the transcript with the handwriting. A word read wrongly is a finding about the page reader, not about the grading.
+
+### The history class (three-page handwritten essays)
+
+| Field | Value |
+|---|---|
+| Class name and list | `his8-class`, from `docs\live-tests\config\his8-roster.txt` |
+| Test package | Route A: the three documents `01`, `02` and `03` in `…\HIS8-CIVIL-WAR-01\`. Route B: import `his8-civil-war-01.aehpkg` |
+| The test paper | `…\HIS8-CIVIL-WAR-01\01-test-paper.pdf` |
+| Answer sheets | all four files in `…\HIS8-CIVIL-WAR-01\answer-sheets\`. Each file is one student's whole essay, three pages: do not split it |
+
+**Expect:** *5 file(s) done: 4 paper(s) ready to grade, 0 parked.* Reading takes about three times as long as for the other tests.
+
+| Student | Their essay | Facts and perspectives (12) | Structure (6) | Language (6) | Total (24, pass 14) |
+|---|---|---|---|---|---|
+| Maya Lindqvist | Strong in every way | 12 | 6 | 6 | **24, pass** |
+| Owen Castellano | Knows the history, writes it as one long run of facts | 12 | 2 | 4 | **18, pass** |
+| Priya Raman | Beautifully written, important facts wrong | 4 | 6 | 6 | **16, pass** |
+| Caleb Whitfield | Little history, little order, many spelling errors | 4 | 2 | 2 | **8, fail** |
+
+**Check on Results:**
+
+* **The three lines must move separately.** Owen and Priya are the point of this test: Owen must score high on facts and low on structure, Priya the other way round. If either gets about the same level on all three, the grader is giving one overall impression instead of three marks. Record it.
+* **Good writing must not hide wrong facts.** Open Priya's facts line and read the reason: it should name something that is wrong.
+* **All three pages must count.** Open an essay and check the transcript runs from the introduction to the conclusion, with the page number shown once above each page.
+* **Spelling must survive.** Caleb's spelling mistakes must be in the transcript as written. If the page reader corrected them, the language mark is too high for the wrong reason.
+
+### Papers that are hard to read (the backup page readers)
+
+The shipped config names two backup page readers. When the first one fails on a paper, or is unsure of it, the next one reads the whole paper again; you do nothing. **Settings** shows them as *First backup page reader* and *Second backup page reader*, and they can be changed there. After reading each class, open **Logs → AI calls** and note on the record sheet which papers a backup read. The wrong-test paper (Elif Demir) is always read by all three, because the questions it should answer are not on it.
+
+To see the backups at work on real handwriting, print `04-blank-answer-sheet.pdf` of any test, fill it in by pen with a made-up name that is on that class's list, scan it to PDF and load it with the others.
+
+### Without a rubric: let the system write one
+
+Do this once, with any of the four tests (the science test is a good choice), **in a class of its own** such as `sci8-generated`, so its marks are not mixed with the ready-made version's.
+
+1. In **Set up a test package → From your documents**, choose only `01-test-paper.pdf` and `02-model-answer.pdf`, and tick **Generate a rubric from the test paper and answer sheet**.
+2. Start the draft. When the rubric is ready, download its PDF and read it as a teacher would: each question is separated by a line and has its own headed parts for the question, the answer and the rubric.
+3. **Check the pass mark.** It is 55% of the points, rounded up to a whole mark: 7 of 12 for science, 5 of 8 for English, 6 of 10 for physics, 14 of 24 for the essay. Change it in the review if you want another.
+4. **Check the wording.** No abbreviation may appear without being written out.
+5. Review, approve, and continue from step 3 with the same answer sheets. The marks may differ from the tables above, since this rubric is the system's own. Record where they differ by more than one level.
 
 ## Step 4: the grading run (teacher or operator)
 
@@ -194,6 +287,8 @@ The same screen also has **Correct an answer key** (a multiple-choice key found 
 
 **Marks version** 1 is every student's marks as first given. Version 2 lists only the students whose final mark was changed (the change from step 5), with the changed mark.
 
+**Compare the totals with the expected marks.** English, out of 8: Ines Moreau 8, Jonas Berg 6, Keiko Tanaka 2, Luis Ortega 1. The other three tests' tables are in step 3. One level away on a judged line is normal; two or more is a finding.
+
 **Expect:** each download opens or saves a file; the version-1 CSV has one row per student with the totals the Results screen first showed.
 
 ## The paid acceptance check (engineers, before a release)
@@ -207,7 +302,8 @@ $env:AEH_LIVE_ACCEPTANCE = "1"
 
 It starts its own console from this checkout in a fresh folder, creates the class, drafts and
 approves the test from its documents, reads the four papers, grades them with OpenRouter, and
-checks Results and a downloaded marks file. It costs real credit. A missing key or browser is
+checks Results and a downloaded marks file. It covers the English test only; the other three are
+walked by hand as above. It costs real credit. A missing key or browser is
 *not run*, never a pass. Run it before accepting a large change to authoring, reading papers,
 grading or the console. The fake-transport suites still cover the fast regressions, but they
 cannot prove this live path.
