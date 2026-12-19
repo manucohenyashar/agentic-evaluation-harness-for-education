@@ -118,7 +118,7 @@ from .leases import Clock, Lease, lease_clock, LeaseClock, SystemClock
 from .transaction import Tx
 from .write_queue import WriteQueue
 from .tier_handle import SqliteTierHandle
-from .sqlite_store import open_store, SqliteStore, store_metrics
+from .sqlite_store import open_store, queue_metrics, SqliteStore, store_metrics
 from .statements import STATEMENTS
 from .run_fence import RunReleaseRefusedError, guard_run_write, release_run_output
 from .cohort_purpose import (
@@ -181,5 +181,6 @@ __all__ = [
     "lease_clock",
     "is_student_name_column",
     "open_store",
+    "queue_metrics",
     "store_metrics",
 ]

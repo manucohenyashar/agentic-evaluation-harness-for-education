@@ -13,7 +13,7 @@ from aeh.conf import CohortRef, ModelRef, resolve_run_config
 from aeh.grade import GradingService
 from aeh.orch import Orchestrator
 from aeh.pkg import PackageCatalog
-from aeh.store import open_store, store_metrics
+from aeh.store import open_store, queue_metrics
 from aeh.det import DeterministicEvaluator
 
 from .html import _row_get
@@ -243,7 +243,7 @@ def run_pipeline_for_test(
         stages.append("read back")
         # The lock-wait figure is read while every handle the run opened is still open:
         # after `close()` the handles are gone and the figure would be an invention.
-        lock_waits = int(store_metrics(store).get("lock_waits", 0))
+        lock_waits = int(queue_metrics(store).get("lock_waits", 0))
         stages.append("metrics read")
     finally:
         if alongside_thread is not None:

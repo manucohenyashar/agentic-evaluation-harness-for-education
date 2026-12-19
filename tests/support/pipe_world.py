@@ -47,6 +47,7 @@ import shutil
 import os
 import uuid
 from contextlib import contextmanager
+from functools import lru_cache
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterator
@@ -200,8 +201,12 @@ def _answer_lines(text: str) -> list[str]:
             if line.strip() and not line.strip().startswith("#")]
 
 
+@lru_cache(maxsize=8192)
 def _question_view(markdown: str, question_id: str) -> str:
-    """The paper's answer to one question, as `judge-prompt/7` reads it (`project_ocr`)."""
+    """The paper's answer to one question, as `judge-prompt/7` reads it (`project_ocr`).
+
+    Remembered: the capture compares every request with every paper, so a class of 350 would
+    otherwise parse the same papers millions of times."""
     from aeh.ingest.layout_text import OcrLayoutError, project_ocr
 
     try:

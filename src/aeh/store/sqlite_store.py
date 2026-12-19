@@ -625,6 +625,25 @@ def open_store(data_dir: Path | str | None = None, *, read_only: bool = False,
     )
 
 
+def queue_metrics(store: SqliteStore) -> dict[str, Any]:
+    """The write queues' own figures, over every open tier, from memory.
+
+    The half of `store_metrics` a running grader asks for on every dispatch pass. The other half
+    measures the data directory by walking it, which costs more with every paper and every
+    recorded call: asked per pass, that walk grew with the square of the class size.
+    """
+    shares = [handle._metrics for handle in list(store._handles.values())]  # noqa: SLF001
+    return {
+        "write_queue_depth": sum(int(share["write_queue_depth"]) for share in shares),
+        "batch_commit_latency_ms": max(
+            (float(share["batch_commit_latency_ms"]) for share in shares), default=0.0),
+        "write_failures": sum(int(share["write_failures"]) for share in shares),
+        "lock_waits": sum(int(share.get("lock_waits", 0)) for share in shares),
+        "backpressure_active": any(bool(share["backpressure_active"]) for share in shares),
+        "queue_depth_sustained": any(bool(share["queue_depth_sustained"]) for share in shares),
+    }
+
+
 def store_metrics(store: SqliteStore) -> dict[str, Any]:
     """The store's five signals, its two alerts, and the settings behind them (CT-STORE-17).
 
@@ -648,27 +667,14 @@ def store_metrics(store: SqliteStore) -> dict[str, Any]:
     signal is a real measurement of the last purge, not an invention, and zero means "no
     purge has run in this process".
     """
-    depth = 0
-    latency_ms = 0.0
-    failures = 0
-    lock_waits = 0
-    backpressure = False
-    sustained = False
+    queue = queue_metrics(store)
     sizes: dict[str, int] = {}
-
-    for (tier, key, _read_only), handle in store._handles.items():  # noqa: SLF001
-        share = handle._metrics  # noqa: SLF001 -- observability reads the private accessor
-        depth += int(share["write_queue_depth"])
-        latency_ms = max(latency_ms, float(share["batch_commit_latency_ms"]))
-        failures += int(share["write_failures"])
-        lock_waits += int(share.get("lock_waits", 0))
-        backpressure = backpressure or bool(share["backpressure_active"])
-        sustained = sustained or bool(share["queue_depth_sustained"])
+    for (tier, key, _read_only), handle in list(store._handles.items()):  # noqa: SLF001
         # Keyed per open tier, so "which tier is growing" is answerable. `TC-STORE-24` reads
         # `durable` and a key beginning `cohort`; the id is carried too, because two cohorts in
         # one run are two files and an aggregate over them answers nothing.
         label = tier.value if not key else f"{tier.value}:{key}"
-        sizes[label] = int(share["database_file_bytes"])
+        sizes[label] = int(handle._metrics["database_file_bytes"])  # noqa: SLF001
 
     limits = store.limits
     free_bytes = shutil.disk_usage(store.data_dir).free
@@ -688,13 +694,13 @@ def store_metrics(store: SqliteStore) -> dict[str, Any]:
     # worth exactly what an always-off one is worth.
     if limits.projected_run_bytes > 0 and free_bytes < limits.projected_run_bytes:
         firing.append(ALERT_FREE_DISK)
-    if sustained:
+    if queue["queue_depth_sustained"]:
         firing.append(ALERT_QUEUE_DEPTH)
 
     return {
         # -- the five CT-STORE-17 signals ------------------------------------------------------
-        "write_queue_depth": depth,
-        "batch_commit_latency_ms": latency_ms,
+        "write_queue_depth": queue["write_queue_depth"],
+        "batch_commit_latency_ms": queue["batch_commit_latency_ms"],
         "database_file_bytes": sizes,
         "free_disk_bytes": free_bytes,
         "vacuum_duration_ms": float(store._last_vacuum_ms),  # noqa: SLF001 -- module-internal
@@ -706,16 +712,16 @@ def store_metrics(store: SqliteStore) -> dict[str, Any]:
         "alerts_declared": list(DECLARED_ALERTS),
         "alerts_firing": firing,
         # -- FR-STORE-05's level, which M-ORCH throttles on (CT-STORE-06, FR-ORCH-21) ----------
-        "backpressure_active": backpressure,
+        "backpressure_active": queue["backpressure_active"],
         # -- what the knobs resolved to, so a caller can tell a boundary from a default --------
         "configured_queue_depth": limits.write_queue_depth,
         "configured_commit_batch": limits.commit_batch,
         "configured_commit_interval_ms": limits.commit_interval_ms,
         "configured_projected_run_bytes": limits.projected_run_bytes,
         # -- writes the queue accepted and could not commit. Zero is the only healthy value ----
-        "write_failures": failures,
+        "write_failures": queue["write_failures"],
         # -- SQLITE_BUSY retries slept through, per handle summed (#118's export-seam figure) --
         # Zero is the only healthy value under WAL's single-writer design; the figure exists so
         # a run that *did* wait says so rather than silently slowing down.
-        "lock_waits": lock_waits,
+        "lock_waits": queue["lock_waits"],
     }

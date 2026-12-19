@@ -333,3 +333,34 @@ def test_tc_orch_24_in_flight_never_exceeds_the_ceiling_and_backpressure_recover
         if release is not None:
             release.set()
         store.close()
+
+
+def test_tc_orch_64_a_dispatch_pass_never_measures_the_data_directory(tmp_data_dir, monkeypatch):
+    """`TC-ORCH-64` / NFR-ORCH-01 (P1) — a dispatch pass, and the report it returns, ask the
+    write queues for their level and never walk the data directory to do it. The walk is as
+    long as everything the class has stored, so a pass that takes it makes a run's time grow
+    with the square of the class: a 350-paper run spent hours on it."""
+    from aeh.store import sqlite_store
+
+    spy = _ConcurrencySpy()
+    store = open_store(tmp_data_dir)
+    try:
+        orch, run_id, _version = seed_run(store, submissions=_SUBMISSIONS[:2],
+                                          criteria=_CRITERIA, cfg=_ceiling_32_config(),
+                                          transport=spy)
+        seed_documents(store, _SUBMISSIONS[:2])
+        orch.enumerate_units(run_id)
+        assert store_metrics(store)["data_dir_bytes"] > 0, "control: the full report walks"
+
+        walks: list[str] = []
+        real = type(store.blobs()).stats
+        monkeypatch.setattr(type(store.blobs()), "stats",
+                            lambda blobs: walks.append("walk") or real(blobs))
+        monkeypatch.setattr(sqlite_store.shutil, "disk_usage",
+                            lambda path: walks.append("disk") or pytest.fail("disk measured"))
+        report = orch.progress(run_id)
+    finally:
+        store.close()
+    assert spy.calls > 0, "control: the pass dispatched nothing"
+    assert report["concurrency"] >= 1
+    assert walks == [], "a dispatch pass measured the data directory"

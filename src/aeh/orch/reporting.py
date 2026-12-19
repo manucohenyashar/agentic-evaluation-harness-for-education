@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-from aeh.store import store_metrics
+from aeh.store import queue_metrics
 
 from .constants import _JSON_SEPARATORS, STAGE_SCORE
 from .statements import ORCH_STATEMENTS
@@ -142,7 +142,7 @@ class ReportingMixin:
         concurrency = 0
         if state is not None:
             concurrency = state["cap"]
-            if store_metrics(self._store).get("backpressure_active"):
+            if queue_metrics(self._store).get("backpressure_active"):
                 concurrency = max(
                     concurrency
                     // _env_int(
