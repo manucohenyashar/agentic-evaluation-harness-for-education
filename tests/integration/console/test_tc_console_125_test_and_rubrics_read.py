@@ -90,6 +90,10 @@ def test_tc_console_125_an_imported_backup_reads_back_with_its_questions_and_rub
     assert doc["total_points"] == 8
     assert [question["number"] for question in doc["questions"]] == [1, 2, 3]
     assert "lamp" in doc["questions"][1]["text"].lower()
+    # TC-AUTHOR-66: each question names its rubric type the way the tutorial does.
+    assert [question["rubric_type"] for question in doc["questions"]] == [
+        "Points up to a maximum", "Levels", "Teacher's own words",
+    ]
 
     rubrics = {
         rubric["criterion_id"]: rubric

@@ -107,6 +107,8 @@ def test_tc_ui_54_an_imported_tests_questions_and_rubrics_are_readable(
 
                 # The composite and the grade policy.
                 assert "Marked through its parts" in text
+                for kind in ("Points up to a maximum", "Levels", "Teacher's own words"):
+                    assert f"Rubric type: {kind}" in text, kind
                 assert "Sum of criterion points" in text
                 assert "at least 6 of 8" in text
 

@@ -25,7 +25,7 @@ Steps 1 to 6 below walk through one test, the English one. The session is comple
 |---|---|---|---|---|---|---|---|
 | 1 | English reading, `ENG7-READ-01` (8 marks) | Every scoring method; a nearly empty paper | `eng7-class` | `eng7-roster.txt` | `eng7-read-01.aehpkg` | 4 | 4 ready, 0 parked |
 | 2 | Physics, `PS9-FORCES-01` (10 marks) | Ticked answers; three papers that must be parked | `ps9-class` | `ps9-roster.txt` | `ps9-forces-01.aehpkg` | 6 | 3 ready, 3 parked |
-| 3 | Science, `SCI8-PLANTS-01` (12 marks) | Handwriting; a point list with a maximum; two criteria on one question | `sci8-class` | `sci8-roster.txt` | `sci8-plants-01.aehpkg` | 4 | 4 ready, 0 parked |
+| 3 | Science, `SCI8-PLANTS-01` (13 marks) | Handwriting; the three evidence rubric types (simple evidence, evidence checklist, points up to a maximum); separate skills | `sci8-class` | `sci8-roster.txt` | `sci8-plants-01.aehpkg` | 4 | 4 read; up to 2 parked, to release |
 | 4 | History essay, `HIS8-CIVIL-WAR-01` (24 marks) | Three-page handwritten essays; one answer marked on facts, structure and language | `his8-class` | `his8-roster.txt` | `his8-civil-war-01.aehpkg` | 4 (3 pages each) | 4 ready, 0 parked |
 
 **One class per test.** Make all four classes in the same console and the same data folder, and switch between them with *Class* in the top bar. Finish one test (steps 1 to 6) before starting the next, so a problem is found on a short test and not on the essays.
@@ -171,7 +171,7 @@ Repeat steps 1 to 3 with these values, then go on to steps 4 to 6 for the same c
 
 **Check on Results:** the four ticked questions are marked by the answer key and must be exact. Expected totals, out of 10: Aisha Bello 10, Daniel Kim 7, Mateo Rossi 3. Farah Nasser, once given their paper, 10. Dalia Haddad 6 or 7, once Q1 is decided.
 
-### The science class (handwriting, a point list, two criteria)
+### The science class (handwriting, evidence rubrics, separate skills)
 
 | Field | Value |
 |---|---|
@@ -180,18 +180,21 @@ Repeat steps 1 to 3 with these values, then go on to steps 4 to 6 for the same c
 | The test paper | `…\SCI8-PLANTS-01\01-test-paper.pdf` |
 | Answer sheets | all four files in `…\SCI8-PLANTS-01\answer-sheets\` |
 
-**Expect:** *5 file(s) done: 4 paper(s) ready to grade, 0 parked.*
+**Expect:** all four papers read, with **Lena Brandt and Jonah Ellis possibly parked** as papers that may belong to a different test. The system compares the words of the answers with the words of the questions, and very short answers share almost none. Open each parked paper, check that it is the plants test, write that in the note, and choose **Release to scoring**. Record how many were parked.
 
-| Student | Q1 (1) | Q2 (3) | Q3 Variables (3) | Q3 Fair test (3) | Q4 (2) | Total (12, pass 7) |
-|---|---|---|---|---|---|---|
-| Noa Peretz | 1 | 3 | 3 | 3 | 2 | **12, pass** |
-| Ravi Menon | 1 | 2 | 2 | 1 | 0 | **6, fail** |
-| Lena Brandt | 1 | 3 | 2 | 0 | 1 | **7, pass** |
-| Jonah Ellis | 0 | 0 | 0 | 0 | 0 | **0, fail** |
+| Student | Q1 (1) | Q2 (3) | Q3 Variables (3) | Q3 Fair test (3) | Q4 (2) | Q5 (1) | Total (13, pass 8) |
+|---|---|---|---|---|---|---|---|
+| Noa Peretz | 1 | 3 | 3 | 3 | 2 | 1 | **13, pass** |
+| Ravi Menon | 1 | 2 | 2 | 1 | 0 | 0 | **6, fail** |
+| Lena Brandt | 1 | 3 | 2 | 0 | 1 | 1 | **8, pass** |
+| Jonah Ellis | 0 | 0 | 0 | 0 | 0 | 0 | **0, fail** |
 
 **Check on Results:**
 
-* Lena Brandt listed six things for Q2 and gets 3, never more.
+* Checked with the real models on 2026-12-19, from a terminal: Lena and Jonah were parked and released by hand, then Noa got 13, Ravi 6 and Jonah 0, as expected. Lena got **7 (fail), not 8**: the grader gave 2 for Q2, not counting "long roots" because the rubric says "long or widespread *shallow* roots". That is a fair strict reading. Record which way yours goes.
+* Lena Brandt listed six things for Q2 and gets 3 (or 2, see above), never more.
+* **Test & rubrics** names each question's rubric type: *Points up to a maximum* for Q2, *Separate skills* for Q3, *Evidence checklist* for Q4, *Simple evidence* for Q5.
+* Q5 is all or nothing: Ravi Menon wrote "oxygen" and gets 0.
 * Q3 shows two separate lines, *Variables* and *Fair test*, each with its own reason.
 * Open one paper and compare the transcript with the handwriting. A word read wrongly is a finding about the page reader, not about the grading.
 
@@ -232,9 +235,10 @@ Do this once, with any of the four tests (the science test is a good choice), **
 
 1. In **Set up a test package → From your documents**, choose only `01-test-paper.pdf` and `02-model-answer.pdf`, and tick **Generate a rubric from the test paper and answer sheet**.
 2. Start the draft. When the rubric is ready, download its PDF and read it as a teacher would: each question is separated by a line and has its own headed parts for the question, the answer and the rubric.
-3. **Check the pass mark.** It is 55% of the points, rounded up to a whole mark: 7 of 12 for science, 5 of 8 for English, 6 of 10 for physics, 14 of 24 for the essay. Change it in the review if you want another.
-4. **Check the wording.** No abbreviation may appear without being written out.
-5. Review, approve, and continue from step 3 with the same answer sheets. The marks may differ from the tables above, since this rubric is the system's own. Record where they differ by more than one level.
+3. **Check the pass mark.** It is 55% of the points, rounded up to a whole mark: 8 of 13 for science, 5 of 8 for English, 6 of 10 for physics, 14 of 24 for the essay. Change it in the review if you want another.
+4. **Check the rubric types.** Each question's rubric starts with the type's name. For science expect *Answer key* for Q1, *Points up to a maximum* for Q2, *Evidence checklist* for Q4 and *Simple evidence* for Q5. Q3 may be *Levels* or *Separate skills*: both suit a plan.
+5. **Check the wording.** No abbreviation may appear without being written out.
+6. Review, approve, and continue from step 3 with the same answer sheets. The marks may differ from the tables above, since this rubric is the system's own. Record where they differ by more than one level.
 
 ## Step 4: the grading run (teacher or operator)
 

@@ -694,7 +694,8 @@ class AuthoringService:
             on_item(row)
         _note_model(row, models_used)
         text = render_rubric_document(value)
-        return text, generated_rubric_document(text), total_marks(value)
+        read = generated_rubric_document(render_rubric_document(value, reasons=False))
+        return text, read, total_marks(value)
 
 
 def _is_gap(value: dict[str, Any]) -> bool:

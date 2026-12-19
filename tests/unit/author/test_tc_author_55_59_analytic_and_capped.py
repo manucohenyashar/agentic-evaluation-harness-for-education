@@ -60,8 +60,8 @@ def _gen_question(**overrides: Any) -> dict[str, Any]:
         "options": None, "expected_answer": "Someone might still need it: the small boat.",
         "scheme_reason": "a longer answer showing a reason and evidence, so two criteria",
         "rubrics": [
-            {"type": "levels", "criterion": "Reason", "points": 3, "bands": _bands(3)},
-            {"type": "levels", "criterion": "Evidence", "points": 3, "bands": _bands(3)},
+            {"type": "separate_skills", "criterion": "Reason", "points": 3, "bands": _bands(3)},
+            {"type": "separate_skills", "criterion": "Evidence", "points": 3, "bands": _bands(3)},
         ],
     }
     base.update(overrides)
@@ -94,7 +94,7 @@ def test_tc_author_55_named_criteria_parse_and_render(count: int) -> None:
     names = ["Reason", "Evidence", "Organisation"][:count]
     share = 6 / count
     question = _gen_question(rubrics=[
-        {"type": "levels", "criterion": name, "points": share, "bands": _bands(share)}
+        {"type": "separate_skills", "criterion": name, "points": share, "bands": _bands(share)}
         for name in names])
     value, complaints = parse_rubric_generation(_gen_reply(question))
     assert complaints == [], complaints
@@ -103,26 +103,27 @@ def test_tc_author_55_named_criteria_parse_and_render(count: int) -> None:
     guide = render_rubric_document(value)
     for name in names:
         assert f"#### {name} — up to {share:g} mark" in guide, guide
+    assert "Separate skills (mark each one, then add up the marks):" in guide
     assert "### Why it is marked this way\n\na longer answer" in guide
 
 
 @pytest.mark.parametrize("rubrics, needle", [
-    ([{"type": "levels", "criterion": None, "points": 3, "bands": _bands(3)},
-      {"type": "levels", "criterion": "Evidence", "points": 3, "bands": _bands(3)}],
+    ([{"type": "separate_skills", "criterion": None, "points": 3, "bands": _bands(3)},
+      {"type": "separate_skills", "criterion": "Evidence", "points": 3, "bands": _bands(3)}],
      "names its \"criterion\""),
-    ([{"type": "levels", "criterion": "Reason", "points": 3, "bands": _bands(3)},
-      {"type": "levels", "criterion": "reason", "points": 3, "bands": _bands(3)}],
+    ([{"type": "separate_skills", "criterion": "Reason", "points": 3, "bands": _bands(3)},
+      {"type": "separate_skills", "criterion": "reason", "points": 3, "bands": _bands(3)}],
      "share a name"),
-    ([{"type": "levels", "criterion": n, "points": 1.5, "bands": _bands(1.5)}
+    ([{"type": "separate_skills", "criterion": n, "points": 1.5, "bands": _bands(1.5)}
       for n in ("A", "B", "C", "D")], "never more than three"),
-    ([{"type": "levels", "criterion": "Reason", "points": 3, "bands": _bands(3)},
-      {"type": "checklist", "points": 3,
-       "aspects": [{"condition": "names a detail", "points": 3}]}], "never a mix"),
-    ([{"type": "levels", "criterion": "Reason", "points": 2, "bands": _bands(2)},
-      {"type": "levels", "criterion": "Evidence", "points": 3, "bands": _bands(3)}],
+    ([{"type": "separate_skills", "criterion": "Reason", "points": 3, "bands": _bands(3)},
+      {"type": "simple_evidence", "points": 3,
+       "condition": "names a detail"}], "never a mix"),
+    ([{"type": "separate_skills", "criterion": "Reason", "points": 2, "bands": _bands(2)},
+      {"type": "separate_skills", "criterion": "Evidence", "points": 3, "bands": _bands(3)}],
      "add up to 5"),
-    ([{"type": "levels", "criterion": "Reason", "points": 6, "bands": _bands(6)}],
-     "a single levels rubric names no"),
+    ([{"type": "separate_skills", "criterion": "Reason", "points": 6, "bands": _bands(6)}],
+     "never one skill alone"),
 ])
 def test_tc_author_55_invalid_analytic_shapes_are_repair_complaints(rubrics, needle) -> None:
     value, complaints = parse_rubric_generation(_gen_reply(_gen_question(rubrics=rubrics)))
@@ -131,12 +132,15 @@ def test_tc_author_55_invalid_analytic_shapes_are_repair_complaints(rubrics, nee
         complaints
 
 
-def test_tc_author_55_levels_from_prose_takes_no_criterion_name() -> None:
-    rubric = {"type": "levels_from_prose", "criterion": "Reason", "points": 6,
-              "derivation_description": "Full marks for a reason with evidence.",
-              "bands": _bands(6)}
-    value, complaints = parse_rubric_generation(_gen_reply(_gen_question(rubrics=[rubric])))
-    assert value is None and any("\"criterion\"" in c for c in complaints), complaints
+def test_tc_author_55_only_separate_skills_name_a_skill() -> None:
+    for rubric in (
+            {"type": "levels", "criterion": "Reason", "points": 6, "bands": _bands(6)},
+            {"type": "teachers_own_words", "criterion": "Reason", "points": 6,
+             "derivation_description": "Full marks for a reason with evidence.",
+             "bands": _bands(6)}):
+        value, complaints = parse_rubric_generation(
+            _gen_reply(_gen_question(rubrics=[rubric])))
+        assert value is None and any("\"criterion\"" in c for c in complaints), complaints
 
 
 def test_tc_author_55_a_criterion_top_is_its_share_not_the_question_total() -> None:
@@ -149,52 +153,43 @@ def test_tc_author_55_a_mixed_question_can_carry_an_analytic_written_part() -> N
     question = _gen_question(
         id="Q3", type="mixed", points=7, options={"A": "Yes", "B": "No"},
         rubrics=[{"type": "answer_key", "points": 1, "key": ["A"]},
-                 {"type": "levels", "criterion": "Reason", "points": 3, "bands": _bands(3)},
-                 {"type": "levels", "criterion": "Evidence", "points": 3,
+                 {"type": "separate_skills", "criterion": "Reason", "points": 3, "bands": _bands(3)},
+                 {"type": "separate_skills", "criterion": "Evidence", "points": 3,
                   "bands": _bands(3)}])
     value, complaints = parse_rubric_generation(_gen_reply(question))
     assert complaints == [], complaints
 
 
-# --- TC-AUTHOR-56: generation, capped checklist ---------------------------------------------------
+# --- TC-AUTHOR-56: generation, points up to a maximum ---------------------------------------------
 
 
-def _checklist(*aspects: dict[str, Any], points: float = 3) -> dict[str, Any]:
+def _counted(points: float = 3, **fields: Any) -> dict[str, Any]:
+    rubric = {"type": "points_up_to_maximum", "points": points,
+              "condition": "names a different adaptation (accept: spines, waxy skin, roots)",
+              "points_each": 1, "max_count": 3}
     return _gen_question(id="Q1", points=points, scheme_reason=None,
-                         rubrics=[{"type": "checklist", "points": points,
-                                   "aspects": list(aspects)}])
+                         rubrics=[{**rubric, **fields}])
 
 
 def test_tc_author_56_a_capped_condition_counts_points_times_max_count() -> None:
-    value, complaints = parse_rubric_generation(_gen_reply(_checklist(
-        {"condition": "names a different adaptation (accept: spines, waxy skin, roots)",
-         "points": 1, "max_count": 3})))
+    value, complaints = parse_rubric_generation(_gen_reply(_counted()))
     assert complaints == [], complaints
     aspect = value["questions"][0]["rubrics"][0]["aspects"][0]
     assert aspect["max_count"] == 3
     guide = render_rubric_document(value)
+    assert "Points up to a maximum (each different point counts once):" in guide
     assert "Award 1 mark for each different point that names a different adaptation" in guide
     assert "up to 3 marks." in guide
 
 
-def test_tc_author_56_a_capped_condition_beside_plain_ones_sums_with_them() -> None:
-    value, complaints = parse_rubric_generation(_gen_reply(_checklist(
-        {"condition": "names the variable changed", "points": 1},
-        {"condition": "names a different control variable", "points": 1, "max_count": 2},
-        points=3)))
-    assert complaints == [], complaints
-
-
 def test_tc_author_56_an_uncounted_cap_does_not_add_up() -> None:
-    _value, complaints = parse_rubric_generation(_gen_reply(_checklist(
-        {"condition": "names a different adaptation", "points": 1, "max_count": 2})))
-    assert any("do not add up" in c and "max_count" in c for c in complaints), complaints
+    _value, complaints = parse_rubric_generation(_gen_reply(_counted(max_count=2)))
+    assert any("adds up to 2 marks" in c and "max_count" in c for c in complaints), complaints
 
 
-@pytest.mark.parametrize("bad", [1, 0, -2, 2.5, True, "3"])
+@pytest.mark.parametrize("bad", [None, 1, 0, -2, 2.5, True, "3"])
 def test_tc_author_56_max_count_is_a_whole_number_two_or_more(bad: Any) -> None:
-    _value, complaints = parse_rubric_generation(_gen_reply(_checklist(
-        {"condition": "names a different adaptation", "points": 1, "max_count": bad})))
+    _value, complaints = parse_rubric_generation(_gen_reply(_counted(max_count=bad)))
     assert any("max_count" in c for c in complaints), complaints
 
 

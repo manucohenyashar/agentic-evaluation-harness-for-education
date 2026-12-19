@@ -94,13 +94,15 @@ EXPECTED_METHODS = {
                     "C6": "bands"},
     sm.ENGLISH_ID: {"C_Q1": "evidence_sum", "C_Q1_aspect1": "aspect of C_Q1",
                     "C_Q1_aspect2": "aspect of C_Q1", "C_Q2": "bands", "C_Q3": "general"},
-    # A capped point list (C_Q2: three cumulative checks) and an analytic question (C_Q3_1
-    # Variables, C_Q3_2 Fair test: two standalone band lines, added up).
+    # Points up to a maximum (C_Q2: three cumulative checks), separate skills (C_Q3_1
+    # Variables, C_Q3_2 Fair test: two standalone band lines, added up), an evidence checklist
+    # (C_Q4: two named ideas) and simple evidence (C_Q5: one).
     sm.SCIENCE_ID: {"C_Q1_key": "key", "C_Q2": "evidence_sum",
                     "C_Q2_aspect1": "aspect of C_Q2", "C_Q2_aspect2": "aspect of C_Q2",
                     "C_Q2_aspect3": "aspect of C_Q2", "C_Q3_1": "bands", "C_Q3_2": "bands",
                     "C_Q4": "evidence_sum", "C_Q4_aspect1": "aspect of C_Q4",
-                    "C_Q4_aspect2": "aspect of C_Q4"},
+                    "C_Q4_aspect2": "aspect of C_Q4", "C_Q5": "evidence_sum",
+                    "C_Q5_aspect1": "aspect of C_Q5"},
     # One essay marked on three criteria, added up.
     sm.HISTORY_ID: {"C_Q1_1": "bands", "C_Q1_2": "bands", "C_Q1_3": "bands"},
 }
@@ -389,7 +391,7 @@ def main() -> int:
         return 1
     print("OK: every sample sheet behaved at intake as the live-test guide says it will.")
     print("OK: the four packages carry every rubric method (key, bands, evidence_sum, general), "
-          "a capped point list and questions marked on two and three named criteria, and a run grades "
+          "points up to a maximum and questions marked on two and three separate skills, and a run grades "
           "every line but the evidence-sum composites, which are their aspects' sums.")
     return 0
 

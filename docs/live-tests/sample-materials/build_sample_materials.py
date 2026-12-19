@@ -122,7 +122,7 @@ ENGLISH_PASSAGE = [
     "steps each evening a little taller than before.",
 ]
 
-#: ENG7 Q1's point list (FR-AUTHOR-07's capped list): any two different points from the list,
+#: ENG7 Q1's points up to a maximum (FR-AUTHOR-07's capped list): any two different points from the list,
 #: one mark each. The wording says what the answer does, never "correct" (an evaluative word
 #: the review screen flags, `aeh.author.descriptors`). The package spec's two aspects are this condition expanded by
 #: `aeh.author.rubric.capped_check_text` ("at least one", "at least two different").
@@ -140,13 +140,13 @@ ENGLISH_QUESTIONS = [
 ]
 
 # The English test uses one rubric line of each scoring method the system supports (FR-PKG-24):
-# C1 is an evidence checklist (`evidence_sum`) written the way exam boards write a point list
+# C1 is points up to a maximum (`evidence_sum`), written the way exam boards write it
 # ("1 mark for each different point from the list, up to 2"), C2 a band line (`bands`), C3 a line the
 # teacher described in their own words (`general`). A dict detail names its method; the package spec
 # The shipped `config/eng7-read-01.package.toml` carries the same lines in the system's vocabulary
 # under the drafted package's own ids (C_Q1, C_Q1_aspect1, C_Q1_aspect2, C_Q2, C_Q3).
 ENGLISH_RUBRIC = [
-    ("C1", "Q1", "Who and what each evening (a point list with a maximum)", dict(
+    ("C1", "Q1", "Who and what each evening", dict(
         method="capped",
         rule="1 mark for each different point from the list below, up to 2 marks.",
         condition=ENGLISH_Q1_CONDITION,
@@ -160,7 +160,7 @@ ENGLISH_RUBRIC = [
         ("Limited (1)", "Repeats the passage ('he lights it every night') without a reason."),
         ("None (0)", "No relevant answer."),
     ]),
-    ("C3", "Q3", "How Tomas changes (described in the teacher's own words)", dict(
+    ("C3", "Q3", "How Tomas changes", dict(
         method="general",
         description=(
             "I give full marks when the student explains that Tomas goes from doubting that the "
@@ -343,11 +343,13 @@ REHEARSAL_PARTS = (
 )
 
 # --------------------------------------------------------------------------------------------
-# The third test: SCI8-PLANTS-01, the two rubric forms teachers use most beyond plain bands
+# The third test: SCI8-PLANTS-01, the three evidence rubric types and separate skills
 # --------------------------------------------------------------------------------------------
-# Q1 is a multiple-choice key; Q2 a point list with a maximum ("1 mark for each different
-# adaptation, up to 3", the exam-board form); Q3 an analytic question marked on two named
-# criteria, Variables and Fair test, each 0-3 and added up; Q4 a plain evidence checklist.
+# Q1 is an answer key; Q2 points up to a maximum ("1 mark for each different adaptation, up
+# to 3", the exam-board form); Q3 separate skills, Variables and Fair test, each 0-3 and added
+# up; Q4 an evidence checklist (two named ideas, a mark each); Q5 simple evidence (one fact,
+# all the marks or none). With ENG7-READ-01's levels and teacher's own words, the sample tests
+# carry every rubric type an open question can have (TC-AUTHOR-66 checks it).
 # Its answer sheets are written in SIMULATED handwriting (`handwriting.py`): printed booklet,
 # handwritten name and answers, as images with no text layer under them.
 
@@ -365,6 +367,7 @@ SCIENCE_QUESTIONS = [
            "measure, and what you would keep the same.", 6, None, None),
     ("Q4", "A plant is left in a dark cupboard for three weeks and dies. Explain why.", 2,
      None, None),
+    ("Q5", "Which gas does a plant take in from the air to make its food?", 1, None, None),
 ]
 
 SCIENCE_Q2_ACCEPT = ("spines instead of leaves, so less water is lost",
@@ -397,26 +400,27 @@ SCIENCE_Q3_CRITERIA = [
 
 SCIENCE_RUBRIC = [
     ("C1", "Q1", "Multiple choice, answer key B", "1 mark, right or wrong. Marked by key lookup."),
-    ("C2", "Q2", "Cactus adaptations (a point list with a maximum)", dict(
+    ("C2", "Q2", "Cactus adaptations", dict(
         method="capped",
         rule="1 mark for each different adaptation, up to 3 marks.",
         accept=SCIENCE_Q2_ACCEPT,
         reject="\"it is green\", or spines \"so animals do not eat it\" (that protects the "
                "plant; it does not save water).",
         max_count=3)),
-    ("C3", "Q3", "Planning a fair test (marked on two criteria, added up)", dict(
+    ("C3", "Q3", "Planning a fair test", dict(
         method="analytic",
         rule="Mark Variables and Fair test separately, 0 to 3 each, and add them: out of 6.",
         criteria=SCIENCE_Q3_CRITERIA)),
-    ("C4", "Q4", "Why the plant dies in the dark (evidence checklist)", dict(
+    ("C4", "Q4", "Why the plant dies in the dark", dict(
         method="evidence_sum",
-        rule="One mark for each point the answer makes; the line's mark is the sum, out of 2.",
+        rule="Add up the marks, out of 2.",
         aspects=[
-            ("C4a", "No photosynthesis", 1,
-             "Says that without light the plant cannot photosynthesise."),
-            ("C4b", "No food", 1,
-             "Says that so the plant cannot make its food (sugar or glucose)."),
+            (1, "Says that without light the plant cannot photosynthesise."),
+            (1, "Says that so the plant cannot make its food (sugar or glucose)."),
         ])),
+    ("C5", "Q5", "The gas a plant takes in", dict(
+        method="simple_evidence",
+        rule="1 mark if the answer names carbon dioxide. No mark for any other gas.")),
 ]
 
 SCIENCE_MODEL_ANSWER = [
@@ -431,13 +435,11 @@ SCIENCE_MODEL_ANSWER = [
     "keep them in the same room.",
     "Q4: Without light the plant cannot photosynthesise, so it cannot make the sugar "
     "(glucose) it uses for food, and it dies.",
+    "Q5: Carbon dioxide.",
 ]
 
 SCIENCE_GRADE_POLICY = (
-    "The test total is out of 12 points: Q1's key (1), Q2's point list (1 mark for each "
-    "different adaptation, up to 3), Q3's two criteria Variables and Fair test (up to 3 "
-    "each, added up, out of 6) and Q4's evidence checklist (out of 2). 7 or more is a pass; "
-    "below 7 is a fail.")
+    "The test total is out of 13 points. 8 or more is a pass; below 8 is a fail.")
 
 #: The four handwritten sheets. `marks` is what the teacher's scheme gives each question
 #: (Q3 as Variables + Fair test), so the reference total is their sum.
@@ -454,18 +456,21 @@ SCIENCE_SHEETS = [
                    "plant with a ruler in cm every 2 days. I keep the same soil, the same "
                    "water every day, the same size pot and the same kind of bean.",
              "Q4": "With no light it cant do photosynthesis so it cant make its own food "
-                   "(glucose) and it starves."},
-         marks={"Q1": 1, "Q2": 3, "Q3": (3, 3), "Q4": 2}, reference_points=12),
+                   "(glucose) and it starves.",
+             "Q5": "carbon dioxide"},
+         marks={"Q1": 1, "Q2": 3, "Q3": (3, 3), "Q4": 2, "Q5": 1}, reference_points=13),
     dict(stem="S8-002-middle", test=SCIENCE_ID, student="S8-002", name="Ravi Menon",
          note="Middle paper. Two adaptations; a plan that names what changes and what is "
-              "measured, keeps one thing the same and uses one plant each.",
+              "measured, keeps one thing the same and uses one plant each. Q5 names the gas a "
+              "plant gives out.",
          mcq={"Q1": ["B"]},
          written={
              "Q2": "spines and a thick stem",
              "Q3": "Put one plant in the light and one in the dark and see which one grows "
                    "taller. Give them the same water.",
-             "Q4": "It needs light to live."},
-         marks={"Q1": 1, "Q2": 2, "Q3": (2, 1), "Q4": 0}, reference_points=6),
+             "Q4": "It needs light to live.",
+             "Q5": "oxygen"},
+         marks={"Q1": 1, "Q2": 2, "Q3": (2, 1), "Q4": 0, "Q5": 0}, reference_points=6),
     dict(stem="S8-003-long-list", test=SCIENCE_ID, student="S8-003", name="Lena Brandt",
          note="Lists six things for Q2. Three are one point said three ways (spines, spikes, "
               "prickles) and one is wrong (it is green): the cap and the different-points rule "
@@ -474,8 +479,9 @@ SCIENCE_SHEETS = [
          written={
              "Q2": "spines, spikes, prickles, a waxy coat, long roots, it is green",
              "Q3": "Change the light. Measure how tall it grows.",
-             "Q4": "no photosynthesis"},
-         marks={"Q1": 1, "Q2": 3, "Q3": (2, 0), "Q4": 1}, reference_points=7),
+             "Q4": "no photosynthesis",
+             "Q5": "It takes in carbon dioxide."},
+         marks={"Q1": 1, "Q2": 3, "Q3": (2, 0), "Q4": 1, "Q5": 1}, reference_points=8),
     dict(stem="S8-004-weak", test=SCIENCE_ID, student="S8-004", name="Jonah Ellis",
          note="Weak paper. A wrong letter, a reason that protects rather than saves water, a "
               "plan with no variable, and Q4 left empty.",
@@ -483,8 +489,9 @@ SCIENCE_SHEETS = [
          written={
              "Q2": "It has spikes so animals dont eat it.",
              "Q3": "I would water it and see if it grows.",
-             "Q4": ""},
-         marks={"Q1": 0, "Q2": 0, "Q3": (0, 0), "Q4": 0}, reference_points=0),
+             "Q4": "",
+             "Q5": "air"},
+         marks={"Q1": 0, "Q2": 0, "Q3": (0, 0), "Q4": 0, "Q5": 0}, reference_points=0),
 ]
 
 # --------------------------------------------------------------------------------------------
@@ -771,13 +778,14 @@ def _rubric_body(d: Doc, rubric: list) -> None:
         if isinstance(detail, str):
             d.para(detail, indent=4)
         elif isinstance(detail, dict) and detail["method"] == "evidence_sum":
-            d.para("Scoring method: evidence checklist (evidence sum). " + detail["rule"], indent=4)
-            for aid, aspect, points, present in detail["aspects"]:
-                d.para(f"{aid}  {aspect} ({points} point): present if the answer {present[0].lower()}"
-                       f"{present[1:]}", indent=4)
+            d.para("Rubric type: Evidence checklist. " + detail["rule"], indent=4)
+            for points, present in detail["aspects"]:
+                d.para(f"- {points} mark{'s' if points > 1 else ''} if the answer "
+                       f"{present[0].lower()}{present[1:]}", indent=4)
+        elif isinstance(detail, dict) and detail["method"] == "simple_evidence":
+            d.para("Rubric type: Simple evidence. " + detail["rule"], indent=4)
         elif isinstance(detail, dict) and detail["method"] == "capped":
-            d.para("Scoring method: a point list with a maximum (evidence checklist). "
-                   + detail["rule"], indent=4)
+            d.para("Rubric type: Points up to a maximum. " + detail["rule"], indent=4)
             d.para("Accept any of:", indent=4)
             for point in detail["accept"]:
                 d.para(f"- {point}", indent=6)
@@ -785,21 +793,21 @@ def _rubric_body(d: Doc, rubric: list) -> None:
             d.para("Each different point counts once; a point repeated in other words "
                    "counts once.", indent=4)
         elif isinstance(detail, dict) and detail["method"] == "analytic":
-            d.para("Scoring method: several criteria on one question (each criterion has its "
-                   "own levels). " + detail["rule"], indent=4)
+            d.para("Rubric type: Separate skills (each skill has its own levels). "
+                   + detail["rule"], indent=4)
             for criterion, levels in detail["criteria"]:
-                d.para(f"Criterion: {criterion}", "b", indent=4)
+                d.para(f"Skill: {criterion}", "b", indent=4)
                 for band, text in levels:
                     d.para(f"{band}: {text}", indent=6)
         elif isinstance(detail, dict) and detail["method"] == "general":
-            d.para("Scoring method: described in the teacher's own words. The teacher wrote:",
-                   indent=4)
+            d.para("Rubric type: Teacher's own words. The teacher wrote:", indent=4)
             d.para(f'"{detail["description"]}"', indent=6)
             d.para("The system derived these bands from that description, and the teacher "
                    "confirmed them:", indent=4)
             for band, text in detail["bands"]:
                 d.para(f"{band}: {text}", indent=6)
         else:
+            d.para("Rubric type: Levels.", indent=4)
             for band, text in detail:
                 d.para(f"{band}: {text}", indent=4)
         d.blank()
@@ -830,7 +838,7 @@ def english_test() -> Doc:
 
 
 ENGLISH_TOTAL_SENTENCE = (
-    "The test total is out of 8 points: Q1's point list (one mark for each different correct "
+    "The test total is out of 8 points: Q1's points up to a maximum (one mark for each different correct "
     "point, out of 2), Q2's band line (out of 3) and Q3's line described in the teacher's own words "
     "(out of 3).")
 
@@ -957,7 +965,7 @@ def rehearsal_teacher_reference() -> Doc:
         levels = " ".join(f"{level:<10}" for level, _ in sheet["marks"])
         d.line(f"{sheet['name']:<25}{levels.rstrip()}", "m")
     d.blank()
-    d.para("Q1 is a point list, 1 mark for each different point from the list, up to 2: "
+    d.para("Q1 is points up to a maximum, 1 mark for each different point from the list, up to 2: "
            "line 1 asks for at least one point from the list, line 2 for at least two different ones. "
            "The next three pages explain why the simulated teacher chose each level.")
     for sheet in ENGLISH_REHEARSAL:
@@ -980,7 +988,7 @@ def rehearsal_teacher_reference() -> Doc:
 def science_test() -> Doc:
     d = Doc()
     _header(d, SCIENCE_ID, SCIENCE_TITLE)
-    d.para("Time: 25 minutes. Total: 12 marks. Put an X in one box for Question 1. Write your "
+    d.para("Time: 25 minutes. Total: 13 marks. Put an X in one box for Question 1. Write your "
            "other answers in the spaces on the answer sheet.")
     d.blank()
     for qid, prompt, marks, options, _key in SCIENCE_QUESTIONS:
@@ -1023,7 +1031,7 @@ def science_blank_sheet() -> Doc:
         if options:
             d.line("     " + mcq_row([], "".join(options)), "m")
         else:
-            for _ in range(5 if qid == "Q3" else 3):
+            for _ in range({"Q3": 5, "Q5": 1}.get(qid, 3)):
                 d.line("  " + "_" * 84, "m")
         d.blank()
     return d

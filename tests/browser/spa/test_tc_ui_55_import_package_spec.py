@@ -76,7 +76,7 @@ def test_tc_ui_55_a_package_toml_imports_as_a_readable_published_test(tmp_path, 
                 assert "Why does Tomas keep the lamp burning" in text
                 assert "C_Q2" not in text
                 assert "Full\n3 points" in text
-                assert "One overall judgement" in text
+                assert "levels taken from the teacher's own words" in text
                 assert "at least 6 of 8" in text
 
                 assert_clean(page, log)

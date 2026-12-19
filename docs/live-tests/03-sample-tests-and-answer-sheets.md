@@ -24,8 +24,8 @@ sample-materials/pdf/
 │   ├── 03-rubric.pdf
 │   ├── 04-blank-answer-sheet.pdf
 │   └── answer-sheets/              four finished sheets (E7-001 Ines Moreau … E7-004 Luis Ortega)
-├── SCI8-PLANTS-01/                 Grade 8 Science: Plants and Water (12 marks; a point list with a
-│   │                               maximum, and a question marked on two named criteria)
+├── SCI8-PLANTS-01/                 Grade 8 Science: Plants and Water (13 marks; the three evidence
+│   │                               rubric types, and a question marked on two separate skills)
 │   ├── 01-test-paper.pdf
 │   ├── 02-model-answer.pdf
 │   ├── 03-rubric.pdf
@@ -40,7 +40,7 @@ sample-materials/pdf/
     └── answer-sheets/              four essays, three handwritten pages each (H8-001 Maya Lindqvist … H8-004 Caleb Whitfield)
 ```
 
-Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`, `sci8-plants-01.package.toml`, `his8-civil-war-01.package.toml`), the ready-made backups the console imports (`ps9-forces-01.aehpkg`, `eng7-read-01.aehpkg`, `sci8-plants-01.aehpkg`, `his8-civil-war-01.aehpkg`), and the class list (`ps9-roster.txt`, `eng7-roster.txt`, `sci8-roster.txt`, `his8-roster.txt`: a comma-separated values (CSV) file with a `full_name,student_ref` header). Between them, the three tests use every way the system can score a rubric line, and the two rubric forms teachers use most beyond a plain set of levels: a point list with a maximum, and one answer marked on several named criteria (section 4a).
+Beside them, [`config/`](config/) holds what the system is given for each test: the package spec it publishes (`ps9-forces-01.package.toml`, `eng7-read-01.package.toml`, `sci8-plants-01.package.toml`, `his8-civil-war-01.package.toml`), the ready-made backups the console imports (`ps9-forces-01.aehpkg`, `eng7-read-01.aehpkg`, `sci8-plants-01.aehpkg`, `his8-civil-war-01.aehpkg`), and the class list (`ps9-roster.txt`, `eng7-roster.txt`, `sci8-roster.txt`, `his8-roster.txt`: a comma-separated values (CSV) file with a `full_name,student_ref` header). Between them, the three tests use every way the system can score a rubric line, and every rubric type an open question can use (the table in section 3b).
 
 The four setup files per test are the ones the design says a teacher uploads: **test paper, model answer, rubric** (and, optionally, marked papers). The `answer-sheets/` are the "students" for the run.
 
@@ -100,15 +100,15 @@ This test is the one that exercises **every way the system can compute a rubric 
 
 | Line | Question | Scoring method | How the line's mark is computed | What a judge sees |
 |---|---|---|---|---|
-| **C_Q1** | Q1: who and what each evening | **Evidence checklist** (`evidence_sum`) | The **sum** of its two items, out of 2. C_Q1 itself is never judged | Nothing: C_Q1 is a grouping record |
+| **C_Q1** | Q1: who and what each evening | **Points up to a maximum** (`evidence_sum`) | The **sum** of its two items, out of 2. C_Q1 itself is never judged | Nothing: C_Q1 is a grouping record |
 | ↳ **C_Q1_aspect1** | Q1 | an item of C_Q1 (two bands: *absent* 0 / *present* 1) | 1 if the answer gives **at least one** point from the list | the two bands of C_Q1_aspect1 |
 | ↳ **C_Q1_aspect2** | Q1 | an item of C_Q1 (two bands: *absent* 0 / *present* 1) | 1 if it gives **at least two different** points from the list | the two bands of C_Q1_aspect2 |
-| **C_Q2** | Q2: why keep the lamp burning | **Bands** (`bands`, the default) | The points of the band awarded: *None* 0 · *Limited* 1 · *Adequate* 2 · *Full* 3 | the four bands |
-| **C_Q3** | Q3: how Tomas changes | **In the teacher's own words** (`general`) | The teacher wrote, in prose, how to arrive at a mark; the system derived four bands from it and the teacher confirmed them: *None* 0 · *Retell* 1 · *Change* 2 · *Evidenced* 3. From then on it grades exactly like a bands line | the four derived bands (never the teacher's prose) |
+| **C_Q2** | Q2: why keep the lamp burning | **Levels** (`bands`, the default) | The points of the band awarded: *None* 0 · *Limited* 1 · *Adequate* 2 · *Full* 3 | the four bands |
+| **C_Q3** | Q3: how Tomas changes | **Teacher's own words** (`general`) | The teacher wrote, in prose, how to arrive at a mark; the system derived four bands from it and the teacher confirmed them: *None* 0 · *Retell* 1 · *Change* 2 · *Evidenced* 3. From then on it grades exactly like a bands line | the four derived bands (never the teacher's prose) |
 
-Q1 is written the way exam boards write a point list: *"1 mark for each different point from the list, up to 2"*, from a list of six (names Tomas; the lighthouse keeper; climbs the steps; wipes the lens; lights the lamp; keeps it burning until dawn). The system turns that into the two cumulative items above, so the cap holds by construction: no answer can earn more than 2, and a point said twice in other words counts once. The rubric's own words say what the answer does ("names", "gives a point from the list"), never "correct": the review screen flags evaluative words like that one, since they tell the grader how good the answer is, not what to look for.
+Q1 is written the way exam boards write points up to a maximum: *"1 mark for each different point from the list, up to 2"*, from a list of six (names Tomas; the lighthouse keeper; climbs the steps; wipes the lens; lights the lamp; keeps it burning until dawn). The system turns that into the two cumulative items above, so the cap holds by construction: no answer can earn more than 2, and a point said twice in other words counts once. The rubric's own words say what the answer does ("names", "gives a point from the list"), never "correct": the review screen flags evaluative words like that one, since they tell the grader how good the answer is, not what to look for.
 
-The rubric PDF (`03-rubric.pdf`) shows each line the way the teacher would write it: the point list for Q1, the band statements for Q2, and for Q3 the teacher's own paragraph followed by the bands derived from it. The package spec, [`config/eng7-read-01.package.toml`](config/eng7-read-01.package.toml), carries the same lines in the system's vocabulary (`score_method`, `component_of`, `derivation_description`) and is what `aeh package build` publishes.
+The rubric PDF (`03-rubric.pdf`) shows each line the way the teacher would write it, under the rubric type's name: the accepted points for Q1, the levels for Q2, and for Q3 the teacher's own paragraph followed by the bands derived from it. The package spec, [`config/eng7-read-01.package.toml`](config/eng7-read-01.package.toml), carries the same lines in the system's vocabulary (`score_method`, `component_of`, `derivation_description`) and is what `aeh package build` publishes.
 
 Grade policy: *total out of 8; 6 or more is a "pass", below 6 is a "fail".*
 
@@ -119,45 +119,58 @@ Grade policy: *total out of 8; 6 or more is a "pass", below 6 is a "fail".*
 | `E7-003-weak` | Keiko Tanaka | Retells, no reason, no change | absent | absent | **0** | Limited | Retell | **2, fail** | admitted |
 | `E7-004-mostly-blank` | Luis Ortega | Writes only "Tomas." and leaves Q2 and Q3 empty | present | absent | **1** | None | None | **1, fail** | admitted |
 
-Luis Ortega's sheet (`E7-004`) matters twice. A blank answer is **a real non-answer, scored as one**: never a scanning problem, never a reason to park the paper. And its C_Q1 is a **partial point list** (one point from the list, of the two it could earn), the case that shows the evidence sum adding up item by item rather than picking one band for the whole question.
+Luis Ortega's sheet (`E7-004`) matters twice. A blank answer is **a real non-answer, scored as one**: never a scanning problem, never a reason to park the paper. And its C_Q1 is a **partial score** (one point from the list, of the two it could earn), the case that shows the evidence sum adding up item by item rather than picking one band for the whole question.
 
 What each method is there to prove in the live run:
 
-* **C_Q1 (evidence checklist).** The run grades C_Q1_aspect1 and C_Q1_aspect2, never C_Q1 itself (the run's work list says *"1 composite criterion withheld from enumeration: ['C_Q1']"*), and C_Q1's mark is exactly its two aspects' sum. If either item is still unscored, C1 has no mark yet; it is never filled in as a partial sum.
-* **C_Q2 (bands).** The classic case, the same as the physics written lines.
-* **C_Q3 (in the teacher's own words).** Grades exactly as a bands line would. The teacher's paragraph is stored with the package as a record of where the bands came from, and no model ever reads it.
+* **C_Q1 (points up to a maximum).** The run grades C_Q1_aspect1 and C_Q1_aspect2, never C_Q1 itself (the run's work list says *"1 composite criterion withheld from enumeration: ['C_Q1']"*), and C_Q1's mark is exactly its two aspects' sum. If either item is still unscored, C1 has no mark yet; it is never filled in as a partial sum.
+* **C_Q2 (levels).** The classic case, the same as the physics written lines.
+* **C_Q3 (teacher's own words).** Grades exactly as a bands line would. The teacher's paragraph is stored with the package as a record of where the bands came from, and no model ever reads it.
 
-## 3b. Test 3: Grade 8 Science, "Plants and Water" (`SCI8-PLANTS-01`): a point list with a maximum, and two criteria on one question
+## 3b. Test 3: Grade 8 Science, "Plants and Water" (`SCI8-PLANTS-01`): three evidence rubrics and separate skills
 
-Time 25 minutes, 12 marks. This test shows the two rubric forms teachers use most beyond a single set of levels ([the rubric tutorial](../tutorials/rubric-design-tutorial.md), sections 2.3 and 2.4), on handwritten-looking sheets.
+Time 25 minutes, 13 marks. This test shows the three evidence rubric types side by side, and separate skills ([the rubric tutorial](../tutorials/rubric-design-tutorial.md), sections 2.1, 2.3 and 2.4), on handwritten-looking sheets.
 
-| Question | What is asked | Rubric form | Lines in the package |
+Together the four sample tests mark an open question with **every rubric type**:
+
+| Rubric type | Where to see it |
+|---|---|
+| Simple evidence | Science Q5 |
+| Evidence checklist | Science Q4 |
+| Points up to a maximum | Science Q2, English Q1 |
+| Levels | English Q2, physics Q4 and Q5b |
+| Separate skills | Science Q3, history Q1 |
+| Teacher's own words | English Q3 |
+
+| Question | What is asked | Rubric type | Lines in the package |
 |---|---|---|---|
-| **Q1** (MCQ, 1) | Which part of a plant takes in most of its water? | Answer key **B** (the roots) | `C_Q1_key` |
-| **Q2** (3) | Give three ways a cactus is adapted to save or store water. | **A point list with a maximum**: 1 mark for each different adaptation, up to 3, from a list of six | `C_Q2` (the sum) of three cumulative items: at least one, at least two different, at least three different adaptations |
-| **Q3** (6) | Plan a fair test: does the amount of light change how tall a bean plant grows? | **Two named criteria, added up**: *Variables* 0–3 and *Fair test* 0–3 | `C_Q3_1` *Variables* and `C_Q3_2` *Fair test*: two four-band lines, each named in its `construct_tag`; results show them as "Q3 — Variables" and "Q3 — Fair test" |
-| **Q4** (2) | A plant left in a dark cupboard dies. Explain why. | Evidence checklist: no photosynthesis (1), so no food (1) | `C_Q4` (the sum) of two items |
+| **Q1** (MCQ, 1) | Which part of a plant takes in most of its water? | **Answer key**: B (the roots) | `C_Q1_key` |
+| **Q2** (3) | Give three ways a cactus is adapted to save or store water. | **Points up to a maximum**: 1 mark for each different adaptation, up to 3, from a list of six | `C_Q2` (the sum) of three cumulative items: at least one, at least two different, at least three different adaptations |
+| **Q3** (6) | Plan a fair test: does the amount of light change how tall a bean plant grows? | **Separate skills**, added up: *Variables* 0–3 and *Fair test* 0–3 | `C_Q3_1` *Variables* and `C_Q3_2` *Fair test*: two four-band lines, each named in its `construct_tag`; results show them as "Q3 — Variables" and "Q3 — Fair test" |
+| **Q4** (2) | A plant left in a dark cupboard dies. Explain why. | **Evidence checklist**: no photosynthesis (1), so no food (1) | `C_Q4` (the sum) of two items |
+| **Q5** (1) | Which gas does a plant take in from the air to make its food? | **Simple evidence**: names carbon dioxide (1) | `C_Q5` (the sum) of one item |
 
-Grade policy: *total out of 12; 7 or more is a "pass", below 7 is a "fail".*
+Grade policy: *total out of 13; 8 or more is a "pass", below 8 is a "fail".*
 
-| Sheet | Student | Story | Q1 | Q2 | Q3 (Variables + Fair test) | Q4 | Expected total | Intake (checked) |
+| Sheet | Student | Story | Q1 | Q2 | Q3 (Variables + Fair test) | Q4 | Q5 | Expected total | Intake (checked) |
 |---|---|---|---|---|---|---|---|---|
-| `S8-001-strong` | Noa Peretz | Three different adaptations, a full plan | B ✓ | 3 | 3 + 3 | 2 | **12, pass** | admitted |
-| `S8-002-middle` | Ravi Menon | Two adaptations; names what changes and what is measured, keeps one thing the same | B ✓ | 2 | 2 + 1 | 0 | **6, fail** | admitted |
-| `S8-003-long-list` | Lena Brandt | Lists six things for Q2: spines, spikes and prickles are one point, "it is green" is wrong, so the cap and the different-points rule both matter | B ✓ | 3 | 2 + 0 | 1 | **7, pass** | admitted |
-| `S8-004-weak` | Jonah Ellis | Wrong letter; "spikes so animals don't eat it" (protection, not water); no variable; Q4 empty | **A ✗** | 0 | 0 + 0 | 0 | **0, fail** | admitted |
+| `S8-001-strong` | Noa Peretz | Three different adaptations, a full plan | B ✓ | 3 | 3 + 3 | 2 | 1 | **13, pass** | admitted |
+| `S8-002-middle` | Ravi Menon | Two adaptations; names what changes and what is measured, keeps one thing the same; writes "oxygen" for Q5 | B ✓ | 2 | 2 + 1 | 0 | 0 | **6, fail** | admitted |
+| `S8-003-long-list` | Lena Brandt | Lists six things for Q2: spines, spikes and prickles are one point, "it is green" is wrong, so the cap and the different-points rule both matter | B ✓ | 3 | 2 + 0 | 1 | 1 | **8, pass** | admitted |
+| `S8-004-weak` | Jonah Ellis | Wrong letter; "spikes so animals don't eat it" (protection, not water); no variable; Q4 empty | **A ✗** | 0 | 0 + 0 | 0 | 0 | **0, fail** | admitted |
 
 What the test is there to prove in a live run:
 
 * **The cap.** Lena Brandt lists six things but earns 3, never more, and her three words for spines count once.
-* **Two criteria on one answer.** Q3's two lines are graded separately, so a plan that names the variables but keeps nothing the same (Lena Brandt: 2 + 0) is told so, rather than averaged into one level.
+* **Simple evidence is all or nothing.** Q5 asks for one fact. Noa Peretz and Lena Brandt name it and get the mark; Ravi Menon names the gas a plant gives out and gets none.
+* **Separate skills on one answer.** Q3's two lines are graded separately, so a plan that names the variables but keeps nothing the same (Lena Brandt: 2 + 0) is told so, rather than averaged into one level.
 * **Handwriting, simulated.** The sheets carry no text layer under the student's writing, so the page reader has to read the ink. See the honest limit in section 1.
 
 ## 3c. Test 4: Grade 8 History, "The American Civil War" (`HIS8-CIVIL-WAR-01`): a three-page essay
 
 One question, 24 marks: an essay of about three pages on what caused the war, how different groups saw it, and how it changed the United States. Every answer sheet is three pages of simulated handwriting on ruled lines. The text of the four essays is in [`sample-materials/essays/`](sample-materials/essays/).
 
-The one answer is marked on **three named criteria, added up**:
+The one answer is marked on three **separate skills**, added up:
 
 | Line | Name | Points | Levels, lowest first |
 |---|---|---|---|
@@ -239,13 +252,13 @@ Each test has a package spec in [`config/`](config/), built and published with `
 | Spec | Lines | Scoring methods it exercises |
 |---|---|---|
 | [`ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml) | 4 multiple-choice keys, 2 four-band lines | key lookup, `bands` |
-| [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml) | 1 point list with a maximum (an evidence checklist of 2 cumulative items), 1 four-band line, 1 line in the teacher's own words | `evidence_sum`, `bands`, `general` |
-| [`sci8-plants-01.package.toml`](config/sci8-plants-01.package.toml) | 1 multiple-choice key, 1 point list with a maximum (3 cumulative items), 1 question on two named criteria (two four-band lines), 1 evidence checklist (2 items) | key lookup, `evidence_sum`, `bands` with `construct_tag` |
-| [`his8-civil-war-01.package.toml`](config/his8-civil-war-01.package.toml) | 1 essay question on three named criteria (three four-band lines) | `bands` with `construct_tag` |
+| [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml) | Points up to a maximum (2 cumulative items), levels (one four-band line), teacher's own words | `evidence_sum`, `bands`, `general` |
+| [`sci8-plants-01.package.toml`](config/sci8-plants-01.package.toml) | Answer key, points up to a maximum (3 cumulative items), separate skills (two four-band lines), evidence checklist (2 items), simple evidence (1 item) | key lookup, `evidence_sum`, `bands` with `construct_tag` |
+| [`his8-civil-war-01.package.toml`](config/his8-civil-war-01.package.toml) | Separate skills: 1 essay question, three four-band lines | `bands` with `construct_tag` |
 | [`eng7-read-01.aehpkg`](config/eng7-read-01.aehpkg), [`ps9-forces-01.aehpkg`](config/ps9-forces-01.aehpkg), [`sci8-plants-01.aehpkg`](config/sci8-plants-01.aehpkg), [`his8-civil-war-01.aehpkg`](config/his8-civil-war-01.aehpkg) | The same packages as console-importable `.aehpkg` backups (Route B in [05](05-console-teacher-walk.md)) | Console **Set up a test package → Import a test** |
 | [`eng7-read-01.package.toml`](config/eng7-read-01.package.toml), [`ps9-forces-01.package.toml`](config/ps9-forces-01.package.toml) | The same two packages as the exchangeable `.package.toml` test file (the questions and rubrics, no student work) | Console **Set up a test package → Import a test** |
 
-**The physics and English tests together grade every kind of rubric line the system supports.** Science and history add handwriting, the point list with a maximum, and several named criteria on one answer. The comments in each file say what every field means.
+**The physics and English tests together grade every kind of rubric line the system supports.** Science and history add handwriting, simple evidence, the evidence checklist, and separate skills. The comments in each file say what every field means.
 
 ## 5. The rules these sheets follow (and yours must too)
 

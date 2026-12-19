@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from aeh.author.rubric_types import question_rubric_type
 from aeh.pkg import PackageCatalog, points_for_band
 
 from . import queries as Q
@@ -132,6 +133,25 @@ def _rubric(catalog: PackageCatalog, criterion: dict[str, Any]) -> dict[str, Any
     }
 
 
+def _rubric_type(criteria: list[dict[str, Any]], rubrics: list[dict[str, Any]]) -> str:
+    """The one name a teacher knows the question's rubric type by (FR-AUTHOR-43): "Simple
+    evidence", "Separate skills". It is read from the question's lines, never stored."""
+    return question_rubric_type([
+        {"criterion_id": rubric["criterion_id"],
+         "component_of": rubric["component_of"],
+         "score_method": rubric["score_method"],
+         "has_key": bool(criterion.get("answer_key")),
+         "descriptors": [level["descriptor"] for level in rubric["score_levels"]]}
+        for criterion, rubric in zip(criteria, rubrics)
+    ])
+
+
+def _marked(catalog: PackageCatalog, lines: list[dict[str, Any]]) -> dict[str, Any]:
+    """The question's rubric type and its grading points."""
+    rubrics = [_rubric(catalog, criterion) for criterion in lines]
+    return {"rubric_type": _rubric_type(lines, rubrics), "rubrics": rubrics}
+
+
 def _derived_points(criteria: list[dict[str, Any]]) -> float | None:
     """A derived question's points: the points of its top-level lines (an aspect's points
     are part of its composite, so summing every line would count them twice)."""
@@ -164,7 +184,7 @@ def _questions(catalog: PackageCatalog, version: str,
             "question_type": str(row.get("question_type") or ""),
             "points": _number(row.get("max_points")),
             "options": _options(catalog, version, question_id, lines),
-            "rubrics": [_rubric(catalog, criterion) for criterion in lines],
+            **_marked(catalog, lines),
         })
     for question_id, lines in by_question.items():
         if question_id in placed:
@@ -177,7 +197,7 @@ def _questions(catalog: PackageCatalog, version: str,
             "question_type": "",
             "points": _derived_points(lines),
             "options": _options(catalog, version, question_id, lines),
-            "rubrics": [_rubric(catalog, criterion) for criterion in lines],
+            **_marked(catalog, lines),
         })
     return questions
 

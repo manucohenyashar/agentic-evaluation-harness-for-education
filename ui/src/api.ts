@@ -1693,6 +1693,8 @@ export interface TestRubricQuestion {
   question_type: string;
   points: number | null;
   options: { option_id: string; label: string }[];
+  /** The rubric type by its teacher name ("Simple evidence"); empty when nothing marks it. */
+  rubric_type: string;
   rubrics: TestRubric[];
 }
 

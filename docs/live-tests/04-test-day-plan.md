@@ -126,7 +126,7 @@ Copy this table and fill it in. One row per sheet. Leave a cell blank rather tha
 | Keiko Tanaka (E7-003) | ok | | n/a | C_Q1_aspect1: C_Q1_aspect2: (C_Q1 = sum?) C_Q2: C_Q3: | | | |
 | Luis Ortega (E7-004) | ok | | n/a | C_Q1_aspect1: C_Q1_aspect2: (C_Q1 = sum?) C_Q2: C_Q3: | | | |
 
-The English lines use the three scoring methods ([03, section 3](03-sample-tests-and-answer-sheets.md)): C_Q1 is an evidence checklist whose mark is the sum of items C_Q1_aspect1 and C_Q1_aspect2, C_Q2 is a band line, C_Q3 a line the teacher described in their own words. Read them with `show_criterion_marks.py` (03, section 7).
+The English lines use the three scoring methods ([03, section 3](03-sample-tests-and-answer-sheets.md)): C_Q1 is points up to a maximum, whose mark is the sum of items C_Q1_aspect1 and C_Q1_aspect2, C_Q2 is a band line, C_Q3 a line the teacher described in their own words. Read them with `show_criterion_marks.py` (03, section 7).
 
 ## How to judge the result
 

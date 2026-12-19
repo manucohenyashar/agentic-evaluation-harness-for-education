@@ -390,7 +390,7 @@ export function scoreMethodLabel(method: string): string {
     case "evidence_sum":
       return "Marked through its parts";
     case "general":
-      return "One overall judgement";
+      return "Marked against levels taken from the teacher's own words";
     default:
       return "";
   }

@@ -4,7 +4,7 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+<< /Type /Pages /Kids [7 0 R] /Count 1 >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
@@ -16,15 +16,15 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Courier >>
 endobj
 6 0 obj
-<< /Length 4106 >>
+<< /Length 3805 >>
 stream
 BT /F2 10.5 Tf 54 724 Td (Assessment: SCI8-PLANTS-01) Tj ET
 BT /F2 14 Tf 54 704 Td (Marking Rubric - Grade 8 Science - Plants and Water - Short Test) Tj ET
 BT /F2 10.5 Tf 54 676 Td (C1 \(Q1\) Multiple choice, answer key B) Tj ET
 BT /F1 10.5 Tf 54 662 Td (    1 mark, right or wrong. Marked by key lookup.) Tj ET
-BT /F2 10.5 Tf 54 634 Td (C2 \(Q2\) Cactus adaptations \(a point list with a maximum\)) Tj ET
-BT /F1 10.5 Tf 54 620 Td (    Scoring method: a point list with a maximum \(evidence checklist\). 1 mark for each) Tj ET
-BT /F1 10.5 Tf 54 606 Td (    different adaptation, up to 3 marks.) Tj ET
+BT /F2 10.5 Tf 54 634 Td (C2 \(Q2\) Cactus adaptations) Tj ET
+BT /F1 10.5 Tf 54 620 Td (    Rubric type: Points up to a maximum. 1 mark for each different adaptation, up to 3) Tj ET
+BT /F1 10.5 Tf 54 606 Td (    marks.) Tj ET
 BT /F1 10.5 Tf 54 592 Td (    Accept any of:) Tj ET
 BT /F1 10.5 Tf 54 578 Td (      - spines instead of leaves, so less water is lost) Tj ET
 BT /F1 10.5 Tf 54 564 Td (      - a thick, waxy skin) Tj ET
@@ -35,64 +35,50 @@ BT /F1 10.5 Tf 54 508 Td (      - few or no leaves) Tj ET
 BT /F1 10.5 Tf 54 494 Td (    Do not accept: "it is green", or spines "so animals do not eat it" \(that protects the) Tj ET
 BT /F1 10.5 Tf 54 480 Td (    plant; it does not save water\).) Tj ET
 BT /F1 10.5 Tf 54 466 Td (    Each different point counts once; a point repeated in other words counts once.) Tj ET
-BT /F2 10.5 Tf 54 438 Td (C3 \(Q3\) Planning a fair test \(marked on two criteria, added up\)) Tj ET
-BT /F1 10.5 Tf 54 424 Td (    Scoring method: several criteria on one question \(each criterion has its own levels\).) Tj ET
-BT /F1 10.5 Tf 54 410 Td (    Mark Variables and Fair test separately, 0 to 3 each, and add them: out of 6.) Tj ET
-BT /F2 10.5 Tf 54 396 Td (    Criterion: Variables) Tj ET
+BT /F2 10.5 Tf 54 438 Td (C3 \(Q3\) Planning a fair test) Tj ET
+BT /F1 10.5 Tf 54 424 Td (    Rubric type: Separate skills \(each skill has its own levels\). Mark Variables and Fair) Tj ET
+BT /F1 10.5 Tf 54 410 Td (    test separately, 0 to 3 each, and add them: out of 6.) Tj ET
+BT /F2 10.5 Tf 54 396 Td (    Skill: Variables) Tj ET
 BT /F1 10.5 Tf 54 382 Td (      Full \(3\): Says the amount of light is what changes AND plant height is what is) Tj ET
 BT /F1 10.5 Tf 54 368 Td (      measured AND how it is measured \(a ruler, in centimetres, at set times\).) Tj ET
 BT /F1 10.5 Tf 54 354 Td (      Clear \(2\): Says the amount of light is what changes and plant height is what is) Tj ET
 BT /F1 10.5 Tf 54 340 Td (      measured, but not how it is measured.) Tj ET
 BT /F1 10.5 Tf 54 326 Td (      Partial \(1\): Names only one of them: what changes, or what is measured.) Tj ET
 BT /F1 10.5 Tf 54 312 Td (      None \(0\): Names neither what changes nor what is measured.) Tj ET
-BT /F2 10.5 Tf 54 298 Td (    Criterion: Fair test) Tj ET
+BT /F2 10.5 Tf 54 298 Td (    Skill: Fair test) Tj ET
 BT /F1 10.5 Tf 54 284 Td (      Full \(3\): Keeps two or more other things the same \(water, soil, pot, kind of plant,) Tj ET
 BT /F1 10.5 Tf 54 270 Td (      temperature\) AND uses several plants for each amount of light.) Tj ET
 BT /F1 10.5 Tf 54 256 Td (      Clear \(2\): Keeps two or more other things the same, with one plant each.) Tj ET
 BT /F1 10.5 Tf 54 242 Td (      Partial \(1\): Keeps one other thing the same.) Tj ET
 BT /F1 10.5 Tf 54 228 Td (      None \(0\): Keeps nothing the same, or changes more than the light.) Tj ET
-BT /F2 10.5 Tf 54 200 Td (C4 \(Q4\) Why the plant dies in the dark \(evidence checklist\)) Tj ET
-BT /F1 10.5 Tf 54 186 Td (    Scoring method: evidence checklist \(evidence sum\). One mark for each point the answer) Tj ET
-BT /F1 10.5 Tf 54 172 Td (    makes; the line's mark is the sum, out of 2.) Tj ET
-BT /F1 10.5 Tf 54 158 Td (    C4a No photosynthesis \(1 point\): present if the answer says that without light the plant) Tj ET
-BT /F1 10.5 Tf 54 144 Td (    cannot photosynthesise.) Tj ET
-BT /F1 10.5 Tf 54 130 Td (    C4b No food \(1 point\): present if the answer says that so the plant cannot make its food) Tj ET
-BT /F1 10.5 Tf 54 116 Td (    \(sugar or glucose\).) Tj ET
-BT /F2 10.5 Tf 54 88 Td (Grade policy \(plain language\)) Tj ET
-BT /F1 10.5 Tf 54 74 Td (The test total is out of 12 points: Q1's key \(1\), Q2's point list \(1 mark for each different) Tj ET
-BT /F1 10.5 Tf 54 60 Td (adaptation, up to 3\), Q3's two criteria Variables and Fair test \(up to 3 each, added up, out) Tj ET
-BT /F1 8.5 Tf 282 30 Td (Page 1 of 2) Tj ET
+BT /F2 10.5 Tf 54 200 Td (C4 \(Q4\) Why the plant dies in the dark) Tj ET
+BT /F1 10.5 Tf 54 186 Td (    Rubric type: Evidence checklist. Add up the marks, out of 2.) Tj ET
+BT /F1 10.5 Tf 54 172 Td (    - 1 mark if the answer says that without light the plant cannot photosynthesise.) Tj ET
+BT /F1 10.5 Tf 54 158 Td (    - 1 mark if the answer says that so the plant cannot make its food \(sugar or glucose\).) Tj ET
+BT /F2 10.5 Tf 54 130 Td (C5 \(Q5\) The gas a plant takes in) Tj ET
+BT /F1 10.5 Tf 54 116 Td (    Rubric type: Simple evidence. 1 mark if the answer names carbon dioxide. No mark for any) Tj ET
+BT /F1 10.5 Tf 54 102 Td (    other gas.) Tj ET
+BT /F2 10.5 Tf 54 74 Td (Grade policy \(plain language\)) Tj ET
+BT /F1 10.5 Tf 54 60 Td (The test total is out of 13 points. 8 or more is a pass; below 8 is a fail.) Tj ET
+BT /F1 8.5 Tf 282 30 Td (Page 1 of 1) Tj ET
 
 endstream
 endobj
 7 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>
 endobj
-8 0 obj
-<< /Length 166 >>
-stream
-BT /F1 10.5 Tf 54 724 Td (of 6\) and Q4's evidence checklist \(out of 2\). 7 or more is a pass; below 7 is a fail.) Tj ET
-BT /F1 8.5 Tf 282 30 Td (Page 2 of 2) Tj ET
-
-endstream
-endobj
-9 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 8 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>
-endobj
 xref
-0 10
+0 8
 0000000000 65535 f 
 0000000015 00000 n 
 0000000064 00000 n 
-0000000127 00000 n 
-0000000197 00000 n 
-0000000272 00000 n 
-0000000340 00000 n 
-0000004498 00000 n 
-0000004644 00000 n 
-0000004861 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000000334 00000 n 
+0000004191 00000 n 
 trailer
-<< /Size 10 /Root 1 0 R >>
+<< /Size 8 /Root 1 0 R >>
 startxref
-5007
+4337
 %%EOF
