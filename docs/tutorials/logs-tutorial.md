@@ -39,7 +39,7 @@ Click a row to open it. An open row is headed by what was graded — for example
 * **Question sent to the decision model** (or **Question sent to the judge**) — the exact question the AI was asked.
 * **The decision model's answer** (or **The judge's answer**) — the exact answer that came back.
 
-Both panels are shown word for word; nothing is summarised or shortened. **Copy** copies the panel as you see it. **Copy JSON** copies the complete recorded call — JSON (JavaScript Object Notation) is the technical text the models exchange — and carries a warning, because it may contain the student's work.
+Both panels are shown word for word; nothing is summarised or shortened. **Copy** copies the panel as you see it. **Copy the full record** copies the complete recorded call, in the technical text the models exchange, and carries a warning, because it may contain the student's work.
 
 A decision-model answer also reads like this:
 

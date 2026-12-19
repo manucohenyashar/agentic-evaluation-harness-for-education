@@ -447,7 +447,7 @@ NOT_DRIVEN: frozenset[str] = frozenset({
     "package_view_tabs", "author_route_choice", "papers_ready", "blind_open", "review_open",
     "change_grade", "search_chip", "issues_present", "not_final", "answer_keys",
     "paper_available", "drafting", "examples_files", "dialog", "ps9", "stopped_run",
-    "paused_run", "running_run", "blind_available", "draft",
+    "paused_run", "running_run", "blind_available", "draft", "nothing_parked",
 })
 
 

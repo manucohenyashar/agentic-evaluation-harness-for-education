@@ -256,3 +256,126 @@ def test_tc_pipe_29_the_sample_sheets_meet_the_real_intake_gates(tmp_data_dir, m
         store.close()
         for name in ("build_sample_materials", "verify_sample_materials"):
             sys.modules.pop(name, None)
+
+
+# --- TC-INGEST-66: a three-page essay is not a wrong test ------------------------------------------
+
+
+def test_tc_ingest_66_an_essay_is_admitted_and_a_wrong_test_is_still_parked(
+        tmp_data_dir, monkeypatch):
+    """Regression (FR-INGEST-25): the right-test check divides the words an answer shares with its
+    question by all the words of both, so every long essay read as the wrong test and was parked.
+    The four sample essays are admitted however the reader tags them: with the printed question
+    beside the answer, with the handwriting alone, and against a test paper with no question
+    tags. The check still works where it can: an essay whose page names another test, and a short
+    answer about something else, are both parked."""
+    pytest.importorskip("pypdfium2")
+    monkeypatch.syspath_prepend(str(SAMPLES))
+    import build_sample_materials as sm
+    import verify_sample_materials as v
+
+    from aeh.ingest import Ingestor, PdfiumRasterizer, PypdfSanitizer, ResidencySlot
+    from aeh.orch.cohorts import RosterEntry, create_cohort
+    from aeh.prov import SamplingParams
+
+    question, prompt = sm.HISTORY_QUESTION
+    # One real sheet's file per arm: the scripted reader decides what its pages say.
+    files = sm.build_all()
+    sheet_files = [files[f"{sm.HISTORY_ID}/answer-sheets/{sheet['stem']}.pdf"]
+                   for sheet in sm.HISTORY_SHEETS]
+
+    def admitted(store, name, paper, pages_of):
+        spec = read_package_spec(v.MATERIALS[sm.HISTORY_ID][0])
+        built = build_package(store, spec)
+        catalog = _catalog(store, built)
+        create_cohort(store, name, "synthetic",
+                      [RosterEntry(full_name=sheet["name"], student_ref=sheet["student"])
+                       for sheet in sm.HISTORY_SHEETS])
+        reader, blobs = v.ScriptedReader(), store.blobs()
+        ingestor = Ingestor(store.cohort(name), blobs, reader, v.TRANSCRIBER,
+                            SamplingParams(temperature=0.0), PdfiumRasterizer(),
+                            residency=ResidencySlot.for_policy(("transcriber",)),
+                            sanitizer=PypdfSanitizer())
+        blob = blobs.put(files[f"{sm.HISTORY_ID}/01-test-paper.pdf"])
+        reader.stage(blob, [paper])
+        ingestor.ingest_document([blob], kind="assessment", order_hint=[blob])
+        found = {}
+        for sheet, data in zip(sm.HISTORY_SHEETS, sheet_files, strict=True):
+            blob = blobs.put(data)
+            pages = pages_of(sheet)
+            reader.stage(blob, [*pages, *["" for _ in range(3 - len(pages))]])
+            report = ingestor.ingest_submission(
+                [blob], name, built.package_version, order_hint=[blob],
+                filenames={blob: sheet["stem"] + ".pdf"}, package_catalog=catalog)
+            found[sheet["stem"]] = (report.ingest_status, report.v4_signals)
+        return found
+
+    tagged = v.assessment_transcript(sm.HISTORY_ID)
+    untagged = f"Assessment: {sm.HISTORY_ID}\n\n<!-- region: kind=transcribed_text conf=0.9 -->\n" \
+               f"{sm.HISTORY_TITLE} {prompt}\n<!-- /region -->"
+
+    def with_question(sheet):
+        return v.sheet_pages(sheet)
+
+    def handwriting_only(sheet):
+        return [page.replace(f"{prompt} ", "") for page in v.sheet_pages(sheet)]
+
+    def names_another_test(sheet):
+        return [page.replace(sm.HISTORY_ID, sm.SCIENCE_ID) for page in handwriting_only(sheet)]
+
+    def short_and_elsewhere(sheet):
+        lines = ["The cactus has a waxy skin.", "Its spines keep animals away.",
+                 "Deep roots reach water underground."]
+        head = f"Assessment: {sm.HISTORY_ID}\nStudent: {sheet['name']}\n\n"
+        return [head * (page == 0) + v.region("transcribed_text", question, line)
+                for page, line in enumerate(lines)]
+
+    arms = {"essay-tagged": (tagged, with_question, "ok"),
+            "essay-alone": (tagged, handwriting_only, "ok"),
+            "essay-paper": (untagged, handwriting_only, "ok"),
+            "other-test": (tagged, names_another_test, "unmatched_assessment"),
+            "short-answer": (tagged, short_and_elsewhere, "unmatched_assessment")}
+    try:
+        for name, (paper, pages_of, expected) in arms.items():
+            store = open_store(Path(tmp_data_dir) / name)
+            try:
+                found = admitted(store, name, paper, pages_of)
+            finally:
+                store.close()
+            assert {stem: status for stem, (status, _s) in found.items()} == {
+                sheet["stem"]: expected for sheet in sm.HISTORY_SHEETS}, (name, found)
+    finally:
+        for name in ("build_sample_materials", "verify_sample_materials"):
+            sys.modules.pop(name, None)
+
+
+def test_tc_pipe_46_every_sample_test_agrees_with_its_package(monkeypatch):
+    """Each sample test's files describe one test: the spec's questions and marks are the printed
+    ones, the class list holds exactly the sheets' students, the bands each sheet was written to
+    earn add up to its reference marks, and the sheets are in the sample folder."""
+    monkeypatch.syspath_prepend(str(SAMPLES))
+    import build_sample_materials as sm
+    import intended_bands
+    import verify_sample_materials as v
+
+    from aeh.pipeline.rosters import read_roster_file
+
+    try:
+        assert intended_bands.mismatches() == []
+        worlds = {sm.PHYSICS_ID: sm.PHYSICS_SHEETS, sm.ENGLISH_ID: sm.ENGLISH_SHEETS,
+                  sm.SCIENCE_ID: sm.SCIENCE_SHEETS, sm.HISTORY_ID: sm.HISTORY_SHEETS}
+        assert set(worlds) == {path.name for path in (SAMPLES / "pdf").iterdir()}
+        for test_id, sheets in worlds.items():
+            spec_path, roster = v.MATERIALS[test_id]
+            assert read_package_spec(spec_path)["package"] == test_id
+            assert spec_path.with_name(
+                spec_path.name.replace(".package.toml", ".aehpkg")).is_file()
+            assert {entry.full_name for entry in read_roster_file(roster)} == {
+                sheet["name"] for sheet in sheets}
+            assert {path.stem for path in (SAMPLES / "pdf" / test_id / "answer-sheets").iterdir()
+                    } == {sheet["stem"] for sheet in sheets}
+        essays = [sheet["written"]["Q1"] for sheet in sm.HISTORY_SHEETS]
+        assert all(len(essay.split()) > 500 for essay in essays)
+    finally:
+        for name in ("build_sample_materials", "intended_bands", "verify_sample_materials"):
+            sys.modules.pop(name, None)

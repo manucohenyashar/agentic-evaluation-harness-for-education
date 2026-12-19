@@ -623,7 +623,7 @@ value by value in TC-UI-113, and its controls in TC-UI-98/99.
   - **Logs:**
     - The tab order is AI decisions (selected by default), Run log, AI calls.
     - The Run log is a timeline. Every event has a time and an icon.
-    - AI calls keeps "Copy JSON".
+    - AI calls keeps "Copy the full record".
   - **Issues:** severity-striped rows and filter chips.
   - **Consistency (VI-224):** for one run, the "grading steps" numbers on Monitor, Jobs and
     Logs are equal.

@@ -46,7 +46,7 @@ from aeh.author import descriptor_note, gap_question, generated_rubric_filename,
 from aeh.author import SourcePreview
 from aeh.author.report import draft_filename
 from aeh.author.validation import PLACEHOLDER_PREFIX, validate_draft
-from aeh.grade.guide_pdf import guide_pdf_bytes
+from aeh.grade import guide_pdf_bytes
 from aeh.pkg import draft_line_scoring
 
 from .package_summary import answered_items, package_summary

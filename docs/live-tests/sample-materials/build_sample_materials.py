@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the sample tests, rubrics, model answers and student answer sheets as PDFs.
 
-Standard library only, except the SCI8-PLANTS-01 answer sheets, whose simulated handwriting
-(`handwriting.py`) needs Pillow and Windows' Ink Free font. Run it from anywhere:
+Standard library only, except the SCI8-PLANTS-01 and HIS8-CIVIL-WAR-01 answer sheets, whose
+simulated handwriting (`handwriting.py`) needs Pillow and Windows' Ink Free font. Run it from anywhere:
 
     python docs/live-tests/sample-materials/build_sample_materials.py
 
@@ -19,7 +19,9 @@ whole paper trail (headers, names, answer marks, a wrong-test paper, a missing n
 mark), not a test of handwriting. For the handwriting question, have two or three real people write
 a sheet by hand and scan it, then add those files beside these. The SCI8-PLANTS-01 sheets go one
 step further: a printed booklet with the name and answers in SIMULATED handwriting, as images
-with no text layer under them (`handwriting.py` says what that does and does not exercise).
+with no text layer under them (`handwriting.py` says what that does and does not exercise). The
+HIS8-CIVIL-WAR-01 sheets are the long case: one essay over three ruled pages in the same hand
+(the essays themselves are in `essays/`).
 """
 
 from __future__ import annotations
@@ -486,6 +488,123 @@ SCIENCE_SHEETS = [
 ]
 
 # --------------------------------------------------------------------------------------------
+# The fourth test: HIS8-CIVIL-WAR-01, a three-page essay marked on three criteria
+# --------------------------------------------------------------------------------------------
+# One question, the prompt. The essay is marked the way essays are marked in school: what it
+# knows (facts, and how different people saw the war), how it is built (introduction, body
+# paragraphs, conclusion) and how it is written (the language), each on its own levels and
+# added up. The four essays earn the three marks in different mixes on purpose: a marker who
+# lets one quality colour the others gives the wrong total.
+
+HISTORY_ID = "HIS8-CIVIL-WAR-01"
+HISTORY_TITLE = "Grade 8 American History - The Civil War - Essay Test"
+HISTORY_POINTS = 24
+HISTORY_QUESTION = (
+    "Q1", "Write an essay of about three pages on the American Civil War. Explain what caused "
+          "the war, how different groups of people saw it, and how it changed the United "
+          "States. Your essay needs an introduction, several body paragraphs and a conclusion.")
+
+#: The three criteria, each a four-level ladder, best first as the rubric prints them.
+HISTORY_CRITERIA = [
+    ("Historical facts and perspectives", [
+        ("Full (12)", "Explains slavery and its spread as the main cause, and the results of "
+                      "the war, with correct and specific facts (people, dates, laws or "
+                      "battles), AND shows how at least two groups saw the war differently, "
+                      "for example white Northerners, white Southerners and enslaved people."),
+        ("Explained (8)", "Explains slavery as a cause and at least one result of the war with "
+                          "correct facts, but tells the story from one side only."),
+        ("Some facts (4)", "States correct facts about the war, but gets important facts "
+                           "wrong, or names a cause without explaining it."),
+        ("None (0)", "States no correct fact about the Civil War."),
+    ]),
+    ("Essay structure", [
+        ("Full (6)", "Has an introduction that states the essay's main idea, at least two body "
+                     "paragraphs that each develop one idea and are joined by linking words, "
+                     "AND a conclusion that sums up the argument."),
+        ("Clear (4)", "Has an introduction, separate body paragraphs and a conclusion, but a "
+                      "paragraph mixes several ideas, or the conclusion only repeats the "
+                      "introduction."),
+        ("Started (2)", "Opens by naming the topic, but the ideas that follow are not grouped "
+                        "one to a paragraph, or the writing stops without a conclusion."),
+        ("None (0)", "Ideas come in no order: no introduction, no body paragraphs and no "
+                     "conclusion."),
+    ]),
+    ("Language", [
+        ("Full (6)", "Sentences are correct and varied, and the words are precise and formal, "
+                     "with at most a few slips."),
+        ("Clear (4)", "Most sentences are correct and clear; the errors, or long sentences "
+                      "run together, do not get in the way of the meaning."),
+        ("Basic (2)", "The meaning can be followed, but many sentences have errors in "
+                      "grammar, spelling or punctuation, or the wording repeats itself."),
+        ("None (0)", "Most sentences cannot be followed because of errors."),
+    ]),
+]
+
+HISTORY_RUBRIC = [
+    ("C1", "Q1", "The essay (marked on three criteria, added up)", dict(
+        method="analytic",
+        rule="Mark Historical facts and perspectives (0 to 12), Essay structure (0 to 6) and "
+             "Language (0 to 6) separately, and add them: out of 24. Do not let one colour "
+             "another: a beautifully written essay with wrong facts still loses the marks for "
+             "facts, and spelling counts only under Language.",
+        criteria=HISTORY_CRITERIA)),
+]
+
+HISTORY_GRADE_POLICY = (
+    "The essay is marked out of 24 points: Historical facts and perspectives (out of 12), "
+    "Essay structure (out of 6) and Language (out of 6), added up. 14 or more is a pass; "
+    "below 14 is a fail.")
+
+
+def essay_text(stem: str) -> str:
+    """One essay's words, a paragraph to a line, from `essays/`."""
+    return (HERE / "essays" / f"{stem}.txt").read_text(encoding="utf-8").strip()
+
+
+#: The model answer is an outline a teacher marks against, not a fifth essay.
+HISTORY_MODEL_ANSWER = [
+    "Introduction: names the war and its years (1861 to 1865) and states the main idea, for "
+    "example that slavery, and whether it would spread, was the main cause.",
+    "Body, causes: the Southern economy depended on enslaved people (almost four million by "
+    "1860); the argument over slavery in the new Western states (Missouri Compromise 1820, "
+    "Kansas-Nebraska Act 1854, Dred Scott decision 1857); Lincoln's election in 1860 and the "
+    "Southern states leaving the Union; Fort Sumter, April 1861.",
+    "Body, perspectives: most white Northerners first fought to save the Union; many white "
+    "Southerners said they fought for their homes and states' rights; enslaved people saw a "
+    "chance to be free, and about 180,000 Black soldiers joined the Union army.",
+    "Body, results: the Union victory (Gettysburg 1863, Appomattox 1865); more than 600,000 "
+    "dead; slavery ended by the Thirteenth Amendment; citizenship and voting rights promised by "
+    "the Fourteenth and Fifteenth; unfair laws and sharecropping that kept freed people poor.",
+    "Conclusion: returns to the main idea and sums up what the war settled and what it left "
+    "undone.",
+]
+
+#: The four essays. `marks` is facts, structure and language, as the teacher's scheme gives them.
+HISTORY_SHEETS = [
+    dict(stem="H8-001-strong", test=HISTORY_ID, student="H8-001", name="Maya Lindqvist",
+         note="Strong essay. Correct facts, three points of view, a clear build and careful "
+              "language.",
+         mcq={}, marks={"Q1": (12, 6, 6)}, reference_points=24),
+    dict(stem="H8-002-facts-without-structure", test=HISTORY_ID, student="H8-002",
+         name="Owen Castellano",
+         note="Knows the history well and shows several points of view, but writes one long "
+              "block with no paragraphs, out of order, and stops without a conclusion.",
+         mcq={}, marks={"Q1": (12, 2, 4)}, reference_points=18),
+    dict(stem="H8-003-well-written-wrong-facts", test=HISTORY_ID, student="H8-003",
+         name="Priya Raman",
+         note="Beautifully written and well built, but the facts are wrong (the cause, the "
+              "dates, the generals, who won at Gettysburg). Structure and language earn full "
+              "marks; the history does not.",
+         mcq={}, marks={"Q1": (4, 6, 6)}, reference_points=16),
+    dict(stem="H8-004-weak", test=HISTORY_ID, student="H8-004", name="Caleb Whitfield",
+         note="Three full pages that say little: simple facts repeated, a cause named but not "
+              "explained, and errors in almost every sentence. Length earns nothing by itself.",
+         mcq={}, marks={"Q1": (4, 2, 2)}, reference_points=8),
+]
+for _sheet in HISTORY_SHEETS:
+    _sheet["written"] = {"Q1": essay_text(_sheet["stem"])}
+
+# --------------------------------------------------------------------------------------------
 # A very small PDF writer (standard library only)
 # --------------------------------------------------------------------------------------------
 
@@ -933,6 +1052,88 @@ def science_sheet(sheet: dict) -> bytes:
     return page.render()
 
 
+def history_test() -> Doc:
+    d = Doc()
+    _header(d, HISTORY_ID, HISTORY_TITLE)
+    d.para("Time: 60 minutes. Total: 24 marks. There is one question. Write your essay by hand "
+           "in the answer booklet, about three pages.")
+    d.blank()
+    qid, prompt = HISTORY_QUESTION
+    d.para(f"{qid}. {prompt}  [{HISTORY_POINTS} marks]", "b")
+    d.blank()
+    d.para("Your teacher will mark three things:")
+    for (name, levels) in HISTORY_CRITERIA:
+        top = levels[0][0].split("(")[1].rstrip(")")
+        d.para(f"- {name} (up to {top} marks)", indent=2)
+    return d
+
+
+def history_rubric() -> Doc:
+    d = Doc()
+    _header(d, HISTORY_ID, "Marking Rubric - " + HISTORY_TITLE)
+    _rubric_body(d, HISTORY_RUBRIC)
+    d.line("Grade policy (plain language)", "b")
+    d.para(HISTORY_GRADE_POLICY)
+    return d
+
+
+def history_model_answer() -> Doc:
+    d = Doc()
+    _header(d, HISTORY_ID, "Model Answer - " + HISTORY_TITLE)
+    d.para("Q1: A full-mark essay covers the points below in its own words. Other correct facts "
+           "earn the same credit.")
+    d.blank()
+    for line in HISTORY_MODEL_ANSWER:
+        d.para(line)
+        d.blank()
+    return d
+
+
+#: What the answer booklet prints at the top of its second and third pages.
+HISTORY_NEXT_PAGE = [f"Assessment: {HISTORY_ID}", "Q1, continued"]
+
+
+def history_blank_sheet() -> Doc:
+    d = Doc()
+    d.line(f"Assessment: {HISTORY_ID}", "b")
+    d.line("Student: ____________________", "b")
+    d.line("Student ID: ________________", "b")
+    d.line("Answer Booklet - " + HISTORY_TITLE, "h")
+    d.para("Write your full name (first and last) on the Student line, and your student ID "
+           "if your school uses one, then write your essay on the lines below.")
+    d.blank()
+    d.para(f"{HISTORY_QUESTION[0]}. {HISTORY_QUESTION[1]}", "b")
+    for page in range(3):
+        if page:
+            d.new_page()
+            for line in HISTORY_NEXT_PAGE:
+                d.line(line, "b")
+        for _ in range(18 if page == 0 else 22):
+            d.blank()
+            d.line("_" * 80, "m")
+    return d
+
+
+def history_sheet(sheet: dict) -> bytes:
+    """One essay: the printed booklet with the student's name and the whole essay in simulated
+    handwriting, over three ruled pages."""
+    from handwriting import HandwrittenSheet
+
+    page = HandwrittenSheet(seed=sheet["stem"])
+    page.line(f"Assessment: {HISTORY_ID}", "b")
+    page.label_and_hand("Student:", sheet["name"])
+    page.label_and_hand("Student ID:", sheet["student"])
+    page.line("Answer Booklet - " + HISTORY_TITLE, "h")
+    page.blank()
+    page.para(f"{HISTORY_QUESTION[0]}. {HISTORY_QUESTION[1]}", "b")
+    page.blank()
+    size = sheet.get("hand", 17)
+    page.hand_essay(sheet["written"]["Q1"], HISTORY_NEXT_PAGE, size=size)
+    if len(page.pages) != 3:
+        raise SystemExit(f"{sheet['stem']}: the essay takes {len(page.pages)} pages, not three")
+    return page.render()
+
+
 def build_all() -> dict[str, bytes]:
     files: dict[str, bytes] = {
         f"{PHYSICS_ID}/01-test-paper.pdf": physics_test().render(),
@@ -956,6 +1157,12 @@ def build_all() -> dict[str, bytes]:
     files[f"{SCIENCE_ID}/04-blank-answer-sheet.pdf"] = science_blank_sheet().render()
     for sheet in SCIENCE_SHEETS:
         files[f"{SCIENCE_ID}/answer-sheets/{sheet['stem']}.pdf"] = science_sheet(sheet)
+    files[f"{HISTORY_ID}/01-test-paper.pdf"] = history_test().render()
+    files[f"{HISTORY_ID}/02-model-answer.pdf"] = history_model_answer().render()
+    files[f"{HISTORY_ID}/03-rubric.pdf"] = history_rubric().render()
+    files[f"{HISTORY_ID}/04-blank-answer-sheet.pdf"] = history_blank_sheet().render()
+    for sheet in HISTORY_SHEETS:
+        files[f"{HISTORY_ID}/answer-sheets/{sheet['stem']}.pdf"] = history_sheet(sheet)
     rehearsal = f"{ENGLISH_ID}/rubric-clarity-examples"
     for sheet in ENGLISH_REHEARSAL:
         files[f"{rehearsal}/upload/{sheet['stem']}.pdf"] = answer_sheet(sheet).render()

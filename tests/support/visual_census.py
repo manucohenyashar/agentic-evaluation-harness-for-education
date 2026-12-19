@@ -442,7 +442,7 @@ STATES = frozenset({"vis", "stopped_run", "paused_run", "running_run", "ps9", "d
                     "support_open", "ai_calls_tab", "search_chip", "issues_present",
                     "examples_files",
                     "students_tab", "downloads_tab", "answer_keys", "paper_available",
-                    "question_selected", "not_final", "finished_run"})
+                    "question_selected", "not_final", "finished_run", "nothing_parked"})
 
 #: Delta §5.1, transcribed route by route (data-dependent names as patterns).
 ACTIONS: tuple[Action, ...] = (
@@ -563,7 +563,7 @@ ACTIONS: tuple[Action, ...] = (
     # /parked
     _a("/parked", r"(Open|Zoom|Close)( the)?( scanned)? page.*|Zoom (in|out)", BUTTON, "D",
        when="ps9"),
-    _a("/parked", r"Open papers", BUTTON, "N", when="empty"),
+    _a("/parked", r"Open papers", BUTTON, "N", when="nothing_parked"),
     _a("/parked", r"Why a paper is parked|What to write in the note", BUTTON, "D",
        when="ps9"),
     _a("/parked", r"Upload (a )?(page|replacement)", BUTTON, "A", when="ps9"),

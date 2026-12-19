@@ -87,6 +87,7 @@ from .amendments import AmendmentMixin
 from .reporting import ReportingMixin
 from .service import GradingService, open_grade
 from .exports import export_grade_artifacts
+from .guide_pdf import guide_pdf_bytes
 from .workbook import WorkbookExport, export_grade_workbook, grade_workbook_bytes
 from .results import run_class_view, run_grade_boundaries, run_grade_records, run_results
 from .results_revision import (
@@ -127,6 +128,7 @@ __all__ = [
     "SCORE_KIND_CONFIRMED_BLANK",
     "StudentResult",
     "criterion_status",
+    "guide_pdf_bytes",
     "is_confirmed_blank",
     "prepare_results",
     "school_facing",

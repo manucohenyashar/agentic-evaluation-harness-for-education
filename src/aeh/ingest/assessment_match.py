@@ -21,7 +21,7 @@ from .settings import (
 from .answer_facts import AnswerEvaluation
 from .identity import redact_identity_head
 from .markup import UNTRUSTED_CLOSE
-from .descriptions import _v4_lexical_affinity
+from .descriptions import _v4_lexical_affinity, _v4_too_long_to_compare
 from .schema import INGEST_STATEMENTS
 from .regions import _fence_untrusted_content
 
@@ -183,7 +183,10 @@ class AssessmentMatchMixin:
         assessment_regions = self._handle.query(
             INGEST_STATEMENTS["select_regions"],
             document_id=assessment["document_id"])
+        floor = self._configured_float(V4_SEMANTIC_FLOOR_ENV,
+                                       DEFAULT_V4_SEMANTIC_FLOOR)
         per_question: dict[str, float] = {}
+        too_long: list[str] = []
         for row in assessment_regions:
             question_id = row["element_kind"]
             if question_id in ("text", "graphic"):
@@ -198,9 +201,16 @@ class AssessmentMatchMixin:
             if answers:
                 per_question[question_id] = _v4_lexical_affinity(question_text,
                                                                  answers)
+                if _v4_too_long_to_compare(question_text, answers):
+                    too_long.append(question_id)
+        # An essay's overlap with its one-sentence prompt measures its length, so it is left
+        # out of the mean while another question can speak.
+        compared = [score for question_id, score in per_question.items()
+                    if question_id not in too_long] or list(per_question.values())
         if per_question:
-            aggregate = sum(per_question.values()) / len(per_question)
-            basis = f"mean of {len(per_question)} per-question overlaps"
+            aggregate = sum(compared) / len(compared)
+            basis = f"mean of {len(compared)} per-question overlaps"
+            nothing_to_compare = len(too_long) == len(per_question)
         else:
             # The assessment artifact's regions are not tagged by question: fall back
             # to the whole papers, recorded as such rather than passed off as
@@ -211,16 +221,20 @@ class AssessmentMatchMixin:
             # v5 reader tagged its answers every good live sheet fell under the floor
             # (0.02–0.07 tagged-only against 0.28–0.35 whole-sheet; the wrong test 0.03,
             # TC-REG-15).
-            aggregate = _v4_lexical_affinity(assessment["markdown"],
-                                             _present_answers(lambda row: True))
+            whole_paper = _present_answers(lambda row: True)
+            aggregate = _v4_lexical_affinity(assessment["markdown"], whole_paper)
+            nothing_to_compare = _v4_too_long_to_compare(
+                assessment["markdown"], whole_paper)
             basis = ("whole-paper overlap (the assessment artifact carries no "
                      "question-tagged regions)")
-        floor = self._configured_float(V4_SEMANTIC_FLOOR_ENV,
-                                       DEFAULT_V4_SEMANTIC_FLOOR)
         signal = "match" if aggregate >= floor else "mismatch"
-        return signal, {"score": round(aggregate, 4), "floor": floor, "basis": basis,
-                        "per_question": {k: round(v, 4)
-                                         for k, v in sorted(per_question.items())}}
+        detail = {"score": round(aggregate, 4), "floor": floor, "basis": basis,
+                  "per_question": {k: round(v, 4) for k, v in sorted(per_question.items())}}
+        if too_long or nothing_to_compare:
+            detail["too_long_to_compare"] = sorted(too_long) or ["whole paper"]
+        if nothing_to_compare:
+            detail["code"] = "answer_too_long"
+        return signal, detail
 
     def _v4_escalate(self, markdown: str, signals: dict, package_version: str,
                      package_catalog: Any, student_ref: str | None = None) -> None:
@@ -323,6 +337,11 @@ class AssessmentMatchMixin:
             # is the missing answers, not another test. The measured score stays on record.
             semantic = "absent"
             semantic_detail = {**semantic_detail, "code": "no_answer_prose"}
+        elif (assessment_named and semantic == "mismatch"
+              and semantic_detail.get("code") == "answer_too_long"):
+            # The same reasoning for an essay: it names this test and has its questions, and
+            # no three-page answer could share enough words with a one-paragraph prompt.
+            semantic = "absent"
         roster = ("matched" if identity_matched else
                   "unresolved" if identity_matched is not None else "not_run")
         signals: dict = {

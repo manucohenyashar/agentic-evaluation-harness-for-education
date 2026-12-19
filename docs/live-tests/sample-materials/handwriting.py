@@ -1,4 +1,4 @@
-"""Simulated handwriting for the SCI8-PLANTS-01 answer sheets.
+"""Simulated handwriting for the SCI8-PLANTS-01 and HIS8-CIVIL-WAR-01 answer sheets.
 
 The page is a printed booklet (typed text: the assessment line, the field labels and the
 questions) with the student's writing on it: the name and every answer are drawn in a
@@ -56,6 +56,23 @@ def _wrap_px(words: list[str], font, width_px: int) -> list[list[str]]:
     return lines
 
 
+def _paragraph_lines(text: str, font, width_px: int,
+                     indent_px: int = 0) -> list[tuple[list[str], int]]:
+    """`text` as written lines, each with how far its first word sits in from the margin:
+    `indent_px` on a paragraph's first line, nothing on the others."""
+    lines: list[tuple[list[str], int]] = []
+    for paragraph in text.split("\n"):
+        words = paragraph.split()
+        if not indent_px:
+            lines += [(line, 0) for line in _wrap_px(words, font, width_px)]
+            continue
+        first = _wrap_px(words, font, width_px - indent_px)[0]
+        lines.append((first, indent_px))
+        if words[len(first):]:
+            lines += [(line, 0) for line in _wrap_px(words[len(first):], font, width_px)]
+    return lines
+
+
 def hand_image(text: str, width_pt: float, seed: str) -> dict:
     """`text` written by hand into a box `width_pt` wide.
 
@@ -65,23 +82,28 @@ def hand_image(text: str, width_pt: float, seed: str) -> dict:
     so the writing lies on the printed page without blanking what is under it. Each word sits
     a little above or below the line and is spaced a little unevenly, which is what makes a
     font read as writing rather than type."""
+    room = round(width_pt * PX_PER_PT) - round(12 * PX_PER_PT)
+    return _ink(_paragraph_lines(text, _font(HAND_PT), room), width_pt, seed,
+                HAND_PT, HAND_LEAD)
+
+
+def _ink(lines: list[tuple[list[str], int]], width_pt: float, seed: str, size_pt: float,
+         lead_pt: float) -> dict:
+    """Written lines drawn as one image (`hand_image` says what it returns)."""
     from PIL import Image, ImageDraw
 
     rng = random.Random(seed)
-    font = _font(HAND_PT)
+    font = _font(size_pt)
     ascent, descent = font.getmetrics()
     width_px = round(width_pt * PX_PER_PT)
-    lead_px = round(HAND_LEAD * PX_PER_PT)
-    lines: list[list[str]] = []
-    for paragraph in text.split("\n"):
-        lines += _wrap_px(paragraph.split(), font, width_px - round(12 * PX_PER_PT))
+    lead_px = round(lead_pt * PX_PER_PT)
     pad = round(2 * PX_PER_PT)
     height_px = pad + ascent + lead_px * (len(lines) - 1) + descent + pad
     image = Image.new("L", (width_px, height_px), 0)
     draw = ImageDraw.Draw(image)
     space = font.getlength(" ")
-    for row, words in enumerate(lines):
-        x = rng.uniform(2, 10) * PX_PER_PT / 3
+    for row, (words, inset) in enumerate(lines):
+        x = rng.uniform(2, 10) * PX_PER_PT / 3 + inset
         baseline = pad + ascent + row * lead_px
         for word in words:
             y = baseline + rng.uniform(-1.6, 1.6) * PX_PER_PT / 2
@@ -160,6 +182,30 @@ class HandwrittenSheet:
         self._place(ink, x, first)
         self.y = first - HAND_LEAD * (ink["lines"] - 1) - 6
 
+    def hand_essay(self, written: str, heading: list[str], size: float = 17,
+                   lead: float = 24, indent: float = 8) -> None:
+        """A long answer written on ruled lines, over as many pages as it takes. Each new page
+        starts with the printed `heading`, as a school's answer booklet prints it."""
+        x = LEFT + indent
+        width = PAGE_W - x - LEFT
+        room = round(width * PX_PER_PT) - round(12 * PX_PER_PT)
+        lines = _paragraph_lines(written, _font(size), room, round(26 * PX_PER_PT))
+        while lines:
+            fits = int((self.y - BOTTOM) // lead)
+            if fits < 2:
+                self.pages.append([])
+                self.y = TOP
+                for line in heading:
+                    self.line(line, "b")
+                self.blank()
+                continue
+            for row in range(fits):
+                self.pages[-1].append(("rule", self.y - lead * (row + 1) - 3))
+            page, lines = lines[:fits], lines[fits:]
+            ink = _ink(page, width, f"{self.seed}:{self._count}", size, lead)
+            self._place(ink, x, self.y - lead)
+            self.y -= lead * fits
+
     def mark_boxes(self, letters: str, chosen: list[str]) -> None:
         """A printed row of tick boxes, with the student's X written into the chosen ones."""
         row = "     " + "   ".join(f"[ ] {letter}" for letter in letters)
@@ -198,6 +244,9 @@ class HandwrittenSheet:
                     font, size, _lead = self.FONTS[style]
                     body += (f"BT /{font} {size} Tf {x:.2f} {y:.2f} Td (".encode("ascii")
                              + _esc(text) + b") Tj ET\n")
+                elif item[0] == "rule":
+                    body += (f"q 0.5 w 0.72 0.78 0.86 RG {LEFT} {item[1]:.2f} m "
+                             f"{PAGE_W - LEFT} {item[1]:.2f} l S Q\n").encode("ascii")
                 else:
                     _kind, alpha, w, h, x, y = item
                     mask = zlib.compress(alpha, 9)
