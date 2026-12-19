@@ -11,6 +11,7 @@ from typing import Any
 from aeh.conf import (
     CONFIDENCE_THRESHOLD_FILE_KEY,
     ESCALATION_BUDGET_FILE_KEY,
+    BACKUP_READERS_KEY,
     ESCALATION_JUDGES_KEY,
     RANDOM_ARM_RATE_FILE_KEY,
     RunConfigError,
@@ -134,6 +135,9 @@ def compose_restart_config(app: Any, run_id: str) -> dict[str, Any]:
     if config.escalation_judges:
         flat[ESCALATION_JUDGES_KEY] = list(
             config.to_persisted_dict()["panel_config"][ESCALATION_JUDGES_KEY])
+    # FR-CONF-43: the backup page readers, restored with the page reader they stand behind.
+    if config.escalation_transcribers:
+        flat[BACKUP_READERS_KEY] = config.escalation_transcribers
     # FR-CONF-36: the budget and random-arm rate the run recorded at start, so a restart's
     # checks and banner see the run's own values rather than today's file.
     flat.update(_recorded_orch_knobs(rows[0]["provider_config"]))

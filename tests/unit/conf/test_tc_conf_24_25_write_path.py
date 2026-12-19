@@ -364,6 +364,8 @@ def test_tc_conf_24_d_an_edit_naming_a_credential_is_refused_by_name_and_writes_
 _EDITABLE_IDS = {
     "grading_model",
     "page_reader_model",
+    "page_reader_backup_1",
+    "page_reader_backup_2",
     "qa_assistant_model",
     "decision_engine_model",
     "decision_engine",
@@ -459,8 +461,8 @@ def test_tc_conf_25_the_projection_renders_every_setting_safely(monkeypatch):
     # extra-grader sample; FR-CONF-38 the four aggregation constants; FR-CONF-42 / CT-CONF-28
     # the low-confidence band) plus one read-only row per judge seat (this fixture's panel has
     # one judge and no escalation judges), each named once.
-    assert len(views) == 26, f"the projection carries {len(views)} settings, not 26"
-    assert len({view.setting for view in views}) == 26, "a setting is named twice"
+    assert len(views) == 28, f"the projection carries {len(views)} settings, not 28"
+    assert len({view.setting for view in views}) == 28, "a setting is named twice"
     for view in views:
         assert isinstance(view.label, str) and view.label.strip(), (
             f"{view.setting} has no teacher label"

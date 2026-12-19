@@ -135,12 +135,16 @@ def test_tc_pipe_30_aeh_ingest_reads_every_sheet_through_the_real_checks(tmp_dat
     # OpenRouter account manages retention, owner decision 2026-11-22).
     pages = [json.loads(r.body) for r in physics["fake"].requests
              if any(m.get("name") == IMAGE_FIELD for m in json.loads(r.body)["messages"])]
-    assert len(pages) == 7  # the test paper and six answer sheets, one page each
+    # The test paper and six answer sheets, one page each, all read by the page reader. The sheet
+    # of another test carries none of Q4 and Q5, which is also what a reader that drops questions
+    # looks like, so the two backup readers look at it too before it is parked (FR-INGEST-48).
+    models = [body["model"] for body in pages]
+    assert models.count(TRANSCRIBER) == 7 and len(models) == 9, models
+    assert len(set(models)) == 3, models
     for body in pages:
         image = next(m for m in body["messages"] if m["name"] == IMAGE_FIELD)
         assert image["content"][0]["image_url"]["url"].startswith("data:image/png;base64,")
         assert "provider" not in body, "no zdr / data_collection is requested"
-        assert body["model"] == TRANSCRIBER  # whatever OpenRouter model the config names
 
 
 def test_tc_pipe_30_a_rerun_reads_nothing_twice(tmp_data_dir, physics, capsys):

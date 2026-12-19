@@ -192,8 +192,9 @@ def _recording_provider(live: Any, recorder: Any) -> Any:
 
 def _model_refs(run_config: Any) -> list[Any]:
     """Every model the run dispatches to on this profile: the transcriber (which also stands in
-    for the extractor and the synthesizer) and the panel."""
+    for the extractor and the synthesizer), its backups and the panel."""
     refs = [run_config.transcriber] if getattr(run_config, "transcriber", None) else []
+    refs += getattr(run_config, "escalation_transcribers", ())
     return refs + list(run_config.panel)
 
 

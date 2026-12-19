@@ -33,8 +33,23 @@ from .vocabulary import BACKEND_PROFILES
 ESCALATION_JUDGES_KEY = "escalation_judge"
 
 
-def _judge_refs(section: Mapping[str, Any], key: str) -> tuple[ModelRef, ...]:
-    """The named key's judge refs from a profile section, each a `ModelRef` of role `judge`.
+#: FR-CONF-43: the config-file key naming the backup page readers
+#: (`[[profiles.<name>.escalation_transcriber]]`), in the order they are tried when the
+#: `transcriber` fails to read a paper.
+BACKUP_READERS_KEY = "escalation_transcriber"
+
+
+def backup_reader_refs(section: Mapping[str, Any]) -> tuple[ModelRef, ...]:
+    """The profile section's backup page readers in the order they are tried (FR-CONF-43);
+    empty when it names none. Authoring reads them here; a run takes them from its frozen
+    `RunConfig.escalation_transcribers`."""
+    return _judge_refs(section, BACKUP_READERS_KEY, "transcriber")
+
+
+def _judge_refs(section: Mapping[str, Any], key: str,
+                role: str = "judge") -> tuple[ModelRef, ...]:
+    """The named key's model refs from a profile section, each a `ModelRef` of `role` (a judge,
+    unless the caller says otherwise).
 
     A config file spells a judge as a model table, which `parse_config_document` builds into
     `ModelRef`s for `panel` but leaves raw for `escalation_judge` — and a caller may hand this
@@ -63,7 +78,7 @@ def _judge_refs(section: Mapping[str, Any], key: str) -> tuple[ModelRef, ...]:
             raise ConfigurationError(
                 f"{where} must be a model table or a ModelRef, got {type(entry).__name__}."
             )
-        refs.append(_require_model_ref(ref, where, "judge"))
+        refs.append(_require_model_ref(ref, where, role))
     return tuple(refs)
 
 

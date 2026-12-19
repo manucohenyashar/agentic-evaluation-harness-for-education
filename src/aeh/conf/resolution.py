@@ -282,6 +282,11 @@ def resolve_run_config(cfg: Mapping[str, Any], cohort: CohortRef) -> RunConfig:
     if off_panel_checker is not None:
         _check_resolved(off_panel_checker, "off_panel_checker", backend_profile)
 
+    # FR-CONF-43: the backup page readers; `RunConfig` checks their form and that none repeats.
+    from .panel_profile import backup_reader_refs
+
+    escalation_transcribers = backup_reader_refs(cfg)
+
     # 4b. FR-CONF-40: on `edge-local`, every block a local model server serves names the model
     #     the way that server lists it. Refused here, at start, rather than as a 404 from the
     #     server on the first page: the server addresses models by `served_as`, never by the
@@ -291,6 +296,8 @@ def resolve_run_config(cfg: Mapping[str, Any], cohort: CohortRef) -> RunConfig:
         named.append(("transcriber", transcriber))
         if off_panel_checker is not None:
             named.append(("off_panel_checker", off_panel_checker))
+        named.extend((f"escalation_transcriber[{position}]", member)
+                     for position, member in enumerate(escalation_transcribers))
         for what, ref in named:
             if ref.is_local_server() and ref.served_as is None:
                 raise _missing_served_as(what)
@@ -376,6 +383,7 @@ def resolve_run_config(cfg: Mapping[str, Any], cohort: CohortRef) -> RunConfig:
         jev_final_on_accept=jev_final_on_accept,
         agg_knobs=agg_knobs,
         escalation_judges=escalation_judges,
+        escalation_transcribers=escalation_transcribers,
     )
 
 

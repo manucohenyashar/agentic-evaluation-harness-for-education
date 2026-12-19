@@ -138,6 +138,7 @@ def _ingest_files(store: Any, run_config: Any, cohort_id: str, package_version: 
     ingestor = Ingestor(handle, blobs, provider if provider is not None else _provider_for(run_config),
                         run_config.transcriber, SamplingParams(temperature=0.0),
                         PdfiumRasterizer(), sanitizer=PypdfSanitizer(), residency=residency,
+                        backup_model_refs=getattr(run_config, "escalation_transcribers", ()),
                         package_catalog=catalog, package_version=package_version)
 
     if has_assessment_document(handle):

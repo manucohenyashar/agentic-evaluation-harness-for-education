@@ -101,6 +101,7 @@ def extract_documents(
     call: Callable[[PromptPayload, ModelRef], Completion],
     transcribe_enabled: bool,
     allow_no_text: bool = False,
+    backups: Sequence[ModelRef] = (),
 ) -> tuple[AuthoringDocument, ...]:
     """Extract every document's text, riding the transcriber where the knob allows.
 
@@ -118,6 +119,10 @@ def extract_documents(
     (FR-AUTHOR-02), and the run continues over the quoted empty text — the reasoning items
     land unresolved, both artifacts are still written (CT-AUTHOR-10, the resilience sweep).
 
+    `backups` are the profile's backup page readers (FR-CONF-43): a page the transcriber fails
+    on, or returns no text for, is sent to each in turn. Pages here are read one by one and
+    quoted to the drafting steps, so one page may come from another reader than its neighbour.
+
     `allow_no_text` is the mixed-source amendment the intake tier brings (FR-AUTHOR-24):
     when other documents in the same draft have already yielded text through intake, a
     PDF set with no text of its own must not fail the run — its pages stand missing and
@@ -132,7 +137,8 @@ def extract_documents(
     failures: list[str] = []
     for path in documents:
         document = _extract_one(Path(path), transcriber=transcriber, call=call,
-                                transcribe_enabled=transcribe_enabled, prompt=prompt)
+                                transcribe_enabled=transcribe_enabled, prompt=prompt,
+                                backups=backups)
         if document is None:
             continue  # unreadable: _extract_one logged the reason
         extracted.append(document)
@@ -161,7 +167,8 @@ class _PromptSnapshot:
 def _extract_one(path: Path, *, transcriber: ModelRef | None,
                  call: Callable[[PromptPayload, ModelRef], Completion],
                  transcribe_enabled: bool,
-                 prompt: _PromptSnapshot) -> AuthoringDocument | None:
+                 prompt: _PromptSnapshot,
+                 backups: Sequence[ModelRef] = ()) -> AuthoringDocument | None:
     """One document's pages, or `None` when it cannot be read at all (reason logged)."""
     try:
         from pypdf import PdfReader
@@ -180,7 +187,7 @@ def _extract_one(path: Path, *, transcriber: ModelRef | None,
         return None
     pages = tuple(
         _page_text(reader, path.name, page_no, transcriber=transcriber, call=call,
-                   transcribe_enabled=transcribe_enabled, prompt=prompt)
+                   transcribe_enabled=transcribe_enabled, prompt=prompt, backups=backups)
         for page_no in range(1, page_count + 1)
     )
     return AuthoringDocument(path=path, name=path.name, page_count=page_count, pages=pages)
@@ -188,7 +195,8 @@ def _extract_one(path: Path, *, transcriber: ModelRef | None,
 
 def _page_text(reader, name: str, page_no: int, *, transcriber: ModelRef | None,
                call: Callable[[PromptPayload, ModelRef], Completion],
-               transcribe_enabled: bool, prompt: _PromptSnapshot) -> PageText:
+               transcribe_enabled: bool, prompt: _PromptSnapshot,
+               backups: Sequence[ModelRef] = ()) -> PageText:
     """One page's text: the `pypdf` layer when it has one, the transcriber when it may."""
     try:
         text = (reader.pages[page_no - 1].extract_text() or "").strip()
@@ -204,7 +212,14 @@ def _page_text(reader, name: str, page_no: int, *, transcriber: ModelRef | None,
     if transcriber is None:
         return PageText(page_no=page_no, text="", source="missing",
                         failure="no text layer and the profile names no transcriber")
-    return _transcribe_page(reader, name, page_no, transcriber, call, prompt)
+    page = _transcribe_page(reader, name, page_no, transcriber, call, prompt)
+    for backup in backups:
+        if page.text:
+            break
+        LOGGER.info("trying backup page reader %s for %s page %d", backup.build_id, name,
+                    page_no)
+        page = _transcribe_page(reader, name, page_no, backup, call, prompt)
+    return page
 
 
 def _transcribe_page(reader, name: str, page_no: int, transcriber: ModelRef,

@@ -26,7 +26,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from aeh.conf import ConfigurationError, ModelRef, panel_for_profile, select_profile_config
+from aeh.conf import (
+    backup_reader_refs, ConfigurationError, ModelRef, panel_for_profile, select_profile_config)
 from aeh.conf.panel import _build_identity
 from aeh.prov import call_context, held_call_records, InferenceProvider, PromptPayload, \
     release_held_call_records, SamplingParams
@@ -99,7 +100,8 @@ class AuthoringService:
     the settings, then call `draft()` — headless, network-free under recordings."""
 
     def __init__(self, chain: Sequence[ModelRef], provider: InferenceProvider,
-                 transcriber: ModelRef | None, settings: AuthoringSettings) -> None:
+                 transcriber: ModelRef | None, settings: AuthoringSettings,
+                 backup_transcribers: tuple[ModelRef, ...] = ()) -> None:
         if not chain:
             raise ConfigurationError(
                 "the authoring reasoning chain is empty: the profile names no judge model "
@@ -120,6 +122,7 @@ class AuthoringService:
                 self._chain.append(ref)
         self._provider = provider
         self._transcriber = transcriber
+        self._backup_transcribers = backup_transcribers
         self._settings = settings
 
     # -- the workflow -------------------------------------------------------------------------
@@ -200,6 +203,7 @@ class AuthoringService:
             extracted = extract_documents(
                 pdf_paths, transcriber=self._transcriber, call=call,
                 transcribe_enabled=settings.transcribe_enabled,
+                backups=self._backup_transcribers,
                 # Other sources have already yielded text through intake, so a PDF set
                 # with no text of its own stands missing instead of failing the run.
                 allow_no_text=bool(normalized))
@@ -766,9 +770,10 @@ def authoring_service(
     (`CT-PROV-15`).
     """
     chain = panel_for_profile(cfg, backend_profile)
+    section = select_profile_config(cfg, backend_profile)
     return AuthoringService(
-        chain=chain, provider=provider, transcriber=_transcriber_of(
-            select_profile_config(cfg, backend_profile)),
+        chain=chain, provider=provider, transcriber=_transcriber_of(section),
+        backup_transcribers=backup_reader_refs(section),
         settings=settings if settings is not None else AuthoringSettings())
 
 

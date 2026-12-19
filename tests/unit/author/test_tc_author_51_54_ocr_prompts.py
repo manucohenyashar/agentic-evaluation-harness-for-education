@@ -138,3 +138,32 @@ def test_tc_author_53_an_edit_between_pages_cannot_split_an_extraction(
     assert second_payloads[0]["instruction"] == "B authoring instruction"
     assert second_payloads[0]["prompt_template_version"] != first_payloads[0][
         "prompt_template_version"]
+
+
+def test_tc_author_64_a_scan_the_page_reader_fails_on_goes_to_the_backups(monkeypatch, tmp_path):
+    """FR-CONF-43 on teacher documents: the dead first reader and the second's empty reply are
+    both failures, so the third reads the page, with the same request. With no backup the page
+    stays missing, as before."""
+    monkeypatch.setattr("aeh.author.extraction._rasterize", lambda reader, page_no: b"page-png")
+    second, third = (ModelRef(role="transcriber", provider="local", build_id=name,
+                              quantization="q4", served_as=name) for name in ("two", "three"))
+    asked = []
+
+    def call(payload, model):
+        asked.append((model.build_id, payload))
+        if model.build_id == "vlm":
+            raise ConnectionError("down")
+        return Completion(text="" if model.build_id == "two" else "Question 1", tokens_in=1,
+                          tokens_out=1, latency_ms=1, resolved_build=model.build_id,
+                          cached_prefix_tokens=0, cost=None)
+
+    path = _blank_pdf(tmp_path / "scan.pdf")
+    [document] = extract_documents([path], transcriber=_model(), call=call,
+                                   transcribe_enabled=True, backups=(second, third))
+    assert [build for build, _ in asked] == ["vlm", "two", "three"]
+    assert len({payload for _, payload in asked}) == 1
+    assert document.pages[0].text == "Question 1" and document.pages[0].failure is None
+
+    [document] = extract_documents([path], transcriber=_model(), call=call,
+                                   transcribe_enabled=True)
+    assert document.pages[0].source == "missing" and "down" in document.pages[0].failure

@@ -305,3 +305,38 @@ def test_the_helper_names_openrouter_routed_models_only() -> None:
                                           build_id="/models/openjev/model.safetensors@sha256:" + "ab" * 32,
                                           quantization="fp8")):
         assert not retention_managed_by_account(local), local.provider
+
+
+def test_the_backup_page_readers_are_held_to_the_same_retention_rule(monkeypatch):
+    """FR-INGEST-48: a backup is sent the same pages, so one whose host does not confirm zero
+    retention refuses the reading job by name, exactly as the page reader itself would."""
+    from types import SimpleNamespace
+
+    import aeh.prov
+    from aeh.pipeline.background import ReadingSession
+    from aeh.prov import RetentionPolicyError
+
+    monkeypatch.setattr(aeh.prov, "retention_exempt", lambda ref: ref.build_id == "exempt")
+    monkeypatch.setattr(aeh.prov, "retention_precheck_skipped", lambda reader: False)
+    monkeypatch.setattr(aeh.prov, "retention_probe_cost", lambda reader, refs: len(refs))
+    main, backup, exempt = (SimpleNamespace(build_id=name)
+                            for name in ("main", "backup", "exempt"))
+    asked = []
+
+    def session(confirmed, readers):
+        def verify(refs):
+            asked.append([ref.build_id for ref in refs])
+            return SimpleNamespace(confirmed=[ref for ref in refs if ref in confirmed],
+                                   unconfirmed=[ref for ref in refs if ref not in confirmed])
+
+        built = ReadingSession.__new__(ReadingSession)
+        built._reader = SimpleNamespace(verify_retention=verify)
+        built.run_config = SimpleNamespace(backend_profile="cloud-hosted",
+                                           page_readers=lambda: readers)
+        return built
+
+    assert session([main, backup], (main, backup, exempt))._verify_retention() == 2
+    with pytest.raises(RetentionPolicyError, match="backup"):
+        session([main], (main, backup))._verify_retention()
+    assert asked == [["main", "backup"], ["main", "backup"]]
+    assert session([], (exempt,))._verify_retention() is None

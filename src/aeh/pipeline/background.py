@@ -603,7 +603,9 @@ def reading_estimate(store: Any, config: Mapping[str, Any], cohort_id: str,
                         "papers cannot be estimated."}
     return {"estimate": str(cost), "currency": currency, "pages": pages,
             "text": f"Reading {pages} page(s) is estimated to cost about {cost} {currency} "
-                    f"(the page reader's price per page x {pages})."}
+                    f"(the page reader's price per page x {pages})."
+                    + (" A paper it cannot read is read again by a backup page reader, which "
+                       "adds to this." if run_config.escalation_transcribers else "")}
 
 
 def _reader_for(run_config: Any) -> Any:
@@ -660,14 +662,15 @@ class ReadingSession:
 
         if self.run_config.backend_profile not in REMOTE_PROFILES:
             return None
-        transcriber = self.run_config.transcriber
-        if retention_exempt(transcriber):
-            # Owner decision 2026-11-22: retention is the OpenRouter account's policy. Not
-            # probed, so no probe cost (None, never 0).
+        # Every model that may be sent a page, the backups included (FR-INGEST-48). Owner
+        # decision 2026-11-22: on an OpenRouter model retention is the account's policy, so it
+        # is not probed and has no probe cost (None, never 0).
+        asked = tuple(reader for reader in self.run_config.page_readers()
+                      if not retention_exempt(reader))
+        if not asked or retention_precheck_skipped(self._reader):
             return None
-        if retention_precheck_skipped(self._reader):
-            return None
-        refusal = (f"the page reader {_model_name(transcriber)} could not be confirmed to keep "
+        names = " or ".join(_model_name(reader) for reader in asked)
+        refusal = (f"the page reader {names} could not be confirmed to keep "
                    f"no copy of students' work, so no page was sent. Choose a page reader "
                    f"that is served with zero data retention in the settings, then press "
                    f"Resume or upload the papers again.")
@@ -675,13 +678,13 @@ class ReadingSession:
         if verify is None:
             raise RetentionPolicyError(refusal)
         try:
-            report = verify((transcriber,))
+            report = verify(asked)
         except RetentionPolicyError as error:
             raise RetentionPolicyError(refusal) from error
         confirmed = {ref.build_id for ref in getattr(report, "confirmed", ())}
-        if transcriber.build_id not in confirmed or getattr(report, "unconfirmed", ()):
+        if any(reader.build_id not in confirmed for reader in asked) or getattr(report, "unconfirmed", ()):
             raise RetentionPolicyError(refusal)
-        return retention_probe_cost(self._reader, (transcriber,))
+        return retention_probe_cost(self._reader, asked)
 
     # -- the ceiling ---------------------------------------------------------------------------
 
