@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aeh.author.rubric_types import question_rubric_type
+from aeh.author import question_rubric_type
 from aeh.pkg import PackageCatalog, points_for_band
 
 from . import queries as Q
