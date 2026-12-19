@@ -23,7 +23,7 @@ from .types import Block, IntakeStats, NormalizedDocument
 
 #: The versioned prompt identity (FR-AUTHOR-20's discipline for a generated artefact): a
 #: prompt edit gets a new pin, so a changed instruction cannot silently replay an old call.
-AUTHOR_RUBRIC_GENERATION_TEMPLATE_V = "aeh-author/rubric-generation/2"
+AUTHOR_RUBRIC_GENERATION_TEMPLATE_V = "aeh-author/rubric-generation/3"
 
 AUTHOR_RUBRIC_GENERATION_TEMPLATE = load_prompt("rubric-generation-prompt.md")
 
@@ -535,44 +535,138 @@ def _parse_gaps(value: Any, complaints: list[str]) -> list[str]:
 
 # --- the teacher-readable marking guide -----------------------------------------------------------
 
+#: The passing grade a generated rubric uses when the teacher's documents give none: 55% of
+#: the marks the test is worth (FR-AUTHOR-42). The guide says it is the default, and the
+#: teacher changes it in the draft like any other grade boundary.
+DEFAULT_PASS_PERCENT = 55
+
+#: A question's type in the words a teacher uses: never the stored code ("mcq").
+_TYPE_WORDS = {
+    "mcq": "Multiple choice question",
+    "open": "Written question",
+    "mixed": "Multiple choice question with a written part",
+}
+
+
+def total_marks(value: Mapping[str, Any]) -> float | None:
+    """What the whole test is worth, or `None` while a question states no marks."""
+    points = [question.get("points") for question in value.get("questions") or ()]
+    if not points or any(not isinstance(p, (int, float)) or isinstance(p, bool)
+                         for p in points):
+        return None
+    return float(sum(points))
+
+
+def default_pass_mark(total: float) -> int:
+    """55% of `total`, rounded up to the whole mark a teacher can enter and a paper can earn."""
+    return math.ceil(round(total * DEFAULT_PASS_PERCENT / 100, 6))
+
+
+def _is_pass(name: str) -> bool:
+    return name.strip().casefold() in ("pass", "passed", "passing grade", "passing")
+
+
+def with_default_pass(grades: Mapping[str, float | None] | None,
+                      total: float | None) -> dict[str, float | None] | None:
+    """`grades` with the default passing grade where the documents settle none.
+
+    No boundary table at all becomes Fail and Pass; a "Pass" the documents name without one
+    clear boundary takes the default too. A boundary the documents state is never touched,
+    and a test whose marks are not all stated has no total to take 55% of."""
+    if total is None:
+        return dict(grades) if grades else None
+    floor = float(default_pass_mark(total))
+    if not grades:
+        return {"Fail": 0.0, "Pass": floor}
+    return {name: (floor if boundary is None and _is_pass(name) else boundary)
+            for name, boundary in grades.items()}
+
 
 def render_rubric_document(value: Mapping[str, Any]) -> str:
-    """The accepted rubric as a deterministic, teacher-readable marking guide."""
+    """The accepted rubric as a deterministic, teacher-readable marking guide.
+
+    The layout is plain Markdown the console's PDF writer sets (`aeh.grade.guide_pdf`): `#`
+    the title, `---` a line across the page before each question, `##` the question, `###`
+    each of its parts (the question, the model answer, how to mark it), `####` one criterion,
+    `-` one level, condition or option."""
     package = value.get("package")
-    lines = [f"Generated rubric for {package or 'the test'}", ""]
-    for question in value.get("questions") or ():
-        qid = str(question.get("id") or "")
-        qtype = str(question.get("type") or "")
-        lines.append(f"Question {qid} — {qtype}, {_marks(question.get('points'))}")
-        if question.get("text"):
-            lines.append(f"Question text: {question.get('text')}")
-        options = question.get("options")
-        if isinstance(options, Mapping) and options:
-            lines.append("Options: " + "; ".join(
-                f"{letter}. {label}" for letter, label in options.items()))
-        if question.get("expected_answer"):
-            lines.append(f"Expected answer: {question.get('expected_answer')}")
-        if question.get("scheme_reason"):
-            lines.append(f"Why this rubric type: {question.get('scheme_reason')}")
-        if qtype == "mixed":
-            lines.append(_mixed_split_line(question))
-        lines.extend(_render_rubrics(question.get("rubrics") or ()))
-        lines.append("")
-    grades = value.get("grades")
-    if isinstance(grades, Mapping) and grades:
-        lines.append("Grade boundaries:")
-        for name, boundary in grades.items():
-            if boundary is None:
-                lines.append(f"- {name}: boundary not stated")
-            else:
-                lines.append(f"- {name}: {float(boundary):g} and above")
-        lines.append("")
+    total = total_marks(value)
+    questions = value.get("questions") or ()
+    lines = [f"# Generated rubric for {package or 'the test'}", "",
+             f"{len(questions)} question{'' if len(questions) == 1 else 's'}. "
+             + (f"The whole test is worth {_marks(total)}." if total is not None
+                else "The documents do not state the marks for every question."), ""]
+    for question in questions:
+        lines.extend(_render_question(question))
+    lines.extend(_render_grades(value.get("grades"), total))
     gaps = value.get("gaps") or ()
     if gaps:
-        lines.append("What the rubric could not determine:")
-        lines.extend(f"- {gap}" for gap in gaps)
+        lines += ["---", "", "## What the rubric could not determine", ""]
+        lines.extend(f"- {_one_line(gap)}" for gap in gaps)
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _render_question(question: Mapping[str, Any]) -> list[str]:
+    qtype = str(question.get("type") or "")
+    lines = ["---", "",
+             f"## Question {question.get('id')} — {_TYPE_WORDS.get(qtype, 'Question')} — "
+             f"{_marks(question.get('points'))}", ""]
+    options = question.get("options")
+    if question.get("text") or options:
+        lines += ["### Question", ""]
+        lines.extend(_quoted(question.get("text")))
+        if isinstance(options, Mapping) and options:
+            lines.extend(f"- {letter}. {_one_line(label)}" for letter, label in options.items())
+        lines.append("")
+    if question.get("expected_answer"):
+        lines += ["### Model answer", "", *_quoted(question.get("expected_answer")), ""]
+    lines += ["### How to mark it", ""]
+    if qtype == "mixed":
+        lines += [_mixed_split_line(question), ""]
+    lines.extend(_render_rubrics(question.get("rubrics") or ()))
+    lines.append("")
+    if question.get("scheme_reason"):
+        lines += ["### Why it is marked this way", "",
+                  *_quoted(question.get("scheme_reason")), ""]
+    return lines
+
+
+def _render_grades(grades: Any, total: float | None) -> list[str]:
+    """The grade boundaries the documents state, with the default passing grade where they
+    settle none, said to be the default."""
+    stated = dict(grades) if isinstance(grades, Mapping) else {}
+    settled = with_default_pass(stated, total)
+    defaulted = not stated or any(
+        boundary is None and _is_pass(name) for name, boundary in stated.items())
+    lines = ["---", "", "## Grade boundaries", ""]
+    for name, boundary in (settled or {}).items():
+        lines.append(f"- {_one_line(name)}: " + (
+            "boundary not stated" if boundary is None else f"{_marks(boundary)} and above"))
+    if defaulted and total is not None:
+        exact = total * DEFAULT_PASS_PERCENT / 100
+        rounded = "" if exact == default_pass_mark(total) else \
+            f", which is {exact:g}, rounded up to a whole mark"
+        lines += ["", f"Your documents do not settle a passing grade, so this rubric uses "
+                      f"{DEFAULT_PASS_PERCENT}% of the {_marks(total)}{rounded}. "
+                      "Change it if you use a different one."]
+    elif defaulted:
+        lines += ["", f"Your documents do not settle a passing grade. This rubric uses "
+                      f"{DEFAULT_PASS_PERCENT}% of the test's marks, once every question "
+                      "has its marks."]
+    lines.append("")
+    return lines
+
+
+def _one_line(text: Any) -> str:
+    return " ".join(str(text).split())
+
+
+def _quoted(text: Any) -> list[str]:
+    """A quoted passage, its own line breaks kept. A line that starts like the guide's own
+    markup is set in by one space, so it stays the teacher's text and never becomes a heading."""
+    lines = [line.strip() for line in str(text or "").strip().splitlines()]
+    return [f" {line}" if line.startswith(("#", "-")) else line for line in lines]
 
 
 def _mixed_split_line(question: Mapping[str, Any]) -> str:
@@ -596,6 +690,8 @@ def _render_rubrics(rubrics: Any) -> list[str]:
     for rubric in rubrics:
         if not isinstance(rubric, Mapping):
             continue
+        if lines:
+            lines.append("")
         kind = rubric.get("type")
         if kind == "answer_key":
             key = rubric.get("key")
@@ -604,50 +700,55 @@ def _render_rubrics(rubrics: Any) -> list[str]:
                                            else "not stated"))
             continue
         if kind in ("levels", "levels_from_prose"):
-            derivation = rubric.get("derivation_description")
-            if isinstance(derivation, str) and derivation:
-                lines.append(f"Teacher's grading words: {derivation}")
-            bands = rubric.get("bands")
-            criterion = rubric.get("criterion")
-            if criterion:
-                top = _top_points(rubric)
-                lines.append(f"Criterion {criterion}"
-                             + (f" (up to {_marks(top)})" if top is not None else "")
-                             + ":")
-            if isinstance(bands, list) and bands:
-                lines.append("Bands (lowest first):")
-                for band in bands:
-                    if not isinstance(band, Mapping):
-                        continue
-                    lines.append(
-                        f"- {band.get('name')}: {_marks(band.get('points'))} — "
-                        f"{band.get('descriptor')}")
-            else:
-                lines.append("Bands: not stated.")
+            lines.extend(_render_levels(rubric))
             continue
         if kind == "checklist":
-            aspects = rubric.get("aspects")
-            if isinstance(aspects, list) and aspects:
-                lines.append("Evidence checklist:")
-                for aspect in aspects:
-                    if not isinstance(aspect, Mapping):
-                        continue
-                    count = aspect.get("max_count")
-                    if count:
-                        each = aspect.get("points")
-                        cap = (_marks(float(each) * count)
-                               if isinstance(each, (int, float)) else "marks not stated")
-                        lines.append(
-                            f"- Award {_marks(each)} for each different point where "
-                            f"{aspect.get('description')}, up to {cap}.")
-                    else:
-                        lines.append(
-                            f"- Award {_marks(aspect.get('points'))} if "
-                            f"{aspect.get('description')}.")
-            else:
-                lines.append("Evidence checklist: not stated.")
+            lines.extend(_render_checklist(rubric.get("aspects")))
     if not lines:
-        lines.append("Grading scheme: not stated.")
+        lines.append("The documents do not say how to mark this question.")
+    return lines
+
+
+def _render_levels(rubric: Mapping[str, Any]) -> list[str]:
+    lines: list[str] = []
+    criterion = rubric.get("criterion")
+    if criterion:
+        top = _top_points(rubric)
+        lines += [f"#### {_one_line(criterion)}"
+                  + (f" — up to {_marks(top)}" if top is not None else ""), ""]
+    derivation = rubric.get("derivation_description")
+    if isinstance(derivation, str) and derivation:
+        lines += [f"Teacher's grading words: {_one_line(derivation)}", ""]
+    bands = rubric.get("bands")
+    if not (isinstance(bands, list) and bands):
+        return [*lines, "Levels: not stated."]
+    lines.append("Levels (lowest first):")
+    lines.extend(
+        f"- {_one_line(band.get('name'))}: {_marks(band.get('points'))} — "
+        f"{_one_line(band.get('descriptor'))}"
+        for band in bands if isinstance(band, Mapping))
+    return lines
+
+
+def _render_checklist(aspects: Any) -> list[str]:
+    if not (isinstance(aspects, list) and aspects):
+        return ["Checklist: not stated."]
+    lines = ["Checklist (add up the marks):"]
+    for aspect in aspects:
+        if not isinstance(aspect, Mapping):
+            continue
+        each, count = aspect.get("points"), aspect.get("max_count")
+        condition = _one_line(aspect.get("description")).rstrip(".")
+        # A condition is written as what the answer does ("names the variable changed") or as
+        # a whole clause ("the answer names ..."); either way the line reads as a sentence.
+        verb_first = condition.split(" ", 1)[0].endswith("s") and condition[:1].islower()
+        if count:
+            cap = (_marks(float(each) * count) if isinstance(each, (int, float))
+                   else "marks not stated")
+            lines.append(f"- Award {_marks(each)} for each different point "
+                         f"{'that' if verb_first else 'where'} {condition}, up to {cap}.")
+        else:
+            lines.append(f"- Award {_marks(each)} if {'the answer ' if verb_first else ''}{condition}.")
     return lines
 
 
@@ -676,10 +777,13 @@ def generated_rubric_document(text: str) -> NormalizedDocument:
 __all__ = [
     "AUTHOR_RUBRIC_GENERATION_TEMPLATE",
     "AUTHOR_RUBRIC_GENERATION_TEMPLATE_V",
+    "DEFAULT_PASS_PERCENT",
     "GENERATED_RUBRIC_NAME",
     "generated_rubric_document",
     "generated_rubric_filename",
     "parse_rubric_generation",
     "render_rubric_document",
     "rubric_generation_payload",
+    "total_marks",
+    "with_default_pass",
 ]

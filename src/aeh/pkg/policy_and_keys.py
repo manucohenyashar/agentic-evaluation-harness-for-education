@@ -210,7 +210,7 @@ class PolicyAndKeysMixin:
         Drafts only."""
         ids = [option_id for option_id, _ in options]
         if any(not option_id for option_id in ids):
-            raise PackageError("an mcq option carries a non-empty option_id.")
+            raise PackageError("each multiple-choice option needs its letter.")
         if len(set(ids)) != len(ids):
             raise PackageError(f"duplicate option ids {ids} — options are distinct.")
         with self._handle.transaction() as tx:

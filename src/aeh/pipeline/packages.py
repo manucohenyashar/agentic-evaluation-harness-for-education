@@ -381,15 +381,17 @@ def plan_package(spec: Mapping[str, Any], packages_dir: Path) -> PackagePlan:
         where = f"question {qid!r}"
         qtype = _text(table, "type", where, required=False) or "open"
         if qtype not in ("open", "mcq", "mixed"):
-            raise _fail(f"{where}: type {qtype!r} is not one of open, mcq, mixed.")
+            raise _fail(f"{where}: type {qtype!r} is not one of open (a written answer), "
+                        "mcq (multiple choice) or mixed (both).")
         options = table.get("options", {})
         if not isinstance(options, Mapping) or not all(
                 isinstance(label, str) for label in options.values()):
             raise _fail(f"{where}: 'options' is a table such as {{ A = \"...\", B = \"...\" }}.")
         if qtype in ("mcq", "mixed") and not options:
-            raise _fail(f"{where} is {qtype} but lists no options.")
+            raise _fail(f"{where} is multiple choice but lists no options.")
         if qtype == "open" and options:
-            raise _fail(f"{where} is open but lists options; make it mcq or mixed.")
+            raise _fail(f"{where} is a written question but lists options; make it "
+                        "multiple choice, or multiple choice with a written part.")
         questions.append({
             "question_id": qid, "ordinal": ordinal, "question_type": qtype,
             "prompt_text": _text(table, "text", where),

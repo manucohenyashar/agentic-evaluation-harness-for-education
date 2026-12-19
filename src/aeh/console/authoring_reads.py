@@ -30,7 +30,6 @@ payload.
 from __future__ import annotations
 
 import re
-import textwrap
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -47,11 +46,11 @@ from aeh.author import descriptor_note, gap_question, generated_rubric_filename,
 from aeh.author import SourcePreview
 from aeh.author.report import draft_filename
 from aeh.author.validation import PLACEHOLDER_PREFIX, validate_draft
-from aeh.grade.pdf import text_pdf_bytes
+from aeh.grade.guide_pdf import guide_pdf_bytes
 from aeh.pkg import draft_line_scoring
 
 from .package_summary import answered_items, package_summary
-from .settings import author_doc_max_bytes, pdf_page_lines
+from .settings import author_doc_max_bytes
 from .source_preview import (
     check_distinct, dispositions, scanned_document, selection_id_of, source_preview_of,
     with_source_preview)
@@ -618,8 +617,8 @@ def authoring_preview_read(console: Any, app: Any, body: Any) -> dict[str, Any]:
 
 def authoring_rubric_read(console: Any, app: Any, params: Any, query: Any) -> Any:
     """The saved generated marking guide as a downloadable PDF (`FR-CONSOLE-50`'s authoring
-    surface). The stored file is plain text; the console renders it through the same
-    deterministic PDF emitter the package's readable export uses, so the download is a PDF
+    surface). The stored file is plain Markdown; `guide_pdf_bytes` sets it with headings, a
+    line between questions and hanging lists, so the download reads as a marking guide
     without adding a writer to `M-AUTHOR`."""
     del console, params
     package_id = str((query or {}).get("package_id") or "").strip()
@@ -636,13 +635,9 @@ def authoring_rubric_read(console: Any, app: Any, params: Any, query: Any) -> An
     except OSError as refused:
         raise ValueError("the generated rubric could not be read; generate it again.") \
             from refused
-    lines: list[str] = []
-    for line in text.splitlines():
-        lines.extend(textwrap.wrap(line, width=78) or [""])
     from .api import FileAnswer
 
-    return FileAnswer(text_pdf_bytes(lines, page_lines=pdf_page_lines()),
-                      "application/pdf")
+    return FileAnswer(guide_pdf_bytes(text), "application/pdf")
 
 
 def _preview_entry(entry: Any, selection_id: str | None) -> dict[str, Any]:

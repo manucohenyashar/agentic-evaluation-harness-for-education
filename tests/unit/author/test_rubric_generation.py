@@ -98,9 +98,9 @@ def test_the_parser_accepts_all_four_schemes_and_renders_a_marking_guide() -> No
     assert [question["id"] for question in value["questions"]] == ["Q1", "Q2", "Q3"]
     text = render_rubric_document(value)
     assert "Answer key: B" in text
-    assert "Evidence checklist:" in text
-    assert "Bands (lowest first):" in text
-    assert "Grade boundaries:" in text
+    assert "Checklist (add up the marks):" in text
+    assert "Levels (lowest first):" in text
+    assert "## Grade boundaries" in text
 
 
 def test_the_parser_refuses_a_bad_key_odd_bands_and_a_bad_checklist_total() -> None:
@@ -167,7 +167,7 @@ def test_the_service_generated_rubric_is_read_and_saved_beside_the_draft(tmp_pat
     generated_path = result.draft_path.with_name(generated_rubric_filename(package_id))
     assert generated_path.is_file()
     saved = generated_path.read_text(encoding="utf-8")
-    assert "Bands (lowest first):" in saved
+    assert "Levels (lowest first):" in saved
     report = result.report_path.read_text(encoding="utf-8")
     assert GENERATED_RUBRIC_NAME in report
     draft = result.draft_path.read_text(encoding="utf-8")
@@ -176,7 +176,7 @@ def test_the_service_generated_rubric_is_read_and_saved_beside_the_draft(tmp_pat
 
 
 def test_the_generated_document_is_the_one_block_the_draft_quotes() -> None:
-    text = "Generated rubric for FORCES-1\nBands (lowest first):\n- Full: 4 marks - why.\n"
+    text = "Generated rubric for FORCES-1\nLevels (lowest first):\n- Full: 4 marks - why.\n"
     document = generated_rubric_document(text)
     assert document.source_name == GENERATED_RUBRIC_NAME
     assert document.source_format == "txt"

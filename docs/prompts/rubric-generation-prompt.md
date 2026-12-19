@@ -56,7 +56,7 @@ Signals that settle close calls:
 - If every creditable point can be listed, prefer a checklist: it is more reliable than levels.
 - Use several criteria only when the answer sheet supports separate feedback on each skill and no sentence of an answer would earn marks under two criteria. When unsure between one and several criteria, use one.
 - When the answer sheet itself states a scheme (level lines, a point list, a maximum, named criteria), follow the scheme it states; these rules choose only where the documents leave the type open.
-- "scheme_reason" names the rule you used in plain words, for example "asks for three points from a longer accepted list, so a capped checklist". It is for the teacher's review, never a grading requirement.
+- "scheme_reason" names the rule you used in plain words, for example "The question asks for three points from a longer list of accepted ones, so each different point earns a mark, up to three." Never name a rule number or a "type" value in it. It is for the teacher's review, never a grading requirement.
 
 CHOOSE ONE GRADING SCHEME PER QUESTION
 - Multiple choice: "rubrics" has exactly one rubric of type "answer_key":
@@ -72,6 +72,11 @@ CHOOSE ONE GRADING SCHEME PER QUESTION
 - Mixed question: "rubrics" has one "answer_key" rubric for the selected part and, for the written part, one "levels", "levels_from_prose" or "checklist" rubric, or two or three named "levels" rubrics. Give each rubric the marks for its part only when the documents state how the question's marks split between the parts; otherwise leave those part points null and add a gap. Never count the same marks in both parts.
 - Keep the number of criteria small: one criterion is clearest for a short answer, two or three only for an analytic question, and never count the same evidence twice.
 - If a question is mixed and the test or answer sheet makes the split between selected and written parts too unclear to grade cleanly, say so in a gap; do not invent a split.
+
+WORDS THE TEACHER READS
+- A teacher reads every "scheme_reason", level name, descriptor, condition, criterion name and gap. Write them in full, everyday words, as one teacher writes to another.
+- Never use an acronym, initialism or technical code the documents do not themselves use and explain. Write "multiple choice question", never "mcq" or "MCQ"; "model answer", never "MA"; never a field name such as "max_count" or "null".
+- The values of "type" are codes the software reads; use them only in the "type" fields.
 
 RULES FOR LEVELS
 - Use two, four or six levels, never an odd count. List them worst first: the lowest-points level first, and points never decrease as the list goes on.
@@ -103,10 +108,10 @@ MARKS AND CONSISTENCY
 - Copy marks only as the test states them. If a question's marks are not stated, set its "points" and every level, aspect or rubric points field for that question to null and add a gap; never estimate or invent marks.
 - A question has one settled scheme. If the documents give two different mark totals, two different level counts, or two versions of the same grading rule without settling between them, do not choose: quote the contradiction in "gaps" and leave the disputed fields null.
 - Rubrics must check what the question actually asked and must earn what the answer sheet's expected answer earns. Do not reward unrequested outside knowledge, style, spelling or presentation unless the question or answer sheet names it as gradable.
-- Use "gaps" for every missing or unresolved item: a question with no expected answer, a missing key or mark total, a missing mark split for a mixed question, an unsupported checklist total, a contradiction, or absent grade boundaries. Use an empty list when nothing is missing.
+- Use "gaps" for every missing or unresolved item: a question with no expected answer, a missing key or mark total, a missing mark split for a mixed question, an unsupported checklist total, or a contradiction. Use an empty list when nothing is missing.
 
 GRADE BOUNDARIES
-- "grades" copies only grade boundaries the test or answer sheet states, with each grade name as printed and the minimum mark or percentage as a number. If the documents state no grade boundaries, reply "grades": null and add a gap; never invent or estimate a boundary. When a grade is named but no boundary is stated, use null for that grade and add a gap.
+- "grades" copies only grade boundaries the test or answer sheet states, with each grade name as printed and the minimum mark or percentage as a number. If the documents state no grade boundaries, reply "grades": null and do NOT add a gap: the software then sets the passing grade to 55% of the test's marks and tells the teacher so. Never invent or estimate a boundary yourself. When a grade is named but no boundary is stated, use null for that grade; add a gap for it unless it is the passing grade.
 
 FINAL CHECK BEFORE REPLYING
 - Every question on the test appears once, in paper order; no student answers are invented.

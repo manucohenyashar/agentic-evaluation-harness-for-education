@@ -102,8 +102,8 @@ def test_tc_author_55_named_criteria_parse_and_render(count: int) -> None:
     assert [r["criterion"] for r in rubrics] == names
     guide = render_rubric_document(value)
     for name in names:
-        assert f"Criterion {name} (up to {share:g} mark" in guide, guide
-    assert "Why this rubric type: a longer answer" in guide
+        assert f"#### {name} — up to {share:g} mark" in guide, guide
+    assert "### Why it is marked this way\n\na longer answer" in guide
 
 
 @pytest.mark.parametrize("rubrics, needle", [
@@ -173,7 +173,7 @@ def test_tc_author_56_a_capped_condition_counts_points_times_max_count() -> None
     aspect = value["questions"][0]["rubrics"][0]["aspects"][0]
     assert aspect["max_count"] == 3
     guide = render_rubric_document(value)
-    assert "Award 1 mark for each different point where names a different adaptation" in guide
+    assert "Award 1 mark for each different point that names a different adaptation" in guide
     assert "up to 3 marks." in guide
 
 
