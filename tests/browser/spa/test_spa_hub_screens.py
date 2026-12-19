@@ -800,7 +800,13 @@ def test_tc_ui_c04_an_api_error_renders_a_named_recoverable_message_on_every_scr
             if not card.count():
                 problems.append(f"{destination}: no hub card while the API fails")
                 continue
+            home = page.locator("main h1").first.inner_text()
             card.first.click()
+            # The hub names the same failure in an alert of its own, which is still on the page
+            # for a moment after the click: let the hub go before reading the destination.
+            page.wait_for_function(
+                "(home) => { const h = document.querySelector('main h1');"
+                " return h && h.innerText !== home; }", arg=home, timeout=_ERROR_SETTLE_MS)
             # `networkidle` cannot be the wait here: this page has a route handler, and a
             # route-intercepted request does not hold network idle — the wait can lapse while
             # the failed read is still in flight. Wait for the alert itself instead, bounded;
