@@ -2964,8 +2964,11 @@ enumerate and a cost estimate is shown; Sweep 1 runs in topological order; the i
 deterministic criteria are scored by lookup; Sweep 2 runs judge-first; verdicts aggregate to median
 bands with points mapped once; escalations enqueue in-transaction; synthesis runs L1 then L2; the run
 completes and **every** grade finalizes with no teacher action at any point. **Oracle**: 341 grades
-exist, coverage is recorded per grade, provisional grades are labelled, and the whole journey is
-compared against a committed baseline result set.
+exist, coverage is recorded per grade and equals the count of the grade's own cells, the nine papers
+set aside at intake hold no marks at all (FR-PIPE-24, CT-ORCH-14), and the whole journey is compared
+against a committed baseline result set. This class's panels all settle (FR-AGG-23), so no grade here is
+provisional: the provisional label is covered by `TC-GRADE-C06` and by `TC-E2E-03`, whose judged cells
+all go to the teacher.
 
 **Failure variants**, each run as a separate execution: (a) `SIGKILL` at a random point, then
 `resume()` — the result set must equal the uninterrupted baseline (`RES-04..07`); (b) the provider goes
@@ -3024,7 +3027,7 @@ names its environment: a number from E1 or E3 is **not** evidence about E4.
 | PERF-03 | NFR-ORCH-01 | Enumeration and scheduling only, provider stubbed | 23,000 units | `F-SYNTH` | Scheduling overhead per unit | < 5 ms | E1 |
 | PERF-04 | NFR-JUDGE-01, NFR-PROV-02 | 32 concurrent scoring calls in one (judge, question, criterion) batch | 10 min | 350 submissions | `cache_hit_rate`, `cached_prefix_tokens` | High and stable; a drop below the run's historical band is a **build failure**, per HLD §9.7, not a note | E3 |
 | PERF-05 | NFR-STORE-01 | Sustained write load | 60 s | Synthetic write units | Write units per second | ≥ 200/s with no queue growth | E1 |
-| PERF-06 | NFR-INTEG-01, NFR-AGG-03, NFR-DET-01 | The zero-model stages, measured against a run with them disabled | Full run | `F-SYNTH` | Added wall clock; the replayed model calls are charged one second each over the run's concurrency | Integrity < 1% of run wall clock; aggregation microseconds each; all deterministic criteria for 350 students < 5 s | E1 |
+| PERF-06 | NFR-INTEG-01, NFR-AGG-03, NFR-DET-01 | The zero-model stages, measured against a run with them disabled | Full run | `F-SYNTH` | Added wall clock; the replayed model calls are charged one second each over the run's concurrency | Integrity < 1% of run wall clock and at most 5 ms per check (CT-INTEG-18); aggregation microseconds each; all deterministic criteria for 350 students < 5 s | E1 |
 | PERF-07 | NFR-GRADE-03 | Grading and rollup | Single pass | 350 submissions | Wall clock, model calls | < 30 s, zero model calls | E1 |
 | PERF-08 | NFR-REVIEW-01, NFR-CONSOLE-01 | Queue build and render; rollup render | Single request | 350-student run, ~800 flagged | Render time | Queue < 2 s, rollup < 3 s | E1 |
 | PERF-09 | NFR-ORCH-06, NFR-STORE-06 | Volume: 40,000 ledger units; full run footprint | To completion | Extended `F-SYNTH` | Lease/complete/progress latency; disk footprint | No degradation at 40,000 vs 23,000; footprint < 500 MB | E1 |

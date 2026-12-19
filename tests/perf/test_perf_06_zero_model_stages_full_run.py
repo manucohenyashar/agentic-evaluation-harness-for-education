@@ -38,8 +38,9 @@ anything else gets faster: two fixes on 2026-12-19 took this drive from 5,371 s 
 share from 0.75% to 2.2% while the gate's own cost per call fell. No teacher's run is free of
 model time, so the run's wall clock here is the drive's plus a floor for its model calls: the
 calls the ledger holds, at `MODEL_CALL_FLOOR_S` each, over the run's frozen concurrency. One
-second is a deliberate underestimate (a real call takes several), which keeps the budget strict:
-the 15.1 ms a verify once cost still fails it.
+second is a deliberate underestimate (a real call takes several). The share alone would still let
+a slow gate hide in a slow run (the 15.1 ms a verify once cost reads 0.99% of that day's drive), so
+the gate is also held to `CT-INTEG-18`'s fixed cost per call, which no denominator can move.
 
 **The gate's own time, not the test world's.** `IntegrityGate.verify` reads its evidence through an
 `ExtractionView`, and in the assembled world that view is `LedgerEvidenceView`, a test double in
@@ -85,6 +86,8 @@ ENVIRONMENT = "E1"
 #: regression in the gate's own cost moves; this ratio would absorb a 4x slowdown on a long
 #: enough run. Both exist for that reason.
 INTEGRITY_SHARE_CEILING = 0.01
+#: `CT-INTEG-18`: one `verify` costs at most this much of the gate's own time, at any scale.
+GATE_PER_CALL_CEILING_S = 0.005
 #: Seconds charged for each model call the replay answered at once (`NFR-INTEG-01`'s run wall
 #: clock). A knob, so a site can state its own provider's time; the default is a floor.
 MODEL_CALL_FLOOR_S = float(os.environ.get("HARNESS_PERF_MODEL_CALL_S", "1.0"))
@@ -210,6 +213,10 @@ def test_perf_06_zero_model_stages_stay_inside_their_budgets_in_a_full_run(
             f"the integrity gate's own time was {gate_seconds / run_seconds:.3%} of the run's wall "
             f"clock, at or over NFR-INTEG-01's 1% ({gate_seconds / len(integrity.durations) * 1e3:.1f}"
             f" ms per verify, excluding the test double's evidence reads)")
+    gate_per_call = gate_seconds / len(integrity.durations)
+    if gate_per_call > GATE_PER_CALL_CEILING_S:
+        problems.append(f"one verify cost {gate_per_call * 1e3:.1f} ms of the gate's own time; "
+                        f"CT-INTEG-18 allows {GATE_PER_CALL_CEILING_S * 1e3:g} ms")
     # The mean, not the maximum: one call caught by a garbage-collection pause is the machine,
     # not the aggregation, and a max-gated case would flake on it (§4.6's flake policy).
     per_call = statistics.mean(aggregation.durations)
