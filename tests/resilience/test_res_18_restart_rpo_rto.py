@@ -97,6 +97,8 @@ _WORKER = _IMPORTS + textwrap.dedent("""
         leased = False
         for stage in ("deterministic", "extract", "score"):
             for unit in orchestrator.lease("w-before-kill", stage, 8):
+                if not leased:
+                    print("batch", flush=True)
                 leased = True
                 orchestrator.complete(unit.work_id)
                 print(f"done {unit.work_id} {time.time():.6f}", flush=True)
@@ -205,13 +207,21 @@ def test_res_18_a_killed_worker_loses_under_five_seconds_of_work_and_resumes_wit
     _read_lines(worker, worker_lines)
     deadline = time.time() + 120
     first_done = None
-    while first_done is None or time.time() - first_done < KILL_AFTER_S:
+
+    def mid_batch() -> bool:
+        """The worker is one unit into its batch, so it holds the rest: a kill between two
+        batches would leave no lease for recovery to reclaim, and prove nothing about it."""
+        tail = worker_lines[-2:]
+        return len(tail) == 2 and tail[0] == "batch" and tail[1].startswith("done ")
+
+    while (first_done is None or time.time() - first_done < KILL_AFTER_S
+           or not mid_batch()):
         if first_done is None and any(line.startswith("done ") for line in worker_lines):
             first_done = time.time()
         if worker.poll() is not None or time.time() > deadline:
             pytest.fail(f"fixture: the worker stopped before {KILL_AFTER_S:.0f}s of completions: "
                         f"{_stderr(worker)!r}")
-        time.sleep(0.01)
+        time.sleep(0.001)
     worker.kill()
     killed_at = time.time()
     worker.wait(timeout=30)
@@ -241,7 +251,10 @@ def test_res_18_a_killed_worker_loses_under_five_seconds_of_work_and_resumes_wit
         capture_output=True, text=True, env=_env(), timeout=120)
     assert recovered.returncode == 0, recovered.stderr[-1500:]
     recovered_report = json.loads(recovered.stdout)
-    assert recovered_report["leases_reclaimed"] > 0, (
+    held = sum(1 for status in at_restart.values() if status == "leased")
+    assert held > 0, "fixture: the worker held no lease when it was killed"
+    assert recovered_report["leases_reclaimed"] == held, (
+        f"{held} lease(s) were held at the kill: "
         f"recover reclaimed no lease ({recovered_report}) - the killed worker's "
         "abandoned batch would never finish, and its cells never reach the aggregation"
     )

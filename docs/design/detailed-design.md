@@ -1549,7 +1549,7 @@ the system against an extraction failure silently becoming a low grade, and they
 
 | ID | Category | Requirement |
 |---|---|---|
-| NFR-INTEG-01 | Performance efficiency | Span verification shall be O(total span bytes) with no model call, and shall add under 1% to run wall clock, **measured on a full-scale run** (PERF-06's F-SYNTH drive, ~8k `verify` calls), excluding test-double reads. The scale is part of the clause: the share's denominator is the whole run, so a small-cohort drive reads several times higher for the same per-call cost (2026-09-23). |
+| NFR-INTEG-01 | Performance efficiency | Span verification shall be O(total span bytes) with no model call, and shall add under 1% to run wall clock, **measured on a full-scale run** (PERF-06's F-SYNTH drive, ~8k `verify` calls), excluding test-double reads. The scale is part of the clause: the share's denominator is the whole run, so a small-cohort drive reads several times higher for the same per-call cost (2026-09-23). A replayed drive's model calls take no time, so its wall clock is charged a floor for them: one second per call over the run's concurrency (`HARNESS_PERF_MODEL_CALL_S`), below what any real provider takes (2026-12-19). |
 | NFR-INTEG-02 | Functional correctness | `verify_span` shall be a pure function of (document bytes, span) and shall be exhaustively unit-testable, including boundary cases: zero-length span, span at end of document, multi-byte UTF-8 boundaries. |
 | NFR-INTEG-03 | Reliability | The module shall be fail-closed: an error computing a signal yields the conservative value (unverified, insufficient, at-risk), never the permissive one. |
 
