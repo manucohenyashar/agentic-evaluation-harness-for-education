@@ -1111,7 +1111,7 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             # now stands, preview and all.
             visited.append(("/package/author with the preview", spa.main_text(page)))
 
-            make = page.get_by_role("button", name="Make the draft")
+            make = page.get_by_role("button", name="Make Draft")
             _wait_for(page, make.is_enabled, "the draft dispatch to arm")
             gate = release = None
             if spec.survival:
@@ -1135,7 +1135,7 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             _wait_for(page, lambda: dialog.count() > 0 and dialog.first.is_visible(),
                       "the draft confirmation to open")
             visited.append(("/package/author draft confirm", dialog.first.inner_text()))
-            dialog.first.get_by_role("button", name="Make the draft").click()
+            dialog.first.get_by_role("button", name="Make Draft").click()
             if spec.survival:
                 # RS-05's positive twin, mid-drafting: the job belongs to the server,
                 # so the page dying under it changes nothing. The dispatch registers,

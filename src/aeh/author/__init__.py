@@ -54,7 +54,7 @@ from .preview_types import (
     SourceReasonCode,
     UnsupportedConstruct,
 )
-from .progress import commit_artifacts
+from .progress import commit_artifacts, remove_artifacts
 from .rendition import render_source_page
 from .inventory import AUTHOR_INVENTORY_TEMPLATE_V, slugify_package_id
 from .rubric import AUTHOR_RUBRIC_TEMPLATE_V
@@ -217,6 +217,7 @@ __all__ = [
     # library through its one public surface
     "run_review",
     "commit_artifacts",
+    "remove_artifacts",
     # the missing pieces as plain questions (FR-AUTHOR-31/32): the teacher fields derived
     # from a gap's item id and the draft, and the server's answer check (CT-AUTHOR-27)
     "GapQuestion",

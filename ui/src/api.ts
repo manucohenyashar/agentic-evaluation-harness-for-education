@@ -1583,6 +1583,8 @@ export interface AuthoringDraftDoc {
     generated_rubric?: { file_name: string } | null;
   } | null;
   doc_max_bytes: number;
+  /** FR-CONSOLE-111: the package ids of the drafts never approved, or changed since. */
+  unfinished?: string[];
   projected: { items: number; criteria: number; placeholders: number; issues: number };
 }
 

@@ -17,7 +17,7 @@ loopback socket and the committed bundle, and holds the screen to the oracle the
   ascending point order and point chips, position names with no `C_Q` text, and the
   threshold bar's boundary at the package's pass total.
 * **TC-UI-77** — author: two route cards, per-file summaries equal to the preview read,
-  raw text in a closed Disclosure, Make the draft disabled with its reason while a file is
+  raw text in a closed Disclosure, Make Draft disabled with its reason while a file is
   reading and enabled once every file says Understood, the four drafting steps with elapsed
   time, no `authoring-<hash>`, and the ≤ 1.5-screen budget with three files.
 * **TC-UI-78** — review the draft: the rail's open questions then Approved by then Passing
@@ -596,7 +596,7 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
                   window.__readingSeen = false;
                   const check = () => {
                     const make = Array.from(document.querySelectorAll('button'))
-                      .find((b) => b.textContent.trim() === 'Make the draft');
+                      .find((b) => b.textContent.trim() === 'Make Draft');
                     if (make && make.disabled
                         && document.querySelector('.upload-state-reading')
                         && document.body.innerText.includes(
@@ -610,7 +610,7 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
                   check();
                 }""")
             upload.set_input_files(str(large))
-            make = page.get_by_role("button", name="Make the draft")
+            make = page.get_by_role("button", name="Make Draft")
             page.wait_for_function("() => window.__readingSeen === true", timeout=60000)
             page.locator("li.upload-file", has_text=large.name) \
                 .get_by_role("button", name="Remove").click()
@@ -634,7 +634,7 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
             preview.wait_for(timeout=120000)
             preview.locator(".preview-file").first.wait_for(timeout=120000)
             assert make.is_enabled(), (
-                "Make the draft stayed disabled once every file said Understood")
+                "Make Draft stayed disabled once every file said Understood")
 
             answer = _preview_read(port, pdfs)
             accepted = [document for document in answer["documents"] if document["accepted"]]
@@ -679,11 +679,11 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
             assert not re.search(r"authoring-[0-9a-f]{6,}", text), (
                 f"a job id is visible: {re.findall(r'authoring-[0-9a-f]{6,}', text)}")
 
-            # Make the draft: four steps with elapsed time, the current one marked.
+            # Make Draft: four steps with elapsed time, the current one marked.
             make.click()
             dialog = page.get_by_role("dialog")
             dialog.wait_for()
-            dialog.get_by_role("button", name="Make the draft").click()
+            dialog.get_by_role("button", name="Make Draft").click()
             progress = page.locator("section[aria-label='Drafting progress']")
             progress.wait_for(timeout=120000)
             assert gate.wait(timeout=60), (

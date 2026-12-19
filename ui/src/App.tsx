@@ -323,7 +323,7 @@ export function App() {
     // package and the server resolves its published version.
     screen = <TestRubrics params={address.params} />;
   } else if (address.path === "/package/author") {
-    screen = <PackageAuthor packageId={selection.packageId} />;
+    screen = <PackageAuthor upload={address.params.get("view") === "upload"} />;
   } else if (address.path === "/package/examples") {
     screen = <MarkedExamples context={context} />;
   } else if (address.path === "/package/review") {

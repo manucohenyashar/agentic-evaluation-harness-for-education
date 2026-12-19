@@ -1035,7 +1035,7 @@ def test_tc_ui_11_the_review_walk_answers_survives_and_names_the_carry_over(
                         not in text:
                     problems.append(f"arm (c): the existing-draft copy reads {text!r}, not the "
                                     f"carry-over in the teacher's language")
-                confirm = page.get_by_role("button", name="Make the draft again")
+                confirm = page.get_by_role("button", name="Make Draft")
                 if not confirm.count():
                     problems.append("arm (c): the re-draft dispatch is missing")
                 else:
@@ -1055,7 +1055,7 @@ def test_tc_ui_11_the_review_walk_answers_survives_and_names_the_carry_over(
                         pass
                     else:
                         dialog_text = dialog.first.inner_text()
-                        if "Make the draft again" not in dialog_text:
+                        if "Make Draft" not in dialog_text:
                             problems.append(f"arm (c): the confirmation does not name the "
                                             f"re-draft: {dialog_text!r}")
                         if "answers you already gave are kept where the content still " \

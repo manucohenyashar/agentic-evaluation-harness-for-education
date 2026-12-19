@@ -41,8 +41,8 @@ from aeh.author.extraction import (
     extract_documents,
 )
 from aeh.author.intake import NormalizedDocument, normalize_document
-from aeh.author import descriptor_note, gap_question, generated_rubric_filename, \
-    is_placeholder, missing_points
+from aeh.author import approval_of, content_digest, descriptor_note, gap_question, \
+    generated_rubric_filename, is_placeholder, missing_points
 from aeh.author import SourcePreview
 from aeh.author.report import draft_filename
 from aeh.author.validation import PLACEHOLDER_PREFIX, validate_draft
@@ -99,16 +99,43 @@ def find_draft_for(data_dir: Any, package_id: str) -> Path | None:
 
 
 def find_any_draft(data_dir: Any) -> Path | None:
-    """The first draft file under the confined draft directories, in name order — the
-    draft the SPA's authoring pages open when no package is named yet."""
-    if data_dir is None:
-        return None
-    for root in _draft_roots(data_dir):
-        if not root.is_dir():
+    """The draft last written under the confined draft directories (by name when two were
+    written together) — the one the SPA's authoring pages open when no package is named, so
+    a second test's draft is never hidden behind the first's."""
+    newest: tuple[int, Path] | None = None
+    for path in _draft_files(data_dir):
+        try:
+            written = path.stat().st_mtime_ns
+        except OSError:  # replaced or discarded since the listing
             continue
-        for path in sorted(root.glob("*.package.draft.toml")):
-            return path
-    return None
+        if newest is None or written > newest[0]:
+            newest = (written, path)
+    return newest[1] if newest is not None else None
+
+
+def _draft_files(data_dir: Any) -> list[Path]:
+    if data_dir is None:
+        return []
+    return [path for root in _draft_roots(data_dir) if root.is_dir()
+            for path in sorted(root.glob("*.package.draft.toml"))]
+
+
+def is_published_draft(path: Path) -> bool:
+    """Whether the draft stands approved and unchanged since (its marker's digest still
+    matches its content, the approve gate's own rule). An unreadable draft is not."""
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return False
+    marker = approval_of(text)
+    return marker is not None and marker[2] == content_digest(text)
+
+
+def unfinished_drafts(data_dir: Any) -> list[str]:
+    """The package ids of the drafts never approved, or changed since: what starting fresh
+    clears (FR-CONSOLE-111)."""
+    return sorted({path.name.removesuffix(".package.draft.toml")
+                   for path in _draft_files(data_dir) if not is_published_draft(path)})
 
 
 def find_generated_rubric_for(data_dir: Any, package_id: str) -> Path | None:
@@ -319,13 +346,14 @@ def authoring_draft_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     # bound client-side, with the same teacher sentence, so the knob's value in force
     # travels with the read rather than being copied into the bundle.
     doc_max_bytes = author_doc_max_bytes()
+    unfinished = unfinished_drafts(data_dir)
     if path is None:
-        return {"draft": None, "doc_max_bytes": doc_max_bytes,
+        return {"draft": None, "doc_max_bytes": doc_max_bytes, "unfinished": unfinished,
                 "projected": {"items": 0, "criteria": 0,
                               "placeholders": 0, "issues": 0}}
     spec = _load_draft(path)
     if spec is None:
-        return {"draft": None, "doc_max_bytes": doc_max_bytes,
+        return {"draft": None, "doc_max_bytes": doc_max_bytes, "unfinished": unfinished,
                 "projected": {"items": 0, "criteria": 0,
                               "placeholders": 0, "issues": 0}}
     try:
@@ -404,6 +432,7 @@ def authoring_draft_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
             ),
         },
         "doc_max_bytes": doc_max_bytes,
+        "unfinished": unfinished,
         "projected": {
             "items": len(questions),
             "criteria": len(criteria),

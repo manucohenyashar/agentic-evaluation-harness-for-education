@@ -211,6 +211,7 @@ CORRECTIONS_CONTROL_ACTIONS: dict[str, str] = {
     "move paper to student": "FR-CONSOLE-66",
     "remove paper": "FR-CONSOLE-67",
     "replace test paper": "FR-CONSOLE-68",
+    "discard draft package": "FR-CONSOLE-111",
 }
 
 #: The statistical-validity delta r2's control action (#872): **Resume** on a reading job that

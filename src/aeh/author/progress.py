@@ -208,6 +208,23 @@ def commit_artifacts(output: Path, pairs: Sequence[tuple[Path, str]],
         raise
 
 
+def remove_artifacts(paths: Sequence[Path]) -> None:
+    """Delete the given artifacts in order, waiting out a concurrent reader's Windows sharing
+    violation under the same knobs as the commit. A file that is already gone is done."""
+    retries = _replace_retries()
+    backoff_s = _replace_backoff_ms() / 1000.0
+    for path in paths:
+        for attempt in range(retries + 1):
+            try:
+                path.unlink(missing_ok=True)
+                break
+            except OSError as error:
+                if attempt >= retries or not _is_sharing_violation(error):
+                    raise
+                if backoff_s > 0:
+                    time.sleep(backoff_s)
+
+
 def _same_file(one: Path, other: Path) -> bool:
     """Whether two paths name the same file on disk (False when either is missing)."""
     try:

@@ -352,6 +352,8 @@ CONSOLE_WRITE_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     "remove paper": ("submission.submission_id", "document.document_id"),
     "replace test paper": ("document.document_id", "submission.submission_id"),
+    # FR-CONSOLE-111: starting fresh removes draft files (ADR-45); no store row.
+    "discard draft package": (),
     # #872 (FR-CONSOLE-97): Resume restarts a reading worker — console memory, no store row.
     "resume reading": (),
 }

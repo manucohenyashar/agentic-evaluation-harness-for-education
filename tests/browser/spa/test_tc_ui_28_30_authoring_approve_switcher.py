@@ -79,7 +79,8 @@ def _review_console(root: Path, network_guard: Any, monkeypatch: Any,
         raise
     host, port = server.socket.getsockname()[:2]
     try:
-        yield {"origin": f"http://{host}:{port}", "port": port, "store": store}
+        yield {"origin": f"http://{host}:{port}", "port": port, "store": store,
+               "server": server}
     finally:
         from tests.support.console_redesign_world import _close_console_store
 

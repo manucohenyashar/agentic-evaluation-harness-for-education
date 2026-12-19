@@ -9,8 +9,7 @@ any screen moves (issue #1084, story T5 of `docs/design/console_visual_test_plan
 **The world.** Two consoles, in the walk's own order. The first starts empty and gains the
 ENG7 draft (the shipped assembler's, as TC-UI-28/29 use it) after the authoring steps, where
 the walk's draft job would write it: no published package stands in the selection, so the
-review screen reads that draft, and the author screen still offers "Make the draft" rather
-than "Make the draft again". The second holds a graded, finalized, published run (Papers,
+review screen reads that draft. The second holds a graded, finalized, published run (Papers,
 Start a run, Results), served under the dev-ci settings profile as TC-UI-22 serves it. The
 uploads are the AF-02 corpus PDFs (the preview read is local) and the live-test sample PDFs.
 No draft job, reading job or run is started: every confirmation the census opens is
@@ -90,8 +89,7 @@ def _console(data_dir: Path, network_guard: Any, monkeypatch: Any, *,
     Start a run, Results); without it, an empty store — the state the live walk is in while
     it authors and reviews (a published package in the selection would otherwise be the one
     the review screen reads). The caller writes the ENG7 draft once the authoring steps are
-    done, as the walk's draft job would: with a draft already standing, the author screen
-    offers "Make the draft again" instead of the kept name."""
+    done, as the walk's draft job would."""
     from aeh.console import serve_console
     from aeh.store import open_store
 
@@ -318,8 +316,8 @@ def test_tc_ui_100_kept_names_resolve_on_their_screens_and_no_mockup_label_ships
                         "section[aria-label='What we understood']").count() > 0,
                         "the preview to render", problems):
                     problems += _check_step(page, "author-preview")
-                    make = page.get_by_role("button", name="Make the draft")
-                    if _wait(lambda: make.first.is_enabled(), "Make the draft to enable",
+                    make = page.get_by_role("button", name="Make Draft")
+                    if _wait(lambda: make.first.is_enabled(), "Make Draft to enable",
                              problems):
                         _open_and_check_confirm(page, log, make.first, "author-confirm",
                                                 problems)
