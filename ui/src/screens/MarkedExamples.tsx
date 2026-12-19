@@ -464,6 +464,7 @@ function UploadExamples({
           </div>
         )}
         <div className="settings-actions">
+          <span className="button-with-reason">
           <BusyButton
             className="button button-primary"
             busy={upload.busy}
@@ -476,6 +477,7 @@ function UploadExamples({
             Upload the examples
           </BusyButton>
           <DisabledReason id={uploadReasonId} reason={reason} />
+          </span>
         </div>
       </div>
     </section>

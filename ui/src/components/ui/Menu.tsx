@@ -94,10 +94,19 @@ export function Menu({
     };
     // A fixed-position list would drift from its trigger, so a viewport change closes it.
     const onViewport = (): void => setOpen(false);
+    // Esc closes the menu wherever the focus is: with every item unavailable, none can take it
+    // and the list's own key handler never hears the key.
+    const onEscape = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      close();
+    };
+    document.addEventListener("keydown", onEscape);
     document.addEventListener("pointerdown", onDown);
     window.addEventListener("resize", onViewport);
     document.addEventListener("scroll", onViewport, true);
     return () => {
+      document.removeEventListener("keydown", onEscape);
       document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("resize", onViewport);
       document.removeEventListener("scroll", onViewport, true);

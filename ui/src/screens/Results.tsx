@@ -1138,7 +1138,6 @@ function MarksQuick({ doc, revision, onRevision, children }: {
             </option>
           ))}
         </select>
-        <FormatLine id={formatIdFor("export-revision")} spec={FORMAT_CHOOSE_ONE} />
       </label>
       {children}
       <a
@@ -1151,7 +1150,10 @@ function MarksQuick({ doc, revision, onRevision, children }: {
       >
         Marks file (CSV)
       </a>
-      <FormatLine id="csv-words" spec="CSV means comma-separated values: a plain table that any spreadsheet program opens" />
+      <span className="marks-hints">
+        <FormatLine id={formatIdFor("export-revision")} spec={FORMAT_CHOOSE_ONE} />{". "}
+        <FormatLine id="csv-words" spec="Comma-separated values, for any spreadsheet program" />
+      </span>
     </div>
   );
 }

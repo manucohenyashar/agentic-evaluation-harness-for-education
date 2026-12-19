@@ -12,7 +12,8 @@
  * the consequence) and `form`. The element keeps `role="dialog"`, `aria-modal`, its
  * accessible name and the `.dialog` class the tests read.
  *
- * a11y: the dialog is labelled by its title; Tab cycles inside it (the page is inert); the
+ * a11y: the dialog is labelled by its title; Tab cycles through it and any live toast, and
+ * never leaves for the browser's own controls; the
  * opener regains focus on close (NFR-UI-14).
  */
 
@@ -48,6 +49,18 @@ export function restoreFocus(opener: HTMLElement | null): void {
 export function currentOpener(): HTMLElement | null {
   const active = typeof document === "undefined" ? null : document.activeElement;
   return active instanceof HTMLElement && active !== document.body ? active : lastFocused;
+}
+
+const TABBABLE = [
+  "a[href]", "button:not([disabled])", "input:not([disabled])", "select:not([disabled])",
+  "textarea:not([disabled])", "summary", "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+/** The controls Tab visits while `dialog` is open: its own, then a live toast's. */
+function tabStops(dialog: HTMLElement): HTMLElement[] {
+  return [dialog, ...Array.from(document.querySelectorAll<HTMLElement>(LIVE_BEHIND))]
+    .flatMap((region) => Array.from(region.querySelectorAll<HTMLElement>(TABBABLE)))
+    .filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0);
 }
 
 /** The regions that stay live behind a modal dialog: the notification stack. */
@@ -122,14 +135,25 @@ export function useModal(onCancel: () => void, busy: boolean, side?: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Esc closes the newest open dialog only (a non-modal `<dialog>` has no native Esc).
+  // Esc closes the newest open dialog only (a non-modal `<dialog>` has no native Esc), and Tab
+  // wraps from its last control to its first (Shift+Tab the other way).
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if ((event.key !== "Escape" && event.key !== "Tab") || event.defaultPrevented) return;
       const node = ref.current;
       if (node === null) return;
       const dialogs = Array.from(document.querySelectorAll("dialog[open]"));
       if (dialogs[dialogs.length - 1] !== node) return;
+      if (event.key === "Tab") {
+        const stops = tabStops(node);
+        if (stops.length === 0) return;
+        const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+        const focused = document.activeElement;
+        if (focused !== edge && stops.includes(focused as HTMLElement)) return;
+        event.preventDefault();
+        (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+        return;
+      }
       event.preventDefault();
       if (!blocked.current) cancel.current();
     };

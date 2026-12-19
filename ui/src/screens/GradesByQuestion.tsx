@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { memo, useEffect, useId, useMemo, useState } from "react";
 import { fetchRead, performAction, type ActionResult, type TestRubricsDoc } from "../api";
 import { FormatLine } from "../components/Field";
 import { isRefused } from "../components/Outcome";
@@ -171,6 +171,91 @@ function AnswerActions({ row, runId, levels, onLanded }: {
   );
 }
 
+interface AnswerItemProps {
+  row: AnswerRow;
+  index: number;
+  selected: boolean;
+  showNames: boolean;
+  part: string;
+  levels: string[];
+  /** The levels of this answer's own grading point, when the rubric read names them. */
+  partLevels: string[] | undefined;
+  runId: string;
+  onLanded: () => void;
+}
+
+const sameNames = (a: string[] | undefined, b: string[] | undefined): boolean =>
+  a === b || (a !== undefined && b !== undefined && a.length === b.length
+    && a.every((name, i) => name === b[i]));
+
+/** One answer. It redraws only when something it shows changes: with a whole term's answers
+ * loaded, redrawing every row on each "Load more" took seconds (NFR-UI-12). */
+const AnswerItem = memo(function AnswerItem({
+  row, index, selected, showNames, part, levels, partLevels, runId, onLanded,
+}: AnswerItemProps) {
+  const held = row.hidden_until_blind === true;
+  const status = statusOf(row);
+  const levelNames = levels.length > 0 ? levels
+    : [...new Set((row.graders ?? []).map((g) => g.band ?? ""))];
+  return (
+      <li
+        className={`answer-row${selected ? " is-selected" : ""}`}
+        data-field="questions.answer"
+        data-final-level={held ? "" : (row.criterion_band ?? "")}
+        tabIndex={0}
+        aria-selected={selected}
+      >
+        <div className="answer-who" data-field="questions.student">
+          {showNames ? studentName(row) : `Student ${index + 1}`}
+          {part !== "" && <span className="q-muted"> · {part}</span>}
+        </div>
+        {held ? (
+          <p className="q-muted" data-field="questions.held_back">
+            Held back until you mark the blind sample.
+          </p>
+        ) : (
+          <>
+            <div className="answer-evidence" data-field="questions.quotes">
+              {(row.quotes ?? []).length === 0
+                ? <span className="q-muted">No quote was recorded.</span>
+                : (row.quotes ?? []).map((quote) => <blockquote key={quote}><QuoteText text={quote} /></blockquote>)}
+            </div>
+            <div className="answer-grade">
+              <span data-field="questions.final_level">{row.criterion_band ?? "—"}</span>
+              <VoteDots
+                levels={levelNames}
+                votes={(row.graders ?? []).filter((g) => g.band !== null)
+                  .map((g) => ({ grader: g.grader, level: g.band ?? "" }))}
+              />
+              <ul className="answer-graders" aria-label="Each grader">
+                {(row.graders ?? []).map((g) => (
+                  <li key={g.grader} data-grader={g.grader} data-grader-level={g.band ?? ""}>
+                    {g.source === "jev" ? "Decision model" : g.grader}: {g.band ?? "no level"}{" "}
+                    <ConfidenceText value={g.confidence} field="questions.grader_confidence" />
+                  </li>
+                ))}
+              </ul>
+              <ConfidenceMeter value={row.confidence} band={row.confidence_band}
+                field="questions.final_confidence" label="Final confidence" />
+              <span data-field="questions.status"><StatusPill tone={status.tone} label={status.label} size="sm" /></span>
+              <AnswerActions
+                row={row}
+                runId={runId}
+                levels={partLevels ?? levelNames}
+                onLanded={onLanded}
+              />
+            </div>
+          </>
+        )}
+      </li>
+  );
+}, (before, after) => {
+  const { levels: oldLevels, partLevels: oldPartLevels, ...old } = before;
+  const { levels, partLevels, ...now } = after;
+  return sameNames(oldLevels, levels) && sameNames(oldPartLevels, partLevels)
+    && (Object.keys(now) as (keyof typeof now)[]).every((name) => old[name] === now[name]);
+});
+
 function initialQuestion(): string {
   const query = window.location.hash.split("?")[1] ?? "";
   return new URLSearchParams(query).get("question") ?? "";
@@ -330,69 +415,22 @@ export function GradesByQuestion() {
                             }
                           }
                         }}>
-                        {rows.map((row, index) => {
-                          const held = row.hidden_until_blind === true;
-                          const status = statusOf(row);
-                          const part = partOf.get(row.criterion_id) ?? "";
-                          const levelNames = levels.length > 0 ? levels
-                            : [...new Set((row.graders ?? []).map((g) => g.band ?? ""))];
-                          return (
-                            <li
-                              key={`${row.submission_id}-${row.criterion_id}`}
-                              className={`answer-row${index === selectedIndex ? " is-selected" : ""}`}
-                              data-field="questions.answer"
-                              data-final-level={held ? "" : (row.criterion_band ?? "")}
-                              tabIndex={0}
-                              aria-selected={index === selectedIndex}
-                            >
-                              <div className="answer-who" data-field="questions.student">
-                                {showNames ? studentName(row) : `Student ${index + 1}`}
-                                {part !== "" && <span className="q-muted"> · {part}</span>}
-                              </div>
-                              {held ? (
-                                <p className="q-muted" data-field="questions.held_back">
-                                  Held back until you mark the blind sample.
-                                </p>
-                              ) : (
-                                <>
-                                  <div className="answer-evidence" data-field="questions.quotes">
-                                    {(row.quotes ?? []).length === 0
-                                      ? <span className="q-muted">No quote was recorded.</span>
-                                      : (row.quotes ?? []).map((quote) => <blockquote key={quote}><QuoteText text={quote} /></blockquote>)}
-                                  </div>
-                                  <div className="answer-grade">
-                                    <span data-field="questions.final_level">{row.criterion_band ?? "—"}</span>
-                                    <VoteDots
-                                      levels={levelNames}
-                                      votes={(row.graders ?? []).filter((g) => g.band !== null)
-                                        .map((g) => ({ grader: g.grader, level: g.band ?? "" }))}
-                                    />
-                                    <ul className="answer-graders" aria-label="Each grader">
-                                      {(row.graders ?? []).map((g) => (
-                                        <li key={g.grader} data-grader={g.grader} data-grader-level={g.band ?? ""}>
-                                          {g.source === "jev" ? "Decision model" : g.grader}: {g.band ?? "no level"}{" "}
-                                          <ConfidenceText value={g.confidence} field="questions.grader_confidence" />
-                                        </li>
-                                      ))}
-                                    </ul>
-                                    <ConfidenceMeter value={row.confidence} band={row.confidence_band}
-                                      field="questions.final_confidence" label="Final confidence" />
-                                    <span data-field="questions.status"><StatusPill tone={status.tone} label={status.label} size="sm" /></span>
-                                    <AnswerActions
-                                      row={row}
-                                      runId={doc.run_id ?? ""}
-                                      levels={rubricParts
-                                        .find((line) => line.criterion_id === row.criterion_id)
-                                        ?.score_levels.map((level) => level.name)
-                                        ?? levelNames}
-                                      onLanded={read.retry}
-                                    />
-                                  </div>
-                                </>
-                              )}
-                            </li>
-                          );
-                        })}
+                        {rows.map((row, index) => (
+                          <AnswerItem
+                            key={`${row.submission_id}-${row.criterion_id}`}
+                            row={row}
+                            index={index}
+                            selected={index === selectedIndex}
+                            showNames={showNames}
+                            part={partOf.get(row.criterion_id) ?? ""}
+                            levels={levels}
+                            partLevels={rubricParts
+                              .find((line) => line.criterion_id === row.criterion_id)
+                              ?.score_levels.map((level) => level.name)}
+                            runId={doc.run_id ?? ""}
+                            onLanded={read.retry}
+                          />
+                        ))}
                       </ol>
                     )}
                     {detailRow !== null && (

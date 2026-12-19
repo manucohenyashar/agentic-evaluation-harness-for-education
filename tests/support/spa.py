@@ -416,6 +416,15 @@ def go_to(page: Any, origin: str, destination: str) -> str:
     return wait_for_screen(page)
 
 
+def open_menu(trigger: Any) -> None:
+    """Open an overflow menu. Scrolling closes an open menu, so its trigger is brought into view
+    first and the scroll is allowed to settle; `click` alone would scroll and close it at once."""
+    trigger.scroll_into_view_if_needed()
+    trigger.evaluate(
+        "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    trigger.click()
+
+
 def main_text(page: Any) -> str:
     """The `main` landmark's text, or "" when the page has none (a red case reports what is
     missing; it does not die on a locator timeout)."""

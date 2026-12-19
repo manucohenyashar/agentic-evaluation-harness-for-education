@@ -375,7 +375,7 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             assert "Running" not in row_text, (
                 "TC-LIVE-UI-03: R the interrupted run's Jobs row still reads Running")
             # The row keeps its one next step; the other commands are in its ⋯ menu.
-            run_row.first.locator("[aria-haspopup=menu]").click()
+            spa.open_menu(run_row.first.locator("[aria-haspopup=menu]"))
             menu = page.get_by_role("menu")
             names = [name.strip() for name in menu.get_by_role("menuitem").all_inner_texts()]
             assert "Cancel the run" in names and "Delete the run" not in names, (
@@ -406,7 +406,7 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             spa.wait_for_screen(page)
             run_row = page.locator("tr.job-row").filter(has_text="Stopped")
             run_row.first.wait_for()
-            run_row.first.locator("[aria-haspopup=menu]").click()
+            spa.open_menu(run_row.first.locator("[aria-haspopup=menu]"))
             menu.get_by_role("menuitem", name="Delete").click()
             delete_dialog = page.get_by_role("dialog")
             delete_dialog.wait_for(state="visible")
@@ -446,9 +446,9 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
                 "TC-LIVE-UI-03: R Jobs still shows Running for the blocked run")
             blocked_row = page.locator("tr.job-row").filter(has_text="Blocked")
             # The reason and the next step are in the row's details (FR-UI-87, TC-UI-84).
-            blocked_row.locator("[aria-haspopup=menu]").click()
+            spa.open_menu(blocked_row.locator("[aria-haspopup=menu]"))
             page.get_by_role("menuitem", name="Details").click()
-            detail = page.locator("tr.job-detail-row")
+            detail = page.locator(".job-detail")
             detail.wait_for()
             assert "results were prepared" in detail.inner_text(), detail.inner_text()
             assert "finishing steps" in detail.inner_text(), detail.inner_text()
@@ -465,7 +465,7 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             assert not [url for url in log.api_requests()
                         if "/api/v1/actions/" in url and url not in before]
 
-            blocked_row.locator("[aria-haspopup=menu]").click()
+            spa.open_menu(blocked_row.locator("[aria-haspopup=menu]"))
             page.get_by_role("menuitem", name="Open run log").click()
             log_stamp = page.locator('time.log-at[datetime="2026-12-05T14:07:03+00:00"]')
             log_stamp.wait_for(state="visible")

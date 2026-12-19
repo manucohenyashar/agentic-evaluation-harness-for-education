@@ -390,9 +390,26 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   color: var(--color-ink);
+  /* 40 px tall, the kit's middle height (FR-UI-67). */
+  display: inline-block;
   font-family: var(--font-family-body);
   font-size: var(--font-size-md);
-  padding: var(--space-sm) var(--space-md);
+  min-height: var(--space-10);
+  padding: var(--space-xs) var(--space-md);
+}
+
+/* A link is an inline box, which takes no height and does not centre its words; a real button
+ * does both by itself. */
+a.button {
+  align-items: center;
+  column-gap: var(--space-xs);
+  display: inline-flex;
+  justify-content: center;
+}
+
+/* The kit's small height. It sits here, above the phone rule, so a phone still gets 44 px. */
+.button-small {
+  min-height: var(--space-8);
 }
 
 .button-primary {
