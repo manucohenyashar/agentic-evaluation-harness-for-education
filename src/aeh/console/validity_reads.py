@@ -101,6 +101,24 @@ def _compared(app: Any, run_row: Any, labels: dict[str, str]) -> list[dict[str, 
     return entries
 
 
+def _skip_alerts(record: Any) -> list[dict[str, str]]:
+    """The repeated-skip alert on a test's record (FR-CONSOLE-81, CT-STATS-19): once the
+    configured number of classes in a row skipped the blind sample, marking is going on with no
+    new evidence, and the teacher is told so where they read the record."""
+    from aeh.stats import BLIND_SAMPLE_SKIPPED_ALERT, consecutive_skips
+
+    skips = consecutive_skips(record)
+    if not skips:
+        return []
+    classes = "The last class" if skips == 1 else f"The last {skips} classes"
+    return [{
+        "code": BLIND_SAMPLE_SKIPPED_ALERT,
+        "text": (f"{classes} that took this test skipped the blind sample, so there is no new "
+                 "evidence of how closely the marking matches yours. Mark the sample for the "
+                 "next class."),
+    }]
+
+
 def validity_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
     """`GET /api/v1/results/validity` (FR-CONSOLE-80): `state` ∈ {not_offered_yet,
     in_progress, skipped, recorded}; on `recorded`, each judged criterion's stored figure and
@@ -187,6 +205,7 @@ def package_record_read(console: Any, app: Any, query: Any) -> dict[str, Any]:
         "too_few": record.blind_labels < record.min_n_for_headline,
         "criteria": _labelled(record_figure_views(record), labels),
         "administrations": administrations,
+        "alerts": _skip_alerts(record),
     }
 
 

@@ -273,6 +273,11 @@ export function PackageRecord({ versionId, name }: { versionId: string; name?: s
       ) : (
         <>
           <p className="step-note">{read.data.version_label}</p>
+          {(read.data.alerts ?? []).map((alert) => (
+            <p key={alert.code} className="screen-alert" role="status">
+              {alert.text}
+            </p>
+          ))}
           <RecordFigures
             blindLabels={read.data.blind_labels}
             minimum={read.data.min_n_for_headline}

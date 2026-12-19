@@ -1655,6 +1655,8 @@ export interface PackageRecordDoc {
   too_few: boolean;
   criteria: ValidityFigure[];
   administrations: RecordAdministration[];
+  /** What the teacher should act on: the repeated-skip alert (FR-CONSOLE-81). */
+  alerts?: { code: string; text: string }[];
 }
 
 /** One level of a grading point, as the test's own package declares it (FR-CONSOLE-104):

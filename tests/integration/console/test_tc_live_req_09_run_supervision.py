@@ -55,7 +55,7 @@ from aeh.pipeline.driver import run_to_completion
 from tests.support.clock import FrozenClock
 from tests.support.conf_builders import edge_cfg
 from tests.support.impl import require
-from tests.support.jev_final_pipe import JevFinalPipeWorld, cells, drive
+from tests.support.jev_final_pipe import CreditBandWorld, EmptyEvidenceWorld, cells, drive
 from tests.support.pipe_world import corpus_refs, recordings_dir, replay_world
 
 pytestmark = [pytest.mark.integration]
@@ -367,15 +367,6 @@ def test_tc_live_req_09_confirmed_blank_is_a_zero_without_inference(
 # --- CT-PIPE-20: an unverified required-evidence judgment does not finalize --------------------
 
 
-class _EmptyEvidenceWorld(JevFinalPipeWorld):
-    """The Jev-final world with the chosen cell's extraction returning no spans, so the gate
-    reads `evidence_present` as not-True and the accepted decision has nothing to cite."""
-
-    def _stage_spans(self) -> None:
-        super()._stage_spans()
-        self.spans_by_cell[(self.sid_of(1), CELL[1])] = []
-
-
 def _jev_world(root: Path, world_class: type) -> Any:
     for sub in ("packages", "cohorts", "blobs"):
         (root / "data" / sub).mkdir(parents=True, exist_ok=True)
@@ -389,19 +380,19 @@ def _drive_jev(world: Any) -> None:
     assert result.status == "complete", result.pause_reason
 
 
-@pytest.mark.writtenahead
 def test_tc_live_req_09_unverified_required_evidence_is_not_final(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
     """`CT-PIPE-20` at the console: a citation-required cell whose required evidence is empty
     does not auto-finalize even when the accepted decision and the confirming judge agree, and
-    the console's result record stays provisional. Red (written ahead of #998) because the
-    aggregate hook has no accepted-verdict citation check."""
+    the console's result record counts it as provisional. The cell sits at a credit-awarding band: a
+    confident no-credit band has nothing to cite and does settle (owner amendment 2026-12-08,
+    `TC-LIVE-PIPE-C-20`)."""
     require("aeh.pipeline.hooks", "_cites_a_span", issue="#998")
     monkeypatch.delenv("HARNESS_PROFILE", raising=False)
 
     # Control: verified, correctly cited evidence keeps the ordinary final/auto path.
-    control = _jev_world(tmp_path / "control", JevFinalPipeWorld)
+    control = _jev_world(tmp_path / "control", CreditBandWorld)
     try:
         _drive_jev(control)
         band, points, state, routing, judge_count, _confidence, reason = (
@@ -416,7 +407,7 @@ def test_tc_live_req_09_unverified_required_evidence_is_not_final(
 
     # Empty required evidence: the decision is accepted and the judge confirms, but the
     # citation-required cell must stay unresolved with a named outcome.
-    empty = _jev_world(tmp_path / "empty", _EmptyEvidenceWorld)
+    empty = _jev_world(tmp_path / "empty", EmptyEvidenceWorld)
     try:
         _drive_jev(empty)
         seen = cells(empty)[CELL]
@@ -430,12 +421,14 @@ def test_tc_live_req_09_unverified_required_evidence_is_not_final(
         assert routing == "provisional", routing
         assert reason in ("evidence_not_found", "quote_not_verified"), reason
 
-        # The console's result record for that paper is not presented as final either.
+        # The paper's grade is still issued and finalized: nothing withholds a grade for a
+        # provisional input (CT-GRADE-06, CT-GRADE-09). Its record names the unsettled cell in
+        # the coverage shown beside the grade (CT-GRADE-04).
         app = build_console(store=empty.store)
         records = results_student_read(app, {"run_id": empty.run_id})["students"]
         record = next(r for r in records if r["submission_id"] == empty.sid_of(1))
-        assert record["state"] != "final", (
-            "the console presents an unverified required-evidence judgment as final: "
+        assert record["criteria_provisional"] == 1 and record["criteria_missing"] == 0, (
+            "the console's record does not say one line is unsettled: "
             f"{record!r}")
     finally:
         empty.store.close()

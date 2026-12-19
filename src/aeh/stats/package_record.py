@@ -28,6 +28,10 @@ from .administration import INSUFFICIENT_DATA
 from .schema import STATS_STATEMENTS
 
 
+#: The absence reason promotion records for a class whose teacher skipped the blind sample.
+SKIPPED = "skipped"
+
+
 @dataclass(frozen=True)
 class RecordAdministration:
     """One class's administration of the version: when it was recorded, the class, the backend
@@ -70,6 +74,18 @@ class PackageRecord:
     min_n_for_headline: int
     criteria: tuple[RecordCriterion, ...]
     administrations: tuple[RecordAdministration, ...]
+
+
+def consecutive_skips(record: PackageRecord) -> int:
+    """How many of the version's latest classes in a row skipped their blind sample, or 0 while
+    that is under the alert's threshold (CT-STATS-19, `STATS_BLIND_SKIP_ALERT_AFTER`). Only the
+    run still going on counts: a class that collected marks since then ends it."""
+    count = 0
+    for administration in reversed(record.administrations):
+        if administration.absence_reason != SKIPPED:
+            break
+        count += 1
+    return count if count >= _settings._blind_skip_alert_after() else 0
 
 
 @dataclass(frozen=True)

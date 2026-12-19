@@ -2239,22 +2239,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 
     # Validity T4 (#897): S12 (#882) landed — TC-REVIEW-100 and TC-REVIEW-107 (a) run unmarked.
 
-    # Validity T8 (#901): TC-CONSOLE-105's alert arm. Not a missing story but a defect found
-    # by the case: FR-CONSOLE-81 makes `BLIND_SAMPLE_SKIPPED_ALERT` reachable through the
-    # console's `blind-sample skip`, and today only M-STATS' in-memory `alerts()` (fed by
-    # `build_stats(administrations=...)`) knows it — no console read carries it. The probe
-    # resolves once any module outside M-STATS names the alert (its constant or its value),
-    # wherever the fix routes it; the case's own oracle then decides.
-    "#901 defect — FR-CONSOLE-81 repeated-skip alert unreachable": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "text = ''.join(p.read_text(encoding='utf-8') "
-        "for p in pathlib.Path('src/aeh').rglob('*.py') if 'stats' not in p.parts); "
-        "sys.exit(0 if 'BLIND_SAMPLE_SKIPPED_ALERT' in text or "
-        "'blind_sample_skipped_consecutive_administrations' in text else 1)\"",
-        ("tests/integration/console/test_tc_console_105_b_repeated_skip_alert.py",),
-    ),
-
     # Validity T9 (#902). Every other T9 case runs unmarked: S15 (#885), S16 (#886) and
     # S17 (#887) had merged. Three arms wait:
     #
@@ -2320,21 +2304,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # --- Daymark T8 (#1087): resolved. `formatMoney` groups thousands (TC-UI-64) and the screen
     # sheets read border widths, the touch target and the progress ring from tokens, with
     # breakpoints in rem (TC-UI-60); both cases run unmarked and their entries are gone.
-    # TS-184 (#982): the unverified required-evidence arm is written ahead of the aggregate
-    # hook's accepted-verdict citation check (#998's behavior). The probe is the case itself:
-    # it runs with no marker filter and resolves the moment the console read stops calling the
-    # cell final.
-    "#998 evidence gating (TS-184 REQ-09 unverified arm)": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/integration/console/test_tc_live_req_09_run_supervision.py"
-        "::test_tc_live_req_09_unverified_required_evidence_is_not_final'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 else 1)\"",
-        ("tests/integration/console/test_tc_live_req_09_run_supervision.py::"
-         "test_tc_live_req_09_unverified_required_evidence_is_not_final",),
-    ),
     # TS-182 (#980): the two blank-isolation arms resolved on back-to-green — the atomic-commit
     # fault now breaks only the nonresponse worker's write, and the all-parked arm reads the
     # results revision's named `not_marked` outcome (FR-GRADE-24).
