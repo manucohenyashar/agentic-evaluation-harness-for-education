@@ -909,7 +909,7 @@ class CaptureProvider:
         for criterion in criteria:
             for sid, md in self._world.stored_markdown.items():
                 if not lines or _answer_lines(
-                        _question_view(md, criterion.question_id)) != lines:
+                        _question_view(self._as_sent(sid, md), criterion.question_id)) != lines:
                     continue
                 words = sorted(self._span_words(sid, criterion.criterion_id))
                 if evidence_part.strip() and words != evidence:
@@ -927,8 +927,16 @@ class CaptureProvider:
 
     def _span_words(self, sid: str, cid: str) -> list[str]:
         spans = self._world.spans_by_cell.get((sid, cid), ())
-        return [str(span.get("text") if isinstance(span, dict)
-                    else getattr(span, "text", span)).strip() for span in spans]
+        return [self._as_sent(sid, str(span.get("text") if isinstance(span, dict)
+                                       else getattr(span, "text", span))).strip()
+                for span in spans]
+
+    def _as_sent(self, sid: str, text: str) -> str:
+        """Stored text as a request carries it: a student's name is replaced by their reference
+        before anything is sent (NFR-PROV-08). A world with named students lists them in
+        `sent_names`, submission id -> (name, reference)."""
+        name, ref = getattr(self._world, "sent_names", {}).get(sid, (None, None))
+        return text if name is None else text.replace(name, ref)
 
     def _decision_cell(self, request: Any) -> tuple[str, str]:
         """The (store submission id, criterion id) a decision request is about, from its band
@@ -954,7 +962,9 @@ class CaptureProvider:
             "</untrusted_student_content>", 1)[0]
         lines = _answer_lines(body)
         question = self._question(cid)
-        owners = [sid for sid, md in self._world.stored_markdown.items()
+        papers = {sid: self._as_sent(sid, md)
+                  for sid, md in self._world.stored_markdown.items()}
+        owners = [sid for sid, md in papers.items()
                   if lines and (_answer_lines(_question_view(md, question)) == lines
                                 if question else all(line in md for line in lines))]
         if len(owners) == 1:
