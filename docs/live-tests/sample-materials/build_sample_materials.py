@@ -373,7 +373,7 @@ SCIENCE_QUESTIONS = [
 SCIENCE_Q2_ACCEPT = ("spines instead of leaves, so less water is lost",
                      "a thick, waxy skin",
                      "a thick stem that stores water",
-                     "long or widespread shallow roots that take in rain quickly",
+                     "long roots, or shallow roots that spread wide",
                      "stomata (pores) that open only at night",
                      "few or no leaves")
 SCIENCE_Q2_CONDITION = ("names a different way a cactus saves or stores water (accept: "

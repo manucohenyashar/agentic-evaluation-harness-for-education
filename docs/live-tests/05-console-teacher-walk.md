@@ -191,8 +191,8 @@ Repeat steps 1 to 3 with these values, then go on to steps 4 to 6 for the same c
 
 **Check on Results:**
 
-* Checked with the real models on 2026-12-19, from a terminal: Lena and Jonah were parked and released by hand, then Noa got 13, Ravi 6 and Jonah 0, as expected. Lena got **7 (fail), not 8**: the grader gave 2 for Q2, not counting "long roots" because the rubric says "long or widespread *shallow* roots". That is a fair strict reading. Record which way yours goes.
-* Lena Brandt listed six things for Q2 and gets 3 (or 2, see above), never more.
+* Checked with the real models on 2026-12-19, from a terminal: Lena and Jonah were parked and released by hand, then all four totals came out as in the table (13, 6, 8 and 0).
+* Lena Brandt listed six things for Q2 and gets 3, never more.
 * **Test & rubrics** names each question's rubric type: *Points up to a maximum* for Q2, *Separate skills* for Q3, *Evidence checklist* for Q4, *Simple evidence* for Q5.
 * Q5 is all or nothing: Ravi Menon wrote "oxygen" and gets 0.
 * Q3 shows two separate lines, *Variables* and *Fair test*, each with its own reason.

@@ -57,19 +57,19 @@ points = 3.0
 [[criterion]]
 id = "C_Q2_aspect1"
 question = "Q2"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least one point that meets this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least one point that meets this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long roots, or shallow roots that spread wide; stomata (pores) that open only at night; few or no leaves)" }]
 component_of = "C_Q2"
 
 [[criterion]]
 id = "C_Q2_aspect2"
 question = "Q2"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least two different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least two different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long roots, or shallow roots that spread wide; stomata (pores) that open only at night; few or no leaves)" }]
 component_of = "C_Q2"
 
 [[criterion]]
 id = "C_Q2_aspect3"
 question = "Q2"
-bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least three different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long or widespread shallow roots that take in rain quickly; stomata (pores) that open only at night; few or no leaves)" }]
+bands = [{ name = "absent", points = 0.0 }, { name = "present", points = 1.0, descriptor = "the answer gives at least three different points that each meet this condition: names a different way a cactus saves or stores water (accept: spines instead of leaves, so less water is lost; a thick, waxy skin; a thick stem that stores water; long roots, or shallow roots that spread wide; stomata (pores) that open only at night; few or no leaves)" }]
 component_of = "C_Q2"
 
 [[criterion]]

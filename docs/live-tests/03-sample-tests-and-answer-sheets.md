@@ -162,6 +162,7 @@ Grade policy: *total out of 13; 8 or more is a "pass", below 8 is a "fail".*
 What the test is there to prove in a live run:
 
 * **The cap.** Lena Brandt lists six things but earns 3, never more, and her three words for spines count once.
+* **Two papers may be parked.** The offline check, whose stand-in page reader keeps each printed question together with its answer, admits all four. The real page reader can return them apart, and then Lena Brandt's and Jonah Ellis's very short answers share too few words with the questions: both were parked as possibly the wrong test on 2026-12-19. Check the paper and release it ([05](05-console-teacher-walk.md)).
 * **Simple evidence is all or nothing.** Q5 asks for one fact. Noa Peretz and Lena Brandt name it and get the mark; Ravi Menon names the gas a plant gives out and gets none.
 * **Separate skills on one answer.** Q3's two lines are graded separately, so a plan that names the variables but keeps nothing the same (Lena Brandt: 2 + 0) is told so, rather than averaged into one level.
 * **Handwriting, simulated.** The sheets carry no text layer under the student's writing, so the page reader has to read the ink. See the honest limit in section 1.

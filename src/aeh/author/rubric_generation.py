@@ -827,9 +827,12 @@ def _render_evidence(rubric: Mapping[str, Any]) -> list[str]:
         # A condition is written as what the answer does ("names the variable changed") or as
         # a whole clause ("the answer names ..."); either way the line reads as a sentence.
         verb_first = condition.split(" ", 1)[0].endswith("s") and condition[:1].islower()
-        if count:
-            cap = (_marks(float(each) * count) if isinstance(each, (int, float))
-                   else "marks not stated")
+        if each is None:  # no mark to award: the line names the evidence and says so
+            lines.append(f"- {'The answer ' if verb_first else ''}{condition} (marks not "
+                         "stated" + (f"; at most {count} different points count" if count
+                                     else "") + ").")
+        elif count:
+            cap = _marks(float(each) * count)
             lines.append(f"- Award {_marks(each)} for each different point "
                          f"{'that' if verb_first else 'where'} {condition}, up to {cap}.")
         else:

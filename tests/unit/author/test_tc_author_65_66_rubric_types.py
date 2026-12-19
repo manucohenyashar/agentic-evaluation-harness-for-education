@@ -125,6 +125,9 @@ def test_tc_author_65_a_condition_reads_on_as_one_sentence() -> None:
                     if x.startswith("- Award"))
 
     assert line("Names the gas.") == "- Award 2 marks if the answer names the gas."
+    unstated, _ = _parse([{"type": "simple_evidence", "condition": "names the gas"}],
+                         points=None)
+    assert "- The answer names the gas (marks not stated)." in render_rubric_document(unstated)
     assert line("Tomas climbs the steps") == "- Award 2 marks if Tomas climbs the steps."
 
 
