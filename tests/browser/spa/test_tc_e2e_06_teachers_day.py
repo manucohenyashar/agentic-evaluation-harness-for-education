@@ -72,6 +72,7 @@ BEFORE any browser is launched or store built — and each names its issue.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import shutil
 import time
@@ -424,7 +425,12 @@ def _serve_and_drive(store, console_dir: Path, cfg: dict, version: str,
             _go(page, origin, "package")
             # FR-UI-23: the screen names the published test the teacher's way — the
             # boundary's rewrite of the version id ("<test> version 1"), never the id.
-            assert f"{version.split('@')[0]} version" in spa.main_text(page), (
+            named = f"{version.split('@')[0]} version"
+            from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+            with contextlib.suppress(PlaywrightTimeout):  # the record's read is still landing
+                page.locator("main").get_by_text(named).first.wait_for(timeout=10_000)
+            assert named in spa.main_text(page), (
                 "TC-E2E-06: the package screen does not show the published version's "
                 "teacher name — the live-state read (#634) is not on the setup screen")
             # The setup screen shows the published test (asserted just above, from the
@@ -495,7 +501,10 @@ def _serve_and_drive(store, console_dir: Path, cfg: dict, version: str,
             for thread in threads.values():
                 thread.join(timeout=60)
             # -- monitor ---------------------------------------------------------
-            _go(page, origin, "monitor")
+            # By route: the sidebar's one run stage opens Start a run once a run has finished
+            # (FR-UI-76), so no link names the monitor of a finished run.
+            page.goto(f"{origin}/#/monitor?class={jw.COHORT_ID}&run={run_id}")
+            spa.wait_for_screen(page)
             assert _TERMINAL_WORD.search(spa.main_text(page)), (
                 "TC-E2E-06: the monitor screen does not show the run's terminal phase")
             # -- review ----------------------------------------------------------
@@ -642,6 +651,11 @@ def _work_review_queue(store, run_id: str) -> None:
     catalog.criteria(handle.package_version_id)
     review = open_review(store.data_dir, run_id=run_id, actor="teacher", catalog=catalog)
     try:
+        # The blind sample comes first (FR-REVIEW-31): the console's review screen opens the
+        # draw, and its answers leave the queue until the teacher marks or skips it. Both
+        # twins skip it, so the whole queue is worked on both.
+        review.blind_sample(run_id)
+        review.skip_blind_sample(run_id)
         review.build_queue(run_id, 30)
         for item in review.queue(run_id):
             # Populated in this world, never empty: one extraction family means

@@ -921,6 +921,10 @@ class CaptureProvider:
             return cells[0]
         return None
 
+    def _question(self, cid: str | None) -> str:
+        """The question a criterion belongs to; "" when the corpus does not declare it."""
+        return _QUESTION_OF.get(cid or "", "")
+
     def _span_words(self, sid: str, cid: str) -> list[str]:
         spans = self._world.spans_by_cell.get((sid, cid), ())
         return [str(span.get("text") if isinstance(span, dict)
@@ -949,7 +953,7 @@ class CaptureProvider:
         body = text.split("<untrusted_student_content>", 1)[-1].rsplit(
             "</untrusted_student_content>", 1)[0]
         lines = _answer_lines(body)
-        question = _QUESTION_OF.get(cid or "")
+        question = self._question(cid)
         owners = [sid for sid, md in self._world.stored_markdown.items()
                   if lines and (_answer_lines(_question_view(md, question)) == lines
                                 if question else all(line in md for line in lines))]
@@ -1015,7 +1019,7 @@ class CaptureProvider:
 
         layout = extraction_layout(self._world.stored_markdown[sid], None,
                                    self._world.student_ref_by_sid.get(sid),
-                                   question_id=_QUESTION_OF.get(cid, ""))
+                                   question_id=self._question(cid))
         visible = layout.text.encode("utf-8")
         moved = []
         for span in spans:

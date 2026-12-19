@@ -139,7 +139,7 @@ class RecordedFixtureProvider:
         key = request_key(prompt, model_ref, params)
         path = self._path_for(key)
         try:
-            raw = path.read_text(encoding="utf-8")
+            raw = _read_recording(path)
         except FileNotFoundError:
             # FileNotFoundError only. A permission error is an environment problem and
             # surfaces as itself: reporting it as a miss would send whoever reads the failure
@@ -244,7 +244,7 @@ class RecordedFixtureProvider:
         key = decision_request_key(request, model_ref)
         path = self._path_for(key)
         try:
-            raw = path.read_text(encoding="utf-8")
+            raw = _read_recording(path)
         except FileNotFoundError:
             raise FixtureMissingError(
                 f"no decision recording for request {key} under {self._fixture_dir}. The key "
@@ -380,6 +380,23 @@ class RecordedFixtureProvider:
         # The key is `sha256:<hex>`; the colon is illegal in a Windows filename and is an NTFS
         # alternate-data-stream separator, so it is replaced rather than escaped.
         return self._fixture_dir / f"{key.replace(':', '-')}.json"
+
+
+def _read_recording(path: Path) -> str:
+    """A recording's text. On Windows the open is refused (`PermissionError`) for the instant
+    another thread is replacing the file, so it is retried the same bounded number of times as
+    the replace itself; a file that stays unreadable raises as itself."""
+    import time
+
+    attempts = _fixture_replace_retries()
+    for attempt in range(attempts + 1):
+        try:
+            return path.read_text(encoding="utf-8")
+        except PermissionError:
+            if attempt == attempts:
+                raise
+            time.sleep(0.01 * (attempt + 1))
+    raise AssertionError("unreachable")  # pragma: no cover - the loop returns or raises
 
 
 def _place_recording(temporary: Path, path: Path) -> None:

@@ -93,6 +93,7 @@ from aeh.orch import (
 )
 from aeh.prov import RecordedFixtureProvider, SamplingParams
 
+from tests.support.redesign_vocabulary import SCAN_FAMILIES
 from tests.support import console_redesign_world as crw
 from tests.support import journey_world as jw
 from tests.support import rubric_methods as rm
@@ -252,7 +253,9 @@ RAW_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # grading point's teacher label (`screen_reads.py:357`, CT-CONSOLE-31's fix), and
     # the teacher-guide manual renders "Q1–Q3" as teacher copy. Disclosed to the
     # coordinator as a plan-vs-design discrepancy for /create-test-plan to settle.
-    ("an HTTP status code", re.compile(r"\b[45]\d\d\b")),
+    # TC-CONSOLE-74's own spelling of the leak ("HTTP 403", "403 Forbidden"): a bare number in
+    # range is a legitimate figure ("a whole number from 1 to 480").
+    ("an HTTP status code", re.compile("|".join(SCAN_FAMILIES["http_codes"]))),
     ("a module name", re.compile(r"\bM-[A-Z]{2,}")),
     ("a config key", re.compile(r"\bHARNESS_[A-Z_]+\b")),
 )
@@ -415,6 +418,11 @@ class _AdoptedShape:
     @property
     def MCQ_CRITERION_IDS(self) -> tuple[str, ...]:
         return self.mcq_ids
+
+    @property
+    def CRITERIA(self) -> tuple[SimpleNamespace, ...]:
+        """The judged lines: what `pipe_world.CaptureProvider` matches a request against."""
+        return tuple(self.by_id[cid] for cid in self.open_ids)
 
 
 def _adopt_shape(store, spec: JourneySpec, package_id: str) -> _AdoptedShape:
@@ -1485,9 +1493,22 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             assert spa.main_text(page), f"{label}: the results screen renders nothing"
             _goto(page, f"/results/students/{chosen_sid}")
             drill_text = spa.main_text(page)
-            assert "What the paper shows" in drill_text, (
+            # The student page quotes the paper's own words on each grading point's card
+            # (FR-UI-92); "What the paper shows" is the review screen's heading.
+            quotes = page.locator(".criterion-card .evidence blockquote")
+            from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+            try:
+                quotes.first.wait_for(state="visible", timeout=10_000)
+                quoted = quotes.first.inner_text().strip("“” \n")
+            except PlaywrightTimeout:
+                quoted = ""
+            drill_text = spa.main_text(page)
+            assert quoted, (
                 f"{label}: the drill-down renders no justification — the evidence "
-                "quotes the aggregation recorded are the journey's justification leg")
+                "quotes the aggregation recorded are the journey's justification leg: "
+                f"{[(c['criterion_id'], [g.get('cited') for g in c.get('graders') or []]) for c in detail['criteria']]!r}"
+                f" on {drill_text[:1500]!r}")
             assert cell["label"] in drill_text or cid in drill_text, (
                 f"{label}: the drill-down does not show the criterion {cid!r}")
 

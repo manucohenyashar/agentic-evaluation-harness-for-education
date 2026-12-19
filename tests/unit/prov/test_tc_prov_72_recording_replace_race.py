@@ -7,7 +7,8 @@ the target open, which happens when two composed-pipeline workers record, or one
 one replays, the same content-addressed request at once. The capture paused with "composition
 fault: PermissionError" (TC-E2E-04, the corpus capture). The fix accepts an identical
 recording already in place and retries the move a bounded number of times
-(`HARNESS_FIXTURE_REPLACE_RETRIES`).
+(`HARNESS_FIXTURE_REPLACE_RETRIES`). The other half of the same race is a replay that opens
+the file in the instant it is replaced (found by TC-E2E-09); the read retries the same way.
 """
 
 from __future__ import annotations
@@ -76,3 +77,31 @@ def test_tc_prov_72_the_retry_bound_is_a_knob_and_exhaustion_raises(
     assert calls["n"] == 3, "one attempt plus the two retries the knob allows"
     monkeypatch.undo()
     assert not list((tmp_path / "rec").rglob("*.partial")), "the temp file was left behind"
+
+
+def test_tc_prov_72_a_replay_that_meets_the_replace_retries_the_read(
+        make_fixture_provider, monkeypatch, tmp_path):
+    from pathlib import Path
+
+    provider = make_fixture_provider(tmp_path / "rec")
+    provider.record(PROMPT, REF, PARAMS, REPLY)
+    monkeypatch.setenv("HARNESS_FIXTURE_REPLACE_RETRIES", "2")
+    real = Path.read_text
+    refusals = {"left": 2, "seen": 0}
+
+    def read_text(self, *args, **kwargs):
+        if self.suffix == ".json" and self.is_relative_to(tmp_path / "rec"):
+            refusals["seen"] += 1
+            if refusals["left"]:
+                refusals["left"] -= 1
+                raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert provider.complete(PROMPT, REF, PARAMS) == REPLY
+    assert refusals["seen"] == 3
+
+    refusals.update(left=10 ** 6, seen=0)
+    with pytest.raises(PermissionError):
+        provider.complete(PROMPT, REF, PARAMS)
+    assert refusals["seen"] == 3, "one attempt plus the two retries the knob allows"

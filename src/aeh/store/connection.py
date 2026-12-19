@@ -205,7 +205,8 @@ def _migrate(connection: sqlite3.Connection, tier: Tier, already: frozenset[int]
     One transaction **per migration** rather than one for all of them: SQLite can roll back DDL,
     so a failure leaves the database at the last *complete* migration rather than at an
     intermediate state no version number describes. That is what makes re-running the open safe,
-    and it is why `applied` is returned as the versions that actually landed.
+    and it is why `applied` is returned as the versions that actually landed here: a version
+    another open applied first is skipped, not reported.
     """
     applied: list[int] = []
     pending = sorted(
@@ -214,6 +215,12 @@ def _migrate(connection: sqlite3.Connection, tier: Tier, already: frozenset[int]
     for migration in pending:
         _run(connection, _BEGIN, retries=retries)
         try:
+            # `already` was read before this transaction took the write lock, so another process
+            # (or another store in this one) opening the same file may have applied the migration
+            # in between. Ask again now that nobody else can write.
+            if migration.version in _applied_versions(connection, retries):
+                _run(connection, _ROLLBACK, retries=retries)
+                continue
             _run(connection, _SCHEMA_VERSION_TABLE, retries=retries)
             for statement in migration.statements:
                 cursor = _run(connection, statement, retries=retries)

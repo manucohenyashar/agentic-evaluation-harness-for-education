@@ -81,9 +81,10 @@ from tests.support.conf_builders import (
 )
 from tests.support.console_api_vocabulary import tier_rows
 from tests.support.e2e_world import SynthWorld, set_world_env, _pdf_of, _wrap_region
-from tests.support.extract_vocabulary import span_completion, verdict_completion
+
 from tests.support import rubric_methods
 from tests.support.pipe_world import (
+    CaptureProvider,
     CORPUS_ESCALATION_ARMS,
     CORPUS_ESCALATION_BUDGET,
     StrictReplayProvider,
@@ -146,7 +147,6 @@ STUDENTS: tuple[Student, ...] = (
     ),
 )
 
-_CRITERION_RE = re.compile(r"criterion_id:\s*(\S+)")
 
 
 def _by_id() -> dict[str, rubric_methods.Criterion]:
@@ -220,54 +220,16 @@ class RubricMethodsPackage:
         raise KeyError(f"{cid} has no band {band!r}")
 
 
-class JourneyCaptureProvider:
+class JourneyCaptureProvider(CaptureProvider):
     """The model boundary while CAPTURING through the composed pipeline.
 
     `run_to_completion` pre-records nothing — it hands units to the stage workers and the
     workers call the provider — so the capture needs a boundary that can answer an
     extraction or a verdict *on demand* (the `pipe_world.CaptureProvider` pattern, over
-    this fixture's declarations). The cell is recovered from the REQUEST — the criterion
-    id from the criterion field, the submission from the student line no V-gate ever
-    strips — and the reply is the span set or the band the fixture declares for it.
+    this fixture's declarations, and the same recovery of the cell from the REQUEST: what
+    it says of the criterion, and the one answer it carries) — and the reply is the span set
+    or the band the fixture declares for it.
     Nothing is invented here that the fixture does not already state."""
-
-    def __init__(self, world: Any, fixture_dir: Any) -> None:
-        self._world = world
-        self._inner = RecordedFixtureProvider(fixture_dir=fixture_dir)
-        self._transcripts: dict[tuple[str, int], str] = {}
-        self.scripted_calls = 0
-        self.replayed_calls = 0
-
-    # -- the boundary --------------------------------------------------------------------
-
-    def stage_transcript(self, blob_hash: str, pages: dict[int, str]) -> None:
-        for page_no, text in pages.items():
-            self._transcripts[(blob_hash, int(page_no))] = text
-
-    def unavailable(self) -> bool:
-        return False
-
-    def estimate_cost(self, unit: Any) -> Decimal:
-        return Decimal("0.001")
-
-    def record(self, prompt: Any, model_ref: Any, params: Any, completion: Any) -> str:
-        return self._inner.record(prompt, model_ref, params, completion)
-
-    def decision_capabilities(self, model_ref: Any) -> Any:
-        return self._inner.decision_capabilities(model_ref)
-
-    def complete(self, prompt: Any, model_ref: Any, params: Any) -> Any:
-        try:
-            answer = self._inner.complete(prompt, model_ref, params)
-            self.replayed_calls += 1
-            return answer
-        except FixtureMissingError:
-            pass
-        fields = dict(prompt.fields)
-        completion = self._compose(fields, model_ref)
-        self._inner.record(prompt, model_ref, params, completion)
-        self.scripted_calls += 1
-        return completion
 
     # -- composing one reply -------------------------------------------------------------
 
@@ -284,42 +246,17 @@ class JourneyCaptureProvider:
             return self._completion("match", model_ref)
         if fields.get("level") in (LEVEL_L1, LEVEL_L2):
             return self._completion(synth_reply(fields), model_ref)
-        sid, cid = self._cell(fields)
-        spans = self._world.spans_by_cell[(sid, cid)]
         if role == "extractor":
-            return span_completion(spans, build_id=model_ref.build_id)
+            return self._extraction(fields, model_ref)
         if role == "judge":
-            band = self._world._judge_band(sid, cid, judge=model_ref.build_id)
-            return verdict_completion(
-                band, 0.9, build_id=model_ref.build_id, cited_spans=spans)
+            return self._verdict(fields, model_ref)
         raise AssertionError(
             f"the capture cannot answer a first sight for role {role!r} "
             f"(fields: {sorted(fields)})")
 
-    def _cell(self, fields: dict) -> tuple[str, str]:
-        """The (store submission id, criterion id) this request is about, from the
-        request itself: the criterion field carries `criterion_id: <id>`, and the
-        submission field carries the canonical document whose `Student:` line V3
-        matched to the roster."""
-        criterion = _CRITERION_RE.search(fields.get("criterion", "") or "")
-        if criterion is None:
-            raise AssertionError(
-                "the capture cannot tell which criterion a request is about: "
-                f"criterion field {fields.get('criterion', '')!r}")
-        submission = fields.get("submission", "") or ""
-        for sid, ref in self._world.student_ref_by_sid.items():
-            if f"Student: {ref}" in submission:
-                return sid, criterion.group(1)
-        raise AssertionError(
-            "the capture cannot tell which submission a request is about: no rostered "
-            "student line appears in the submission field")
-
-    @staticmethod
-    def _completion(text: str, model_ref: Any) -> Any:
-        return Completion(
-            text=text, tokens_in=10, tokens_out=5, latency_ms=1,
-            resolved_build=model_ref.build_id, cached_prefix_tokens=0, cost=None,
-        )
+    def _question(self, cid: str | None) -> str:
+        return next((c.question_id for c in self._world.package.CRITERIA
+                     if c.criterion_id == cid), "")
 
 
 class ReplayWithSynthFallback:
@@ -632,7 +569,7 @@ def _surrogate_rows(data_dir: Path) -> dict[str, list[dict[str, Any]]]:
     rows: dict[str, list[dict[str, Any]]] = {
         "submission": [], "document": [], "region": [], "work_unit": [],
         "package_version": [], "escalation_request": [], "run": [],
-        "review_queue": [],
+        "review_queue": [], "answer_fact": [], "run_lifecycle": [],
     }
     for db in sorted(Path(data_dir).rglob("*.sqlite")):
         connection = _sqlite_readonly(db)
@@ -663,6 +600,13 @@ def _surrogate_rows(data_dir: Path) -> dict[str, list[dict[str, Any]]]:
             if "run" in names:
                 rows["run"] = [dict(r) for r in connection.execute(
                     "SELECT run_id FROM run")]
+            if "answer_fact" in names:
+                rows["answer_fact"] = [dict(r) for r in connection.execute(
+                    "SELECT fact_id, submission_id, question_id, subpart, position "
+                    "FROM answer_fact")]
+            if "run_lifecycle" in names:
+                rows["run_lifecycle"] = [dict(r) for r in connection.execute(
+                    "SELECT config_digest FROM run_lifecycle")]
             if "review_queue" in names:
                 rows["review_queue"] = [dict(r) for r in connection.execute(
                     "SELECT queue_id, submission_id, criterion_id FROM review_queue")]
@@ -764,6 +708,15 @@ def pairing_mask(console_dir: Path, cli_dir: Path) -> dict[str, str]:
         for (student, criterion), ids in requests.items():
             for order, request_id in enumerate(sorted(ids), start=1):
                 mask[request_id] = f"<escalation {student}:{criterion}:{order}>"
+        # An answer fact's id hashes the document it was read from, whose id is minted.
+        for row in side["answer_fact"]:
+            mask[str(row["fact_id"])] = (
+                f"<fact {student_of(row['submission_id'])}:{row['question_id']}:"
+                f"{row['subpart'] or '-'}:{row['position']}>")
+        # The run's configuration digest covers the minted package version id. What it digests
+        # (the profile, the provider and run configuration) is compared on the run's own row.
+        for row in side["run_lifecycle"]:
+            mask[str(row["config_digest"])] = "<config-digest>"
         # The review queue's bookkeeping rows: a queue id hashes (run, submission,
         # criterion), so the twins' ids for the same cell differ. Paired through
         # student and criterion — one row per cell per run.
@@ -803,9 +756,17 @@ def canonical_tier_rows(data_dir: Path, *, mask: dict[str, str] | None = None,
     * `qa_exchange` is the help assistant's own Q&A log (CT-HELP-04: its only write) —
       the console twin asks the help panel and the CLI has no panel to ask, so the row
       records which surface was used, not a grading difference; it is skipped.
+    * `run_release` records each artifact handed out, which protects the run from deletion
+      (FR-ORCH-51): only the console arm downloads the exports, so it is skipped the same way.
+    * `blind_draw_seat` holds which answers the blind sample drew, at random and seeded per run
+      (FR-REVIEW-12), so two runs draw different seats; the draw's own row is compared.
+    * a `graders_record` row is the judge self-check (FR-STATS-36). The console runs it when
+      the teacher approves the package and the CLI at its first run, so its id, instant and
+      trigger differ; what it measured and concluded must not.
     """
     rows = tier_rows(data_dir, mask=mask, skip_tables=skip_tables + (
-        "run_metrics", "store_lease_clock", "qa_exchange"))
+        "run_metrics", "store_lease_clock", "qa_exchange", "run_release",
+        "blind_draw_seat"))
     for key, lines in rows.items():
         if key.endswith(":cell_phase"):
             rows[key] = [
@@ -813,6 +774,10 @@ def canonical_tier_rows(data_dir: Path, *, mask: dict[str, str] | None = None,
             ]
         elif key.endswith(":work_unit"):
             rows[key] = [_DONE_TICKS_CELL.sub("", line) for line in lines]
+        elif key.endswith(":graders_record"):
+            for pattern, stand_in in _GRADERS_RECORD_CELLS:
+                lines = [pattern.sub(stand_in, line) for line in lines]
+            rows[key] = sorted(lines)
         rows[key] = [_LABEL_TIMESTAMP_CELL.sub("", line) for line in rows[key]]
         rows[key] = [_AMENDMENT_AT_CELL.sub(r'"at": "<when>"', line)
                      for line in rows[key]]
@@ -823,6 +788,13 @@ def _sort_panel_state(match: Any) -> str:
     tokens = sorted(match.group(1).split(","))
     return "('panel_state', '" + ",".join(tokens) + "')"
 
+
+#: The `graders_record` cells that say when and why the check ran rather than what it found.
+_GRADERS_RECORD_CELLS = (
+    (re.compile(r"\('record_id', '[^']*'\)"), "('record_id', '<minted>')"),
+    (re.compile(r"\('trigger', '[^']*'\)"), "('trigger', '<when it ran>')"),
+    (re.compile(r'"measured_at": "[^"]*"'), '"measured_at": "<when>"'),
+)
 
 #: The `work_unit.done_ticks` cell (a monotonic-tick reading) wherever it sits in the
 #: row's repr — mid-row with its trailing separator, or last with the leading one.
