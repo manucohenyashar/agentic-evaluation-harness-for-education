@@ -606,7 +606,8 @@ def test_tc_ui_49_b_the_no_boundary_twin_reads_in_points(tmp_path, monkeypatch):
                        s=at_risk, rev=row["revision"])
             row.update(revision=row["revision"] + 1, is_current=1, superseded_at=None,
                        boundary_at_risk=1, score_low=68.0, score_high=74.0,
-                       state="provisional")
+                       # Every line has a mark: a paper missing one shows no total, so no range.
+                       criteria_missing=0, total=71.0, state="provisional")
             columns = ", ".join(row)
             values = ", ".join(f":{column}" for column in row)
             tx.execute(f"INSERT INTO submission_grade ({columns}) VALUES ({values})", **row)

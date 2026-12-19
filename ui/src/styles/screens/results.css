@@ -373,3 +373,10 @@
 .results-notice p {
   margin: 0;
 }
+
+/* Side by side, the two hints read as two sentences. */
+@media (min-width: 80rem) {
+  .marks-hints > :first-child::after {
+    content: ".";
+  }
+}

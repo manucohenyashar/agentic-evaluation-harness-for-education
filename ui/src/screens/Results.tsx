@@ -397,8 +397,14 @@ function TotalCell({ student }: { student: ResultStudent }) {
     return <span className="total-grade">Total grade: <HeldBack link={false} /></span>;
   }
   const range = provisionalRangeText(student, student.state);
+  const rangeNote = range !== null && (
+    <span className="grade-range step-note" data-grade-range="">{range}</span>
+  );
   if (student.total_points == null || student.total_max == null) {
-    return <span className="total-grade">{student.total ?? "—"}</span>;
+    // No total, no range: a paper still missing a mark says neither.
+    return student.total == null
+      ? <span className="total-grade">—</span>
+      : <span className="total-cell"><span className="total-grade">{student.total}</span>{rangeNote}</span>;
   }
   const share = student.total_max ? student.total_points / student.total_max : 0;
   return (
@@ -409,9 +415,7 @@ function TotalCell({ student }: { student: ResultStudent }) {
       <span className="total-grade" data-field="results.student.total">
         {scoreText(student.total_points)} / {scoreText(student.total_max)}
       </span>
-      {range !== null && (
-        <span className="grade-range step-note" data-grade-range="">{range}</span>
-      )}
+      {rangeNote}
     </span>
   );
 }
@@ -1151,7 +1155,7 @@ function MarksQuick({ doc, revision, onRevision, children }: {
         Marks file (CSV)
       </a>
       <span className="marks-hints">
-        <FormatLine id={formatIdFor("export-revision")} spec={FORMAT_CHOOSE_ONE} />{". "}
+        <FormatLine id={formatIdFor("export-revision")} spec={FORMAT_CHOOSE_ONE} />{" "}
         <FormatLine id="csv-words" spec="Comma-separated values, for any spreadsheet program" />
       </span>
     </div>
