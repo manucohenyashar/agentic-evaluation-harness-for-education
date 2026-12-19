@@ -1,13 +1,15 @@
 """`TS-79` (issue #152) — `Requires` pairwise integration into **`M-SETUP`**: the consumers'
-assumptions about setup's step enumeration, its recorded defaults and its calibration-paper
-intake, checked against the real `SetupService` over a real store (rung 3).
+assumptions about setup's step enumeration, and its recorded defaults, checked against the real `SetupService` over a real store (rung 3).
 
 Test plan §6.13, grouped one suite per provider module (§4.10).
 
 | Case | Consumer | Assumption checked here |
 |---|---|---|
-| TC-REQ-69 | `M-CALIB` | calibration papers are stored with the package, and setup never reads them |
 | TC-REQ-88 | `M-CONSOLE` | the blocking set is setup's runtime enumeration, skipped defaults are stored, setup survives a console kill, and the confirmation cap lives in setup |
+
+TC-REQ-69 (calibration papers stored and deliberately unused) was withdrawn with the
+statistical-validity delta's CT-SETUP-11 amendment: the teacher's marked papers are now stored
+with their bands and graded (FR-SETUP-20, FR-CALIB-17; TC-SETUP-28, TC-CALIB-21..26).
 
 Markers: `contract` and `integration` (§4.7).
 """
@@ -36,50 +38,6 @@ def _skip_only_publish(chain):
     chain.service.confirm_inventory(proposal.proposal_id)
     chain.service.set_answer_keys({"CRIT-Q4": ["A"], "CRIT-Q5": ["A"], "CRIT-Q6": ["A"]})
     return chain.service.publish("teacher-1")
-
-
-def test_tc_req_69_calibration_papers_are_stored_with_the_package_and_unread_by_setup(
-    tmp_data_dir, monkeypatch
-):
-    """`TC-REQ-69` (`M-CALIB` → `M-SETUP`, CT-SETUP-11/15): the teacher's marked calibration
-    papers are handed to setup. They are recorded against the package version with `used: False`
-    and every document ID named, and the documents stay retrievable for M-CALIB. Setup reads
-    none of them while storing them: no read of any paper's Markdown or bytes."""
-    import json
-
-    from aeh.ingest import Ingestor
-
-    chain = stage_chain(tmp_data_dir)
-    try:
-        chain.doc = ingest_document(chain.store, kind="assessment")
-        proposal = chain.service.propose_inventory(chain.doc)
-        chain.service.confirm_inventory(proposal.proposal_id)
-        papers = [ingest_document(chain.store, kind="submission", name=f"paper-{i}.pdf")
-                  for i in range(3)]
-        reads: list[str] = []
-        real_read = Ingestor.read_document
-
-        def spy(self, document_id):
-            reads.append(document_id)
-            return real_read(self, document_id)
-
-        monkeypatch.setattr(Ingestor, "read_document", spy)
-        chain.service.store_calibration_papers(papers)
-        stored_reads = list(reads)
-        chain.ingestor.read_document(chain.doc)  # control: the spy records a read
-        monkeypatch.undo()
-        version = chain.service.steps().package_version_id
-        record = chain.catalog.step_record(version, "calibration_papers")
-        retrievable = [chain.ingestor.read_document(p) for p in papers]
-    finally:
-        chain.store.close()
-    assert record is not None, "the calibration papers left no record on the package version"
-    payload = json.loads(record["payload"]) if isinstance(record, dict) else json.loads(record[3])
-    assert sorted(payload["document_ids"]) == sorted(papers) and payload["used"] is False, payload
-    assert reads[-1] == chain.doc, "control: the read spy did not record a read"
-    assert not (set(stored_reads) & set(papers)), (
-        f"setup read calibration papers while storing them: {stored_reads}")
-    assert all(retrievable), "a stored calibration paper is not retrievable for M-CALIB"
 
 
 def test_tc_req_88_the_blocking_set_is_setups_and_setup_holds_its_own_state(

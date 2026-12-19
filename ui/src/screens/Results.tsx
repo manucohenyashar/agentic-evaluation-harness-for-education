@@ -299,7 +299,8 @@ function SuccessMetrics({ doc }: { doc: ResultsDoc }) {
     const counts = new Map<string, number>();
     let graded = 0;
     for (const student of doc.students) {
-      if (student.hidden_until_blind === true) continue;
+      // Line by line: a student with one drawn line still counts on the others, or the card
+      // would say nothing is graded while the sample is open.
       const line = student.criteria.find((entry) => entry.criterion_id === scale.criterion_id);
       if (line === undefined || line.hidden_until_blind === true) continue;
       if (!scale.levels.includes(line.criterion_band)) continue;
@@ -328,7 +329,9 @@ function SuccessMetrics({ doc }: { doc: ResultsDoc }) {
   }).filter((row) => row.graded > 0);
 
   if (rows.length === 0) {
-    return <p className="step-note">No graded answers yet.</p>;
+    return anyHeldBack(doc.students)
+      ? <p className="step-note"><HeldBack /></p>
+      : <p className="step-note">No graded answers yet.</p>;
   }
   return (
     <ul className="success-metrics" data-field="results.success">
@@ -394,8 +397,14 @@ function TotalCell({ student }: { student: ResultStudent }) {
     return <span className="total-grade">Total grade: <HeldBack link={false} /></span>;
   }
   const range = provisionalRangeText(student, student.state);
+  const rangeNote = range !== null && (
+    <span className="grade-range step-note" data-grade-range="">{range}</span>
+  );
   if (student.total_points == null || student.total_max == null) {
-    return <span className="total-grade">{student.total ?? "—"}</span>;
+    // No total, no range: a paper still missing a mark says neither.
+    return student.total == null
+      ? <span className="total-grade">—</span>
+      : <span className="total-cell"><span className="total-grade">{student.total}</span>{rangeNote}</span>;
   }
   const share = student.total_max ? student.total_points / student.total_max : 0;
   return (
@@ -406,9 +415,7 @@ function TotalCell({ student }: { student: ResultStudent }) {
       <span className="total-grade" data-field="results.student.total">
         {scoreText(student.total_points)} / {scoreText(student.total_max)}
       </span>
-      {range !== null && (
-        <span className="grade-range step-note" data-grade-range="">{range}</span>
-      )}
+      {rangeNote}
     </span>
   );
 }
@@ -1135,11 +1142,11 @@ function MarksQuick({ doc, revision, onRevision, children }: {
             </option>
           ))}
         </select>
-        <FormatLine id={formatIdFor("export-revision")} spec={FORMAT_CHOOSE_ONE} />
       </label>
       {children}
       <a
         className="button button-primary"
+        aria-describedby="csv-words"
         href={exportHref("/api/v1/results/export", {
           run_id: runId, revision: rev, format: "csv",
         })}
@@ -1147,6 +1154,10 @@ function MarksQuick({ doc, revision, onRevision, children }: {
       >
         Marks file (CSV)
       </a>
+      <span className="marks-hints">
+        <FormatLine id={formatIdFor("export-revision")} spec={FORMAT_CHOOSE_ONE} />{" "}
+        <FormatLine id="csv-words" spec="Comma-separated values, for any spreadsheet program" />
+      </span>
     </div>
   );
 }
@@ -1187,11 +1198,13 @@ function Downloads({ doc, revision, onRevision }: {
             Marks spreadsheet (Excel)
           </a>
         </MarksQuick>
+
       </Card>
       <Card title="Confidence">
         {/* FR-GRADE-26: one row per student and grading point, with each confidence. */}
         <a
           className="button"
+          aria-describedby="csv-words"
           href={exportHref("/api/v1/results/export", { run_id: runId, format: "confidence_csv" })}
           download={`grades-with-confidence-${runId}.csv`}
         >

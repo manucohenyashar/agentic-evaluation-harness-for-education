@@ -24,6 +24,7 @@ from .markup import PAGE_BREAK
 from aeh.ocr_prompts import OcrPrompt
 from .descriptions import _second_description_min_similarity
 from .errors import IngestError, IngestTranscriptionError
+from .page_readers import PageReaderChainMixin
 from .rasterizer import PageImage, Rasterizer
 from .sanitizer import PdfSanitizer
 from .residency import ResidencySlot
@@ -38,7 +39,7 @@ from .aggregates import RunAggregatesMixin
 from .answer_facts import AnswerFactsMixin
 
 
-class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenClustersMixin, SubmissionIngestionMixin, AssessmentMatchMixin, RunAggregatesMixin,
+class Ingestor(PageReaderChainMixin, DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenClustersMixin, SubmissionIngestionMixin, AssessmentMatchMixin, RunAggregatesMixin,
                AnswerFactsMixin):
     """The ingestion gateway for one cohort: `Ingestor(cohort_handle, blobs, provider, model_ref,
     params, rasterizer)`. Every model call goes through M-PROV and every PDF decode through the
@@ -52,6 +53,7 @@ class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenCl
         residency: ResidencySlot | None = None,
         high_risk_criterion_ids: Sequence[str] = (),
         second_model_ref: ModelRef | None = None,
+        backup_model_refs: Sequence[ModelRef] = (),
         package_catalog: Any | None = None,
         package_version: str | None = None,
     ) -> None:
@@ -102,6 +104,8 @@ class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenCl
             _second_description_min_similarity()
         self._high_risk: tuple[str, ...] = high_risk
         self._second_model_ref: ModelRef | None = second_model_ref
+        # FR-INGEST-48: the page readers tried, in order, when `model_ref` fails on a paper.
+        self._backup_refs: tuple[ModelRef, ...] = tuple(backup_model_refs)
         # The cohort whose file this handle opens — the clustering's scope is the
         # cohort, and one cohort file IS one cohort.
         self._cohort_id = "this-cohort"
@@ -215,12 +219,7 @@ class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenCl
         package-free shape rather than carrying an invented inventory."""
         catalog = package_catalog if package_catalog is not None else self._package_catalog
         version = package_version or self._package_version
-        if catalog is None or not version:
-            return None
-        first_row: dict[str, Any] = {}
-        for row in catalog.criteria(version):
-            if row["question_id"] and row["question_id"] not in first_row:
-                first_row[row["question_id"]] = row
+        first_row = self._declared_questions(package_catalog, package_version)
         if not first_row:
             return None
         lines: list[str] = []
@@ -239,16 +238,33 @@ class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenCl
         return ("The questions this paper's package declares. Tag each answer region "
                 "with one of these ids exactly:\n" + "\n".join(lines))
 
+    def _declared_questions(self, package_catalog: Any | None = None,
+                            package_version: str | None = None) -> dict[str, Any]:
+        """Each declared question's first criterion row, by question id; empty when no package
+        is bound."""
+        catalog = package_catalog if package_catalog is not None else self._package_catalog
+        version = package_version or self._package_version
+        first_row: dict[str, Any] = {}
+        if catalog is None or not version:
+            return first_row
+        for row in catalog.criteria(version):
+            if row["question_id"] and row["question_id"] not in first_row:
+                first_row[row["question_id"]] = row
+        return first_row
+
     def _transcribe_page(self, page: PageImage, source_hash: str,
                          attempt_log: list | None = None,
                          declared: str | None = None,
-                         prompt: OcrPrompt | None = None) -> Completion:
+                         prompt: OcrPrompt | None = None,
+                         reader: ModelRef | None = None) -> Completion:
         """Transcribe one page with one vision-model call (FR-INGEST-02), retrying up to
         `HARNESS_INGEST_TRANSCRIPTION_ATTEMPTS` times (NFR-INGEST-02). Running out of attempts
         raises `IngestTranscriptionError`, and the caller quarantines the submission, never the
         run. The request carries the page image, the pinned transcription prompt and, when a
-        package is bound, its declared question ids (`_declared_inventory`). Each failed
+        package is bound, its declared question ids (`_declared_inventory`). `reader` is the
+        model asked; without one it is the profile's page reader. Each failed
         attempt, and a recovery, is added to `attempt_log` when one is given."""
+        reader = reader if reader is not None else self._model_ref
         if prompt is None:
             from aeh.ocr_prompts import load_ingest_prompt
             prompt = load_ingest_prompt(baseline_version=TRANSCRIPTION_PROMPT_VERSION)
@@ -270,15 +286,16 @@ class Ingestor(DocumentIngestionMixin, SourceChecksMixin, RevisionMixin, TokenCl
         for attempt in range(1, attempts + 1):
             try:
                 with call_context(kind="page_reading", page_no=page.page_no):
-                    completion = self._provider.complete(payload, self._model_ref,
-                                                         params)
+                    completion = self._provider.complete(payload, reader, params)
             except Exception as error:  # noqa: BLE001 -- any model-channel
                 # failure is a strike (NFR-INGEST-08's fail-closed reading):
                 # the channel never produced a reading, whatever the cause.
                 strikes.append({
                     "page_no": page.page_no, "blob_hash": source_hash[:12],
                     "attempt": attempt, "error": f"{type(error).__name__}: "
-                                                 f"{error}"})
+                                                 f"{error}",
+                    # Which model struck out matters only when there is more than one.
+                    **({"model": reader.build_id} if self._backup_refs else {})})
                 LOGGER.warning(
                     "transcription attempt %d/%d failed for page %d of %s: %s",
                     attempt, attempts, page.page_no, source_hash[:12], error)

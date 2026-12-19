@@ -3,14 +3,14 @@
 
 What this proves, and what it does not
 --------------------------------------
-It builds the two sample packages from the package specs the live test uses
-(`config/ps9-forces-01.package.toml`, `config/eng7-read-01.package.toml`) through the real
+It builds the four sample packages from the package specs the live test uses
+(`config/*.package.toml`) through the real
 `aeh package build` code, creates each class from its shipped roster file, and sends every
 sample PDF through the real intake (`aeh.ingest.Ingestor`): the file integrity gate (V0),
 page-count gate (V1), structure gate (V2), identity gate (V3) and right-test gate (V4), then
 prints what each sheet did.
 
-It then checks the rubric methods (FR-PKG-24): between them the two packages carry every
+It then checks the rubric methods (FR-PKG-24): between them the packages carry every
 scoring method the system supports (`bands`, `evidence_sum`, `general`, and the multiple-choice
 key lookup), and a `dev-ci` run created from `config/live-test.dev-ci.toml` over the admitted
 sheets enumerates work for every rubric line except the evidence-sum composite, which is never
@@ -84,6 +84,7 @@ MATERIALS = {
     sm.PHYSICS_ID: (CONFIG / "ps9-forces-01.package.toml", CONFIG / "ps9-roster.txt"),
     sm.ENGLISH_ID: (CONFIG / "eng7-read-01.package.toml", CONFIG / "eng7-roster.txt"),
     sm.SCIENCE_ID: (CONFIG / "sci8-plants-01.package.toml", CONFIG / "sci8-roster.txt"),
+    sm.HISTORY_ID: (CONFIG / "his8-civil-war-01.package.toml", CONFIG / "his8-roster.txt"),
 }
 
 # The scoring method of each rubric line, in the live-test guide's words. `key` is a
@@ -100,6 +101,8 @@ EXPECTED_METHODS = {
                     "C_Q2_aspect3": "aspect of C_Q2", "C_Q3_1": "bands", "C_Q3_2": "bands",
                     "C_Q4": "evidence_sum", "C_Q4_aspect1": "aspect of C_Q4",
                     "C_Q4_aspect2": "aspect of C_Q4"},
+    # One essay marked on three criteria, added up.
+    sm.HISTORY_ID: {"C_Q1_1": "bands", "C_Q1_2": "bands", "C_Q1_3": "bands"},
 }
 
 TRANSCRIBER = ModelRef(role="transcriber", provider="local", build_id="scripted-reader@sha256:0",
@@ -114,6 +117,8 @@ EXPECTED_STATUS = {
     "S9-006-no-name": "incomplete",                  # no student name: identity gate (V3) unmatched
     "E7-001-strong": "ok", "E7-002-middle": "ok", "E7-003-weak": "ok", "E7-004-mostly-blank": "ok",
     "S8-001-strong": "ok", "S8-002-middle": "ok", "S8-003-long-list": "ok", "S8-004-weak": "ok",
+    "H8-001-strong": "ok", "H8-002-facts-without-structure": "ok",
+    "H8-003-well-written-wrong-facts": "ok", "H8-004-weak": "ok",
 }
 
 
@@ -175,6 +180,8 @@ def assessment_transcript(test_id: str) -> str:
         _q, stem, a_part, _opts, _k, b_part = sm.PHYSICS_Q5
         lines += [region("transcribed_text", "Q5a", f"{stem} {a_part}"), ""]
         lines += [region("transcribed_text", "Q5b", b_part), ""]
+    elif test_id == sm.HISTORY_ID:
+        lines += [region("transcribed_text", *sm.HISTORY_QUESTION), ""]
     elif test_id == sm.SCIENCE_ID:
         for qid, prompt, _marks, options, _key in sm.SCIENCE_QUESTIONS:
             body = prompt + ("" if not options else " " + "; ".join(
@@ -185,6 +192,22 @@ def assessment_transcript(test_id: str) -> str:
         for qid, prompt in sm.ENGLISH_QUESTIONS:
             lines += [region("transcribed_text", qid, prompt), ""]
     return "\n".join(lines).strip()
+
+
+def sheet_pages(sheet: dict) -> list[str]:
+    """Each page of the sheet as an ideal reader returns it. Every sheet is one page but the
+    essay, whose second and third pages carry on the same answer."""
+    if sheet["test"] != sm.HISTORY_ID:
+        return [sheet_transcript(sheet)]
+    qid, prompt = sm.HISTORY_QUESTION
+    words = sheet["written"]["Q1"].split(" ")
+    third = len(words) // 3 + 1
+    parts = [" ".join(words[i:i + third]) for i in range(0, len(words), third)]
+    head = [f"Assessment: {sheet['test']}", f"Student: {sheet['name']}",
+            f"Student ID: {sheet['student']}", "", f"## {qid}", ""]
+    later = ["\n".join([*sm.HISTORY_NEXT_PAGE, "",
+                        region("transcribed_text", qid, part, conf=0.9)]) for part in parts[1:]]
+    return ["\n".join([*head, written_region(qid, prompt, parts[0])]), *later]
 
 
 def sheet_transcript(sheet: dict) -> str:
@@ -313,7 +336,7 @@ def main() -> int:
         os.environ.pop("HARNESS_PROFILE", None)
         os.environ["HARNESS_ORCH_RANDOM_ARM_RATE"] = "0"
         worlds = [(sm.PHYSICS_ID, sm.PHYSICS_SHEETS), (sm.ENGLISH_ID, sm.ENGLISH_SHEETS),
-                  (sm.SCIENCE_ID, sm.SCIENCE_SHEETS)]
+                  (sm.SCIENCE_ID, sm.SCIENCE_SHEETS), (sm.HISTORY_ID, sm.HISTORY_SHEETS)]
         for test_id, sheets in worlds:
             catalog, version = build_package_from_spec(store, test_id)
             cohort = f"coh-{test_id.lower()}"
@@ -332,7 +355,7 @@ def main() -> int:
             for sheet in sheets:
                 data = files[f"{test_id}/answer-sheets/{sheet['stem']}.pdf"]
                 blob = blobs.put(data)
-                reader.stage(blob, [sheet_transcript(sheet)])
+                reader.stage(blob, sheet_pages(sheet))
                 report = ingestor.ingest_submission(
                     [blob], cohort, version, order_hint=[blob],
                     filenames={blob: sheet["stem"] + ".pdf"}, package_catalog=catalog)
@@ -365,8 +388,8 @@ def main() -> int:
             print("  -", failure)
         return 1
     print("OK: every sample sheet behaved at intake as the live-test guide says it will.")
-    print("OK: the three packages carry every rubric method (key, bands, evidence_sum, general), "
-          "a capped point list and a question marked on two named criteria, and a run grades "
+    print("OK: the four packages carry every rubric method (key, bands, evidence_sum, general), "
+          "a capped point list and questions marked on two and three named criteria, and a run grades "
           "every line but the evidence-sum composites, which are their aspects' sums.")
     return 0
 

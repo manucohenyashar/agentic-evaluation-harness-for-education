@@ -779,7 +779,7 @@ def _row_7e_how_was_this_graded(page: Any, origin: str, port: int, cohort: str,
     assert "question=" in page.url, f"the link did not filter to the question: {page.url}"
     # The AI-calls tab is open on the filtered view, and its own note names the student and
     # the question the link arrived with (the read's filter, not just the address).
-    note = page.locator(".step-note").first
+    note = page.locator(".logs-context-note")
     note.wait_for(state="visible", timeout=30_000)
     note_text = note.inner_text()
     assert "Showing the calls for" in note_text, note_text

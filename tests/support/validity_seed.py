@@ -124,7 +124,7 @@ class ValidityStore:
             for criterion, bands in BANDS.items():
                 for ordinal, band in enumerate(bands):
                     catalog.add_band(run.package_version_id, criterion, ordinal, band,
-                                     float(ordinal))
+                                     float(ordinal), f"The work earns {band} on this line.")
         administration = Administration(run=run)
         rows = []
         for criterion, bands in system.items():

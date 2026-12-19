@@ -49,14 +49,33 @@ def _hand_alpha(ordinals: list[int], k: int) -> float:
     return 1 - d_o / d_e
 
 
-def _hand_confidence(base: float, row: dict, holistic: bool, uncited: bool) -> float:
-    value = base * (0.85 if holistic else 1.0) * (0.80 if uncited else 1.0)
-    for column, adverse, cap in _CAPS:
-        flag = row.get(column)
-        # A recorded NULL is "not measured", and M-AGG fails closed on it (the signal reads
-        # adverse): the design's caps are the inversion, and an unmeasured check cannot lift one.
-        if flag is None or bool(flag) is adverse:
-            value = min(value, cap)
+#: The caps that say the evidence itself is in doubt: a confident majority cannot outvote them.
+_FIDELITY = ("spans_verified", "evidence_present", "ocr_overlap_risk", "described_evidence")
+
+
+def _hand_confidence(base: float, row: dict, holistic: bool, verdicts: list) -> float:
+    value = base * (0.95 if holistic else 1.0)
+    adverse_columns = set()
+    # FR-AGG-24: a level worth no marks claims no evidence, so nothing about evidence lowers it.
+    if float(row["points"]) > 0:
+        value *= 0.80 if any(bool(v["uncited"]) for v in verdicts) else 1.0
+        for column, adverse, cap in _CAPS:
+            flag = row.get(column)
+            # A recorded NULL is "not measured", and M-AGG fails closed on it (the signal reads
+            # adverse): an unmeasured check cannot lift a cap.
+            if flag is None or bool(flag) is adverse:
+                adverse_columns.add(column)
+                value = min(value, cap)
+    # FR-AGG-23: when most of the panel is confident in one level, the figure is at least the
+    # least confident of them.
+    threshold = 0.90 if holistic else 0.80
+    by_level: dict[int, list[float]] = {}
+    for v in verdicts:
+        if v["self_confidence"] is not None and float(v["self_confidence"]) > threshold:
+            by_level.setdefault(int(v["band_ordinal"]), []).append(float(v["self_confidence"]))
+    majority = next((c for c in by_level.values() if len(c) * 2 > len(verdicts)), None)
+    if majority is not None and not adverse_columns & set(_FIDELITY):
+        value = max(value, min(majority))
     return value
 
 
@@ -102,6 +121,7 @@ def jev_synth(tmp_path_factory):
 
 
 def test_tc_e2e_05_alpha_and_confidence_are_the_hand_computed_values(jev_synth):
+    from aeh.orch.escalation_policy import MAX_ESCALATION_PANEL
     from aeh.pkg import PackageCatalog
 
     world, result, _d, _root = jev_synth
@@ -114,17 +134,20 @@ def test_tc_e2e_05_alpha_and_confidence_are_the_hand_computed_values(jev_synth):
     assert rows, "fixture: no escalated cell"
     for row in rows:
         verdicts = handle.query(
-            "SELECT v.band_ordinal, v.uncited, v.scoring_engine FROM verdict v JOIN work_unit u ON "
+            "SELECT v.band_ordinal, v.uncited, v.scoring_engine, v.self_confidence FROM verdict v JOIN work_unit u ON "
             "u.work_id = v.work_id WHERE u.run_id = :r AND u.submission_id = :s AND u.criterion_id = :c",
             r=world.run_id, s=row["submission_id"], c=row["criterion_id"])
-        assert len(verdicts) == row["judge_count"] == 3, (row, [tuple(v) for v in verdicts])
-        assert sorted(v["scoring_engine"] for v in verdicts) == ["decision", "llm", "llm"]
+        # The ladder is 1 → 3 → 5 (FR-ORCH-10): the decision model's one seat, then graders in
+        # pairs until the vote settles the cell or the ladder ends.
+        assert len(verdicts) == row["judge_count"], (row, [tuple(v) for v in verdicts])
+        assert row["judge_count"] in (3, MAX_ESCALATION_PANEL), row
+        assert sorted(v["scoring_engine"] for v in verdicts) == (
+            ["decision"] + ["llm"] * (row["judge_count"] - 1))
         k = len(catalog.bands(row["criterion_id"]))
         alpha = _hand_alpha([int(v["band_ordinal"]) for v in verdicts], k)
         assert row["agreement"] == pytest.approx(alpha), (row["submission_id"], row["agreement"], alpha)
         holistic = str(criteria[row["criterion_id"]]["scoring_model"]) == "holistic"
-        uncited = any(bool(v["uncited"]) for v in verdicts)
-        expected = _hand_confidence(alpha, row, holistic, uncited)
+        expected = _hand_confidence(alpha, row, holistic, verdicts)
         assert row["confidence"] == pytest.approx(expected), (row, expected)
 
 
@@ -144,15 +167,15 @@ def test_tc_e2e_05_the_review_queue_holds_every_routed_cell(jev_synth):
     from aeh import review
 
     world, _result, _d, root = jev_synth
-    # Since FR-AGG-23 (owner decision, 2026-12-07) a confident panel majority settles the
-    # escalated cells this fixture produces, so a run that previously routed them now settles
-    # every cell; the assertion remains the case's contract — the queue's flagged total equals
-    # the routed count — and is now read over an empty routed set.
-    routed = int(world.handle.query(
-        "SELECT COUNT(*) FROM criterion_score WHERE run_id = :r AND routing != 'auto'",
-        r=world.run_id)[0][0])
+    # Every routed cell is the teacher's, except those held out of the queue: drawn for the open
+    # blind sample, or widened by the random arm (FR-CONSOLE-89, FR-REVIEW-07).
+    cells = {(str(r[0]), str(r[1])) for r in world.handle.query(
+        "SELECT submission_id, criterion_id FROM criterion_score "
+        "WHERE run_id = :r AND routing != 'auto'", r=world.run_id)}
+    assert cells, "fixture: the run routed no cell, so the queue's total proves nothing"
     service = review.open_review(root, run_id=world.run_id)
     try:
+        routed = len(cells - {tuple(cell) for cell in service.held_out_cells(world.run_id)})
         queue = service.build_queue(run_id=world.run_id, budget_minutes=600)
     finally:
         service.close()
@@ -223,6 +246,8 @@ def test_sec_19_a_units_roster_name_never_reaches_the_request(tmp_path, monkeypa
     # added or corrected beside refs the store already resolved.
     with world.handle.transaction() as tx:
         tx.execute("UPDATE roster SET full_name = :name", name=NAME)
+    world.sent_names = {str(r[0]): (NAME, str(r[1])) for r in world.handle.query(
+        "SELECT submission_id, student_ref FROM submission")}
     decide_bodies: list[str] = []
     judge_prompts: list[str] = []
     real_decide = world.provider.decide

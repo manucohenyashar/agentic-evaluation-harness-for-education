@@ -44,7 +44,7 @@ from typing import Any
 # Imported for what importing them does: each registers its migrations and statements.
 import aeh.ingest  # noqa: F401 — the admission read's schema dependency
 
-from aeh.store import store_metrics
+from aeh.store import queue_metrics
 
 from .constants import (
     EXTRACTOR_VERSION,

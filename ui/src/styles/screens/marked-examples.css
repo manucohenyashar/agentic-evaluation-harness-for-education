@@ -24,7 +24,7 @@
 
 .examples-step-number {
   align-items: center;
-  border: 1px solid var(--color-line-strong);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
   border-radius: var(--radius-full);
   color: var(--color-ink-soft);
   display: inline-flex;
@@ -62,7 +62,7 @@
 /* R62: Skip in the step footer, its cost beside it. */
 .examples-skip {
   align-items: center;
-  border-top: 1px solid var(--color-line);
+  border-top: var(--border-width-hairline) solid var(--color-line);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
@@ -95,7 +95,7 @@
 
 .examples-differences > li,
 .examples-question {
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-sm);
   margin: 0 0 var(--space-sm);
   padding: var(--space-sm) var(--space-md);

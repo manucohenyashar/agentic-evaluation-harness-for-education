@@ -565,7 +565,9 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
     pdfs = [SAMPLES / name for name in THREE_PDFS]
     assert all(path.is_file() for path in pdfs), "the walk's three PDFs are missing"
 
-    with vw.serve_vis_world(tmp_path / "world") as served:
+    # The drafting job resolves its model chain from the served configuration, so this case
+    # names the recorded hosted builds; the world's default names local weights.
+    with vw.serve_vis_world(tmp_path / "world", cfg=crw.recorded_authoring_config()) as served:
         origin, port = served["origin"], served["port"]
         with spa.spa_page(origin, viewport=VIEWPORT) as (page, log):
             assert _open(page, origin, "/package/author") == "Author the package"
@@ -618,7 +620,7 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
             upload.set_input_files([str(path) for path in pdfs])
             for path in pdfs:
                 page.get_by_text(path.name, exact=True).wait_for(timeout=120000)
-            understood = page.get_by_text("Understood", exact=True)
+            understood = page.locator("span.upload-state-ok")
             understood.first.wait_for(timeout=120000)
             page.wait_for_function(
                 "() => document.querySelectorAll('span.upload-state-ok').length === 3",
@@ -684,7 +686,9 @@ def test_tc_ui_77_author_from_documents_preview_progress_and_budget(
             dialog.get_by_role("button", name="Make the draft").click()
             progress = page.locator("section[aria-label='Drafting progress']")
             progress.wait_for(timeout=120000)
-            assert gate.wait(timeout=120000), "the draft job never reached its first step"
+            assert gate.wait(timeout=60), (
+                "the draft job never reached its first step: "
+                f"{_get_json(port, '/api/v1/jobs')['jobs'][0]!r}")
             stepper = progress.locator("ol.segmented-progress[aria-label='Drafting steps']")
             assert stepper.count() == 1
             assert stepper.locator("li.segment").count() == 4, (

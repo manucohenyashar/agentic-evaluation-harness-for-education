@@ -22,6 +22,7 @@ import {
 import { ReadScreen } from "../components/ReadScreen";
 import {
   ConfidenceMeter,
+  QuoteText,
   SegmentedControl,
   VoteDots,
   confidenceBasisSentence,
@@ -30,7 +31,7 @@ import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
 import { sharedNames, studentLabel } from "../studentNames";
 import { useRunParams } from "../selection";
-import { checkField, type FieldSpec } from "../wizard/vocabulary";
+import { checkField, fillFieldFirst, fixFieldFirst, type FieldSpec } from "../wizard/vocabulary";
 import "../styles/screens/review-queue.css";
 
 /**
@@ -55,7 +56,7 @@ import "../styles/screens/review-queue.css";
 /** The budget field's spec, from the range the read serves (FR-CONSOLE-91: 1…480). */
 function budgetSpec(range: [number, number] | undefined): FieldSpec {
   const [min, max] = range ?? [1, 480];
-  return { kind: "whole_number", min, max, format: `A whole number from ${min} to ${max} minutes` };
+  return { kind: "whole_number", min, max, format: `A whole number from ${min} to ${max}` };
 }
 
 /** The header's three sentences (FR-UI-47), with the service's numbers. */
@@ -212,17 +213,16 @@ function BudgetForm({
   onGo: (minutes: number) => void;
 }) {
   const [value, setValue] = useState(String(current));
-  const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
-  const ids = useFieldIds(error);
   const spec = budgetSpec(range);
+  const said = value.trim();
+  // Checked as it is typed, like every other field: an emptied field only holds Go back.
+  const error = checkField(spec, said);
+  const ids = useFieldIds(error);
+  const reasonId = useId();
+  const blocked = error !== null ? fixFieldFirst("I have") : said === "" ? fillFieldFirst("I have") : null;
   const go = (): void => {
-    const said = value.trim();
-    const problem = said === "" ? checkField(spec, "x") : checkField(spec, said);
-    setError(problem);
-    if (problem === null) {
-      onGo(Number(said));
-    }
+    if (blocked === null) onGo(Number(said));
   };
   const quick = (choice: string): void => {
     if (choice === "custom") {
@@ -230,7 +230,6 @@ function BudgetForm({
       return;
     }
     setValue(choice);
-    setError(null);
     onGo(Number(choice));
   };
   // The segment reports the budget the queue is actually built for (the read's own), never
@@ -267,9 +266,11 @@ function BudgetForm({
         onChange={(event) => setValue(event.target.value)}
       />{" "}
       <span>minutes</span>{" "}
-      <button type="submit" className="button">
+      <button type="submit" className="button" disabled={blocked !== null}
+        aria-describedby={blocked !== null ? reasonId : undefined}>
         Go
       </button>
+      <DisabledReason id={reasonId} reason={blocked} />
       <FormatLine id={ids.formatId} spec={spec} />
       <FieldError id={ids.errorId} error={error} />
     </form>
@@ -317,6 +318,7 @@ function LevelChoices({
               value={level}
               checked={chosen === level}
               disabled={busy}
+              aria-describedby={ids.formatId}
               onChange={() => onChoose(level)}
             />{" "}
             <span className={level === proposed ? "band-value" : undefined}>{level}</span>
@@ -513,7 +515,7 @@ function Quotes({ quotes, limit = 4 }: { quotes: string[]; limit?: number }) {
         <ul>
           {quotes.slice(0, limit).map((quote, index) => (
             <li key={index}>
-              <blockquote>“{quote}”</blockquote>
+              <blockquote>“<QuoteText text={quote} />”</blockquote>
             </li>
           ))}
         </ul>
@@ -555,7 +557,7 @@ function GroupCard({
           <li key={member.submission_id} className="review-paper">
             <strong>{studentLabel(member, shared, "A student")}</strong>
             {member.quotes.length > 0 ? (
-              <blockquote>“{member.quotes[0]}”</blockquote>
+              <blockquote>“<QuoteText text={member.quotes[0] ?? ""} />”</blockquote>
             ) : (
               <p className="step-note">No words quoted from this paper.</p>
             )}

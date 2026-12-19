@@ -14,7 +14,7 @@ from .settings import (
     REVIEW_WHOLE_GRADE_N,
 )
 from .errors import UnknownRunError
-from .schema import REVIEW_STATEMENTS
+from .schema import BLIND_DRAW_STATEMENTS, REVIEW_STATEMENTS
 from .service import ReviewService
 from .stored_rows import (
     _newest_run_id,
@@ -242,6 +242,13 @@ def _service_from_store(
         administration_id=administration_id,
         previous_administration=previous_administration,
     )._with_store(store, cohort_ids=cohort_ids, owning_cohorts=owning, run_id=run_id)
+    for cohort_id in owning:
+        scope = run_id if run_id is not None else _newest_run_id(store, cohort_id)
+        for row in store.cohort(cohort_id).query(
+            BLIND_DRAW_STATEMENTS["select_blind_population"], run_id=scope
+        ):
+            service._judged_cells[(str(row["submission_id"]), str(row["criterion_id"]))] = (
+                str(row["routing"]), str(row["band"]))
     # What the run's package DECLARES, which is a wider set than what the queue holds:
     # `FR-REVIEW-19` answers for every criterion the run scores, including the ones that
     # were auto-accepted and so never reached a teacher's queue.

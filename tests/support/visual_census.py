@@ -442,7 +442,7 @@ STATES = frozenset({"vis", "stopped_run", "paused_run", "running_run", "ps9", "d
                     "support_open", "ai_calls_tab", "search_chip", "issues_present",
                     "examples_files",
                     "students_tab", "downloads_tab", "answer_keys", "paper_available",
-                    "question_selected", "not_final", "finished_run"})
+                    "question_selected", "not_final", "finished_run", "nothing_parked"})
 
 #: Delta §5.1, transcribed route by route (data-dependent names as patterns).
 ACTIONS: tuple[Action, ...] = (
@@ -563,6 +563,7 @@ ACTIONS: tuple[Action, ...] = (
     # /parked
     _a("/parked", r"(Open|Zoom|Close)( the)?( scanned)? page.*|Zoom (in|out)", BUTTON, "D",
        when="ps9"),
+    _a("/parked", r"Open papers", BUTTON, "N", when="nothing_parked"),
     _a("/parked", r"Why a paper is parked|What to write in the note", BUTTON, "D",
        when="ps9"),
     _a("/parked", r"Upload (a )?(page|replacement)", BUTTON, "A", when="ps9"),
@@ -605,7 +606,7 @@ ACTIONS: tuple[Action, ...] = (
     # The Run log tab's own copy control is always on that tab (the AI decisions "For support"
     # disclosure carries the same name, so the entry is not state-gated).
     _a("/logs", r"Copy for support", BUTTON, "A"),
-    _a("/logs", r"Copy JSON", BUTTON, "A", kept=True, when="ai_calls_tab"),
+    _a("/logs", r"Copy the full record", BUTTON, "A", kept=True, when="ai_calls_tab"),
     _a("/logs", r"Load more", BUTTON, "V"),
     # /issues
     _a("/issues", r"(All|Critical|Warning|Information)( \d+)?", VIEW, "V",
@@ -1056,7 +1057,8 @@ BLIND_CENSUS_JS = r"""
       }
     }
   }
-  const texts = [main.innerText || ''];
+  // The page's own one-line purpose says the AI's marks are hidden; it shows none of them.
+  const texts = [(main.innerText || '').replace("without seeing the AI's marks", '')];
   for (const el of main.querySelectorAll(
       '[aria-label], [aria-description], [title], [alt], [placeholder], [aria-valuetext]')) {
     for (const attr of ['aria-label', 'aria-description', 'title', 'alt', 'placeholder',

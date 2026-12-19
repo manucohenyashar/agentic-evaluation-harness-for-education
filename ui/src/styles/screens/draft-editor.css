@@ -11,7 +11,7 @@
 /* The outline stays in view below the sticky top bar while the pane scrolls. */
 .editor-outline {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   max-height: calc(100vh - var(--space-16) - var(--space-8));
@@ -59,7 +59,7 @@
 
 .editor-outline-row.is-selected {
   background-color: var(--color-brand-subtle);
-  border-left: 3px solid var(--color-brand);
+  border-left: var(--border-width-accent) solid var(--color-brand);
 }
 
 .editor-outline-row.is-dragging {
@@ -67,8 +67,8 @@
 }
 
 .editor-outline-row:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
+  outline: var(--border-width-strong) solid var(--color-focus);
+  outline-offset: var(--border-width-hairline);
 }
 
 .editor-grip {
@@ -194,7 +194,7 @@
   margin: 0;
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 63.99rem) {
   .editor-layout {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-4);

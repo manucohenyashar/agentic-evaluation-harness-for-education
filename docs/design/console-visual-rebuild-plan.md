@@ -942,7 +942,7 @@ Format for each work package:
 - **Closes:** VI-106, 107, 145, 224, 232.
 - **Principles:** DATA (tabular numbers, progress column, horizontal rules only), GRID + TYPO (no wrapping), N4 (consistent counts and timestamps). Patterns: data table with row actions, timeline, filter chips.
 - **Files:** `screens/Jobs.tsx`, `screens/Logs.tsx`, `screens/Issues.tsx`.
-- **Accept:** `tr.job-row` and the "Run steps" / "AI calls" tabs survive; "Copy JSON" survives (FR-UI-58).
+- **Accept:** `tr.job-row` and the "Run steps" / "AI calls" tabs survive; "Copy the full record" survives (FR-UI-58).
 - **Test pair:** Jobs and Logs locators.
 
 **WP-17 Blind sample + Review queue**

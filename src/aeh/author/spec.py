@@ -181,7 +181,8 @@ def _question_block(assembly: Assembly, spec: dict[str, Any], question: dict[str
         gap = Gap(
             item_id=f"type {qid}", reason="the documents do not show whether the question "
                                           "is multiple choice",
-            supply=f"the question {qid}'s type: \"mcq\" with its options, or \"open\"",
+            supply=f"the question {qid}'s type: multiple choice with its options, or a "
+                   "written answer",
             in_draft=True)
         assembly.gaps.append(gap)
         _attribute(assembly, qid, gap)

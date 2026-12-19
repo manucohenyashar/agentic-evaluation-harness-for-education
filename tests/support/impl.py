@@ -497,45 +497,6 @@ _AUTHOR_REPAIR_PROBE = (
 # went with its entry — the #689 rung-3 precedent: a registry's `command` probes are dropped
 # once the behaviour they probe is the shipped state.
 
-# `_INTAKE_CAPTURE_PROBE` guards TC-AUTHOR-38's cross-format carry-over journey (#768): the
-# plan's rung-2 journey replays a `.docx` draft and re-drafts from its `.txt` twin, which
-# needs recordings quoting BOTH twin names — and the corpus held none (all 80 recordings
-# quote only the PDF fixtures AF-01..13; a capture pass never ran for the intake fixtures).
-#
-# Marker presence turned out to be necessary but NOT sufficient: a capture pass whose
-# requests do not key-match the dev-ci chain's own requests — e.g. one recorded under a
-# different build id — carries every `BEGIN DOCUMENT:` marker yet still replays as "every
-# model in the chain exhausted" (#773's console-journey recordings quote both twins and
-# still miss, because their keys pin the journeys' own build string). The probe therefore
-# runs the journey's first leg for real: it exits 0 exactly when the AF-14 draft replays
-# with every model call answered under the dev-ci chain — the capture pass that actually
-# makes the journey replayable. (The later legs — review, the `.txt` re-draft, the
-# carry-over — are the unmarked case's own oracles once this fires.)
-_INTAKE_CAPTURE_PROBE = (
-    "python -c \"import pathlib, tempfile\n"
-    "import aeh.author as author\n"
-    "from aeh.prov import RecordedFixtureProvider\n"
-    "from tests.support.author_vocabulary import RECORDINGS, chain_from_config, "
-    "make_service\n"
-    "hits = misses = 0\n"
-    "class Counting:\n"
-    "    def __init__(self, inner): self.inner = inner\n"
-    "    def complete(self, *args):\n"
-    "        global hits, misses\n"
-    "        try:\n"
-    "            out = self.inner.complete(*args); hits += 1; return out\n"
-    "        except Exception:\n"
-    "            misses += 1; raise\n"
-    "    def __getattr__(self, name): return getattr(self.inner, name)\n"
-    "service = make_service(author, chain_from_config(), "
-    "Counting(RecordedFixtureProvider(RECORDINGS)))\n"
-    "document = RECORDINGS.parent / 'AF-14' / 'hist7-rome-01-test-and-grading.docx'\n"
-    "with tempfile.TemporaryDirectory() as scratch:\n"
-    "    service.draft([document], pathlib.Path(scratch))\n"
-    "raise SystemExit(0 if hits and not misses else 1)\""
-)
-
-
 WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # issue: (kind, target, tests to unmark)
     #
@@ -1731,22 +1692,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # run-start screen is resume-only by design, so the case now drives the confirmed
     # resume against `aeh run` continuing the same stored run (see the test file's
     # docstring) and runs unmarked — #635/#638's wording it waited on has shipped.
-    # --- TS-82 (#155), the blast-radius rule ------------------------------------------------
-    #
-    # `harness.blast_radius` is the command test plan 4.7 and 6.12 name, and no story in the
-    # backlog builds it yet. TC-BLAST-01 calls it and TC-BLAST-02 reads its exemption list.
-    "#155 harness.blast_radius (TS-82, no implementing story yet)": (
-        "module",
-        "harness.blast_radius",
-        (
-            "tests/contract/blast/test_tc_blast_rule.py::test_tc_blast_01_the_selection_for_each_module_equals_its_section_6_12_row",
-            "tests/contract/blast/test_tc_blast_rule.py::test_tc_blast_02_every_double_for_a_contracted_module_runs_its_clause_suite",
-        ),
-    ),
-    # TC-BLAST-03 waits on no module: it is red on the gate script itself. Keyed on the script's
-    # own behaviour, so the notice fires when `--contracts-only` passes the real pair, the first
-    # of its three halves to need a script change. The other two halves (a removed case row
-    # still reading as traced, and CI wiring) are re-checked at that moment, not proven then.
     # "#497 Jev confidence is the engine's own (TS-123)" left with #497: the fixture double gives
     # a Noul its own value and refuses a confidence-less Jev Score, the probe
     # that keyed this entry was deleted with it, and TS-123's arms run green.
@@ -1787,13 +1732,6 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # merged and its two cases running unmarked, the re-added entry only fires the gate.
     # "#636 TS-150 M-HELP manuals and grounded Q&A" left with #636's fix: the assistant, the
     # manuals library and the route reads exist, so the TC-HELP cases dropped their markers.
-    "#155 check_traceability --contracts-only passes the real pair (TS-82)": (
-        "command",
-        "python .claude/skills/create-test-plan/scripts/check_traceability.py "
-        "--design docs/design/detailed-design.md --plan docs/design/test-plan.md "
-        "--contracts-only --quiet",
-        ("tests/contract/blast/test_tc_blast_rule.py::test_tc_blast_03_the_contracts_only_gate_fails_a_lost_clause_case_and_ci_runs_it",),
-    ),
     # --- TS-142 (#617/#618), the live OpenRouter acceptance ------------------------------------
     #
     # The "#618 TS-142 TC-CONFORM-17/18/C17 + TC-CONFORM-04 OpenRouter arm (live acceptance)"
@@ -2294,46 +2232,12 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # their markers, and the entry went with its probe (the #689 rung-3 precedent: a
     # `command` probe is dropped once the behaviour it probes is the shipped state).
 
-    # --- TC-AUTHOR-38's cross-format carry-over journey (#768), tests/unit/author/test_tc_author_32_42_intake_suite.py
-    #
-    # The plan's rung-2 journey replays a `.docx` draft and re-drafts from its `.txt` twin,
-    # which needs recordings quoting BOTH twin names — and the corpus holds none: all 80
-    # recordings quote only the PDF fixtures AF-01..13, because a capture pass never ran for
-    # the intake fixtures. The probe (`_INTAKE_CAPTURE_PROBE`, built above) exits 0 exactly
-    # when recordings carry each twin's `BEGIN DOCUMENT:` marker — the capture pass that
-    # makes the journey replayable — so the case stays marked, its red naming the missing
-    # capture, and the journey's two disclosed premise conflicts are documented on the test
-    # itself (the package id embeds the source extension, so a cross-format re-draft of the
-    # same stem computes a different package id and the carry-over cannot fire as written;
-    # and AF-14's corpus outcome is `resolved`, not the plan's "two placeholders" walk).
-    "#754 intake tier — TC-AUTHOR-38's cross-format carry-over capture pass": (
-        "command",
-        _INTAKE_CAPTURE_PROBE,
-        ("tests/unit/author/test_tc_author_32_42_intake_suite.py",),
-    ),
-
     # #806 landed: its three entries (#814 TC-AGG-27/28/31 and TC-JUDGE-46, #812 the Jev-final
     # seed) were dropped and their cases run unmarked. #808 landed too (PR #843).
 
     # T21 (#905): S30 (#872) landed — TC-PROV-71 and TC-CONSOLE-123 run unmarked.
 
     # Validity T4 (#897): S12 (#882) landed — TC-REVIEW-100 and TC-REVIEW-107 (a) run unmarked.
-
-    # Validity T8 (#901): TC-CONSOLE-105's alert arm. Not a missing story but a defect found
-    # by the case: FR-CONSOLE-81 makes `BLIND_SAMPLE_SKIPPED_ALERT` reachable through the
-    # console's `blind-sample skip`, and today only M-STATS' in-memory `alerts()` (fed by
-    # `build_stats(administrations=...)`) knows it — no console read carries it. The probe
-    # resolves once any module outside M-STATS names the alert (its constant or its value),
-    # wherever the fix routes it; the case's own oracle then decides.
-    "#901 defect — FR-CONSOLE-81 repeated-skip alert unreachable": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "text = ''.join(p.read_text(encoding='utf-8') "
-        "for p in pathlib.Path('src/aeh').rglob('*.py') if 'stats' not in p.parts); "
-        "sys.exit(0 if 'BLIND_SAMPLE_SKIPPED_ALERT' in text or "
-        "'blind_sample_skipped_consecutive_administrations' in text else 1)\"",
-        ("tests/integration/console/test_tc_console_105_b_repeated_skip_alert.py",),
-    ),
 
     # Validity T9 (#902). Every other T9 case runs unmarked: S15 (#885), S16 (#886) and
     # S17 (#887) had merged. Three arms wait:
@@ -2348,129 +2252,21 @@ WRITTEN_AHEAD_BLOCKERS: dict[str, tuple[str, str, tuple[str, ...]]] = {
         "sys.exit(0 if any(pathlib.Path('tests').rglob('test_tc_e2e_21*.py')) else 1)\"",
         ("tests/integration/calib/test_tc_calib_26_b_recorded_cost.py",),
     ),
-    # TC-SETUP-28's "the old 'not used' behaviour is gone": S15 kept the legacy
-    # `store_calibration_papers` (TC-REQ-69 and TC-E2E-01 call it), which still records
-    # `stored_not_used`. A finding, not a missing story: resolves when no M-SETUP module
-    # writes that status.
-    "#902 defect — TC-SETUP-28 legacy store_calibration_papers 'not used'": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "text = ''.join(p.read_text(encoding='utf-8') "
-        "for p in pathlib.Path('src/aeh/setup').rglob('*.py')); "
-        "sys.exit(1 if 'stored_not_used' in text else 0)\"",
-        ("tests/integration/setup/test_tc_setup_28_b_not_used_retired.py",),
-    ),
-    # Validity T12 (#909): TC-UI-45 (b). Not a missing story but a defect the blindness
-    # census found: Results' `question_stats` (the "Average by question" bars) is worked out
-    # before `held_back.hold_back` blanks the drawn lines and names no submission, so a wholly
-    # drawn question's average and full/no-marks counts give its drawn points away
-    # (CT-CONSOLE-56 r2). The probe resolves once the stats stop being worked out from the
-    # unheld students — `screen_reads.py` no longer calls `question_stats(questions, students)`
-    # as it does today — or the hold-back / stats builder names the draw (`question_stats` in
-    # `held_back.py`; `hidden_until_blind` or `HIDDEN_KEY` in `question_results.py`). The
-    # case's own oracle then decides.
-    "#909 defect — Results question averages reveal drawn points": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "c = pathlib.Path('src/aeh/console'); "
-        "r = lambda n: (c / n).read_text(encoding='utf-8'); "
-        "q = r('question_results.py'); "
-        "sys.exit(0 if 'question_stats(questions, students)' not in r('screen_reads.py') "
-        "or 'question_stats' in r('held_back.py') "
-        "or 'hidden_until_blind' in q or 'HIDDEN_KEY' in q else 1)\"",
-        ("tests/browser/spa/test_tc_ui_45_b_class_averages.py",),
-    ),
     # TS-176 (#974): its two written-ahead cases (TC-LIVE-PIPE-C-19/C-20) were unmarked when
     # #996 and #998 landed.
     # --- TS-178/TS-185/TS-186 ---------------------------------------------------------
     # C-15, REQ-11's refused-command arm and UI-03's R arm were unmarked when #1006
     # and #1007 landed; the shipped bundle now carries the named run states and
     # the enumerated run controls those cases assert.
-    # --- TS-186 (#984), a defect found while writing TC-LIVE-UI-02 --------------------------
-    #
-    # Not a missing story: #1004's ToastHost is on main, but its `focusWithin` state is set by
-    # the host's `onFocus` and cleared only by its `onBlur`; a keyboard dismissal removes the
-    # focused dismiss control and the restore effect focuses `main h1`, so no `focusout`
-    # reaches the host and every later toast is treated as focused, dropping its five-second
-    # timer. The red regression is `test_tc_live_ui_02_auto_dismiss_after_a_dismissal`. The
-    # probe reads the host's removal path (from `const dismiss =` to the component's first
-    # `return (`) for a `setFocusWithin(false)` reset, or accepts a second reset anywhere;
-    # today the file has exactly one, in `onBlur`. The dispatcher surfaces the fix issue.
-    "ToastHost focusWithin reset after keyboard dismissal": (
-        "command",
-        "python -c \"import pathlib, sys; "
-        "t = pathlib.Path('ui/src/state/StateDisplay.tsx').read_text(encoding='utf-8'); "
-        "body = t.split('const dismiss =', 1)[-1].split('return (', 1)[0]; "
-        "sys.exit(0 if 'setFocusWithin(false)' in body "
-        "or t.count('setFocusWithin(false)') >= 2 else 1)\"",
-        ("tests/browser/spa/test_tc_live_ui_02_notifications.py::"
-         "test_tc_live_ui_02_auto_dismiss_after_a_dismissal",),
-    ),
     # The Daymark T1 (#1080) entry that stood here — the #1077 probe for TC-UI-98/113/114 —
     # is gone because #1072 landed the AI decisions route and the confidence hooks, resolving
     # the probe; the census file is unmarked and no longer written ahead.
-    # --- Daymark T8 (#1087): the kit rule's red fast-tier cases -------------------------------
-    #
-    # TC-UI-60's stylesheet rules are static and belong in the gate, but the screen sheets
-    # moved out of app.css in #1058 still carry literal lengths and one literal shadow, and
-    # `formatMoney` places the cents without grouping thousands. Both are defects, not missing
-    # stories, so each blocker's probe is the case itself: it exits 0 (resolved) exactly when
-    # the case goes green, with no early-fire risk. The probe runs pytest with no marker
-    # filter, so the marked case executes — and it must *not* read a skip as resolved
-    # (`AEH_ESBUILD` absent skips the unit case with exit 0), so a run that reports a skip
-    # is treated as unresolved.
-    "#1087 kit px — TC-UI-60's screen stylesheets carry no literal length": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/artifact/test_tc_ui_60_kit_rule.py"
-        "::test_tc_ui_60_no_screen_stylesheet_has_a_literal_px'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
-        ("tests/artifact/test_tc_ui_60_kit_rule.py",),
-    ),
-    "#1087 money grouping — TC-UI-64's four-figure money case": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/unit/ui/test_tc_ui_64_formatting.py::test_tc_ui_64_money_groups_thousands'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 and ' skipped' not in p.stdout.lower() else 1)\"",
-        ("tests/unit/ui/test_tc_ui_64_formatting.py",),
-    ),
-    # TS-184 (#982): the unverified required-evidence arm is written ahead of the aggregate
-    # hook's accepted-verdict citation check (#998's behavior). The probe is the case itself:
-    # it runs with no marker filter and resolves the moment the console read stops calling the
-    # cell final.
-    "#998 evidence gating (TS-184 REQ-09 unverified arm)": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/integration/console/test_tc_live_req_09_run_supervision.py"
-        "::test_tc_live_req_09_unverified_required_evidence_is_not_final'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 else 1)\"",
-        ("tests/integration/console/test_tc_live_req_09_run_supervision.py::"
-         "test_tc_live_req_09_unverified_required_evidence_is_not_final",),
-    ),
-    # TS-182 (#980): two blank-isolation arms still differ from the current #996 behavior.
-    # Each probe is the case itself, with no marker filter, so it resolves when the behavior
-    # and the case agree.
-    "#996 blank isolation (TS-182 remaining arms)": (
-        "command",
-        "python -c \"import subprocess, sys; "
-        "p = subprocess.run([sys.executable, '-m', 'pytest', '-q', '--no-header', "
-        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
-        "::test_tc_live_pipe_02_score_and_unit_completion_commit_together', "
-        "'tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py"
-        "::test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete'], "
-        "capture_output=True, text=True); "
-        "sys.exit(0 if p.returncode == 0 else 1)\"",
-        ("tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
-         "test_tc_live_pipe_02_score_and_unit_completion_commit_together",
-         "tests/integration/pipe/test_tc_live_pipe_02_blank_isolation.py::"
-         "test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete"),
-    ),
+    # --- Daymark T8 (#1087): resolved. `formatMoney` groups thousands (TC-UI-64) and the screen
+    # sheets read border widths, the touch target and the progress ring from tokens, with
+    # breakpoints in rem (TC-UI-60); both cases run unmarked and their entries are gone.
+    # TS-182 (#980): the two blank-isolation arms resolved on back-to-green — the atomic-commit
+    # fault now breaks only the nonresponse worker's write, and the all-parked arm reads the
+    # results revision's named `not_marked` outcome (FR-GRADE-24).
 }
 
 def blocker_is_resolved(kind: str, target: str, repo_root: Any) -> bool:

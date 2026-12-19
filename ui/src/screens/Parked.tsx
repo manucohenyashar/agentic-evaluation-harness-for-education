@@ -8,7 +8,7 @@ import { useNavigate } from "../navigate";
 import { sharedNames, studentLabel, studentName } from "../studentNames";
 import { useScreenRead } from "../useScreenRead";
 import { formatDate } from "../components/ui/format";
-import { Dialog, InfoTip } from "../components/ui";
+import { Dialog, EmptyState, InfoTip } from "../components/ui";
 import "../styles/screens/parked.css";
 
 /**
@@ -233,6 +233,7 @@ function decisionLabel(resolution: string): string {
 }
 
 export function Parked() {
+  const navigate = useNavigate();
   const read = useScreenRead<ParkedDoc>("/api/v1/parked");
   const action = useActionState(read.retry);
 
@@ -315,7 +316,17 @@ export function Parked() {
       {(data) => (
         <>
           {data.parked.length === 0 ? (
-            <p data-field="parked.items">No papers are parked. This page is for problems loading papers. If marking stopped or a mark is missing, open Grading issues from Jobs or Monitor.</p>
+            <div data-field="parked.items">
+              <EmptyState
+                title="No papers are parked."
+                text="This page is for problems loading papers. If marking stopped or a mark is missing, open Grading issues from Jobs or Monitor."
+                action={(
+                  <button type="button" className="button" onClick={() => navigate("/papers")}>
+                    Open papers
+                  </button>
+                )}
+              />
+            </div>
           ) : (
             <>
               <p className="parked-summary">

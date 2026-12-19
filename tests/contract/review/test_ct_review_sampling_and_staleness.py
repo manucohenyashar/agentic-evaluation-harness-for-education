@@ -154,6 +154,38 @@ def test_tc_review_c11_the_blind_sample_draws_inside_its_range_over_judged_crite
         )
 
 
+def test_tc_review_109_the_blind_sample_draws_auto_accepted_cells_and_never_reviewed_ones():
+    """`TC-REVIEW-109` (FR-REVIEW-12, CT-REVIEW-11, CT-STATS-11). The blind sample is drawn from
+    every judged cell, not only the flagged ones. M-STATS compares the error rate of
+    auto-accepted judgments with that of reviewed ones, and needs blind labels for both; drawn
+    from the flagged cells alone, a class the system was sure about got no sample and no
+    validation record (found by TC-CONFORM-20).
+
+    A `reviewed` cell was already seen by the teacher and a `triage` cell waits on the operator,
+    so neither can be marked blind."""
+    build_review = require(REVIEW_MODULE, "build_review", issue="#111")
+    low, _high = vocab.BLIND_SAMPLE_RANGE
+
+    def routed(routing, count, prefix):
+        return [
+            dataclasses.replace(row, score_id=f"{prefix}-{i}", submission_id=f"{prefix}-{i}",
+                                routing=routing)
+            for i, row in enumerate(broken.flagged_population(count))
+        ]
+
+    service = build_review(scores=[
+        *routed("auto", low, "auto"), *routed("reviewed", 30, "seen"), *routed("triage", 30, "op")])
+    session = service.blind_sample(run_id="run-1", n=low)
+    assert {item.submission_id for item in session.items} == {f"auto-{i}" for i in range(low)}, (
+        f"a run of {low} auto-accepted cells drew {[i.submission_id for i in session.items]}")
+
+    mixed = build_review(scores=[*routed("auto", 60, "auto"), *routed("queued", 60, "queued")])
+    drawn = {item.submission_id.split("-")[0]
+             for item in mixed.blind_sample(run_id="run-1", n=25).items}
+    assert drawn == {"auto", "queued"}, (
+        f"a draw of 25 over 60 auto-accepted and 60 queued cells reached only {sorted(drawn)}")
+
+
 def test_tc_review_c11_the_blind_sample_refuses_a_draw_outside_its_stated_range():
     """The other side of the range, which the acceptance test above cannot see.
 

@@ -53,6 +53,8 @@ def main(argv: list[str]) -> int:
     print("ACCEPTED")
     print(f"  profile ............ {summary.backend_profile}   (from {source}; cohort consent class: {consent})")
     print(f"  page reader ........ {summary.transcriber.build_id}")
+    for index, backup in enumerate(run_config.escalation_transcribers, start=1):
+        print(f"  backup reader {index} .... {backup.build_id}")
     for index, member in enumerate(summary.panel, start=1):
         print(f"  judge {index} ............ {member.build_id}")
     engine = summary.decision_engine

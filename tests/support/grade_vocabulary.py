@@ -167,11 +167,16 @@ def write_scored_cells(handle: Any, rows: Sequence[tuple]) -> None:
     aggregates). A case that writes labels on the cells needs that unit too: a label derives
     its `origin` from the cell's work units, with no default (FR-REVIEW-25, #867). The unit
     carries M-ORCH's `base` origin and is written only for a cell that has no scoring unit yet,
-    and only where the cohort holds the submission.
+    and only where the cohort holds the submission. The cell also carries the panel's size: a
+    scored cell was read by its three judges, and the blind draw takes only judged cells
+    (FR-REVIEW-12).
     """
     write_criterion_scores(handle, rows)
     with handle.transaction() as tx:
         for submission_id, criterion_id, *_rest in rows:
+            tx.execute("UPDATE criterion_score SET judge_count = 3 WHERE submission_id = :s "
+                       "AND criterion_id = :c AND COALESCE(judge_count, 0) = 0",
+                       s=submission_id, c=criterion_id)
             tx.execute(
                 "INSERT OR IGNORE INTO work_unit "
                 "(work_id, run_id, submission_id, criterion_id, stage, status, origin) "

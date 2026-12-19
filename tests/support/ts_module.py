@@ -64,22 +64,35 @@ def call(module: str, calls: list[tuple[str, list[Any]]],
         modules = Path(esbuild).resolve().parent.parent
         if modules.name == "node_modules":
             process_env["NODE_PATH"] = str(modules)
+        # A render case bundles `react-dom/server` beside the module: the runner sits in a
+        # temp dir, where Node's ESM loader cannot see ui/node_modules (it ignores
+        # NODE_PATH), and one bundle keeps the module and the renderer on one React copy.
+        entry = Path(scratch) / "entry.mjs"
+        source = (UI / "src" / module).as_posix()
+        entry.write_text(
+            f"export * from {json.dumps(source)};\n"
+            + ("export { renderToStaticMarkup as __render } from 'react-dom/server';\n"
+               if render else ""),
+            encoding="utf-8")
+        if "NODE_PATH" not in process_env and (UI / "node_modules").is_dir():
+            process_env["NODE_PATH"] = str(UI / "node_modules")
         build = subprocess.run(
-            [esbuild, str(UI / "src" / module), "--bundle", "--format=esm",
-             "--platform=node", f"--outfile={bundle}", "--log-level=error"],
+            [esbuild, str(entry), "--bundle", "--format=esm",
+             "--platform=node", f"--outfile={bundle}", "--log-level=error",
+             # react-dom/server is CommonJS and requires Node built-ins; an ESM bundle
+             # needs a real `require` for those.
+             "--banner:js=import { createRequire as __cr } from 'node:module';"
+             " const require = __cr(import.meta.url);"],
             capture_output=True, text=True, timeout=120, env=process_env)
         assert build.returncode == 0, f"esbuild failed on {module}: {build.stderr}"
         runner = Path(scratch) / "run.mjs"
         prelude = "".join(f"process.env[{json.dumps(key)}] = {json.dumps(value)};\n"
                           for key, value in (env or {}).items())
-        render_import = ("import { renderToStaticMarkup } from 'react-dom/server';\n"
-                         if render else "")
-        render_call = ("renderToStaticMarkup(value)" if render else "value")
+        render_call = ("m.__render(value)" if render else "value")
         runner.write_text(
             prelude
             + "const m = await import('./module.mjs');\n"
-            + render_import
-            + "import { readFileSync } from 'node:fs';\n"
+            "import { readFileSync } from 'node:fs';\n"
             "const calls = JSON.parse(readFileSync(process.argv[2], 'utf8'));\n"
             "const out = calls.map(([name, args]) => {\n"
             "  const before = JSON.stringify(args);\n"

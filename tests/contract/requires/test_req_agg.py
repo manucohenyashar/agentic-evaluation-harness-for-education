@@ -70,6 +70,9 @@ def test_tc_req_17_the_escalation_decision_is_pure_and_commits_with_its_result(
     assert decisions[0].escalate, f"fixture: the split panel did not decide to escalate: {decisions[0]}"
     assert not writes, f"should_escalate wrote to the store: {writes}"
 
+    # The undo above also dropped the suite's pin on the random arm (tests/conftest.py). A cell
+    # the arm draws gets its five judges at enumeration, which leaves nothing to widen.
+    monkeypatch.setenv("HARNESS_ORCH_RANDOM_ARM_RATE", "0")
     store = open_store(tmp_data_dir)
     try:
         orchestrator, run_id, _v = seed_run(store, submissions=("S001",), criteria=_OPEN)

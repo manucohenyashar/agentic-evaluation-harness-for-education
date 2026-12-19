@@ -237,7 +237,15 @@ export function Jobs() {
     {
       key: "state",
       header: "State",
-      cell: (job) => <JobStateBadge state={job.state} />,
+      // A run can finish without grading anything: "Done" alone would hide that.
+      cell: (job) => (
+        <>
+          <JobStateBadge state={job.state} />
+          {job.award_warning && (
+            <p className="job-warning"><strong>Double-check:</strong> {job.award_warning.split(". ")[0]}.</p>
+          )}
+        </>
+      ),
     },
     {
       key: "progress",

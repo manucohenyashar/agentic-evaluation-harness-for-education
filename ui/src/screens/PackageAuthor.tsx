@@ -114,15 +114,16 @@ const CONSTRUCT_WORDS: Record<string, string> = {
   other: "something the read cannot show",
 };
 
-/** Where a physical page is known, the read-back is marked with it; where the format has
- * no pages (a Word or text file), no page is named — the read is not the printed layout
- * and is never dressed up as one (FR-UI-59). */
-function BlockPageMark({ block }: { block: PreviewBlockDoc }) {
-  return block.page === null || block.page === undefined ? (
-    null
-  ) : (
-    <span className="preview-page">Page {block.page}</span>
-  );
+/** Where a physical page is known, the read-back names it once, on its own line above the
+ * page's text; where the format has no pages (a Word or text file), no page is named — the
+ * read is not the printed layout and is never dressed up as one (FR-UI-59). */
+function PageLine({ page }: { page: number | null | undefined }) {
+  return page === null || page === undefined ? null : <p className="preview-page">Page {page}</p>;
+}
+
+/** Whether `blocks[index]` is the first block of a new page. */
+function startsPage(blocks: Array<{ page?: number | null }>, index: number): boolean {
+  return index === 0 || blocks[index]?.page !== blocks[index - 1]?.page;
 }
 
 /** One table cell's content: the cell's text, or the typed content it holds (a cell with
@@ -249,7 +250,6 @@ function PreviewBlockContent({ block }: { block: PreviewBlockDoc }) {
           : "h6";
       return (
         <Tag className="preview-heading preview-text">
-          <BlockPageMark block={block} />
           {block.text}{block.break_after ?? ""}
         </Tag>
       );
@@ -257,14 +257,12 @@ function PreviewBlockContent({ block }: { block: PreviewBlockDoc }) {
     case "paragraph":
       return (
         <p className="preview-text">
-          <BlockPageMark block={block} />
           {block.text}{block.break_after ?? ""}
         </p>
       );
     case "table":
       return (
         <div className="preview-table-block">
-          <BlockPageMark block={block} />
           <PreviewTable block={block} />
         </div>
       );
@@ -272,7 +270,6 @@ function PreviewBlockContent({ block }: { block: PreviewBlockDoc }) {
       return (
         <figure className="preview-omission">
           <figcaption>
-            <BlockPageMark block={block} />
             A picture stands here{block.text ? ` — ${block.text}` : ""}. The read shows
             where it is, not the picture itself.
           </figcaption>
@@ -282,7 +279,6 @@ function PreviewBlockContent({ block }: { block: PreviewBlockDoc }) {
       return (
         <figure className="preview-omission">
           <figcaption>
-            <BlockPageMark block={block} />
             Your file has {CONSTRUCT_WORDS[block.construct ?? "other"] ?? block.construct}{" "}
             here; the read does not show it.
           </figcaption>
@@ -319,14 +315,17 @@ function BlockSequence({ blocks }: { blocks: PreviewBlockDoc[] }) {
 }
 
 /** The sequence's groups: consecutive list-item blocks with the same numbering as one
- * list, every other block standing alone. */
+ * list, every other block standing alone. A list never crosses a page: the page line
+ * stands between its two parts. */
 function groupBlocks(blocks: PreviewBlockDoc[]): Array<{ list: ListGroup } | { block: PreviewBlockDoc }> {
   const groups: Array<{ list: ListGroup } | { block: PreviewBlockDoc }> = [];
   for (const block of blocks) {
     if (block.kind === "list_item") {
       const ordered = block.ordered === true;
       const last = groups[groups.length - 1];
-      if (last !== undefined && "list" in last && last.list.ordered === ordered) {
+      const samePage = last !== undefined && "list" in last
+        && last.list.items[0]?.block.page === block.page;
+      if (last !== undefined && "list" in last && last.list.ordered === ordered && samePage) {
         last.list.items.push({ level: block.level ?? null, block });
       } else {
         groups.push({ list: { ordered, items: [{ level: block.level ?? null, block }] } });
@@ -345,10 +344,13 @@ function groupBlocks(blocks: PreviewBlockDoc[]): Array<{ list: ListGroup } | { b
 function PreviewReadback(
   { blocks, className }: { blocks: PreviewBlockDoc[]; className?: string },
 ) {
+  const groups = groupBlocks(blocks);
+  const heads = groups.map((group) => "list" in group ? group.list.items[0]?.block ?? {} : group.block) as Array<{ page?: number | null }>;
   return (
     <ol className={className === undefined ? "preview-blocks" : `preview-blocks ${className}`}>
-      {groupBlocks(blocks).map((group, index) => (
+      {groups.map((group, index) => (
         <li key={index}>
+          {startsPage(heads, index) && <PageLine page={heads[index]?.page} />}
           {"list" in group ? (
             <PreviewList nodes={listTree(group.list.items)} ordered={group.list.ordered} />
           ) : (
@@ -566,9 +568,10 @@ function PreviewOutline(
       {blocks === null && (doc.blocks ?? []).length > 0 && (
         <Disclosure summary="Show all the text" className="preview-raw">
           <ol className="preview-blocks">
-            {(doc.blocks ?? []).map((block) => (
+            {(doc.blocks ?? []).map((block, index, all) => (
               <li key={block.ordinal}>
-                <span className="preview-page">Page {block.page}</span> {block.text}
+                {startsPage(all, index) && <PageLine page={block.page} />}
+                {block.text}
               </li>
             ))}
           </ol>
@@ -920,7 +923,9 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
     setFiles((current) => [...current, ...next]);
     // A new selection invalidates any preview in flight or shown: the answers that come
     // back — or are already shown — belong to the files as they stood, not as they stand.
+    // The dropped read is no longer waited for either, or the new files would never be read.
     previewSeq.current += 1;
+    setPreviewBusy(false);
     setPreview(null);
     setPreviewFiles([]);
     setPreviewError(null);
@@ -929,6 +934,7 @@ export function PackageAuthor({ packageId }: { packageId: string | null }) {
   const removeFile = (key: string): void => {
     setFiles((current) => current.filter((item) => item.key !== key));
     previewSeq.current += 1;
+    setPreviewBusy(false);
     setPreview(null);
     setPreviewFiles([]);
     setPreviewError(null);

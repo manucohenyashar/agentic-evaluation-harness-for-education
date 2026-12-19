@@ -91,7 +91,8 @@ from .sources import (
     select_profile_config,
 )
 from .panel import compute_panel_build_ref
-from .panel_profile import ESCALATION_JUDGES_KEY, panel_for_profile
+from .panel_profile import (
+    BACKUP_READERS_KEY, backup_reader_refs, ESCALATION_JUDGES_KEY, panel_for_profile)
 from .consent import consent_override_for, CONSENTED_CLASSES, ConsentOverride, REMOTE_PROFILES
 from .qa_model import QA_MODEL_KEY
 from .orch_knobs import (
@@ -134,7 +135,9 @@ __all__ = [
     "CONSOLE_KEYS",
     "effective_config",
     "ESCALATION_BUDGET_FILE_KEY",
+    "BACKUP_READERS_KEY",
     "ESCALATION_JUDGES_KEY",
+    "backup_reader_refs",
     "ORCH_KEYS",
     "OrchKnobs",
     "RANDOM_ARM_RATE_FILE_KEY",

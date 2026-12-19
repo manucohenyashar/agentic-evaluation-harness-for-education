@@ -70,7 +70,8 @@ def test_tc_console_124_drawn_students_totals_are_held_back_while_the_draw_is_op
     with eng7_console(tmp_path / "w", tmp_path / "work", monkeypatch, network_guard) as served:
         subs = sorted(served.names())
         kept = subs[0]
-        served.execute("UPDATE criterion_score SET routing = 'auto' WHERE run_id = ? AND "
+        # Already reviewed by the teacher, so it can no longer be marked blind and is not drawn.
+        served.execute("UPDATE criterion_score SET routing = 'reviewed' WHERE run_id = ? AND "
                        "submission_id = ?", served.run_id, kept)
         before, _documents = _students(served)
 

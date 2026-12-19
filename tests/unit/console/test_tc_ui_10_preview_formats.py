@@ -78,6 +78,13 @@ def test_preview_read_still_accepts_the_pdf_upload() -> None:
     assert answer["stats"]["page_count"] >= 1
 
 
+def test_a_pdf_that_reads_cleanly_carries_no_standing_disclaimer() -> None:
+    """`TC-CONSOLE-134`: a warning names something about THIS file. Every readable PDF once
+    carried "tables and pictures are not detected yet", whatever was in it."""
+    name, data = _file("AF-01", "hist7-rome-01-test-and-grading.pdf")
+    assert _preview_document(name, data)["warnings"] == []
+
+
 def test_preview_read_leaves_the_unreadable_kind_to_the_intake_matrix() -> None:
     """AF-18's legacy `.doc` is refused with FR-AUTHOR-28's own sentence and its next
     step — the matrix row, not a console paraphrase (`TC-AUTHOR-37a`'s sentence)."""

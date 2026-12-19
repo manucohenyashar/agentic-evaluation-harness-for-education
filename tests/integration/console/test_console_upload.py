@@ -256,9 +256,11 @@ def test_tc_console_27_s2_accepts_pdf_parts_shows_their_order_first_and_stores_c
             "",
         )
         text = visible_text(calibration).lower()
-        if "stored" not in text or "later version" not in text:
-            problems.append(f"the calibration card does not say the papers are stored for a later "
-                            f"version: {text!r}")
+        # The withdrawn behaviour was "stored for a later version" (CT-SETUP-11 as amended by the
+        # statistical-validity delta): the papers are marked now, apart from the class.
+        if "never appear in this class's results" not in text or "later version" in text:
+            problems.append(f"the calibration card does not say the marked examples stay out of "
+                            f"this class's results: {text!r}")
         if "ambigu" in text:
             problems.append(f"the calibration card claims ambiguity discovery: {text!r}")
         if "transcription starts after" not in element_text(page, "transcription").lower():

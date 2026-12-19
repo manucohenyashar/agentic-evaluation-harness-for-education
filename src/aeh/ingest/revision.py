@@ -8,11 +8,13 @@ import re
 import uuid
 from typing import Sequence
 
-from aeh.ocr_prompts import load_ingest_prompt
+from aeh.conf import ModelRef
+from aeh.ocr_prompts import load_ingest_prompt, OcrPrompt
 
 from .settings import _configured_dpi, DocumentId, LOGGER, TRANSCRIPTION_PROMPT_VERSION
 from .descriptions import _jaccard_similarity
 from .errors import IngestError
+from .page_readers import Reading
 from .rasterizer import PageImage
 from .schema import INGEST_STATEMENTS
 from .records import PageReplacement
@@ -39,6 +41,7 @@ class RevisionMixin:
             # iterate positions 1..N and take (blob, page_no) from each entry. The
             # page_number/marker tiers INTERLEAVE pages across files, so a running
             # per-blob counter would silently replace the wrong page and lose another.
+            source_blobs: list[str] = []
             page_sequence = [
                 (entry["blob_hash"], entry["page_no"])
                 for entry in sorted(provenance["pages"],
@@ -57,6 +60,99 @@ class RevisionMixin:
         # whole new document (FR-INGEST-47); an edit between its pages cannot split it.
         prompt = load_ingest_prompt(
             baseline_version=TRANSCRIPTION_PROMPT_VERSION)
+        reading, _, readers_tried = self._read_with_backups(
+            lambda model: self._read_revision(
+                document_id, row["kind"], page_sequence, source_blobs, dict(replacements),
+                prompt, model),
+            tuple(self._declared_questions()))
+        markdown_parts, raw_parts, layers, new_provenance_pages, revision_regions_all, \
+            transcriber_ref = reading
+        new_id = f"doc-{uuid.uuid4().hex[:12]}"
+        markdown = self._assemble(markdown_parts)
+        content_hash = hashlib.sha256(markdown.encode("utf-8")).hexdigest()
+        # The revision's own provenance (FR-INGEST-07): the replaced positions point
+        # at the RESCAN blob they actually came from — copying the parent's record
+        # verbatim would claim a citation's page is the pre-correction scan.
+        order_source = (provenance.get("order_source", "operator")
+                        if isinstance(provenance, dict) else "operator")
+        pages_with_layer = sum(1 for layer in layers if layer)
+        divergence = max(
+            (1.0 - _jaccard_similarity(layer, text)
+             for layer, text in zip(layers, raw_parts) if layer),
+            default=None,
+        )
+        with self._handle.transaction() as tx:
+            tx.execute(INGEST_STATEMENTS["insert_document"],
+                       document_id=new_id, submission_id=row["submission_id"],
+                       content_hash=content_hash, markdown=markdown,
+                       transcriber_ref=transcriber_ref,
+                       prompt_template_version=prompt.version,
+                       kind=row["kind"], parent_doc_id=document_id,
+                       source_blobs=json.dumps(
+                           {"order_source": order_source,
+                            "pages": new_provenance_pages,
+                            # FR-INGEST-48: the readers tried, when the first did not do.
+                            **({"page_readers": readers_tried} if readers_tried is not None
+                               and len(readers_tried["tried"]) > 1 else {}),
+                            # FR-INGEST-14: a revision does not re-run the second
+                            # description; with a register injected that is stated,
+                            # so the revised head never reads as "not high-risk".
+                            **({"second_description_pass": {
+                                "status": "not_run",
+                                "reason": "revise_document does not run the "
+                                          "FR-INGEST-14 pass; re-ingest the "
+                                          "submission to describe its graphics again",
+                                "declared_criteria": list(self._high_risk)}}
+                               if self._high_risk else {})}, sort_keys=True),
+                       pages_with_text_layer=pages_with_layer or None,
+                       text_layer_divergence=divergence,
+                       created_at=self._now())
+            for region in revision_regions_all:
+                tx.execute(INGEST_STATEMENTS["insert_region"],
+                           region_id=region["region_id"],
+                           document_id=new_id,
+                           page_no=region["page_no"],
+                           element_kind=region["element_kind"],
+                           region_kind=region["region_kind"],
+                           description=region["description"],
+                           retraction=region["retraction"],
+                           ocr_conf=region.get("ocr_conf"),
+                           content_state=region["content_state"],
+                           selection_state=region["selection_state"],
+                           selection=region["selection"],
+                           crop_ref=region.get("crop_ref"),
+                           content=region["content"],
+                           source_hash=region["source_hash"],
+                           page_index=region["page_index"],
+                           position=region["position"],
+                           is_untrusted_content=1 if row["kind"] == "submission" else 0,
+                           description_secondary=None,
+                           # `#373`: the revision's regions are freshly parsed, so the
+                           # question in force came with them — carry it to the column
+                           # rather than letting the new document's rows read NULL and
+                           # send their consumers back to positional inference.
+                           question_id=region.get("question_id"))
+                for token in re.findall(r"<unresolved>(.*?)</unresolved>",
+                                        region["content"] or ""):
+                    if token.strip():
+                        tx.execute(INGEST_STATEMENTS["insert_unresolved_token"],
+                                   token=token.strip().lower(),
+                                   region_id=region["region_id"],
+                                   document_id=new_id)
+        LOGGER.info(
+            "revised document %s into %s pages_replaced=%d content_hash=%s "
+            "regions=%d",
+            document_id, new_id, len(replacement_pages), content_hash[:12],
+            len(revision_regions_all),
+        )
+        return new_id
+
+    def _read_revision(
+        self, document_id: DocumentId, kind: str, page_sequence: list[tuple[str, int]] | None,
+        source_blobs: list[str], replacements: dict[int, str], prompt: OcrPrompt,
+        reader: ModelRef,
+    ) -> Reading:
+        """Every page of the corrected document read by one model, nothing written yet."""
         markdown_parts: list[str] = []
         # The divergence measure reads the RAW transcripts (FR-INGEST-03): the
         # untrusted-marker protocol (#42) is scaffolding the harness adds after
@@ -127,7 +223,7 @@ class RevisionMixin:
                                          height_px=rescan[0].height_px)
                         blob_hash, page_no = replacement, 1
                     completion = self._transcribe_page(
-                        page, blob_hash, declared=declared, prompt=prompt)
+                        page, blob_hash, declared=declared, prompt=prompt, reader=reader)
                     if (transcriber_ref is not None
                             and completion.resolved_build != transcriber_ref):
                         raise IngestError(
@@ -142,7 +238,7 @@ class RevisionMixin:
                     # FR-INGEST-35 holds on corrections: a revised SUBMISSION page
                     # is re-emitted marked like the original (the region rows
                     # already key their column off the document's kind).
-                    text = (completion.text if row["kind"] != "submission"
+                    text = (completion.text if kind != "submission"
                             else _mark_untrusted_content(completion.text))
                     markdown_parts.append(text)
                     layers.append(self._rasterizer.text_layer(
@@ -205,7 +301,7 @@ class RevisionMixin:
                                              width_px=rescan[0].width_px,
                                              height_px=rescan[0].height_px)
                         completion = self._transcribe_page(
-                            page, blob_hash, declared=declared, prompt=prompt)
+                            page, blob_hash, declared=declared, prompt=prompt, reader=reader)
                         if (transcriber_ref is not None
                                 and completion.resolved_build != transcriber_ref):
                             raise IngestError(
@@ -215,7 +311,7 @@ class RevisionMixin:
                             )
                         transcriber_ref = completion.resolved_build
                         raw_parts.append(completion.text)
-                        text = (completion.text if row["kind"] != "submission"
+                        text = (completion.text if kind != "submission"
                                 else _mark_untrusted_content(completion.text))
                         markdown_parts.append(text)
                         layers.append("")
@@ -242,79 +338,8 @@ class RevisionMixin:
         finally:
             if self._residency is not None:
                 self._residency.release("transcriber")
-        new_id = f"doc-{uuid.uuid4().hex[:12]}"
-        markdown = self._assemble(markdown_parts)
-        content_hash = hashlib.sha256(markdown.encode("utf-8")).hexdigest()
-        # The revision's own provenance (FR-INGEST-07): the replaced positions point
-        # at the RESCAN blob they actually came from — copying the parent's record
-        # verbatim would claim a citation's page is the pre-correction scan.
-        order_source = (provenance.get("order_source", "operator")
-                        if isinstance(provenance, dict) else "operator")
-        pages_with_layer = sum(1 for layer in layers if layer)
-        divergence = max(
-            (1.0 - _jaccard_similarity(layer, text)
-             for layer, text in zip(layers, raw_parts) if layer),
-            default=None,
-        )
-        with self._handle.transaction() as tx:
-            tx.execute(INGEST_STATEMENTS["insert_document"],
-                       document_id=new_id, submission_id=row["submission_id"],
-                       content_hash=content_hash, markdown=markdown,
-                       transcriber_ref=transcriber_ref,
-                       prompt_template_version=prompt.version,
-                       kind=row["kind"], parent_doc_id=document_id,
-                       source_blobs=json.dumps(
-                           {"order_source": order_source,
-                            "pages": new_provenance_pages,
-                            # FR-INGEST-14: a revision does not re-run the second
-                            # description; with a register injected that is stated,
-                            # so the revised head never reads as "not high-risk".
-                            **({"second_description_pass": {
-                                "status": "not_run",
-                                "reason": "revise_document does not run the "
-                                          "FR-INGEST-14 pass; re-ingest the "
-                                          "submission to describe its graphics again",
-                                "declared_criteria": list(self._high_risk)}}
-                               if self._high_risk else {})}, sort_keys=True),
-                       pages_with_text_layer=pages_with_layer or None,
-                       text_layer_divergence=divergence,
-                       created_at=self._now())
-            for region in revision_regions_all:
-                tx.execute(INGEST_STATEMENTS["insert_region"],
-                           region_id=region["region_id"],
-                           document_id=new_id,
-                           page_no=region["page_no"],
-                           element_kind=region["element_kind"],
-                           region_kind=region["region_kind"],
-                           description=region["description"],
-                           retraction=region["retraction"],
-                           ocr_conf=region.get("ocr_conf"),
-                           content_state=region["content_state"],
-                           selection_state=region["selection_state"],
-                           selection=region["selection"],
-                           crop_ref=region.get("crop_ref"),
-                           content=region["content"],
-                           source_hash=region["source_hash"],
-                           page_index=region["page_index"],
-                           position=region["position"],
-                           is_untrusted_content=1 if row["kind"] == "submission" else 0,
-                           description_secondary=None,
-                           # `#373`: the revision's regions are freshly parsed, so the
-                           # question in force came with them — carry it to the column
-                           # rather than letting the new document's rows read NULL and
-                           # send their consumers back to positional inference.
-                           question_id=region.get("question_id"))
-                for token in re.findall(r"<unresolved>(.*?)</unresolved>",
-                                        region["content"] or ""):
-                    if token.strip():
-                        tx.execute(INGEST_STATEMENTS["insert_unresolved_token"],
-                                   token=token.strip().lower(),
-                                   region_id=region["region_id"],
-                                   document_id=new_id)
-        LOGGER.info(
-            "revised document %s into %s pages_replaced=%d content_hash=%s "
-            "regions=%d",
-            document_id, new_id, len(replacement_pages), content_hash[:12],
-            len(revision_regions_all),
-        )
-        return new_id
+        return Reading(
+            pages=tuple((text, page["blob_hash"], page["page_no"])
+                        for text, page in zip(raw_parts, new_provenance_pages, strict=True)),
+            kept=(markdown_parts, raw_parts, layers, new_provenance_pages,
+                  revision_regions_all, transcriber_ref))

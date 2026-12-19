@@ -93,6 +93,7 @@ from aeh.orch import (
 )
 from aeh.prov import RecordedFixtureProvider, SamplingParams
 
+from tests.support.redesign_vocabulary import SCAN_FAMILIES
 from tests.support import console_redesign_world as crw
 from tests.support import journey_world as jw
 from tests.support import rubric_methods as rm
@@ -252,7 +253,9 @@ RAW_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # grading point's teacher label (`screen_reads.py:357`, CT-CONSOLE-31's fix), and
     # the teacher-guide manual renders "Q1–Q3" as teacher copy. Disclosed to the
     # coordinator as a plan-vs-design discrepancy for /create-test-plan to settle.
-    ("an HTTP status code", re.compile(r"\b[45]\d\d\b")),
+    # TC-CONSOLE-74's own spelling of the leak ("HTTP 403", "403 Forbidden"): a bare number in
+    # range is a legitimate figure ("a whole number from 1 to 480").
+    ("an HTTP status code", re.compile("|".join(SCAN_FAMILIES["http_codes"]))),
     ("a module name", re.compile(r"\bM-[A-Z]{2,}")),
     ("a config key", re.compile(r"\bHARNESS_[A-Z_]+\b")),
 )
@@ -415,6 +418,11 @@ class _AdoptedShape:
     @property
     def MCQ_CRITERION_IDS(self) -> tuple[str, ...]:
         return self.mcq_ids
+
+    @property
+    def CRITERIA(self) -> tuple[SimpleNamespace, ...]:
+        """The judged lines: what `pipe_world.CaptureProvider` matches a request against."""
+        return tuple(self.by_id[cid] for cid in self.open_ids)
 
 
 def _adopt_shape(store, spec: JourneySpec, package_id: str) -> _AdoptedShape:
@@ -672,6 +680,7 @@ class JourneyWorld(SynthWorld):
         self.resolved = self._resolved
         self.run_id = self.orchestrator.create_run(
             self.cohort_id, self.version, self._resolved, run_id=self.run_id)
+        self.pin_run_manifest()
         self.enumeration = self.orchestrator.enumerate_units(self.run_id)
         self._stage_spans()
         return self.run_id
@@ -846,6 +855,24 @@ def _work_review_queue(store, run_id: str, cohort_id: str) -> None:
         review.close()
 
 
+def _skip_blind_sample(store, run_id: str, cohort_id: str) -> None:
+    """The blind sample's leg, on BOTH twins: drawn, then skipped, through the M-REVIEW door
+    the console's Skip performs. A drawn sample holds its papers' marks back until the teacher
+    marks or skips it (ADR-58), and the console draws it whenever it first shows the run
+    finished: without this step the drill-down is readable or hidden by the poll's timing."""
+    from aeh.pipeline import promote_administration
+    from aeh.review import open_review
+
+    review = open_review(store.data_dir, run_id=run_id, actor="teacher",
+                         catalog=_run_catalog(store, cohort_id, run_id))
+    try:
+        review.blind_sample(run_id)
+        review.skip_blind_sample(run_id)
+    finally:
+        review.close()
+    promote_administration(store, run_id, "skip")
+
+
 def _review_and_finalize(store, run_id: str, cohort_id: str) -> None:
     """The review and finalize legs: the same queue walk, then the batch settle
     through ``GradingService`` — the library the console's ``finalize batch`` control
@@ -853,6 +880,7 @@ def _review_and_finalize(store, run_id: str, cohort_id: str) -> None:
     from aeh.grade import GradingService
 
     _work_review_queue(store, run_id, cohort_id)
+    _skip_blind_sample(store, run_id, cohort_id)
     GradingService(store).finalize_batch(run_id, actor="teacher")
 
 
@@ -1398,23 +1426,18 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             dialog = _dialog(page)
             _wait_for(page, lambda: dialog.count() > 0 and dialog.first.is_visible(),
                       "the start confirmation to open")
-            # The profile's name rides the preview read's banner, composed onto the
-            # run's own frozen configuration — the confirmation carries it (FR-CONSOLE-43).
+            # FR-UI-86: the confirmation is the teacher's - it repeats the cost, says the
+            # run outlives the browser, and names no settings profile id. (It once carried
+            # the operator banner verbatim under FR-CONSOLE-43, with the profile's name;
+            # #1069 replaced that with plain words, so it is scanned like any screen.)
             dialog_text = dialog.first.inner_text()
-            assert "dev-ci" in dialog_text, (
-                f"{label}: the start confirmation names no profile: {dialog_text!r}")
-            # This dialog is deliberately NOT scanned: FR-CONSOLE-43 pins its content to
-            # the preview read's banner, which is the OPERATOR start-up banner the run
-            # would print (FR-CONF-16's `format_profile_banner` — `HARNESS_PROFILE:` lines
-            # and the canonical `profile_summary` JSON), and RunStart.tsx renders it
-            # verbatim ("the banner the started run would show"). TC-CONSOLE-74's
-            # forbidden-term list therefore cannot hold on this one surface without
-            # overruling FR-CONSOLE-43 — a plan-vs-design discrepancy (like TC-CONSOLE-74's
-            # own Q\d row, disclosed above in RAW_PATTERNS) for /create-test-plan to
-            # settle: either the confirmation gets a teacher-worded banner (a design delta
-            # and a /fix-issue), or the plan exempts the run-start confirmation. Scanning
-            # it here would fail the journey on vocabulary the design itself places.
-            # visited.append(("/run start confirm", dialog_text))
+            assert "The run keeps going if you close the browser." in dialog_text, (
+                f"{label}: the start confirmation does not say the run outlives the "
+                f"browser (FR-UI-86): {dialog_text!r}")
+            assert "dev-ci" not in dialog_text, (
+                f"{label}: the start confirmation names the settings profile id "
+                f"(FR-UI-86): {dialog_text!r}")
+            visited.append(("/run start confirm", dialog_text))
             confirm = [dialog.first.get_by_role("button", name=re.compile(
                 r"^\s*start", re.I)).nth(i)
                 for i in range(dialog.first.get_by_role(
@@ -1459,6 +1482,7 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             _goto(page, "/review")
             assert spa.main_text(page), f"{label}: the review screen renders nothing"
             _work_review_queue(store, run_id, spec.cohort_id)
+            _skip_blind_sample(store, run_id, spec.cohort_id)
             status, outcome = post_json(
                 port, "/api/v1/actions/finalize-batch",
                 {"run_id": run_id, "actor": "teacher"})
@@ -1489,9 +1513,22 @@ def _serve_and_drive(store, console_dir: Path, scratch: Path, cfg: Any,
             assert spa.main_text(page), f"{label}: the results screen renders nothing"
             _goto(page, f"/results/students/{chosen_sid}")
             drill_text = spa.main_text(page)
-            assert "What the paper shows" in drill_text, (
+            # The student page quotes the paper's own words on each grading point's card
+            # (FR-UI-92); "What the paper shows" is the review screen's heading.
+            quotes = page.locator(".criterion-card .evidence blockquote")
+            from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+            try:
+                quotes.first.wait_for(state="visible", timeout=10_000)
+                quoted = quotes.first.inner_text().strip("“” \n")
+            except PlaywrightTimeout:
+                quoted = ""
+            drill_text = spa.main_text(page)
+            assert quoted, (
                 f"{label}: the drill-down renders no justification — the evidence "
-                "quotes the aggregation recorded are the journey's justification leg")
+                "quotes the aggregation recorded are the journey's justification leg: "
+                f"{[(c['criterion_id'], [g.get('cited') for g in c.get('graders') or []]) for c in detail['criteria']]!r}"
+                f" on {drill_text[:1500]!r}")
             assert cell["label"] in drill_text or cid in drill_text, (
                 f"{label}: the drill-down does not show the criterion {cid!r}")
 

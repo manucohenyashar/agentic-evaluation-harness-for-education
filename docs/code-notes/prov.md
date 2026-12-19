@@ -73,7 +73,9 @@ The four seams (`CLAUDE.md`)
 2. **Deterministic transport** — `RecordedFixtureProvider`, landing in the same commit as the
    interface whose dependency it stands in for. It reaches no network on any code path.
 3. **Env-gated knobs** — `HARNESS_FIXTURE_DIR` and `HARNESS_FIXTURE_MAX_CONCURRENCY`, both
-   read once at construction. `HARNESS_RETRY_MAX` and `HARNESS_BACKOFF_BASE_MS` arrive with
+   read once at construction; `HARNESS_FIXTURE_REPLACE_RETRIES` (default 20), read per write,
+   bounds the retry when Windows refuses to move a recording over one a concurrent worker holds
+   open. `HARNESS_RETRY_MAX` and `HARNESS_BACKOFF_BASE_MS` arrive with
    #19, which owns the loop that reads them.
 4. **Stage-level observability** — `Completion` carries the per-call detail next to the text
    (`tokens_in`, `tokens_out`, `latency_ms`, `resolved_build`, `cached_prefix_tokens`), and

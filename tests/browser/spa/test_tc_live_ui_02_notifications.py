@@ -356,27 +356,12 @@ def test_tc_live_ui_02_dismiss_and_clear_change_only_the_transient_stack(
         world["fake"].release()
 
 
-@pytest.mark.writtenahead
 def test_tc_live_ui_02_auto_dismiss_after_a_dismissal(world, tmp_path):
     """The plan's unfocused-clock arm in its strict sequence: after a toast is dismissed from
     the keyboard, the next notification still auto-dismisses while focus is outside the stack.
 
-    **This is a production defect in #1004's landed surface, kept as a red regression.** The
-    host's `focusWithin` state is set by its `onFocus` handler (`ui/src/state/
-    StateDisplay.tsx:118`) and cleared only by its `onBlur` handler (`:119-123`); when the
-    dismissal removes the focused control, no `focusout` reaches the host, and the restore
-    effect (`:93-109`) focuses `main h1` — a focusin outside the host, which never fires its
-    `onBlur` either. `focusWithin` therefore stays true forever, every later toast receives
-    `paused={focusWithin}` (`:129`), and its five-second timer is dropped (`ToastItem`'s
-    effect, `:154-158`). The case fails on the second toast's auto-dismiss, not on a missing
-    story.
-
-    The assertion is deliberately not weakened. Because the surface exists but is wrong, the
-    red-by-design marker is keyed on the **defect** rather than a providing issue:
-    `WRITTEN_AHEAD_BLOCKERS["ToastHost focusWithin reset after keyboard dismissal"]` probes
-    the host's removal path for the reset and fires the gate when the fix lands, so the test
-    rejoins the fast tier instead of sitting red outside it. The dispatcher surfaces the fix
-    issue; this worker does not create one.
+    Removing the focused dismiss control fires no blur, so the host has to settle its own
+    pause when the stack changes; when it did not, every later toast stayed for ever.
     """
     make_class(world["port"], world["roster"])
     origin = f"http://127.0.0.1:{world['port']}"

@@ -3,19 +3,16 @@
  * Students table's cells and the Downloads groups. Every value is a token.
  */
 
-.results-tabs {
-  position: relative;
-}
-
-/* The marks version and the CSV link ride the tab row's right end (no extra row: the
- * agreement block stays inside the first viewport, TC-UI-36). */
+/* The marks version and the CSV link. On a wide screen they ride the tab row's right end, so
+ * the agreement block stays inside the first viewport (TC-UI-36); the wide rule below holds
+ * them to the half the tabs never reach, because laid over the tabs they stop a teacher
+ * opening them (TC-E2E-23). Narrower, they are a row of their own above the tabs. */
 .results-toolbar {
   align-items: center;
   display: flex;
   column-gap: var(--space-3);
-  position: absolute;
-  right: 0;
-  top: 0;
+  justify-content: flex-end;
+  margin: 0 0 var(--space-2);
 }
 
 .marks-quick {
@@ -24,6 +21,42 @@
   flex-wrap: wrap;
   column-gap: var(--space-2);
   row-gap: var(--space-1);
+}
+
+.marks-hints {
+  flex-basis: 100%;
+  font-size: var(--font-size-xs);
+}
+
+.marks-hints .field-format {
+  display: inline;
+  font-size: inherit;
+  margin: 0;
+}
+
+@media (min-width: 80rem) {
+  .results-tabs {
+    position: relative;
+  }
+
+  .results-toolbar {
+    align-items: flex-start;
+    margin: 0;
+    max-width: 55%;
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+
+  .marks-quick {
+    justify-content: flex-end;
+    row-gap: 0;
+  }
+
+  .marks-hints {
+    line-height: var(--space-md);
+    text-align: right;
+  }
 }
 
 .marks-version {
@@ -44,7 +77,7 @@
 .results-overview {
   display: flex;
   flex-direction: column;
-  row-gap: var(--space-4);
+  row-gap: var(--space-3);
 }
 
 .results-tiles {
@@ -56,7 +89,7 @@
 
 .results-tiles .stat-tile {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xs);
   padding: var(--space-3);
@@ -302,8 +335,7 @@
   }
 
   .results-toolbar {
-    margin: 0 0 var(--space-3);
-    position: static;
+    justify-content: flex-start;
   }
 }
 
@@ -318,11 +350,15 @@
 .results-overview .agreement-figures {
   column-gap: var(--space-6);
   columns: 2;
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
+}
+
+.results-overview .agreement-block p {
+  margin: var(--space-2) 0;
 }
 
 .results-overview .agreement-block h2 {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
 }
 
 /* A condition above the tabs reads on one row: its sentence, then its way forward. */
@@ -336,4 +372,11 @@
 
 .results-notice p {
   margin: 0;
+}
+
+/* Side by side, the two hints read as two sentences. */
+@media (min-width: 80rem) {
+  .marks-hints > :first-child::after {
+    content: ".";
+  }
 }

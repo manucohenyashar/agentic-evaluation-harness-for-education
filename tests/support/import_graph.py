@@ -7,7 +7,7 @@ on a reviewer's behalf is that the set of modules containing an egress-capable i
 cardinality one.
 
 This module is that walker. It is here rather than in `harness/` because §4.7 reserves
-`harness.*` for the `blast_radius` / `conform` / `mvvp` entry points, and because nothing
+`harness.*` for the `conform` / `mvvp` entry points, and because nothing
 outside the suite consumes it.
 
 Why static analysis rather than a runtime check

@@ -132,7 +132,10 @@ def rehydrate_run_config(
         agg_knobs=AggKnobs.from_record(provider_config),
         # FR-CONF-41: the frozen escalation jury comes back as recorded. A row with no record
         # (written before the field) rehydrates to the empty jury, not today's profile.
-        escalation_judges=_recorded_escalation_judges(panel_config),
+        escalation_judges=_recorded_refs(panel_config, "escalation_judge", "FR-CONF-41"),
+        # FR-CONF-43: the backup page readers, as recorded; none on a row that names none.
+        escalation_transcribers=_recorded_refs(
+            panel_config, "escalation_transcriber", "FR-CONF-43"),
     )
 
     if cfg is not None:
@@ -142,22 +145,24 @@ def rehydrate_run_config(
     return config
 
 
-def _recorded_escalation_judges(panel_config: Mapping[str, Any]) -> "tuple[ModelRef, ...]":
-    """FR-CONF-41: the run's frozen escalation jury; `()` when the row carries no record.
+def _recorded_refs(panel_config: Mapping[str, Any], key: str,
+                   rule: str) -> "tuple[ModelRef, ...]":
+    """A frozen list of models (the escalation jury, the backup page readers); `()` when the row
+    carries no record.
 
     A row written before the field froze no jury — the pre-freeze behaviour resolved its seats
     from the serving process's configuration, and this reader does not reintroduce that drift.
     An empty tuple is therefore the round-trip form of "no seats past the panel", which keeps
     `NFR-CONF-04`'s field-for-field reproduction exact."""
-    raw = panel_config.get("escalation_judge")
+    raw = panel_config.get(key)
     if raw is None:
         return ()
     if isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence):
         raise ConfigurationError(
-            "persisted escalation_judge must be a sequence of model refs (FR-CONF-41), got "
+            f"persisted {key} must be a sequence of model refs ({rule}), got "
             f"{type(raw).__name__}.")
     return tuple(
-        _ref_from_dict(entry, f"escalation_judge[{index}]")
+        _ref_from_dict(entry, f"{key}[{index}]")
         for index, entry in enumerate(raw)
     )
 

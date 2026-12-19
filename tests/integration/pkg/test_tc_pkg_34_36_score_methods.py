@@ -55,7 +55,6 @@ from tests.support import rubric_methods as rm
 
 pytestmark = pytest.mark.integration
 
-REPO = Path(__file__).resolve().parents[3]
 
 #: Package migration 15 (`FR-PKG-24`, #622): its version and the name CLAUDE.md must carry.
 SCORE_METHOD_VERSION = 15
@@ -93,7 +92,7 @@ def _assert_refused(refusal: rm.Refusal, must_name: tuple[str, ...], what: str,
 
 
 def test_tc_pkg_34_b_the_package_pin_is_15_and_names_pkg_criterion_score_method():
-    """Migration 15 sits under its design name, and the pin, the chain and CLAUDE.md move
+    """Migration 15 sits under its design name, and the pin and the chain move
     together (RISK-119).
 
     This is also the `WRITTEN_AHEAD_BLOCKERS` key for #622: cheap, and true only when migration
@@ -109,10 +108,8 @@ def test_tc_pkg_34_b_the_package_pin_is_15_and_names_pkg_criterion_score_method(
     assert COMPLETE_SCHEMA_VERSIONS[Tier.PACKAGE] >= SCORE_METHOD_VERSION, (
         f"COMPLETE_SCHEMA_VERSIONS[Tier.PACKAGE] is {COMPLETE_SCHEMA_VERSIONS[Tier.PACKAGE]}; a "
         "migration added to a chain bumps its pin in the same change (CLAUDE.md, #234)")
-    claude_md = (REPO / "CLAUDE.md").read_text(encoding="utf-8")
-    assert SCORE_METHOD_MIGRATION in claude_md, (
-        "CLAUDE.md's migration-chain paragraph does not name pkg_criterion_score_method: the "
-        "paragraph is what tells the next store-opening caller which modules to import")
+    # CLAUDE.md no longer lists chain contents: it says they "live in store/migrations.py
+    # and git history — not here". The chain check above is the source of truth.
 
 
 def _insert(connection: sqlite3.Connection, table: str, values: dict[str, Any]) -> None:

@@ -283,12 +283,18 @@ def _selected_row(page: Any) -> dict[str, Any] | None:
     return next((entry for entry in _row_snapshots(page) if entry["selected"] == "true"), None)
 
 
+def _shown(quote: str) -> str:
+    """A quote as the teacher reads it: the reader's unclear word is a dotted word with a
+    tooltip, never the raw `<unresolved>` tag (VI-131)."""
+    return re.sub(r"</?unresolved>", "", quote)
+
+
 def _assert_row(snapshot: dict[str, Any], row: dict[str, Any]) -> None:
     """One rendered answer row equals its read, value by value (TC-UI-95's row arm)."""
     name = row["full_name"]
     assert snapshot["label"] == f'{name} · {row["question_label"]}', snapshot["label"]
     assert snapshot["student"] == name, snapshot
-    expected_quote = row["quotes"][0] if row["quotes"] else "No quotation recorded."
+    expected_quote = _shown(row["quotes"][0]) if row["quotes"] else "No quotation recorded."
     assert snapshot["quote"] == expected_quote, (name, snapshot["quote"])
     assert len(snapshot["graders"]) == len(row["graders"]), (name, snapshot["graders"])
     for shown, grader in zip(snapshot["graders"], row["graders"]):
@@ -546,7 +552,7 @@ def test_tc_ui_95_jk_selection_and_the_decision_panel(served):
         page.get_by_role("button", name="Open the paper").click()
         paper = page.get_by_role("dialog", name="The paper")
         paper.wait_for(state="visible")
-        assert first["quotes"][0] in paper.inner_text()
+        assert _shown(first["quotes"][0]) in paper.inner_text()
         paper.get_by_role("button", name="Close").click()
         paper.wait_for(state="hidden")
         page.get_by_role("button", name="Change the grade").click()
@@ -861,7 +867,8 @@ def test_tc_ui_97_rows_show_evidence_level_votes_and_confidence(served):
                 quotes = card.locator(".answer-evidence blockquote")
                 if row["quotes"]:
                     assert quotes.count() == len(row["quotes"])
-                    assert [quote.inner_text() for quote in quotes.all()] == row["quotes"]
+                    assert [quote.inner_text() for quote in quotes.all()] == [
+                        _shown(quote) for quote in row["quotes"]]
                 else:
                     assert quotes.count() == 0
                     assert "No quote was recorded." in card.inner_text()

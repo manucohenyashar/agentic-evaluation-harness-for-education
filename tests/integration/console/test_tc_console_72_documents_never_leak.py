@@ -143,7 +143,10 @@ def test_tc_console_72_the_upload_travels_only_by_the_channels_a_document_may_us
 
     # The scan: every file the store holds that is neither the blob staging area nor
     # the draft artifacts, byte-for-byte.
-    allowed = (data_dir / "blobs", data_dir / "authoring")
+    # The AI-call journal holds what was sent to and received from each model, whole, so a
+    # teacher can read it back on the Logs page (FR-CONSOLE-78); a drafting request quotes the
+    # document. It stays in the data folder and is not the console's own log.
+    allowed = (data_dir / "blobs", data_dir / "authoring", data_dir / "logs" / "ai-calls")
     leaks: list[str] = []
     for path in data_dir.rglob("*"):
         if not path.is_file() or any(
@@ -157,7 +160,7 @@ def test_tc_console_72_the_upload_travels_only_by_the_channels_a_document_may_us
             leaks.append(str(path.relative_to(data_dir)))
     assert leaks == [], (
         f"the sentinel leaked into {leaks}; a document's text lives only in the "
-        "blob staging area and the draft artifacts (CT-CONSOLE-34)")
+        "blob staging area, the draft artifacts and the AI-call journal (CT-CONSOLE-34)")
 
     assert SENTINEL not in caplog.text, (
         "the console's log lines carry the uploaded document's text")

@@ -39,7 +39,6 @@ from tests.support.orch_run import ORCH_COHORT_ID, seed_run
 
 pytestmark = pytest.mark.integration
 
-REPO = Path(__file__).resolve().parents[3]
 
 
 def _draft(tmp_data_dir):
@@ -76,7 +75,11 @@ def test_tc_pkg_33_the_verdict_column_round_trips_and_refuses_outside_its_domain
         store.close()
     # Package 16 is this column's migration; later migrations (P1 is 17) move the pin on.
     assert COMPLETE_SCHEMA_VERSIONS[Tier.PACKAGE] >= 16
-    assert "pkg_decision_engine_noninferior" in (REPO / "CLAUDE.md").read_text(encoding="utf-8")
+    # The chain names the column's migration. (CLAUDE.md used to list chain contents; it
+    # now says they live in store/migrations.py, so the chain is what is read.)
+    from aeh.store.migrations import TIER_MIGRATIONS
+    assert "pkg_decision_engine_noninferior" in {
+        m.name for m in TIER_MIGRATIONS[Tier.PACKAGE]}
 
 
 def _administration(tmp_data_dir, run_id: str, engine_on: bool) -> None:

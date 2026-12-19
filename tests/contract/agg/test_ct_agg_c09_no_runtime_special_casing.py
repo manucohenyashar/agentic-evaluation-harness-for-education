@@ -338,13 +338,20 @@ def test_tc_agg_c09_no_consumer_special_cases_the_scoring_model_at_run_time():
 
 @pytest.mark.writtenahead
 def test_tc_agg_c09_a_holistic_criterion_ranks_higher_in_the_review_queue(
-    tmp_data_dir, make_fixture_provider
+    tmp_data_dir, make_fixture_provider, monkeypatch
 ):
     """`TC-AGG-C09` (`CT-AGG-09`, contract / rung 3, ranking differential,
     writtenahead on `aeh.review:build_review`, #108) — two criteria at EQUAL
     expected value, one atomic one holistic: the holistic one ranks higher in the
     review queue. The second of the case's two assertions — a ceiling without the
-    ranking effect leaves holistic criteria under-reviewed."""
+    ranking effect leaves holistic criteria under-reviewed.
+
+    Expected value is FR-REVIEW-03's ranking score, (P(error) x impact) / estimated review
+    seconds, and FR-REVIEW-18 estimates a holistic review at twice an atomic one by default.
+    Equal figures on the two rows are equal expected value only under one estimate, so both
+    per-model estimates are pinned to the same value here; the tie is then FR-AGG-06's."""
+    for model in ("ATOMIC", "HOLISTIC"):
+        monkeypatch.setenv(f"HARNESS_REVIEW_EST_SECONDS_{model}", "60")
     build_review = require(REVIEW_MODULE, "build_review", issue="#108")
     aggregate = require(AGG_MODULE, "aggregate", issue="#93")
 

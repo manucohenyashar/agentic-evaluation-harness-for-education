@@ -73,7 +73,8 @@ def eng7_browser(tmp_path: Path, monkeypatch: Any) -> Iterator[Eng7Browser]:
     Monitor read, `open_draw`, or a seats read opens it)."""
     with eng7_console(tmp_path / "w", tmp_path / "work", monkeypatch, None) as served:
         first = sorted(served.names())[0]
-        served.execute("UPDATE criterion_score SET routing = 'auto' WHERE run_id = ? AND "
+        # Already reviewed, so it can no longer be marked blind and is never drawn.
+        served.execute("UPDATE criterion_score SET routing = 'reviewed' WHERE run_id = ? AND "
                        "submission_id = ? AND criterion_id = ?", served.run_id, first,
                        KEPT_CRITERION)
         status, screen = served.get("/api/v1/results/screen", run_id=served.run_id)

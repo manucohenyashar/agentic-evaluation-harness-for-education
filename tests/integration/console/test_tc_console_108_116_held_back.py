@@ -187,9 +187,11 @@ def _legacy_leaks(answers: dict[str, Any], drawn: set[tuple[str, str]],
 
 
 def _keep_one_cell(served: Eng7Console) -> tuple[str, str]:
-    """Route (first student, C_Q3) `auto` before the draw opens, so it is never drawn."""
+    """Mark (first student, C_Q3) as already reviewed before the draw opens, so it is never
+    drawn: the teacher has seen it, so it can no longer be marked blind. (Every judged cell the
+    teacher has not seen is drawable, auto-accepted ones included.)"""
     first = sorted(served.names())[0]
-    served.execute("UPDATE criterion_score SET routing = 'auto' WHERE run_id = ? AND "
+    served.execute("UPDATE criterion_score SET routing = 'reviewed' WHERE run_id = ? AND "
                    "submission_id = ? AND criterion_id = ?", served.run_id, first,
                    KEPT_CELL_CRITERION)
     return first, KEPT_CELL_CRITERION

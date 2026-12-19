@@ -738,6 +738,19 @@ def _run_command(
     # FR-CONF-36 / CT-CONF-25: the escalation budget and random-arm rate, environment > config
     # file > default, recorded on the run row so the run grades by them.
     orch_knobs = resolve_orch_knobs(config)
+    # `FR-CONF-14`'s composition is only observable if the command says what it resolved, so
+    # the profile summary goes to stdout first — before any provider is built or asked
+    # anything. An operator who switched `HARNESS_PROFILE` sees which profile was selected and
+    # where it came from (`TC-CONF-23`) even when a remote profile's retention check then
+    # refuses the run, which is exactly when the question matters.
+    # Where the profile came from, then what it resolved to. The source is the half an
+    # operator cannot infer from the summary: `HARNESS_PROFILE` in the environment beats the
+    # file (`FR-CONF-14`), and after a switch the question is always "did it take mine?".
+    source = "environment" if os.environ.get("HARNESS_PROFILE") else "config file"
+    print(f"HARNESS_PROFILE source: {source}")
+    summary = getattr(run_config, "profile_summary", None)
+    if callable(summary):
+        print(summary())
     # The providers are built BEFORE the run exists and bound to the orchestrator that creates
     # it. A `cloud-hosted` run's retention gate runs inside `create_run` and asks them
     # (`FR-PROV-14`); without one it refused every hosted run as "given no provider able to
@@ -811,20 +824,9 @@ def _run_command(
         receipt = run_command(store, key, "start", wake=False)
         pinned = True
         refused = None if receipt.accepted else receipt
-    # `FR-CONF-14`'s composition is only observable if the command says what it resolved, so
-    # the profile summary goes to stdout before the run starts — an operator who switched
-    # `HARNESS_PROFILE` can see which profile was selected and where it came from
-    # (`TC-CONF-23`), rather than inferring it from how the run behaves.
-    # Where the profile came from, then what it resolved to. The source is the half an
-    # operator cannot infer from the summary: `HARNESS_PROFILE` in the environment beats the
-    # file (`FR-CONF-14`), and after a switch the question is always "did it take mine?".
-    source = "environment" if os.environ.get("HARNESS_PROFILE") else "config file"
-    print(f"HARNESS_PROFILE source: {source}")
+    # The knobs this run grades by: a continuing run's are the ones its row recorded (above).
     for line in orch_knobs.banner_lines():
         print(line)
-    summary = getattr(run_config, "profile_summary", None)
-    if callable(summary):
-        print(summary())
     print(f"provider: {_describe_provider(provider)}")
     drive_keywords = dict(
         decision_provider=decision_provider, judge_refs=judge_refs,

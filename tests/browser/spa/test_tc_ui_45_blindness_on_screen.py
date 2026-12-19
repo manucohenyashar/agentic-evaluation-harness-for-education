@@ -64,7 +64,7 @@ TEXT_WITHOUT_SCALES = """() => {
        .forEach((node) => node.remove());
   return clone.textContent || '';
 }"""
-BAND_WORDS = (re.compile(r"\babsent\b", re.I), re.compile(r"\bfull\b(?! marks| name)", re.I))
+BAND_WORDS = (re.compile(r"\babsent\b", re.I), re.compile(r"\bfull\b(?! marks| name|-mark answer| record)", re.I))
 
 
 def app_routes() -> list[str]:

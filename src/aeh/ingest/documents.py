@@ -9,8 +9,9 @@ import re
 import uuid
 from typing import Any, Sequence
 
+from aeh.conf import ModelRef
+from aeh.ocr_prompts import load_ingest_prompt, OcrPrompt
 from aeh.prov import call_context, PromptPayload, SamplingParams
-from aeh.ocr_prompts import load_ingest_prompt
 
 from .settings import (
     _configured_dpi,
@@ -33,7 +34,9 @@ from .descriptions import (
     SECOND_DESCRIPTION_PROMPT,
     SECOND_DESCRIPTION_PROMPT_VERSION,
 )
-from .errors import IngestDuplicateError, IngestError, IngestGapError, IngestOrderError
+from .errors import (
+    IngestDuplicateError, IngestError, IngestGapError, IngestJudgingWordsError, IngestOrderError)
+from .page_readers import Reading
 from .rasterizer import PageImage
 from .schema import INGEST_STATEMENTS
 from .assembly import _natural_key, _parse_fiducial, _parse_page_number
@@ -97,14 +100,13 @@ class DocumentIngestionMixin:
             baseline_version=TRANSCRIPTION_PROMPT_VERSION)
         document_id = f"doc-{uuid.uuid4().hex[:12]}"
         declared = self._declared_inventory(package_catalog, package_version)
-        transcriber_ref: str | None = None
         # The per-page transcription strike log (#220): strikes and recoveries
         # land in the report's stage detail when a report_detail dict is given.
         attempt_log: list[dict] = (
             [] if report_detail is None
             else report_detail.setdefault("transcription_attempts", []))
         page_images: list[PageImage] = []
-        page_records: list[dict] = []
+        sources: list[tuple[str, list[PageImage]]] = []
         dpi = _configured_dpi()
         if self._residency is not None:
             self._residency.acquire("transcriber")
@@ -144,33 +146,20 @@ class DocumentIngestionMixin:
                     )
                 pages_used += len(pages)
                 page_images.extend(pages)
-                for page in pages:
-                    with call_context(page_count=len(pages)):
-                        completion = self._transcribe_page(page, blob_hash,
-                                                           attempt_log, declared,
-                                                           prompt)
-                    if (transcriber_ref is not None
-                            and completion.resolved_build != transcriber_ref):
-                        raise IngestError(
-                            f"the transcriber build changed mid-document: "
-                            f"{transcriber_ref!r} answered earlier pages, "
-                            f"{completion.resolved_build!r} answered page "
-                            f"{page.page_no}. One document, one transcriber build — "
-                            "re-run the ingestion on one build."
-                        )
-                    transcriber_ref = completion.resolved_build
-                    layer = self._rasterizer.text_layer(sanitized_of[blob_hash],
-                                                        page.page_no)
-                    page_records.append({
-                        "blob_hash": blob_hash,
-                        "page_no": page.page_no,
-                        "transcript": completion.text,
-                        "layer": layer,
-                        "image": page,
-                        # FR-STORE-06 / issue #226: the full-page raster persists
-                        # alongside the crops — or records its honest skip.
-                        "raster_hash": self._persist_raster(page),
-                    })
+                sources.append((blob_hash, list(pages)))
+            # FR-INGEST-48: the page reader, then each backup while the reading fails. One
+            # model reads the whole document, so `transcriber_ref` names one build.
+            (page_records, transcriber_ref), reader, readers_tried = self._read_with_backups(
+                lambda model: self._read_sources(sources, model, attempt_log, declared, prompt),
+                tuple(self._declared_questions(package_catalog, package_version)))
+            for record in page_records:
+                record["layer"] = self._rasterizer.text_layer(
+                    sanitized_of[record["blob_hash"]], record["page_no"])
+                # FR-STORE-06 / issue #226: the full-page raster persists
+                # alongside the crops — or records its honest skip.
+                record["raster_hash"] = self._persist_raster(record["image"])
+            if report_detail is not None and readers_tried is not None:
+                report_detail["page_readers"] = readers_tried
         finally:
             if self._residency is not None:
                 self._residency.release("transcriber")
@@ -359,7 +348,8 @@ class DocumentIngestionMixin:
                 re_requests += 1
                 completion = self._transcribe_page(record["image"],
                                                    record["blob_hash"],
-                                                   attempt_log, declared, prompt)
+                                                   attempt_log, declared, prompt,
+                                                   reader)
                 record["transcript"] = completion.text
                 if kind == "submission":  # the FR-INGEST-35 demarcation gate, not a path
                     record["transcript"] = _mark_untrusted_content(
@@ -371,7 +361,7 @@ class DocumentIngestionMixin:
                              and _evaluative_offences(region["description"])]
                 attempt += 1
             if offenders:
-                raise IngestError(
+                raise IngestJudgingWordsError(
                     f"{len(offenders)} description(s) still contain evaluative "
                     f"vocabulary after {retries} re-request(s): the descriptions "
                     "would hand the panel a pre-made judgement (FR-INGEST-11). "
@@ -445,6 +435,9 @@ class DocumentIngestionMixin:
                  "raster_hash": record.get("raster_hash")}
                 for position, record in enumerate(ordered)
             ],
+            # FR-INGEST-48: which readers were tried and why, when the first did not do.
+            **({"page_readers": readers_tried}
+               if readers_tried is not None and len(readers_tried["tried"]) > 1 else {}),
             # FR-INGEST-42: the located answer areas, frozen with the revision they were read
             # from. Absent when the reader located none.
             **({"answer_areas": located_areas} if located_areas else {}),
@@ -512,6 +505,34 @@ class DocumentIngestionMixin:
             }
         return document_id
 
+    def _read_sources(self, sources: Sequence[tuple[str, list[PageImage]]], reader: ModelRef,
+                      attempt_log: list[dict], declared: str | None,
+                      prompt: OcrPrompt) -> Reading:
+        """Every page of the document read by one model (FR-INGEST-04: one document, one
+        build). A page the model strikes out on ends its reading."""
+        records: list[dict] = []
+        build: str | None = None
+        for blob_hash, pages in sources:
+            for page in pages:
+                with call_context(page_count=len(pages)):
+                    completion = self._transcribe_page(page, blob_hash, attempt_log, declared,
+                                                       prompt, reader)
+                if build is not None and completion.resolved_build != build:
+                    raise IngestError(
+                        f"the transcriber build changed mid-document: "
+                        f"{build!r} answered earlier pages, "
+                        f"{completion.resolved_build!r} answered page "
+                        f"{page.page_no}. One document, one transcriber build — "
+                        "re-run the ingestion on one build."
+                    )
+                build = completion.resolved_build
+                records.append({"blob_hash": blob_hash, "page_no": page.page_no,
+                                "transcript": completion.text, "image": page})
+        return Reading(
+            pages=tuple((record["transcript"], record["blob_hash"], record["page_no"])
+                        for record in records),
+            kept=(records, build))
+
     def _enforce_evaluative_bar(self, regions: list[dict]) -> list[dict]:
         """Refuse evaluative wording in graphic descriptions (FR-INGEST-11): ask again up to the
         budget, then refuse. Shared so ingest and revision apply the same rule."""
@@ -519,7 +540,7 @@ class DocumentIngestionMixin:
                      if region["description"]
                      and _evaluative_offences(region["description"])]
         if offenders:
-            raise IngestError(
+            raise IngestJudgingWordsError(
                 f"{len(offenders)} description(s) contain evaluative vocabulary: "
                 "the descriptions would hand the panel a pre-made judgement "
                 "(FR-INGEST-11). Surface for the operator."

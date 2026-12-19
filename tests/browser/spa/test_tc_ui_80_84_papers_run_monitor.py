@@ -10,7 +10,7 @@ The oracle for every view is the source read fetched in the same test from the s
 | TC-UI-81 | Three PS9 cards, each with its severity stripe (the warning token) and reason icon; the scanned page's lightbox changes the image scale and Esc closes it; each card's one recommended primary action; **Close as unresolvable** is a danger-ghost trigger opening a danger confirm; the Parked badge is the parked read's own count; no text matches ``recorded as '``. |
 | TC-UI-82 | Four tiles; the cost tile's font is the page's largest and at least `3xl`; its value equals the run-start preview's own figure; no `dev-ci`; the start dialog repeats the cost and the "keeps going" sentence with **Start** its one primary; `#run-version` survives. |
 | TC-UI-83 | A run in each of running/paused/finished/stopped: five pipeline segments and a per-criterion judges table equal to the run read; no per-student element; Pause/Resume primary from the read's own actions; Stop/Cancel in ⋯ and Delete only stopped; no `Revision \\d`; the container's x/width constant; the finished sample buttons inside 1280×720. |
-| TC-UI-84 | Jobs: a progress column, right-aligned tabular numbers, no wrapping, no vertical rules, a "Cost" header, Details/Grade again in ⋯. Logs: tab order with AI decisions selected, a timed and iconed timeline, Copy JSON on a call. Issues: severity-striped rows and filter chips. Monitor/Jobs/Logs agree on the "grading steps" count. |
+| TC-UI-84 | Jobs: a progress column, right-aligned tabular numbers, no wrapping, no vertical rules, a "Cost" header, Details/Grade again in ⋯. Logs: tab order with AI decisions selected, a timed and iconed timeline, Copy the full record on a call. Issues: severity-striped rows and filter chips. Monitor/Jobs/Logs agree on the "grading steps" count. |
 
 Isolation (§2.2): a real console on a seeded fixture world behind one loopback port, with the
 recorded fixture provider at the seam; no browser case stubs the console's API. Every wait is on
@@ -763,7 +763,7 @@ def test_tc_ui_83_monitor_a_run(tmp_path):
 
 def _append_ai_call(data_dir: Path, world: Any) -> None:
     """One journaled grading call through the journal's own sink (`JsonlCallJournal.append`),
-    so the AI-calls tab has a recorded call whose panels carry **Copy JSON**."""
+    so the AI-calls tab has a recorded call whose panels carry **Copy the full record**."""
     from aeh.prov.journal import CallRecord, JsonlCallJournal
 
     sink = JsonlCallJournal(data_dir)
@@ -782,7 +782,7 @@ def _append_ai_call(data_dir: Path, world: Any) -> None:
 
 def _prepare_jobs_logs_issues(store: Any, world: Any) -> None:
     """One parked paper so the Issues screen has a severity-striped row, and one journaled call
-    so the AI-calls tab has its Copy JSON control."""
+    so the AI-calls tab has its Copy the full record control."""
     with store.cohort(world.cohort_id).transaction() as tx:
         tx.execute("UPDATE submission SET ingest_status = 'incomplete', quarantined = 1 "
                    "WHERE submission_id = :s", s=world.submissions[vw.KEIKO])
@@ -892,8 +892,8 @@ def test_tc_ui_84_jobs_logs_issues(tmp_path):
             call = page.locator(".ai-call-row").first
             call.wait_for()
             call.locator("summary").click()
-            if call.get_by_role("button", name="Copy JSON").count() < 1:
-                problems.append("the AI-calls panel lost its Copy JSON control")
+            if call.get_by_role("button", name="Copy the full record").count() < 1:
+                problems.append("the AI-calls panel lost its Copy the full record control")
 
             # --- Issues ---
             _open(page, origin, "/issues", world, run=world.run_new)

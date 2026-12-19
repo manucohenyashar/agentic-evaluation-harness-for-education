@@ -42,10 +42,14 @@ const SECTIONS: ReadonlyArray<{ id: SectionId; label: string }> = [
   { id: "advanced", label: "Advanced" },
 ];
 
+/** The backup page readers: the only models that may be left empty. */
+const BACKUP_READER = "page_reader_backup_";
+
 /** A model setting whose value is the `provider|build` identity the run freezes. The judge
  * seats are model rows too, though only the grader chain is editable. */
 function isModelRow(row: SettingRow): boolean {
   return row.field.endsWith("_model")
+    || row.field.startsWith(BACKUP_READER)
     || row.field.startsWith("judge_seat_")
     || row.field.startsWith("escalation_judge_seat_");
 }
@@ -95,10 +99,12 @@ function settingSpec(row: SettingRow): FieldSpec {
     }
     return { kind: "decimal", format: "A number, for example 3 or 0.5" };
   }
-  if (row.field.endsWith("_model")) {
+  if (row.field.endsWith("_model") || row.field.startsWith(BACKUP_READER)) {
     return {
       kind: "text",
-      format: "One model, written as provider|build",
+      format: row.field.startsWith(BACKUP_READER)
+        ? "One model, written as provider|build. It reads a paper the page reader before it could not. Leave empty for none"
+        : "One model, written as provider|build",
       pattern: /^[^;|]*\S[^;|]*(\|[^;|]*\S[^;|]*)+$/,
     };
   }
@@ -111,6 +117,9 @@ function validateEdit(row: SettingRow, value: string): string | null {
     return null;
   }
   const spec = settingSpec(row);
+  if (value.trim() === "" && row.field.startsWith(BACKUP_READER)) {
+    return null;
+  }
   return value.trim() === "" ? pleaseEnter(spec) : checkField(spec, value);
 }
 

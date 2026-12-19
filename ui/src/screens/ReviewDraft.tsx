@@ -733,10 +733,12 @@ export function ReviewDraft({ packageId }: { packageId: string | null }) {
                     <>
                       {/* A disabled control cannot be the page's primary; the open
                           question's Send is. */}
-                      <button type="button" className="button" disabled>
+                      <button type="button" className="button" disabled
+                        aria-describedby="approve-reason">
                         Approve the package
                       </button>
                       <DisabledReason
+                        id="approve-reason"
                         reason={`The package cannot be approved yet. ${missingPiecesLabel(gaps.length)} still stand in the draft. Answer them under A few questions before you approve, then approve.`}
                       />
                     </>

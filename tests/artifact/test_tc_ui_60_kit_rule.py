@@ -13,12 +13,10 @@ Test plan `docs/design/console_visual_test_plan.md` §3.2:
 * The rendered-classes half (each semantic class the tests read renders on some route) is
   the browser case in `tests/browser/spa/test_tc_ui_60_64_kit.py`.
 
-**Written-ahead status.** The import rule passes today. The stylesheet rules do not: the moved
-screen sheets still carry 68 literal px values and one literal shadow
-(`inset 3px 0 0 var(--color-brand)`). Those two cases carry `writtenahead`; the registry's
-`#1087 kit px` and `#1087 kit colour and shadow` probes are the cases themselves, so they
-unmark exactly when they go green.
-The issue's `Written ahead of implementation: no` predates that measurement; see the PR.
+**Status.** All three rules run in the gate. The stylesheet cases were written ahead while the
+moved screen sheets carried literal px values and a literal shadow; the sheets now read border
+widths, the touch target and the progress ring from tokens (`borderWidth`, `size`), and write
+media-query breakpoints in rem, where a custom property cannot be used.
 
 Oracle: the source files, scanned by the pure functions below (each has a planted negative).
 """
@@ -135,7 +133,6 @@ def test_tc_ui_60_no_screen_imports_a_vendor_primitive():
         + "\n  ".join(problems))
 
 
-@pytest.mark.writtenahead
 def test_tc_ui_60_no_screen_stylesheet_has_a_literal_px():
     problems = literal_px_problems()
     assert not problems, (

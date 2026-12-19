@@ -622,8 +622,9 @@ def _evaluate(item: _Pending, raw: str, spec: Mapping[str, Any]) -> tuple[bool, 
         # "Is question <n> multiple choice?" (FR-AUTHOR-32) is answered yes or no.
         value = {"yes": "mcq", "no": "open"}.get(value, value)
         if value not in ("mcq", "open", "mixed"):
-            return False, None, ("a question's type is \"mcq\" (multiple choice), \"open\" "
-                                 "(free text) or \"mixed\"")
+            return False, None, ("a question's type is multiple choice, a written answer, or "
+                                 "multiple choice with a written part; answer yes when it is "
+                                 "multiple choice, no when it is not")
         return True, value, ""
     if item.kind == "options":
         return _eval_options(raw)

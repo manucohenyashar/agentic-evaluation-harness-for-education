@@ -15,8 +15,10 @@ from aeh.conf import ConfigurationError, ModelRef
 
 from .settings import (
     DEFAULT_FIXTURE_MAX_CONCURRENCY,
+    DEFAULT_FIXTURE_REPLACE_RETRIES,
     FIXTURE_DIR_ENV,
     FIXTURE_MAX_CONCURRENCY_ENV,
+    FIXTURE_REPLACE_RETRIES_ENV,
     _LOGGER,
 )
 from .errors import FixtureMissingError
@@ -109,6 +111,7 @@ class RecordedFixtureProvider:
             # Nothing is billed, so nothing is measured (CT-PROV-03).
             cost_per_token=None,
         )
+        self._replace_retries = _fixture_replace_retries()
 
     @property
     def fixture_dir(self) -> Path:
@@ -137,7 +140,7 @@ class RecordedFixtureProvider:
         key = request_key(prompt, model_ref, params)
         path = self._path_for(key)
         try:
-            raw = path.read_text(encoding="utf-8")
+            raw = _read_recording(path, self._replace_retries)
         except FileNotFoundError:
             # FileNotFoundError only. A permission error is an environment problem and
             # surfaces as itself: reporting it as a miss would send whoever reads the failure
@@ -242,7 +245,7 @@ class RecordedFixtureProvider:
         key = decision_request_key(request, model_ref)
         path = self._path_for(key)
         try:
-            raw = path.read_text(encoding="utf-8")
+            raw = _read_recording(path, self._replace_retries)
         except FileNotFoundError:
             raise FixtureMissingError(
                 f"no decision recording for request {key} under {self._fixture_dir}. The key "
@@ -364,7 +367,7 @@ class RecordedFixtureProvider:
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as stream:
                 json.dump(document, stream, ensure_ascii=False, indent=2)
-            os.replace(temporary, path)
+            _place_recording(Path(temporary), path, self._replace_retries)
         except BaseException:
             # A temp file left behind is not a recording, but it is litter in a directory the
             # nightly regeneration diffs by hand.
@@ -378,6 +381,65 @@ class RecordedFixtureProvider:
         # The key is `sha256:<hex>`; the colon is illegal in a Windows filename and is an NTFS
         # alternate-data-stream separator, so it is replaced rather than escaped.
         return self._fixture_dir / f"{key.replace(':', '-')}.json"
+
+
+def _read_recording(path: Path, attempts: int) -> str:
+    """A recording's text. On Windows the open is refused (`PermissionError`) for the instant
+    another thread is replacing the file, so it is retried the same bounded number of times as
+    the replace itself; a file that stays unreadable raises as itself."""
+    import time
+
+    for attempt in range(attempts + 1):
+        try:
+            return path.read_text(encoding="utf-8")
+        except PermissionError:
+            if attempt == attempts:
+                raise
+            time.sleep(0.01 * (attempt + 1))
+    raise AssertionError("unreachable")  # pragma: no cover - the loop returns or raises
+
+
+def _place_recording(temporary: Path, path: Path, attempts: int) -> None:
+    """Move a finished recording into place.
+
+    On Windows `os.replace` is refused (`PermissionError`) while another thread holds the
+    target open, which happens when two workers record the same request at once: a writer
+    replacing it, or a reader replaying it. A recording is content-addressed, so a target that
+    already holds these exact bytes is the same recording and the move is done. Otherwise the
+    move is retried a bounded number of times (`HARNESS_FIXTURE_REPLACE_RETRIES`) before the
+    error is raised.
+    """
+    import time
+
+    for attempt in range(attempts + 1):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            try:
+                if path.read_bytes() == temporary.read_bytes():
+                    temporary.unlink(missing_ok=True)
+                    return
+            except OSError:
+                pass
+            if attempt == attempts:
+                raise
+            time.sleep(0.01 * (attempt + 1))
+
+
+def _fixture_replace_retries() -> int:
+    """`HARNESS_FIXTURE_REPLACE_RETRIES`, or the default when unset."""
+    raw = os.environ.get(FIXTURE_REPLACE_RETRIES_ENV)
+    if raw is None or not raw.strip():
+        return DEFAULT_FIXTURE_REPLACE_RETRIES
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        raise ConfigurationError(
+            f"{FIXTURE_REPLACE_RETRIES_ENV} must be a whole number, got {raw!r}.") from None
+    if value < 0:
+        raise ConfigurationError(f"{FIXTURE_REPLACE_RETRIES_ENV} must not be negative, got {raw!r}.")
+    return value
 
 
 def _fixture_max_concurrency() -> int:

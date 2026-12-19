@@ -685,6 +685,7 @@ class SynthWorld:
             package_handle, package_id=self.package_id, blobs=self.blobs)
         version = self.catalog.create_version(None)
         self.version = version
+        self._confirm_inventory(version)
         for criterion in self.package.CRITERIA:
             if criterion.kind == "open":
                 self.catalog.add_criterion(
@@ -726,6 +727,39 @@ class SynthWorld:
             self.catalog.set_grade_policy(
                 version, GradePolicy(review_window_hours=self.review_window_hours))
         self.catalog.publish(version, approved_by="The package owner")
+
+    def _confirm_inventory(self, version: Any) -> None:
+        """The version's questions, confirmed as `aeh package build` confirms them
+        (`pipeline.packages.build_package`): a proposal, then the confirmed inventory.
+        A `judge-prompt/7` request carries the question's own text, so a package without
+        question rows would send a request no real package sends."""
+        questions = []
+        for ordinal, question in enumerate(self.package.QUESTIONS):
+            criteria = [c for c in self.package.CRITERIA
+                        if c.question_id == question.question_id]
+            mcq = any(c.kind == "mcq" for c in criteria)
+            questions.append({
+                "question_id": question.question_id,
+                "ordinal": ordinal,
+                "prompt_text": question.prompt,
+                "question_type": "mcq" if mcq else "open",
+                "max_points": float(sum(
+                    self.package.points_for(c.criterion_id, c.bands[-1].band)
+                    for c in criteria)) or 1.0,
+                "options": ([{"option_id": o, "ordinal": i, "label": f"Option {o}"}
+                             for i, o in enumerate(self.package.MCQ_OPTIONS)]
+                            if mcq else []),
+            })
+        payload = json.dumps([{k: q[k] for k in ("question_id", "prompt_text", "question_type")}
+                              for q in questions], sort_keys=True)
+        self.catalog.record_proposal(
+            version, proposal_id="world-inventory",
+            assessment_doc_id="world:" + hashlib.sha256(payload.encode()).hexdigest()[:16],
+            payload=payload, template_version="world", model_ref="operator-spec",
+            attempts=1)
+        self.catalog.write_confirmed_inventory(
+            version, proposal_id="world-inventory", questions=questions,
+            confirmed_at=STAMP)
 
     def _build_cohort(self) -> None:
         """The cohort, its roster (the V3 identity gate reads it), and nothing else -
@@ -903,9 +937,24 @@ class SynthWorld:
         self.resolved = resolved
         self.run_id = self.orchestrator.create_run(
             self.cohort_id, self.version, resolved, run_id=self.run_id)
+        self.pin_run_manifest()
         self.enumeration = self.orchestrator.enumerate_units(self.run_id)
         self._stage_spans()
         return self.run_id
+
+    def pin_run_manifest(self) -> None:
+        """Pin the run's manifest before its units are enumerated, as a Start command does
+        (`_adopt`, FR-ORCH-52): a run pinned before enumeration is `frozen` and applies the
+        current blank policy. `judge-prompt/7` extracts each answer from the manifest's
+        admitted revision, so an unpinned world would quarantine every judged unit; and a
+        pin taken only at `start()`, after enumeration, would be a `legacy` one."""
+        from datetime import datetime, timezone
+
+        from aeh.orch.run_manifest import freeze_manifest
+
+        with self.store.cohort(self.cohort_id).transaction() as tx:
+            freeze_manifest(tx.execute, self.run_id,
+                            datetime.now(timezone.utc).isoformat(timespec="microseconds"))
 
     def _run_cfg_overrides(self) -> dict[str, Any]:
         """Extra configuration keys the run resolves with. None here; `PipeWorld` turns the

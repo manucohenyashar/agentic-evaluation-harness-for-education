@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { CircleHelp, Info, TriangleAlert } from "lucide-react";
 import type { IssuesDoc } from "../api";
 import { Screen } from "../components/Screen";
+import { EmptyState } from "../components/ui";
 import { ReadScreen } from "../components/ReadScreen";
 import { useNavigate } from "../navigate";
 import { useScreenRead } from "../useScreenRead";
@@ -139,7 +140,11 @@ export function Issues({ runId }: { runId: string | null }) {
               </div>
             )}
             {data.issues.length === 0 ? (
-              <p>Nothing went wrong in this run.</p>
+              <EmptyState
+                title="Nothing went wrong in this run."
+                text="Every grading step finished, and no paper is waiting."
+                action={<NextStepLink route="/results">Review the results</NextStepLink>}
+              />
             ) : shown.length === 0 ? (
               <p>No issue matches that filter.</p>
             ) : (

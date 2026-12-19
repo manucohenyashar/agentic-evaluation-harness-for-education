@@ -1,0 +1,35 @@
+# Package spec — the Civil War essay test (docs/live-tests/03, section 3c). It is the same
+# grammar `aeh package export` writes: `aeh package build --spec` and the console's
+# "Import a test" both take it unchanged.
+
+package = "HIS8-CIVIL-WAR-01"
+approved_by = "Sample-materials teacher"
+
+[[question]]
+id = "Q1"
+type = "open"
+points = 24.0
+text = "Write an essay of about three pages on the American Civil War. Explain what caused the war, how different groups of people saw it, and how it changed the United States. Your essay needs an introduction, several body paragraphs and a conclusion."
+model_answer = "Introduction: names the war and its years (1861 to 1865) and states the main idea, for example that slavery, and whether it would spread, was the main cause. Body, causes: the Southern economy depended on enslaved people (almost four million by 1860); the argument over slavery in the new Western states (Missouri Compromise 1820, Kansas-Nebraska Act 1854, Dred Scott decision 1857); Lincoln's election in 1860 and the Southern states leaving the Union; Fort Sumter, April 1861. Body, perspectives: most white Northerners first fought to save the Union; many white Southerners said they fought for their homes and states' rights; enslaved people saw a chance to be free, and about 180,000 Black soldiers joined the Union army. Body, results: the Union victory (Gettysburg 1863, Appomattox 1865); more than 600,000 dead; slavery ended by the Thirteenth Amendment; citizenship and voting rights promised by the Fourteenth and Fifteenth; unfair laws and sharecropping that kept freed people poor. Conclusion: returns to the main idea and sums up what the war settled and what it left undone."
+
+[[criterion]]
+id = "C_Q1_1"
+question = "Q1"
+bands = [{ name = "None", points = 0.0, descriptor = "States no correct fact about the Civil War." }, { name = "Some facts", points = 4.0, descriptor = "States correct facts about the war, but gets important facts wrong, or names a cause without explaining it." }, { name = "Explained", points = 8.0, descriptor = "Explains slavery as a cause and at least one result of the war with correct facts, but tells the story from one side only." }, { name = "Full", points = 12.0, descriptor = "Explains slavery and its spread as the main cause, and the results of the war, with correct and specific facts (people, dates, laws or battles), AND shows how at least two groups saw the war differently, for example white Northerners, white Southerners and enslaved people." }]
+construct_tag = "Historical facts and perspectives"
+
+[[criterion]]
+id = "C_Q1_2"
+question = "Q1"
+bands = [{ name = "None", points = 0.0, descriptor = "Ideas come in no order: no introduction, no body paragraphs and no conclusion." }, { name = "Started", points = 2.0, descriptor = "Opens by naming the topic, but the ideas that follow are not grouped one to a paragraph, or the writing stops without a conclusion." }, { name = "Clear", points = 4.0, descriptor = "Has an introduction, separate body paragraphs and a conclusion, but a paragraph mixes several ideas, or the conclusion only repeats the introduction." }, { name = "Full", points = 6.0, descriptor = "Has an introduction that states the essay's main idea, at least two body paragraphs that each develop one idea and are joined by linking words, AND a conclusion that sums up the argument." }]
+construct_tag = "Essay structure"
+
+[[criterion]]
+id = "C_Q1_3"
+question = "Q1"
+bands = [{ name = "None", points = 0.0, descriptor = "Most sentences cannot be followed because of errors." }, { name = "Basic", points = 2.0, descriptor = "The meaning can be followed, but many sentences have errors in grammar, spelling or punctuation, or the wording repeats itself." }, { name = "Clear", points = 4.0, descriptor = "Most sentences are correct and clear; the errors, or long sentences run together, do not get in the way of the meaning." }, { name = "Full", points = 6.0, descriptor = "Sentences are correct and varied, and the words are precise and formal, with at most a few slips." }]
+construct_tag = "Language"
+
+[grades]
+"fail" = 0.0
+"pass" = 14.0

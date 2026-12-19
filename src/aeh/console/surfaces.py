@@ -218,7 +218,7 @@ def render_conformance_surface(report: Any) -> str:
         if figure.get("decision_engine_injection_robust") is False:
             lines.append(
                 f"Decision engine build {panel}: not recommended (injection flip rate "
-                f"{figure.get('decision_injection_flip_rate')} against the LLM's "
+                f"{figure.get('decision_injection_flip_rate')} against the language model's "
                 f"{figure.get('llm_injection_flip_rate')}; informational)")
         for dimension in getattr(record, "unavailable_dimensions", ()) or ():
             lines.append(f"Dimension {dimension} unavailable for {profile}.")

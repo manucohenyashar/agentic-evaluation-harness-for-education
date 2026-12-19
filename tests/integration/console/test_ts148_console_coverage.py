@@ -439,7 +439,11 @@ def test_tc_console_56_control_the_cli_twin_starts_a_run_and_the_orchestrator_es
     _start_seams(monkeypatch)
     world = _run_world(tmp_path)
     code, output = _cli_start(world, monkeypatch, capsys)
-    assert code == 0, f"fixture: `aeh run` did not start the twin's run: {output}"
+    # The drive is stubbed, so nothing is graded: since #997's readiness gate the worker ends
+    # with the named `results_not_committed` blocker and `aeh run` exits 3 (EXIT_PAUSED),
+    # never 0 for a run whose results were not prepared.
+    assert code == 3 and "Grading stopped before its results were prepared" in output, (
+        f"fixture: `aeh run` did not start the twin's run: {code} {output}")
     run = _the_run(world["cli"])
     assert run["backend_profile"] == "cloud-hosted"
     # Since #995 the start is a command and the run is driven by one claimed worker: with the
@@ -492,7 +496,11 @@ def test_tc_console_56_the_run_start_banner_estimate_and_confirmation_match_the_
     assert "QA_ASSISTANT" in banner, f"TC-CONSOLE-56: no QA_ASSISTANT line: {banner}"
 
     code, output = _cli_start(world, monkeypatch, capsys)
-    assert code == 0, f"fixture: `aeh run` did not start the twin's run: {output}"
+    # The drive is stubbed, so nothing is graded: since #997's readiness gate the worker ends
+    # with the named `results_not_committed` blocker and `aeh run` exits 3 (EXIT_PAUSED),
+    # never 0 for a run whose results were not prepared.
+    assert code == 3 and "Grading stopped before its results were prepared" in output, (
+        f"fixture: `aeh run` did not start the twin's run: {code} {output}")
     console_run, cli_run = _the_run(world["console"]), _the_run(world["cli"])
     expected = _orchestrator_estimate(world, cli_run["run_id"], tmp_path)
     assert shown.get("estimate") is not None and Decimal(str(shown["estimate"])) == expected, (

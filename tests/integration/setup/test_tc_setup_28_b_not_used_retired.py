@@ -1,14 +1,11 @@
 """Validity T9 (issue #902): `TC-SETUP-28`'s retirement arm — *"The old 'not used' behaviour is
 gone"* (CT-SETUP-11 amended, breaking: "Withdraws 'not used'").
 
-**Written ahead, as a finding.** S15 (#885) added the marked-examples step but kept the legacy
-`SetupService.store_calibration_papers`, which still records a `calibration_papers` step with
-status `stored_not_used` and `"used": false` — the withdrawn CT-SETUP-11 behaviour. It was kept
-on purpose: TC-REQ-69 (`tests/contract/requires/test_req_setup.py`) and TC-E2E-01
-(`tests/e2e/test_e2e_01_package_setup.py`) call it. Retiring it is implementation work (src and
-those two cases), so this arm waits on it: `WRITTEN_AHEAD_BLOCKERS` key
-"#902 defect — TC-SETUP-28 legacy store_calibration_papers 'not used'". The probe resolves when
-no module under `src/aeh/setup` still writes `stored_not_used`.
+**Resolved (back-to-green).** S15 (#885) kept the legacy
+`SetupService.store_calibration_papers`, which recorded a `calibration_papers` step with status
+`stored_not_used` and `"used": false`, the withdrawn CT-SETUP-11 behaviour. It is retired:
+the method is gone, TC-REQ-69 (whose premise was that behaviour) is withdrawn, and TC-E2E-01's
+golden no longer carries the step. The probe below still calls the method if it ever returns.
 
 The oracle: whatever the setup surface offers for teacher-marked papers, nothing records them as
 stored and not used.
@@ -34,7 +31,7 @@ import aeh.pkg  # noqa: F401
 import aeh.review  # noqa: F401
 import aeh.synth  # noqa: F401
 
-pytestmark = [pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.integration]
 
 
 def test_tc_setup_28_b_no_calibration_paper_is_recorded_as_stored_and_not_used(tmp_data_dir):

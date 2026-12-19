@@ -384,7 +384,7 @@ Written the way the test plan writes its own (§7.3): what is *not* in place, so
 | Item | State |
 |---|---|
 | **Mutation testing** | Specified (test-plan §4.8 item 8: ≥ 85 % on four pure modules) and recommended in `harness-adoption.md` §5b, but **no mutation tooling is installed or wired**. The "would this test fail if the behavior were wrong?" check is the reviewer's judgment, not a measurement |
-| **`harness.blast_radius`** | Cases `TC-BLAST-01/02` are written ahead and registered, but the module **does not exist and no story builds it**. The blast-radius command in test-plan §4.7 therefore cannot run |
+| **`harness.blast_radius`** | Never built. `TS-82` and its cases `TC-BLAST-01/02/03` are withdrawn; test-plan §6.12's table is the manual selection list |
 | **The bug-sweep workflow** | `harness-adoption.md` §5a proposes adapting the kit's two-lens adversarial verify panel; it is **not in the repository** |
 | **CI** | Disabled by design. Every gate runs only where a developer or agent runs it. A contributor who skips the session skips the Stop hook |
 | **The gate's runtime and health on a fresh machine** | 509 s against a 90 s budget, and six tests fail here independent of the code (section 3.1). The Stop hook would block a dirty-tree turn on this machine until that is fixed |

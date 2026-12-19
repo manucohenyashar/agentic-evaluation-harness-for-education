@@ -26,7 +26,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from aeh.conf import ConfigurationError, ModelRef, panel_for_profile, select_profile_config
+from aeh.conf import (
+    backup_reader_refs, ConfigurationError, ModelRef, panel_for_profile, select_profile_config)
 from aeh.conf.panel import _build_identity
 from aeh.prov import call_context, held_call_records, InferenceProvider, PromptPayload, \
     release_held_call_records, SamplingParams
@@ -47,6 +48,8 @@ from .rubric_generation import (
     AUTHOR_RUBRIC_GENERATION_TEMPLATE_V,
     generated_rubric_document,
     generated_rubric_filename,
+    total_marks,
+    with_default_pass,
     parse_rubric_generation,
     render_rubric_document,
     rubric_generation_payload,
@@ -97,7 +100,8 @@ class AuthoringService:
     the settings, then call `draft()` — headless, network-free under recordings."""
 
     def __init__(self, chain: Sequence[ModelRef], provider: InferenceProvider,
-                 transcriber: ModelRef | None, settings: AuthoringSettings) -> None:
+                 transcriber: ModelRef | None, settings: AuthoringSettings,
+                 backup_transcribers: tuple[ModelRef, ...] = ()) -> None:
         if not chain:
             raise ConfigurationError(
                 "the authoring reasoning chain is empty: the profile names no judge model "
@@ -118,6 +122,7 @@ class AuthoringService:
                 self._chain.append(ref)
         self._provider = provider
         self._transcriber = transcriber
+        self._backup_transcribers = backup_transcribers
         self._settings = settings
 
     # -- the workflow -------------------------------------------------------------------------
@@ -198,6 +203,7 @@ class AuthoringService:
             extracted = extract_documents(
                 pdf_paths, transcriber=self._transcriber, call=call,
                 transcribe_enabled=settings.transcribe_enabled,
+                backups=self._backup_transcribers,
                 # Other sources have already yielded text through intake, so a PDF set
                 # with no text of its own stands missing instead of failing the run.
                 allow_no_text=bool(normalized))
@@ -233,8 +239,10 @@ class AuthoringService:
 
         generated_rubric_text: str | None = None
         generated_document: NormalizedDocument | None = None
+        generated_total: float | None = None
         if generate_rubric_from is not None:
-            generated_rubric_text, generated_document = self._run_rubric_generation(
+            generated_rubric_text, generated_document, generated_total = \
+                self._run_rubric_generation(
                 generate_rubric_from, normalized, settings, call, rows, models_used,
                 on_item=on_item)
             ordered.append(generated_document)
@@ -261,6 +269,10 @@ class AuthoringService:
             models_used, on_item=on_item)
         grades_value = self._run_grades(documents_text, settings.attempts, call, rows,
                                         models_used, on_item=on_item)
+        if generated_rubric_text is not None:
+            # FR-AUTHOR-42: a generated rubric passes at 55% unless the documents say
+            # otherwise. Set here, not left to the model, so the draft and the guide agree.
+            grades_value = with_default_pass(grades_value, generated_total)
 
         # One INFO line per outcome (FR-AUTHOR-19): the run's trace names every item's
         # step, id and end state, so a fallback or a placeholder is readable from the
@@ -643,10 +655,11 @@ class AuthoringService:
             call: Callable[[PromptPayload, ModelRef], Any],
             rows: list[dict[str, Any]], models_used: list[str],
             on_item: Callable[[dict[str, Any]], None] | None = None,
-    ) -> tuple[str, NormalizedDocument]:
+    ) -> tuple[str, NormalizedDocument, float | None]:
         """Generate the marking guide from the teacher's blank test and perfect answer
         sheet. The chain, repair budget, timeout and provider seam are the service's own;
-        the returned text is both fed to the rest of the draft and saved beside it."""
+        the returned text is both fed to the rest of the draft and saved beside it. The
+        test's total marks come back too, for the default passing grade."""
         test_path, answer_path = (Path(source) for source in sources)
         by_path = {Path(path): document for path, document in normalized.items()}
         test_document = by_path.get(test_path)
@@ -681,7 +694,7 @@ class AuthoringService:
             on_item(row)
         _note_model(row, models_used)
         text = render_rubric_document(value)
-        return text, generated_rubric_document(text)
+        return text, generated_rubric_document(text), total_marks(value)
 
 
 def _is_gap(value: dict[str, Any]) -> bool:
@@ -757,9 +770,10 @@ def authoring_service(
     (`CT-PROV-15`).
     """
     chain = panel_for_profile(cfg, backend_profile)
+    section = select_profile_config(cfg, backend_profile)
     return AuthoringService(
-        chain=chain, provider=provider, transcriber=_transcriber_of(
-            select_profile_config(cfg, backend_profile)),
+        chain=chain, provider=provider, transcriber=_transcriber_of(section),
+        backup_transcribers=backup_reader_refs(section),
         settings=settings if settings is not None else AuthoringSettings())
 
 

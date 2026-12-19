@@ -70,8 +70,8 @@ def grader_configuration(persisted: Mapping[str, Any]) -> dict[str, Any]:
     column stores, decoded; its `panel_config` and `provider_config` keys may be JSON strings
     or mappings. (The row's own `panel_config` / `provider_config` columns are M-ORCH's
     work-identity shapes, not these keys.) `panel_member`
-    is the sorted judges; `model_build` every build that grades (judges, transcriber,
-    off-panel checker, decision engine); `quantization` their distinct labels;
+    is the sorted judges; `model_build` every build that grades (judges, transcriber
+    and its backups, off-panel checker, decision engine); `quantization` their distinct labels;
     `prompt_template_version` the panel's template; `decision_engine` the engine's build or
     `off`."""
     def _mapping(value: Any) -> Mapping[str, Any]:
@@ -89,6 +89,7 @@ def grader_configuration(persisted: Mapping[str, Any]) -> dict[str, Any]:
     engine_model = _mapping(engine.get("model"))
     builds = list(panel) + [_mapping(panel_config.get(key))
                             for key in ("transcriber", "off_panel_checker")]
+    builds += [_mapping(ref) for ref in panel_config.get("escalation_transcriber") or ()]
     if engine_model:
         builds.append(engine_model)
     builds = [ref for ref in builds if ref]

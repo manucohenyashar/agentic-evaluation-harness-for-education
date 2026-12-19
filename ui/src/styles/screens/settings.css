@@ -24,7 +24,7 @@
 
 .settings-tab {
   background-color: transparent;
-  border: 1px solid transparent;
+  border: var(--border-width-hairline) solid transparent;
   border-radius: var(--radius-md);
   color: var(--color-ink-soft);
   cursor: pointer;
@@ -53,7 +53,7 @@
 
 .settings-section {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   padding: var(--space-5) var(--space-lg);
@@ -79,7 +79,7 @@
 }
 
 .settings-list .settings-row {
-  border-top: 1px solid var(--color-line);
+  border-top: var(--border-width-hairline) solid var(--color-line);
 }
 
 .settings-row label,
@@ -103,7 +103,7 @@
 .settings-row input,
 .settings-row select {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
   flex: 1;
@@ -153,7 +153,7 @@
 .settings-save-bar {
   align-items: center;
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   bottom: var(--space-4);
   box-shadow: var(--shadow-md);

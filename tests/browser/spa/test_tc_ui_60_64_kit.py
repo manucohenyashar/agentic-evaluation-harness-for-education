@@ -109,7 +109,7 @@ _CLASS_PROBE = """() => {
   const has = (sel) => [...document.querySelectorAll(sel)].some(visible);
   return {button: has('button.button'), primary: has('button.button-primary'),
           badge: has('span.badge'), toast: has('.toast'), toastHost: has('.toast-host'),
-          resultRow: has('li.result-row'), jobRow: has('tr.job-row'),
+          resultRow: has('tr.result-student'), jobRow: has('tr.job-row'),
           helpPanel: has('aside.help-panel'), gradeFooter: has('.grade-footer')};
 }"""
 
@@ -127,6 +127,10 @@ def test_tc_ui_60_each_semantic_class_still_renders_on_a_route(served):
                     seen[name] = route
         # `aside.help-panel` only exists with the Help drawer open.
         _open(page, served["origin"], "/results", served["world"])
+        # The students' rows are the Students tab's; Results opens on the Overview.
+        page.get_by_role("tab", name="Students").click()
+        if page.evaluate(_CLASS_PROBE)["resultRow"]:
+            seen.setdefault("resultRow", "/results (Students)")
         page.locator("button.help-button").click()
         page.locator("aside.help-panel").wait_for(state="visible")
         if page.evaluate(_CLASS_PROBE)["helpPanel"]:
@@ -269,9 +273,16 @@ def test_tc_ui_61_the_review_drafts_approve_names_its_reason(draft_served):
                   wait_until="networkidle")
         spa.wait_for_screen(page)
         _settle(page)
-        facts = page.evaluate(_PRIMARY_PROBE)
+        # While a question is open the page's primary is that question's Send, so Approve is a
+        # plain disabled button; its reason is what this case is about.
+        button = page.get_by_role("button", name="Approve the package")
+        approve = button.first.evaluate("""(el) => {
+          const d = document.getElementById(el.getAttribute('aria-describedby') || '-');
+          return {disabled: el.disabled, describedby: el.getAttribute('aria-describedby'),
+                  descText: d ? d.innerText.trim() : null,
+                  descVisible: !!d && d.getClientRects().length > 0};
+        }""") if button.count() else None
         body = page.locator("main").inner_text()
-    approve = next((p for p in facts["primaries"] if p["text"] == "Approve the package"), None)
     open_questions = re.search(r"(\d+) open questions?", body)
     count = int(open_questions.group(1)) if open_questions else None
     problems = []
@@ -300,7 +311,10 @@ _DIALOG_PROBE = """() => {
   const d = document.querySelector('dialog[open]');
   if (d === null) return null;
   const r = d.getBoundingClientRect();
-  return {open: d.open, modal: d.matches(':modal'), role: d.getAttribute('role'),
+  // Modal: nothing behind it can take focus or a click, except the notification stack.
+  const behind = [...document.querySelectorAll('button, a[href], input, select, textarea')]
+    .filter((el) => !d.contains(el) && !el.closest('.toast-host') && !el.closest('[inert]'));
+  return {open: d.open, modal: behind.length === 0, role: d.getAttribute('role'),
           ariaModal: d.getAttribute('aria-modal'), label: d.getAttribute('aria-label'),
           backdrop: getComputedStyle(d, '::backdrop').backgroundColor,
           fixed: getComputedStyle(d).position === 'fixed',
@@ -324,7 +338,7 @@ def _dialog_problems(facts: dict[str, Any], where: str, *, confirm: str,
                      danger: bool = False, confirm_enabled: bool = True) -> list[str]:
     problems = []
     if not facts["modal"]:
-        problems.append(f"{where}: the dialog does not match :modal")
+        problems.append(f"{where}: controls behind the dialog are still live")
     if facts["role"] != "dialog" or facts["ariaModal"] != "true":
         problems.append(f"{where}: role={facts['role']!r}, aria-modal={facts['ariaModal']!r}")
     if facts["backdrop"] != SCRIM:
@@ -528,7 +542,12 @@ def test_tc_ui_63_menus_are_buttons_with_keys_and_a_trailing_danger_item(served)
                     problems.append(f"{route}: {label!r} is aria-expanded "
                                     f"{trigger.get_attribute('aria-expanded')!r} before opening")
                 group, right = _menu_group(trigger)
+                group = group if group == "other" else f"{route} {group}"
                 rights.setdefault(group, []).append((f"{route}:{label}", right))
+                # A scroll closes an open menu, so the trigger is brought into view before the
+                # click rather than by it.
+                trigger.scroll_into_view_if_needed()
+                page.wait_for_timeout(120)
                 trigger.click()
                 page.wait_for_timeout(120)
                 if trigger.get_attribute("aria-expanded") != "true":
@@ -544,7 +563,7 @@ def test_tc_ui_63_menus_are_buttons_with_keys_and_a_trailing_danger_item(served)
                         problems.append(f"{route}: the menu item {name!r} is not a .button")
                     counted = page.evaluate(
                         """(name) => [...document.querySelectorAll(
-                             'main button.button, main button.button-primary')]
+                             'main button.button, main button.button-primary, [role=menu] button.button')]
                            .some((b) => b.innerText.trim() === name)""", name)
                     if in_main and not counted:
                         problems.append(f"{route}: the menu item {name!r} is not counted by "

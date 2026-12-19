@@ -195,10 +195,32 @@ You pass one file with `--config`. It can hold a section for each profile, so on
 | `HARNESS_JEV_CONFIDENCE_THRESHOLD` | Jev's confidence bar, 0.50 up to (not including) 1.00. Default 0.80 (0.85 for `openjev-small`). Also settable as `decision_confidence_threshold` in the profile's section of the config file; the environment wins. | All, with Jev on |
 | `HARNESS_QA_MODEL` | The help assistant's model: a pinned OpenRouter build (`vendor/model@2026-09-01`). Default: the first judge. Ignored on `edge-local`, where the assistant is always the first judge. | `cloud-hosted`, `dev-ci` |
 | `[profiles.<name>.transcriber]` | The model that reads the page pictures | All |
+| `[[profiles.<name>.escalation_transcriber]]` | Backup page readers, in the order they are tried (see below the table). Optional. | All |
 | `[[profiles.<name>.panel]]` | The judges. **You must list 1, 3 or 5** (an even number cannot break a tie). | All |
 | `HARNESS_HARDWARE_PROFILE` | `unified-large`, `unified-small` or `discrete-gpu`. Sets how many model calls run at once. | Local only |
 | `HARNESS_COST_CEILING` and `HARNESS_COST_CURRENCY` | A spending guard for one run. The currency is a three-letter code such as `USD`. | OpenRouter only |
 | `retention_setting` | `provider-default` or `zero-retention`. This *records* what you set on your OpenRouter account; the system does not enforce it. | `cloud-hosted` only |
+
+**Backup page readers.** Some papers are hard to read: cramped handwriting, tables, drawings. Name one or more backup models and the system does not give up on such a paper after the first try:
+
+```toml
+[[profiles.dev-ci.escalation_transcriber]]
+role = "transcriber"
+provider = "openrouter"
+build_id = "openrouter/inclusionai/ling-3.2-flash@2026-12-18"
+
+[[profiles.dev-ci.escalation_transcriber]]
+role = "transcriber"
+provider = "openrouter"
+build_id = "openrouter/google/gemini-3.1-flash-lite@2026-12-18"
+```
+
+* **When a backup is used:** the page reader gave no usable reply, returned an empty page, was unsure of something it read (confidence below 0.70, `HARNESS_INGEST_OCR_CONF_FLOOR`), could not settle a tick, described a drawing in words that judge the work, or found no trace of one of the test's questions.
+* **What happens:** the next model reads the **whole paper** again, so one paper is always one model's reading. The first clean reading wins. If none is clean, the best one is kept and the usual checks decide. If no model could read it, the paper is parked.
+* **Cost:** a paper read twice costs two readings. A paper the first model reads well costs nothing extra.
+* **Requirements:** each backup must accept images and differ from the page reader and from the other backups. On a local server it needs `served_as`, like the page reader, and the server must be able to serve both models.
+* **Changing them:** edit the file, or use *First backup page reader* and *Second backup page reader* on the console's **Settings** screen (leave a field empty for none). **Logs → AI calls** shows which model read each page.
+* The same models read the scanned pages of a test paper or rubric you upload when writing a test package.
 
 Settings that do not apply to your mode are ignored, not refused. A leftover `HARNESS_COST_CURRENCY` from yesterday will not stop a local run (read from the code).
 

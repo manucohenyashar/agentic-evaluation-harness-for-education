@@ -130,11 +130,11 @@ class ProfileSummary:
 class RunConfig:
     """One frozen answer to "which grader is this run?" (design §3.1).
 
-    The field set is **exactly** these seventeen (Jev design delta FR-CONF-17 added
+    The field set is **exactly** these eighteen (Jev design delta FR-CONF-17 added
     `decision_engine`, the operator-requirements delta FR-CONF-30 / CT-CONF-22 added
     `qa_model`, the console-clarity delta FR-AGG-20 added `jev_final_on_accept`, the
-    statistical-validity delta FR-AGG-21 added `agg_knobs`, and FR-CONF-41 added
-    `escalation_judges`; each has a default so a literal
+    statistical-validity delta FR-AGG-21 added `agg_knobs`, FR-CONF-41 added
+    `escalation_judges`, and FR-CONF-43 added `escalation_transcribers`; each has a default so a literal
     written before it still constructs).
     `CT-CONF-C02` asserts set equality rather than a
     subset, so adding a convenience field here breaks the contract suite by design — that is the
@@ -190,6 +190,14 @@ class RunConfig:
     #: reinstated. `None` only survives on a literal written before this field existed; the
     #: resolver and the rehydrator both produce a tuple.
     escalation_judges: tuple[ModelRef, ...] | None = None
+    #: FR-CONF-43: the backup page readers, in the order they are tried when the `transcriber`
+    #: fails to read a paper (FR-INGEST-48). Not part of the grader identity: the document names
+    #: the build that read it. Extraction and synthesis stay on the `transcriber`.
+    escalation_transcribers: tuple[ModelRef, ...] = ()
+
+    def page_readers(self) -> tuple[ModelRef, ...]:
+        """Every model that may be sent a page, in the order they are tried."""
+        return (self.transcriber, *self.escalation_transcribers)
 
     def __post_init__(self) -> None:
         """Enforce CT-CONF-02 and CT-CONF-03 on the type itself, not only in the resolver.
@@ -354,6 +362,21 @@ class RunConfig:
                         "(FR-CONF-41) — a doubled seat lets one model outvote the others.")
                 seen.add(identity)
 
+        if not isinstance(self.escalation_transcribers, tuple):
+            raise ConfigurationError(
+                "escalation_transcribers must be a tuple of ModelRefs (FR-CONF-43), got "
+                f"{type(self.escalation_transcribers).__name__}.")
+        readers = {_build_identity(self.transcriber)}
+        for position, member in enumerate(self.escalation_transcribers):
+            where = f"escalation_transcriber[{position}]"
+            _require_model_ref(member, where, "transcriber")
+            _check_resolved(member, where, self.backend_profile)
+            if _build_identity(member) in readers:
+                raise ConfigurationError(
+                    f"{where} names a page reader that is already in the list: a paper one "
+                    "model failed to read is not sent to the same model again (FR-CONF-43).")
+            readers.add(_build_identity(member))
+
         expected_ref = compute_panel_build_ref(self.panel, self.decision_engine)
         if self.panel_build_ref != expected_ref:
             raise ConfigurationError(
@@ -450,6 +473,11 @@ class RunConfig:
                 **({} if not self.escalation_judges else {
                     "escalation_judge": [_ref_to_dict(ref)
                                          for ref in self.escalation_judges]}),
+                # FR-CONF-43: recorded only when the profile names any, so a row with none
+                # stays byte-identical to its earlier form.
+                **({} if not self.escalation_transcribers else {
+                    "escalation_transcriber": [_ref_to_dict(ref)
+                                               for ref in self.escalation_transcribers]}),
             },
             "provider_config": {
                 "hardware_profile": self.hardware_profile,

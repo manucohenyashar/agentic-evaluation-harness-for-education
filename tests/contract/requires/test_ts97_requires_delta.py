@@ -74,6 +74,9 @@ COMPOSITION_SURFACE = {
     # #810 (FR-CONSOLE-75): the stage seconds, summed into `run_metrics` through M-ORCH's
     # additive door — M-ORCH stays the table's sole writer (CT-STORE-03).
     "add_run_metrics",
+    # FR-AGG-23 / CT-AGG-25: the run's aggregation decisions, recorded once after the last pass
+    # as `agg.<name>` rows through M-ORCH's own door (`pipeline/aggregation_report.py`).
+    "record_run_metrics",
     # #995 (FR-PIPE-23, CT-PIPE-17): the supervisor and its pinned worker drive a run through
     # M-ORCH's lifecycle doors (CT-ORCH-35..37) - the durable command and status, the claim and
     # its heartbeat, the bounded finishing step, readiness, a named blocker - never by SQL.
@@ -353,9 +356,7 @@ def test_tc_req_96_no_narrative_for_an_incomplete_submission_is_not_a_failure(tm
 
     def complete(prompt, model_ref, params):
         reply = inner(prompt, model_ref, params)
-        fields = dict(prompt.fields)
-        if (model_ref.role == "judge" and "criterion_id: C1" in str(fields.get("criterion"))
-                and S1_C1 in str(fields.get("submission"))):
+        if model_ref.role == "judge" and pipe_world.judge_request_about(prompt, "C1", S1_C1):
             return dataclasses.replace(reply, text="not a verdict")
         return reply
 
@@ -389,7 +390,11 @@ def test_tc_req_100_the_console_composes_config_through_the_snapshot(monkeypatch
 
     calls: list[object] = []
     real = conf.environment_snapshot
-    monkeypatch.setattr(conf, "environment_snapshot", lambda *a, **k: calls.append(a) or real(*a, **k))
+    spy = lambda *a, **k: calls.append(a) or real(*a, **k)  # noqa: E731
+    # `effective_config` calls the snapshot by its own module's name (`aeh.conf.sources`); the
+    # package attribute is only the re-export, so both are patched.
+    monkeypatch.setattr(conf, "environment_snapshot", spy)
+    monkeypatch.setattr(conf.sources, "environment_snapshot", spy)
     monkeypatch.setenv("HARNESS_PROFILE", "edge-local")
     composed = conf.effective_config({})
     assert calls, "effective_config did not read the environment through environment_snapshot"
@@ -400,7 +405,11 @@ def test_tc_req_100_the_console_composes_config_through_the_snapshot(monkeypatch
 @pytest.mark.integration
 def test_tc_req_100_the_console_start_door_resolves_through_the_snapshot(tmp_path, monkeypatch):
     """The console's own "start run" door, given no config, composes one through the snapshot and
-    hands `resolve_run_config` that composed dict (never `os.environ` itself)."""
+    hands `resolve_run_config` that composed dict (never `os.environ` itself).
+
+    A fresh start names the cohort and package version. A start that names an existing run and
+    no profile is a resume under the run's frozen configuration (FR-CONF-15), which reads no
+    environment by design, so it is not the door this case is about."""
     import os
 
     import aeh.conf as conf
@@ -420,12 +429,15 @@ def test_tc_req_100_the_console_start_door_resolves_through_the_snapshot(tmp_pat
         raise conf.ConfigurationError("stop here: the composition is what is asserted")
 
     monkeypatch.setattr(conf, "environment_snapshot", snapshot)
+    # The call resolves in `aeh.conf.sources`, where `effective_config` is defined.
+    monkeypatch.setattr(conf.sources, "environment_snapshot", snapshot)
     monkeypatch.setattr(conf, "resolve_run_config", resolve)
     root = tmp_path / "w"
     world = pipe_world.replay_world(root, monkeypatch=monkeypatch)
     world.build_run()
     try:
-        build_console(store=world.store).perform("start run", run_id=world.run_id)
+        build_console(store=world.store).perform(
+            "start run", cohort_id=world.cohort_id, package_version=world.version)
     finally:
         world.store.close()
     assert snapshots, "the start door never read the environment through environment_snapshot"
@@ -439,7 +451,11 @@ def test_tc_req_102_main_composes_config_through_the_snapshot(tmp_path, monkeypa
 
     calls: list[object] = []
     real = conf.environment_snapshot
-    monkeypatch.setattr(conf, "environment_snapshot", lambda *a, **k: calls.append(a) or real(*a, **k))
+    spy = lambda *a, **k: calls.append(a) or real(*a, **k)  # noqa: E731
+    # `effective_config` calls the snapshot by its own module's name (`aeh.conf.sources`); the
+    # package attribute is only the re-export, so both are patched.
+    monkeypatch.setattr(conf, "environment_snapshot", spy)
+    monkeypatch.setattr(conf.sources, "environment_snapshot", spy)
     data = tmp_path / "d"
     for sub in ("packages", "cohorts", "blobs"):
         (data / sub).mkdir(parents=True)
@@ -568,8 +584,17 @@ def _start_paused_run(tmp_path, monkeypatch):
         return real_run(*args, **kwargs)
 
     class Down:
+        """Every model call is down. The start estimate (FR-ORCH-15) is local arithmetic over
+        the run's work, not a model call, so it still answers: the outage meets the run in
+        its first dispatch, not in the claim."""
+
         def complete(self, *a, **k):
             raise ProviderUnavailableError("injected outage")
+
+        def estimate_cost(self, unit):
+            from decimal import Decimal
+
+            return Decimal("0.001")
 
     monkeypatch.setattr(pipeline, "run_to_completion", run_to_completion)
     monkeypatch.setattr(pipeline, "_provider_for", lambda config: Down())

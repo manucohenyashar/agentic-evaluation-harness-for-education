@@ -3,7 +3,7 @@ whole-grade sample, served. Rung 3, over HTTP.
 
 | Arm | World | What is asserted |
 |---|---|---|
-| population and size | the validity store: class A with 17 papers whose every line is `auto` and one with a single `queued` line; class B (a SECOND class, same package) with 12 all-`auto` papers | 10 to 15 drawn; every drawn paper is in class A's all-`auto` population (asserted against `criterion_score.routing`); the mixed paper and every class-B paper are never drawn (the run scoping #869 fixed); no grade letter (no boundary table); no short-sample sentence; every read is the same draw |
+| population and size | the validity store: class A with 17 papers whose every line is `auto` and one with a single `queued` line, and one more all-`auto` paper still missing a mark; class B (a SECOND class, same package) with 12 all-`auto` papers | 10 to 15 drawn; every drawn paper is in class A's all-`auto` population (asserted against `criterion_score.routing`); the mixed paper and every class-B paper are never drawn (the run scoping #869 fixed); no grade letter (no boundary table); no short-sample sentence; every read is the same draw |
 | per student, fewer than 10 | ENG7 (boundary table `pass = 6`), two papers routed wholly `auto` | exactly those two drawn, with the sentence naming 2 and the range; per student: roster name, the stored total and grade letter, per-question points equal to the stored points of the question's lines, each line's level equal to its stored band, a narrative; the population note verbatim |
 | the answers | ENG7 | `whole-grade confirm` and `whole-grade skip` each write exactly one `audit_record` and no `label`; a repeat writes nothing; the completion outcome's `next` lists the whole-grade sample after the blind sample and before the results |
 """
@@ -29,6 +29,21 @@ def _sample(served) -> dict:
     return document
 
 
+def _regrade(cohort, run_id: str, submission_id: str, **fields) -> None:
+    """Mint the paper's next grade revision carrying `fields` (the ledger is append-only)."""
+    (row,) = cohort.query("SELECT * FROM submission_grade WHERE run_id = :r AND "
+                          "submission_id = :s AND is_current = 1", r=run_id, s=submission_id)
+    row = {key: row[key] for key in row.keys()}
+    with cohort.transaction() as tx:
+        tx.execute("UPDATE submission_grade SET is_current = 0, superseded_at = :at WHERE "
+                   "run_id = :r AND submission_id = :s AND revision = :rev",
+                   at="2026-12-19T00:00:00+00:00", r=run_id, s=submission_id,
+                   rev=row["revision"])
+        row.update(revision=row["revision"] + 1, is_current=1, superseded_at=None, **fields)
+        tx.execute(f"INSERT INTO submission_grade ({', '.join(row)}) "
+                   f"VALUES ({', '.join(':' + key for key in row)})", **row)
+
+
 def _auto_population(served) -> set[str]:
     """Papers whose every line of the run is routed `auto`, read from the stored rows."""
     routings: dict[str, set[str]] = {}
@@ -45,21 +60,25 @@ def test_tc_console_119_the_sample_is_drawn_from_this_runs_auto_accepted_grades(
 
     world = ValidityStore(tmp_path / "v")
     try:
-        a = world.administer("c-a", {ATOMIC: ("pass",) * 18, HOLISTIC: ("B2",) * 18})
+        a = world.administer("c-a", {ATOMIC: ("pass",) * 19, HOLISTIC: ("B2",) * 19})
         b = world.administer("c-b", {ATOMIC: ("pass",) * 12, HOLISTIC: ("B3",) * 12})
         names = name_all(world, a)
         name_all(world, b, offset=len(names))
-        mixed = a.submission(17)
+        mixed, unfinished = a.submission(17), a.submission(18)
         for administration in (a, b):
             with world.store.cohort(administration.cohort_id).transaction() as tx:
                 tx.execute("UPDATE criterion_score SET routing = 'auto' WHERE run_id = :r",
                            r=administration.run_id)
+            for submission in administration.run.submissions:
+                # One paper of class A has every line it holds accepted and one never marked.
+                _regrade(world.store.cohort(administration.cohort_id), administration.run_id,
+                         submission, criteria_missing=1 if submission == unfinished else 0)
         with world.store.cohort(a.cohort_id).transaction() as tx:
             tx.execute("UPDATE criterion_score SET routing = 'queued' WHERE run_id = :r AND "
                        "submission_id = :s AND criterion_id = :c", r=a.run_id, s=mixed,
                        c=HOLISTIC)
         with served_validity(world, a, monkeypatch, network_guard) as served:
-            population = _auto_population(served)
+            population = _auto_population(served) - {unfinished}
             assert len(population) == 17 and mixed not in population, "fixture"
             document = _sample(served)
             drawn = [s["submission_id"] for s in document["students"]]
@@ -69,6 +88,7 @@ def test_tc_console_119_the_sample_is_drawn_from_this_runs_auto_accepted_grades(
             assert set(drawn) <= population, (
                 f"drawn outside the auto-accepted population: {set(drawn) - population}")
             assert mixed not in drawn, "a paper with a reviewable line was drawn"
+            assert unfinished not in drawn, "a paper still missing a mark was shown as whole"
             assert not set(drawn) & set(b.run.submissions), "another class's papers were drawn"
             assert document["short_sample_note"] is None, document["short_sample_note"]
             assert document["population_note"] == POPULATION_NOTE

@@ -176,6 +176,10 @@ def _resume_world(tmp_path: Path) -> dict[str, Any]:
             "config": config}
 
 
+#: What a started run whose drive graded nothing ends with, on both start paths.
+RESULTS_NOT_PREPARED = "Grading stopped before its results were prepared."
+
+
 def _start_seams(monkeypatch) -> None:
     """Both paths: the decision provider double at both import sites, and the drive stubbed
     (TC-PIPE-26's precedent) so the comparison is the start's rows, not drive progress —
@@ -381,9 +385,12 @@ def test_tc_req_128_the_spa_session_starts_the_run_like_the_cli(tmp_path, monkey
         _close(store)
 
     run = _the_run(world["console"])
-    if run["status"] != "running":
+    # The drive is stubbed, so the worker that claimed the start ends with the named
+    # "results were not prepared" blocker and the row reads paused (FR-PIPE-23, #995/#997; the
+    # sibling oracle in test_ts148_console_coverage.py). An unstarted run has no such reason.
+    if (run["status"], run["pause_reason"]) != ("paused", RESULTS_NOT_PREPARED):
         problems.append(
-            f"run start: the served run is {run['status']!r}, not 'running' — the "
+            f"run start: the served run is {run['status']!r} ({run['pause_reason']!r}) — the "
             "confirmation did not start it")
     if run["package_version_id"] != world["version"]:
         problems.append(
@@ -403,7 +410,8 @@ def test_tc_req_128_the_spa_session_starts_the_run_like_the_cli(tmp_path, monkey
     # the confirmation must equal. Both drives are stubbed (`_start_seams`), so what is
     # compared is what the START wrote, before any dispatch.
     code, out, err = _cli_run(world, monkeypatch, capsys)
-    assert code == 0, f"TC-REQ-128: the CLI twin did not continue its run: {out + err}"
+    assert code == 3 and RESULTS_NOT_PREPARED in out + err, (
+        f"TC-REQ-128: the CLI twin did not continue its run: {code} {out + err}")
 
     differences = row_differences(
         tier_rows(world["console"], mask={world["run_id"]: "<run>"}),

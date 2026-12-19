@@ -255,7 +255,10 @@ def test_tc_req_104_the_worker_uses_only_decide_and_capabilities(tmp_data_dir, m
                                         "legend": {str(i): lvl for i, lvl in enumerate(q["criteria"])},
                                         "confidence": (n * probs["2"] - 1) / (n - 1)}
                     else:
-                        answers[key] = {"type": "noul", "noul": 0.97}
+                        # The decision gate's own questions read the right way round: the
+                        # student attempted the question, and did not write to the marker.
+                        noul = {"attempted": 0.99, "addressed_to_marker": 0.01}.get(key, 0.97)
+                        answers[key] = {"type": "noul", "noul": noul}
                 return HttpResponse(200, {}, json.dumps({"model": "typesafe/jev-1.13", "answers": answers,
                                                          "usage": {"input_tokens": 10, "output_tokens": 0}}).encode())
 
@@ -321,7 +324,8 @@ def test_tc_req_106_levels_follow_ordinals_not_insertion_order(tmp_data_dir, mak
                 tx.execute(f"INSERT INTO band ({cols}) VALUES ({', '.join(':' + c for c in row)})", **row)
         refs = edge_panel(3)
         request = ScoringWorker(store, provider, refs[0]).assemble(m._seat_unit(units, refs))
-        levels = decision_request(request, m._engine_config(tmp_data_dir).decision_engine).questions[0].levels
+        questions = decision_request(request, m._engine_config(tmp_data_dir).decision_engine).questions
+        levels = next(q for q in questions if q.key == "band").levels
         assert [lvl.split(":")[0] for lvl in levels] == [b for b, _, _ in six]
     finally:
         store.close()

@@ -61,7 +61,7 @@ def test_f_jev_decisions_replays_a_full_engine_on_run_with_every_declared_outcom
 
 def test_f_jev_synth_replays_tc_e2e_05s_panel_of_one_run(tmp_path) -> None:
     """F-JEV-SYNTH: the engine-on, base-panel-of-one run TC-E2E-05 drives replays with no miss,
-    and an accepted decision cell escalates to the panel `{decision, llm, llm}`."""
+    and an accepted decision cell escalates up the ladder: the decision plus LLM judges."""
     from tests.support.pipe_world import jev_synth_replay_world
 
     world = jev_synth_replay_world(tmp_path / "data")
@@ -76,7 +76,15 @@ def test_f_jev_synth_replays_tc_e2e_05s_panel_of_one_run(tmp_path) -> None:
         panels = {r["e"] for r in world.handle.query(
             "SELECT group_concat(v.scoring_engine) e FROM verdict v JOIN work_unit w "
             "ON w.work_id = v.work_id GROUP BY w.submission_id, w.criterion_id HAVING count(*) > 1")}
-        assert "decision,llm,llm" in panels
+        # The escalation ladder widens by rungs, 1 -> 3 -> 5 under a five-judge ceiling
+        # (FR-AGG-09; 161ff4b5): the accepted decision verdict keeps its seat and every judge
+        # the escalation adds is an LLM, so each widened panel is the decision plus an even
+        # number of LLM judges, never more than five in all.
+        assert panels, "no accepted decision cell escalated"
+        for panel in panels:
+            engines = panel.split(",")
+            assert engines.count("decision") == 1 and set(engines) == {"decision", "llm"}, panel
+            assert len(engines) in (3, 5), panel
         assert world.handle.query("SELECT count(*) n FROM submission_grade")[0]["n"] == 8
     finally:
         world.store.close()

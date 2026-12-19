@@ -144,6 +144,12 @@ def _health(page: Any, log: spa.SpaLog, where: str) -> list[str]:
     return problems
 
 
+def _open_students(page: Any) -> None:
+    """Results opens on its Overview (FR-UI-91); each student's row is in the Students tab."""
+    page.get_by_role("tab", name="Students").click()
+    page.locator("tr.result-student").first.wait_for(state="visible")
+
+
 def _screen_problems(page: Any, log: spa.SpaLog, destination: str) -> tuple[str, list[str]]:
     try:
         heading = spa.go_to(page, log.origin, destination)
@@ -241,6 +247,8 @@ def test_tc_ui_03_the_seven_lifecycle_screens_render_the_seeded_store(tmp_data_d
             problems += found
             if not heading:
                 continue
+            if destination == "results":
+                _open_students(page)
             text = spa.main_text(page)
             if spa.RECOVERY_TEXT in text.lower():
                 problems.append(f"{destination}: shows the unreachable-API recovery message over a "
@@ -394,8 +402,11 @@ _CONTRAST_PROBE = """() => {
 
 _FOCUS_SNAPSHOT = """() => {
   const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  // Left out because Tab is not how they are reached: the unselected tabs of a tab list (the
+  // arrow keys move between them) and a file input hidden behind its visible button.
   const els = Array.from(document.querySelectorAll(sel)).filter(e => { const r = e.getBoundingClientRect();
-    return r.width > 0 && r.height > 0; });
+    return r.width > 0 && r.height > 0 &&
+      !(e.tabIndex < 0 && (e.getAttribute('role') === 'tab' || e.matches('input[type=file].visually-hidden'))); });
   els.forEach((e, i) => e.setAttribute('data-aeh-focus-index', String(i)));
   const style = (e) => { const cs = getComputedStyle(e);
     return [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow, cs.borderColor, cs.backgroundColor].join('|'); };
@@ -730,6 +741,8 @@ def test_tc_ui_c03_no_student_text_in_storage_urls_or_logs_and_no_service_worker
             if SENTINEL_TEXT in spa.main_text(page):
                 saw = True
             # A student's own detail, one click further, where results link to one.
+            if destination == "results":
+                _open_students(page)
             student = page.locator("main").get_by_role(
                 "link", name=re.compile(re.escape(f"ref-{s.world.submissions[0]}")))
             if destination == "results" and student.count():
@@ -787,7 +800,13 @@ def test_tc_ui_c04_an_api_error_renders_a_named_recoverable_message_on_every_scr
             if not card.count():
                 problems.append(f"{destination}: no hub card while the API fails")
                 continue
+            home = page.locator("main h1").first.inner_text()
             card.first.click()
+            # The hub names the same failure in an alert of its own, which is still on the page
+            # for a moment after the click: let the hub go before reading the destination.
+            page.wait_for_function(
+                "(home) => { const h = document.querySelector('main h1');"
+                " return h && h.innerText !== home; }", arg=home, timeout=_ERROR_SETTLE_MS)
             # `networkidle` cannot be the wait here: this page has a route handler, and a
             # route-intercepted request does not hold network idle — the wait can lapse while
             # the failed read is still in flight. Wait for the alert itself instead, bounded;
@@ -824,6 +843,8 @@ def test_tc_ui_c04_an_api_error_renders_a_named_recoverable_message_on_every_scr
                 retry_alert.first.wait_for(state="hidden", timeout=_ERROR_SETTLE_MS)
             except Exception:
                 pass
+            if destination == "results":
+                _open_students(page)
             # And for the store's own text, bounded, before judging the recovery.
             if destination in recovered_data:
                 try:
@@ -851,8 +872,9 @@ def test_tc_ui_c05_bands_are_editable_band_controls_and_no_screen_takes_a_numeri
     """`TC-UI-C05` / CT-UI-05 (P1) — on every destination's rendered DOM, no form control accepts
     a hand-typed numeric score (the vetted `numeric_score_entry_fields` detector, which leaves the
     review budget's minutes alone); and where a screen displays one of the package's bands as a
-    value ("correct", "incorrect" as an element's whole text), it displays it as an editable band
-    control (`editable_band_controls`). Stricter than CT-UI-05's "wherever editing is offered" by
+    value ("correct", "incorrect" as an element's whole text), an editable band control
+    (`editable_band_controls`) is one click away, on **Change the grade**. The bands are on the
+    student's own page, which the session opens from Results. Stricter than CT-UI-05's "wherever editing is offered" by
     design: FR-CONSOLE-20 (invariant 16), which CT-UI-05 cites, says *no view shows a grade and
     cannot change it*. Anchored: at least one screen must display a band."""
     with served(tmp_data_dir) as s, spa.spa_page(s.origin) as (page, log):
@@ -873,13 +895,19 @@ def test_tc_ui_c05_bands_are_editable_band_controls_and_no_screen_takes_a_numeri
                 while time.monotonic() < deadline and \
                         not page.locator(".results-tabs").count():
                     page.wait_for_timeout(250)
+            if destination == "results":
+                problems += [f"results: numeric score entry {f!r}"
+                             for f in numeric_score_entry_fields(page.content())]
+                _open_students(page)
+                page.locator("tr.result-student a").first.click()
+                page.locator("details.override summary").first.click()
             html = page.content()
             problems += [f"{destination}: numeric score entry {f!r}"
                          for f in numeric_score_entry_fields(html)]
             # A band *display* is an element whose whole text is a band label — not the word
             # "correct" in a sentence, which a correct SPA may well print.
             band_display = page.locator("main").get_by_text(
-                re.compile(r"^\s*(in)?correct\s*$", re.I), exact=False)
+                re.compile(r"^\s*(in)?correct\s*$", re.I), exact=False).filter(visible=True)
             if band_display.count():
                 displayed.append(destination)
                 if not editable_band_controls(html):
@@ -902,6 +930,13 @@ def test_perf_19_hub_first_contentful_paint_under_2s_and_transitions_under_300ms
     measured not derived — on a slower box this fails openly; the knob is the visible override."""
     with served(tmp_data_dir) as s, spa.spa_page(s.origin) as (page, log):
         spa.open_hub(page, s.origin)
+        # The entry is written a frame after the paint, so it can trail the load by a moment.
+        try:
+            page.wait_for_function(
+                "() => performance.getEntriesByName('first-contentful-paint').length > 0",
+                timeout=5000)
+        except Exception:
+            pass  # reported below as a missing paint
         fcp = page.evaluate(
             "() => { const e = performance.getEntriesByName('first-contentful-paint')[0];"
             " return e ? e.startTime : null; }")

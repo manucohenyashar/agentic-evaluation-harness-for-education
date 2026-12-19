@@ -240,7 +240,7 @@ def test_tc_req_12_ledger_transitions_are_transactional_and_backpressure_and_clo
             for unit in pressured_orch.lease("w-req-12", stage, 64):
                 pressured_orch.complete(unit.work_id)
         signalled: list[bool] = []
-        real_metrics = orch_module.store_metrics
+        real_metrics = orch_module.queue_metrics
 
         def pressured(store_arg):
             metrics = dict(real_metrics(store_arg))
@@ -248,7 +248,7 @@ def test_tc_req_12_ledger_transitions_are_transactional_and_backpressure_and_clo
             signalled.append(True)
             return metrics
 
-        monkeypatch.setattr(orch_module, "store_metrics", pressured)
+        monkeypatch.setattr(orch_module, "queue_metrics", pressured)
         report = pressured_orch.progress(pressured_run)
         monkeypatch.undo()
     finally:

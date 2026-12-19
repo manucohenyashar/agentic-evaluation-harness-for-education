@@ -157,6 +157,13 @@ def _refuse_unverified_citations(
         )
     ref = request.submission.student_ref
     if question_only:
+        from aeh.ingest.layout_text import REGION_OPEN
+
+        # A plain (text-layer or synthetic) pinned answer has no question regions: the judge
+        # read the whole document (judge assembly's same rule), so its citations are checked
+        # against the whole document, not against an empty projection.
+        question_only = REGION_OPEN.encode("utf-8") in raw
+    if question_only:
         from aeh.ingest.layout_text import OcrLayoutError, project_ocr
         from aeh.integ import Span
 

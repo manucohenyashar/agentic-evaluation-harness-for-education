@@ -172,7 +172,11 @@ BOUNDARY_PROBE_JS = """([surface, minimum]) => {
   for (const el of document.querySelectorAll(sel)) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
-    const cs = getComputedStyle(el);
+    // A field drawn by its wrapper (the search box: an icon and a bare input in one bordered
+    // `*-field`) is bounded by the wrapper's border.
+    const wrapper = el.parentElement && /-field\\b/.test(String(el.parentElement.className))
+      ? el.parentElement : el;
+    const cs = getComputedStyle(parseFloat(getComputedStyle(el).borderTopWidth) > 0 ? el : wrapper);
     const sides = ['Top', 'Right', 'Bottom', 'Left'].filter(s => parseFloat(cs['border' + s + 'Width']) > 0);
     const where = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '');
     checked++;

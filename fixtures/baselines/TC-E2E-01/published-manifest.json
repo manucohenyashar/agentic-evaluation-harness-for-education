@@ -343,14 +343,6 @@
         ],
         "residual_tokens": 0
       }
-    },
-    "calibration_papers": {
-      "status": "stored_not_used",
-      "payload": {
-        "document_ids": "<2 documents, ids are per-run>",
-        "note": "no ambiguity discovery ran and none can claim to until M-CALIB ships (FR-SETUP-15)",
-        "used": false
-      }
     }
   }
 }

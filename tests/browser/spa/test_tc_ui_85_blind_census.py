@@ -36,22 +36,15 @@ fixture route, so — exactly as TC-UI-56's negative does with its injected `pad
 the fixture is applied test-side, using the shared component's own DOM. That proves the
 census can see the leak, which is what the case is for.
 
-**The world's answers.** `seed_vis_world` seeds the graded cells but no canonical documents, and
-the page note the plan names comes from a seat's `page_refs`. This file seeds one document per
-paper with one region per question on page 1, so every drawn seat shows its answer and
+**The world's answers.** `seed_vis_world` seeds one document per paper but no answer text, and
+the page note the plan names comes from a seat's `page_refs`. This file adds to each document
+one region per question on page 1, so every drawn seat shows its answer and
 "Page 1 of 1"; the texts are hand-written and carry none of the census's words.
 
 **Written ahead: no.** #1073 (the blind and review rebuild) and #1080 (the VIS world) are
 merged. The two browser cases carry `browser` + `integration`; the read's negative fixture is a
 plain unit case. Isolation: the VIS world on a real store behind one loopback console, zero
 egress.
-
-**Known red (2026-12-12), reported not weakened.** The footer arm fails on the merged #1073
-build: `.blind-skip`'s 72ch max-width (636 px) plus `.blind-finish` (235 px) exceed the `narrow`
-page's 720 px footer, so the finish block wraps to a second row at x = 272 instead of the right
-edge. Every other arm of the case — the absence census, the read's fields, the unselected
-cards and "Page 1 of 1" — passes. The assertion is the plan's "Finish ... on the right", so it
-stays as it is until the screen's footer is fixed.
 """
 
 from __future__ import annotations
@@ -137,16 +130,12 @@ def served(tmp_path_factory: Any) -> Iterator[dict[str, Any]]:
 
 
 def _seed_answer_documents(store: Any, world: Any) -> None:
-    """One canonical document per paper, one region per question on page 1: what makes a
+    """One region per question on page 1 of each paper's document: what makes a
     seat's `answer_text` and `page_refs` real (see the module docstring)."""
     cohort = store.cohort(vw.COHORT_ID)
     with cohort.transaction() as tx:
-        for name, submission_id in world.submissions.items():
+        for name in vw.READING_CONFIDENCE:  # the students with a paper
             document_id = f"doc-{vw.COHORT_ID}-{name.split()[0].lower()}"
-            tx.execute(
-                "INSERT INTO document (document_id, submission_id, content_hash, markdown, "
-                "kind) VALUES (:d, :s, :h, '', 'submission')",
-                d=document_id, s=submission_id, h=f"hash-{submission_id}")
             for position, (question, text) in enumerate(ANSWERS.items()):
                 tx.execute(
                     "INSERT INTO document_region (region_id, document_id, page_no, "

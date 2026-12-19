@@ -37,6 +37,7 @@ from typing import Any
 from .decision_engine import DECISION_PROVIDERS_BY_PROFILE
 from .errors import ConfigurationError
 from .model_ref import ModelRef, _ref_to_dict
+from .panel_profile import BACKUP_READERS_KEY, backup_reader_refs
 from .projection import EDITABLE_SETTINGS, _ref_of, _ref_text
 from .qa_model import QA_MODEL_KEY, QA_MODEL_PROVIDER, QA_MODEL_ROLE
 from .run_config import CohortRef
@@ -85,6 +86,10 @@ _MODEL_SETTINGS: Mapping[str, tuple[str, str]] = {
     "grading_model": ("judge", "panel"),
     "page_reader_model": ("transcriber", "transcriber"),
 }
+
+#: FR-CONF-43: the backup page readers the form can set, by their place in the list. An empty
+#: value takes the reader out of the list; the ones after it move up.
+_BACKUP_SETTINGS: Mapping[str, int] = {"page_reader_backup_1": 0, "page_reader_backup_2": 1}
 
 #: The decision engine's build is a model edit whose file spelling is three flat keys: the
 #: provider binding (`FR-CONF-27`: `openjev-small` is opt-in by naming its provider), the
@@ -166,7 +171,8 @@ def _parse_ref(value: Any, setting: str) -> ModelRef:
             )
         return ModelRef(role=QA_MODEL_ROLE, provider=QA_MODEL_PROVIDER,
                         build_id=parts[1].strip(), quantization=None)
-    role = "decision" if setting == "decision_engine_model" else _MODEL_SETTINGS[setting][0]
+    role = ("decision" if setting == "decision_engine_model" else
+            "transcriber" if setting in _BACKUP_SETTINGS else _MODEL_SETTINGS[setting][0])
     return ModelRef(
         role=role,  # type: ignore[arg-type]
         provider=parts[0].strip(),
@@ -239,6 +245,11 @@ def _plan_edits(edits: Mapping[str, Any]) -> tuple[_Plan, ...]:
 
     plans: list[_Plan] = []
     for setting, value in edits.items():
+        if setting in _BACKUP_SETTINGS:
+            empty = isinstance(value, str) and not value.strip()
+            plans.append(_Plan(setting=setting, after="" if empty else value,
+                               model=None if empty else _parse_ref(value, setting)))
+            continue
         if setting in _MODEL_SETTINGS or setting in ("decision_engine_model",
                                                      "qa_assistant_model"):
             ref = _parse_ref(value, setting)
@@ -533,6 +544,77 @@ def _apply_toml(text: str, plans: tuple[_Plan, ...], has_sections: bool,
     return "".join(new_lines)
 
 
+def _last_key_line(lines: list[str], block: _Block) -> int:
+    """The index just past the block's last `key = value` line. What follows it up to the next
+    header (blank lines, a comment about the next table) is not this table's to move."""
+    for index in range(block.end - 1, block.start, -1):
+        body = lines[index].strip()
+        if body and not body.startswith("#"):
+            return index + 1
+    return block.start + 1
+
+
+def _splice_backups(text: str, plans: tuple[_Plan, ...], current: int, has_sections: bool,
+                    profile: str | None) -> str:
+    """The backup page readers' edits (FR-CONF-43). Unlike every other setting this one is a
+    list the form may grow or shrink: a changed place rewrites its own table, a new one is a
+    table added after the last reader, and an emptied one is removed."""
+    if not plans:
+        return text
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = _split_lines(text)
+    blocks = _blocks(lines)
+    prefix: tuple[str, ...] = ("profiles", profile) if has_sections else ()  # type: ignore[assignment]
+    tables = [block for block in blocks if block.kind == "array"
+              and _header_parts(block.header or "") == prefix + (BACKUP_READERS_KEY,)]
+    if len(tables) != current:
+        raise ConfigurationError(
+            f"the config file does not spell the {BACKUP_READERS_KEY} entries as their own "
+            "tables; edit the file directly.")
+    reader = _target_blocks(blocks, ("table", "transcriber"), has_sections, profile,
+                            "page_reader_model")[0]
+    scope = (reader.header or "").rpartition(".")[0]
+    anchor = tables[-1] if tables else reader
+    changes: list[tuple[int, int, list[str]]] = []
+    added: list[str] = []
+    for plan in sorted(plans, key=lambda item: _BACKUP_SETTINGS[item.setting]):
+        place = _BACKUP_SETTINGS[plan.setting]
+        ref = plan.model
+        if place < len(tables):
+            block = tables[place]
+            if ref is None:
+                changes.append((block.start, _last_key_line(lines, block), []))
+                continue
+            ops = {"provider": ("set", _toml_string(ref.provider)),
+                   "build_id": ("set", _toml_string(ref.build_id)),
+                   "quantization": (("set", _toml_string(ref.quantization))
+                                    if ref.quantization else ("remove", None))}
+            end = _last_key_line(lines, block)
+            changes.append((block.start, end,
+                            _rewrite_block(lines[block.start:end], ops, newline)))
+        elif ref is not None:
+            header = f"{scope}.{BACKUP_READERS_KEY}" if scope else BACKUP_READERS_KEY
+            added += [newline, f"[[{header}]]{newline}", f'role = "transcriber"{newline}',
+                      f"provider = {_toml_string(ref.provider)}{newline}",
+                      f"build_id = {_toml_string(ref.build_id)}{newline}"]
+            if ref.quantization:
+                added.append(f"quantization = {_toml_string(ref.quantization)}{newline}")
+    if added:
+        at = _last_key_line(lines, anchor)
+        if not lines[at - 1].endswith(("\n", "\r")):
+            lines[at - 1] += newline
+        # A change to the last table ends exactly at `at`; the new table follows it.
+        for index, (start, end, rebuilt) in enumerate(changes):
+            if end == at:
+                changes[index] = (start, end, [*rebuilt, *added])
+                break
+        else:
+            changes.append((at, at, added))
+    for start, end, rebuilt in sorted(changes, key=lambda item: item[0], reverse=True):
+        lines[start:end] = rebuilt
+    return "".join(lines)
+
+
 # --- the JSON path -------------------------------------------------------------------------------
 
 def _to_plain(value: Any) -> Any:
@@ -565,7 +647,27 @@ def _apply_json(doc: Mapping[str, Any], plans: tuple[_Plan, ...], has_sections: 
                 profile: str | None) -> str:
     plain = _to_plain(doc)
     scope = plain["profiles"][profile] if has_sections else plain
+    backups = [plan for plan in plans if plan.setting in _BACKUP_SETTINGS]
+    if backups:
+        entries: list[Any] = list(scope.get(BACKUP_READERS_KEY) or ())
+        for plan in sorted(backups, key=lambda item: _BACKUP_SETTINGS[item.setting]):
+            place = _BACKUP_SETTINGS[plan.setting]
+            entries += [None] * (place + 1 - len(entries))
+            if plan.model is None:
+                entries[place] = None
+                continue
+            entry = {**(entries[place] or {"role": "transcriber"}),
+                     "provider": plan.model.provider, "build_id": plan.model.build_id}
+            entry.pop("quantization", None)
+            if plan.model.quantization:
+                entry["quantization"] = plan.model.quantization
+            entries[place] = entry
+        scope[BACKUP_READERS_KEY] = [entry for entry in entries if entry is not None]
+        if not scope[BACKUP_READERS_KEY]:
+            del scope[BACKUP_READERS_KEY]
     for plan in plans:
+        if plan.setting in _BACKUP_SETTINGS:
+            continue
         if plan.model is not None:
             ref = plan.model
             if plan.setting == "decision_engine_model":
@@ -624,6 +726,9 @@ def _current_text(doc: Mapping[str, Any], has_sections: bool, profile: str | Non
     carry one. Read from the parsed document, so it is the file's own value, not an
     environment-overridden one."""
     scope = _scope_of(doc, has_sections, profile)
+    if plan.setting in _BACKUP_SETTINGS:
+        backups, place = backup_reader_refs(scope), _BACKUP_SETTINGS[plan.setting]
+        return _ref_text(backups[place]) if place < len(backups) else ""
     if plan.model is not None:
         if plan.setting == "decision_engine_model":
             raw_model = scope.get("decision_model")
@@ -784,7 +889,12 @@ def update_profile_edits(
         new_text = _apply_json(doc, plans, has_sections, profile)
     else:
         _refuse_multiline(text)
-        new_text = _apply_toml(text, plans, has_sections, profile)
+        backups = tuple(plan for plan in plans if plan.setting in _BACKUP_SETTINGS)
+        new_text = _apply_toml(text, tuple(plan for plan in plans if plan not in backups),
+                               has_sections, profile)
+        new_text = _splice_backups(
+            new_text, backups, len(backup_reader_refs(_scope_of(doc, has_sections, profile))),
+            has_sections, profile)
 
     new_doc = parse_config_document(new_text, fmt)
     resolve_run_config(_validation_config(new_doc, profile, has_sections), _VALIDATION_COHORT)

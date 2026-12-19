@@ -15,10 +15,8 @@ out —
 - **TC-AUTHOR-37**'s whole seven-arm matrix **at rung 1** (the service refuses before any
   model call and writes nothing — the fixture half asserts the intake level only, and the
   oversize arm's file is knob-generated here).
-- **TC-AUTHOR-38**'s rung-2 cross-format carry-over journey — `writtenahead`, see its
-  docstring: the corpus holds no recordings for the AF-14/AF-21 document names (a capture
-  pass never ran for the intake fixtures), and the plan's journey premise ("answer two
-  placeholders") does not match the corpus's declared `resolved` outcome for AF-14.
+- **TC-AUTHOR-38**'s rung-2 cross-format carry-over journey, over AF-01's recorded replies (the
+  twins hold AF-01's text) with the package id left out, so the id comes from the file name.
 - **TC-AUTHOR-39/40/41/42** whole: the from-scratch skeleton, the observer/cancel rhythm,
   intake purity, and the CT-AUTHOR-26 leak bound.
 
@@ -44,6 +42,7 @@ make none either (the four seams, headless driver).
 from __future__ import annotations
 
 import importlib.util
+import json
 import random
 import re
 import tomllib
@@ -63,6 +62,7 @@ from aeh.author import (
 from tests.support.author_vocabulary import (
     RECORDINGS,
     CountingProvider,
+    ScriptedProvider,
     chain_from_config,
     make_service,
     scripted_answers,
@@ -85,11 +85,6 @@ OVERSIZE_SENTENCE_1024 = ("This file is larger than 1 KB. Split it or remove pic
 #: the clause suite's local regex uses).
 TEACHER = "Sample-materials teacher"
 _FINGERPRINT_RE = re.compile(r"\b[0-9a-fA-F]{8,64}\b")
-
-#: The `BEGIN DOCUMENT:` markers the assembled request quotes per document — the needles the
-#: TC-AUTHOR-38 capture guard scans the recordings for (`_quote_documents`' format).
-_DOCX_NEEDLE = b"BEGIN DOCUMENT: hist7-rome-01-test-and-grading.docx"
-_TXT_NEEDLE = b"BEGIN DOCUMENT: hist7-rome-01-test-and-grading.txt"
 
 CASE = "TC-AUTHOR-32..42"
 
@@ -119,10 +114,6 @@ def _service(make_fixture_provider) -> tuple:
 
 def _snapshot(directory: Path) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in sorted(directory.iterdir())}
-
-
-def _recordings_quote(needle: bytes) -> bool:
-    return any(needle in path.read_bytes() for path in RECORDINGS.glob("*.json"))
 
 
 # --------------------------------------------------------------------------------------------
@@ -305,49 +296,57 @@ def test_tc_author_37_refusals_cost_no_model_call_and_write_nothing(
 # TC-AUTHOR-38 — carry-over survives a format change (rung 2; writtenahead)
 # --------------------------------------------------------------------------------------------
 
-@pytest.mark.writtenahead
+def _unnamed_package_replies(tmp_path, make_fixture_provider) -> list[str]:
+    """AF-01's recorded model replies, in call order, with the proposed package id removed: the
+    two-format twins hold AF-01's text, so its replies fit both, and an inventory that names no
+    package is when the service makes the id itself from the document's name."""
+    replies: list[str] = []
+
+    class Recorder(CountingProvider):
+        def complete(self, prompt, model_ref, params):
+            completion = super().complete(prompt, model_ref, params)
+            replies.append(completion.text)
+            return completion
+
+    service = make_service(author, chain_from_config(), Recorder(make_fixture_provider(RECORDINGS)))
+    source = tmp_path / "af01"
+    source.mkdir()
+    service.draft([CORPUS / "AF-01" / _expected("AF-01")["documents"][0]], source)
+    inventory = json.loads(replies[0])
+    assert inventory["package"], "fixture: AF-01's inventory reply names its package"
+    inventory["package"] = None
+    return [json.dumps(inventory), *replies[1:]]
+
+
 def test_tc_author_38_carry_over_survives_a_format_change(
         tmp_path, make_fixture_provider, network_guard) -> None:
     """`TC-AUTHOR-38` (FR-AUTHOR-23 across formats / RS-03): draft AF-14's `.docx`, answer
     the review, re-draft from AF-21's `.txt` twin — the answer carries, provisional.
 
-    `writtenahead`, held outside `TEST_CMD` by a `command`-kind registry entry whose probe
-    is the capture pass this case waits on: the corpus holds **no recordings** for either
-    twin's document name — all 80 recordings quote only the PDF fixtures AF-01..13, because
-    a capture pass never ran for the intake fixtures — so this journey cannot replay yet,
-    and its first failure must say exactly that.
+    The carry-over finds the earlier report by package id. When the model names no package the
+    id is the document's name **without its format**, so the same paper saved as `.docx` and as
+    `.txt` is one package. Keeping the format in the id gave two packages, and the teacher's
+    answers were silently lost on the re-draft.
 
-    Two further premise conflicts, disclosed for the unmarking reconcile (the TC-AUTHOR-27
-    precedent — the case body reconciles to the shipped vocabulary, the plan's wording
-    stands as intent):
-
-    - **Package id embeds the source extension.** The carry-over reads the prior report by
-      package id, and the fallback id is the slug of the source *filename* — so a
-      cross-format re-draft of the same stem computes a different id and the lookup cannot
-      fire as written. The plan's journey is the requirement; if the shipped id rule
-      survives review, this case is the one that names the gap.
-    - **AF-14's corpus outcome is `resolved`**, not the plan's "answer two placeholders"
-      walk: the corpus-declared answer surface is the single `approved_by` sign-off, so the
-      boundary arm below encodes "carries only the matching item" the way the corpus
-      supports it — the still-matching answer carries the re-draft, and a corrupted
-      fingerprint (the TC-AUTHOR-27 variant-3 technique) is dropped and accounted.
-
-    The fingerprint the carry-over matches is defined over the normalized block text
-    (§3.1.1), so it must be format-independent — that is this journey's point, and the
-    TC-AUTHOR-32 oracle above is what makes the premise sound.
+    The corpus-declared answer surface is the single `approved_by` sign-off, so the boundary arm
+    shows "carries only the matching item" by corrupting the fingerprint (TC-AUTHOR-27
+    variant 3): the answer is dropped and accounted for. The fingerprint is defined over the
+    normalized block text (§3.1.1), so it does not depend on the format.
     """
-    # --- the capture guard: the red that names the missing capture pass ------------------------
-    missing = [needle for needle, found in (
-        (_DOCX_NEEDLE, _recordings_quote(_DOCX_NEEDLE)),
-        (_TXT_NEEDLE, _recordings_quote(_TXT_NEEDLE)),
-    ) if not found]
-    assert not missing, (
-        "TC-AUTHOR-38: the corpus holds no recordings for the intake fixtures' twin "
-        f"documents (missing: {', '.join(n.decode() for n in missing)}) — run the capture "
-        "pass for AF-14's and AF-21's document names, then remove the writtenahead marker"
-    )
+    replies = _unnamed_package_replies(tmp_path, make_fixture_provider)
+    chain = chain_from_config()
 
-    service, _provider = _service(make_fixture_provider)
+    class _EachDraftFromTheStart:
+        def draft(self, documents, output, **kwargs):
+            return self._service().draft(documents, output, **kwargs)
+
+        def review(self, **kwargs):
+            return self._service().review(**kwargs)
+
+        def _service(self):
+            return make_service(author, chain, ScriptedProvider(replies, chain[0].build_id))
+
+    service = _EachDraftFromTheStart()
     af14_name = _expected("AF-14")["documents"][0]
     af21_name = _expected("AF-21")["documents"][-1]
 
@@ -362,14 +361,18 @@ def test_tc_author_38_carry_over_survives_a_format_change(
     assert first_review.ready, (
         f"{CASE}: TC-AUTHOR-38's setup: AF-14's scripted review must reach ready"
     )
-    second = service.draft([CORPUS / "AF-21" / af21_name], journey)
+    second = service.draft([CORPUS / "AF-21" / af21_name], journey, force=True)
+    assert second.draft_path == first.draft_path, (
+        f"{CASE}: the same paper in another format became a second package: "
+        f"{first.draft_path.name} and {second.draft_path.name}"
+    )
     carried_text = second.draft_path.read_text(encoding="utf-8")
     carried_report = second.report_path.read_text(encoding="utf-8")
     assert TEACHER in carried_text, (
         f"{CASE}: the answer recorded against the .docx draft is carried into the .txt "
         f"re-draft (FR-AUTHOR-23 across formats)"
     )
-    assert "Provisional" in carried_text, (
+    assert "CARRIED OVER (provisional" in carried_text, (
         f"{CASE}: the carried answer is provisional in the re-draft, not confirmed "
         f"(FR-AUTHOR-23)"
     )
@@ -391,6 +394,8 @@ def test_tc_author_38_carry_over_survives_a_format_change(
     boundary = tmp_path / "boundary"
     boundary.mkdir()
     prior = service.draft([CORPUS / "AF-14" / af14_name], boundary)
+    service.review(draft_path=prior.draft_path, answers=scripted_answers(
+        author, prior.draft_path.read_text(encoding="utf-8"), {"approved_by": TEACHER}))
     prior_report = prior.report_path.read_text(encoding="utf-8")
     prints = sorted({hex_run for line in
                      (line for line in prior_report.splitlines()
@@ -402,7 +407,7 @@ def test_tc_author_38_carry_over_survives_a_format_change(
         corrupted = corrupted.replace(hex_run, "0" * len(hex_run))
     assert corrupted != prior_report, f"{CASE}: the corruption must actually change it"
     (boundary / prior.report_path.name).write_text(corrupted, encoding="utf-8")
-    redraft = service.draft([CORPUS / "AF-21" / af21_name], boundary)
+    redraft = service.draft([CORPUS / "AF-21" / af21_name], boundary, force=True)
     boundary_text = redraft.draft_path.read_text(encoding="utf-8")
     boundary_report = redraft.report_path.read_text(encoding="utf-8")
     assert TEACHER not in boundary_text, (

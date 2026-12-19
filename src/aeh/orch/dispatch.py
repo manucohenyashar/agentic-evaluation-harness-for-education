@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Any, Iterator, Sequence
 
 from aeh.prov import BuildChangedError, call_context, ProviderUnavailableError, RateLimitedError
-from aeh.store import guard_run_write, store_metrics
+from aeh.store import guard_run_write, queue_metrics
 
 from .constants import (
     _JSON_SEPARATORS,
@@ -169,7 +169,7 @@ class DispatchMixin:
         """
         state["reduced_this_pass"] = False
         effective = state["cap"]
-        if store_metrics(self._store).get("backpressure_active"):
+        if queue_metrics(self._store).get("backpressure_active"):
             effective = max(
                 effective
                 // _env_int(BACKPRESSURE_DIVISOR_ENV, BACKPRESSURE_DIVISOR_DEFAULT),

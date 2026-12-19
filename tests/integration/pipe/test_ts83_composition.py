@@ -104,8 +104,8 @@ def test_tc_pipe_02_no_unit_is_done_without_its_payload(tmp_path, monkeypatch, f
 
     def complete(prompt, model_ref, params):
         reply = inner(prompt, model_ref, params)
-        if (fault and model_ref.role == "judge" and "criterion_id: C1" in _field(prompt, "criterion")
-                and S1_C1 in _field(prompt, "submission")):
+        if (fault and model_ref.role == "judge"
+                and pipe_world.judge_request_about(prompt, "C1", S1_C1)):
             seen.append(model_ref.build_id)
             if len(seen) == 2 and not faulted:
                 faulted.append(model_ref.build_id)
@@ -275,7 +275,10 @@ class _Trace:
         return [name for key, name in self.events if key == cell]
 
 
-_FIRST_PASS = ["verify", "verdicts_for", "aggregate", "write_score", "should_escalate",
+#: The escalation decision is taken before the score is written: since the owner decision of
+#: 2026-12-09 ("escalate before asking the teacher", `pipeline/hooks.py`) the routing the score
+#: row records depends on whether the panel can still settle the cell.
+_FIRST_PASS = ["verify", "verdicts_for", "aggregate", "should_escalate", "write_score",
                "enqueue_escalation", "mark_cell_phase:aggregated:3"]
 
 
@@ -378,8 +381,7 @@ def test_tc_pipe_06_b_an_unscored_criterion_gets_no_narrative_and_an_incomplete_
 
     def complete(prompt, model_ref, params):
         reply = inner(prompt, model_ref, params)
-        if (model_ref.role == "judge" and "criterion_id: C1" in _field(prompt, "criterion")
-                and S1_C1 in _field(prompt, "submission")):
+        if model_ref.role == "judge" and pipe_world.judge_request_about(prompt, "C1", S1_C1):
             return dataclasses.replace(reply, text="not a verdict")
         return reply
 

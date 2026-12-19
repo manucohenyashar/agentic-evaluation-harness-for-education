@@ -4,18 +4,11 @@ FR-CONSOLE-81: *"The repeated-skip alert (`BLIND_SAMPLE_SKIPPED_ALERT`) is reach
 it"* (the console's `blind-sample skip`). After the configured number of consecutive skipped
 administrations the alert is raised; one administration earlier it is not.
 
-**Written ahead: yes — a defect, not a missing story.** The alert exists only in M-STATS'
-in-memory `ValidationStats.alerts()`, fed by `build_stats(administrations=...)`. Nothing in
-`src/` calls `.alerts()` over stored records, `open_stats` takes no administrations, and no
-console read names the alert. So N console skips, each recorded by `promote_administration`
-with `absence_reason = 'skipped'`, raise nothing a teacher or operator can read. This case
-drives the skips through the console and looks for the alert on the reads the console serves
-for the test and the run (the validity read, the package record, System status). It is red
-until the console carries the alert. Registry: `WRITTEN_AHEAD_BLOCKERS` key
-`"#901 defect — FR-CONSOLE-81 repeated-skip alert unreachable"`, a `command` probe that
-resolves once `src/aeh/console` names `BLIND_SAMPLE_SKIPPED_ALERT`. When it fires, remove the
-marker, keep the test, drop the entry. The rest of TC-CONSOLE-105 runs green in
-`test_tc_console_105_107_114_blind_flow.py`.
+The alert used to exist only in M-STATS' in-memory `ValidationStats.alerts()`, which nothing
+called over stored records, so skips raised nothing a teacher could read. The test's record
+read (`GET /api/v1/packages/record`) now carries it under `alerts`. The case drives the skips
+through the console and looks for the alert on the reads the console serves for the test and
+the run. The rest of TC-CONSOLE-105 is in `test_tc_console_105_107_114_blind_flow.py`.
 
 The threshold is set to 3 (`STATS_BLIND_SKIP_ALERT_AFTER`, default 2), so "one run earlier"
 is two skips, not one.
@@ -33,7 +26,7 @@ import pytest
 from tests.support.label_identity_world import ServedRun
 from tests.support.validity_seed import HOLISTIC, ValidityStore
 
-pytestmark = [pytest.mark.integration, pytest.mark.writtenahead]
+pytestmark = [pytest.mark.integration]
 
 THRESHOLD = 3
 #: CT-STATS-19's alert name and the detail's words, either of which a read may carry.

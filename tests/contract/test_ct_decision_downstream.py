@@ -46,7 +46,12 @@ def test_tc_orch_c29_no_cell_ever_holds_two_units_for_one_judge(tmp_path) -> Non
         assert duplicates == []
         widened = world.handle.query(
             "SELECT count(DISTINCT judge_id) n FROM work_unit WHERE stage = 'score' GROUP BY submission_id, criterion_id")
-        assert max(r["n"] for r in widened) == 3, "the panel of one widened to three distinct arms"
+        # The ladder widens by rungs, 1 -> 3 -> 5, under the five-judge ceiling (FR-AGG-09,
+        # MAX_ESCALATION_PANEL; 161ff4b5): every rung adds distinct arms, so a widened cell holds
+        # an odd number of distinct judges and never more than five.
+        counts = {int(r["n"]) for r in widened}
+        assert counts - {1} and counts <= {1, 3, 5}, (
+            f"the panel of one widened to {sorted(counts)} distinct arms, not 3 or 5")
     finally:
         world.store.close()
 

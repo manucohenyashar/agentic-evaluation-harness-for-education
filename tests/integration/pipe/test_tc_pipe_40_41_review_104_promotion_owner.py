@@ -13,8 +13,8 @@ The window-lapse row of TC-PIPE-40 needs the injected clock, so it runs in
 asserts the same spy count through the console's own settle path.
 
 **The world.** Since #928 (FR-AGG-22, holistic 0.95) the F-DEV-PIPE world routes every C1 cell
-`auto`, so C1 is never drawn; the three queued C2 cells are the whole draw (the re-base #934
-made).
+`auto` and every C2 cell `queued`. The blind draw takes judged cells of both kinds
+(FR-REVIEW-12), so it holds all six; these cases mark C2's three seats.
 
 **Disclosed departures (in the PR as well).**
 
@@ -68,6 +68,10 @@ class PromoteSpy:
         return len(self.calls)
 
 
+#: Every judged cell of F-DEV-PIPE: three papers, two written criteria each.
+DRAWN = 6
+
+
 def _state(served) -> str:
     """The draw state, read through M-REVIEW's `draw_state(run_id)` on the console's service."""
     return served.server.app._review_service(served.run_id).draw_state(served.run_id)
@@ -75,12 +79,13 @@ def _state(served) -> str:
 
 def _open_the_draw(served) -> list[str]:
     """Open the draw the way the console does (the blind-seats read draws once) and return
-    the seat ids."""
+    the C2 seat ids."""
     status, read = served.get("/api/v1/blind-seats", run_id=served.run_id)
     assert status == 200, f"the blind-seats read answered {status}: {read!r}"
     assert read["state"] == "open", read
-    seats = [seat["seat_id"] for seat in read["seats"]]
-    assert len(seats) == 3, f"fixture: the F-DEV-PIPE draw holds three C2 seats, got {read}"
+    seats = [seat["seat_id"] for seat in read["seats"] if seat["criterion_id"] == "C2"]
+    assert (len(read["seats"]), len(seats)) == (DRAWN, 3), (
+        f"fixture: the F-DEV-PIPE draw holds six seats, three of them C2's, got {read}")
     return seats
 
 
@@ -147,7 +152,7 @@ def test_tc_review_104_c_finalization_approve_all_and_completion_leave_the_draw_
         blind = [label for label in served.labels() if label["label_type"] == "blind"]
         assert not blind, f"a non-transition turned drafts into labels: {blind}"
         status, read = served.get("/api/v1/blind-seats", run_id=served.run_id)
-        assert read["progress"] == {"marked": 2, "total": 3}, read
+        assert read["progress"] == {"marked": 2, "total": DRAWN}, read
 
 
 # --- TC-PIPE-40: promotion fires once, on draw close only ---------------------------------------
@@ -192,7 +197,7 @@ def test_tc_pipe_40_a_promote_runs_once_on_finish_and_never_while_open(
         served.dispatched("blind-sample finish", run_id=served.run_id)
         assert spy.count == 1, f"Finish called promote {spy.count} time(s), expected 1"
         assert spy.calls[0].get("run_id") == served.run_id, spy.calls[0]
-        assert spy.calls[0].get("unmarked_count") == 1, spy.calls[0]
+        assert spy.calls[0].get("unmarked_count") == DRAWN - 2, spy.calls[0]
         assert _validation_rows(served) == 1
 
         status, second = served.action("blind-sample finish", run_id=served.run_id)
@@ -244,7 +249,7 @@ def _assert_follows_grading(result: Any) -> None:
 
 def test_tc_pipe_41_a_validity_stage_through_finish(tmp_path, monkeypatch, network_guard):
     """TC-PIPE-41 (FR-PIPE-20, CT-PIPE-15): before any draw the trace's `validity` stage reads
-    `not_offered_yet`; drawn, `in_progress`; after Finish with 2 of 3 seats marked, the labels
+    `not_offered_yet`; drawn, `in_progress`; after Finish with 2 of 6 seats marked, the labels
     claimed equal the marked count (2), figures are keyed per criterion (C2 among them), and
     every absent figure names a reason from FR-PIPE-20's set. The stage follows grading."""
     from aeh.pipeline import validity_stage
@@ -267,7 +272,7 @@ def test_tc_pipe_41_a_validity_stage_through_finish(tmp_path, monkeypatch, netwo
         assert metrics == validity_stage(served.world.store, served.run_id).metrics
         assert metrics["state"] == "recorded", metrics
         assert metrics["labels_claimed"] == 2, metrics
-        assert metrics["unmarked_count"] == 1, metrics
+        assert metrics["unmarked_count"] == DRAWN - 2, metrics
         assert "C2" in metrics["figures"], metrics["figures"]
         assert all(isinstance(figure, dict) for figure in metrics["figures"].values())
         assert metrics["figures"]["C2"].get("n") == 2, (

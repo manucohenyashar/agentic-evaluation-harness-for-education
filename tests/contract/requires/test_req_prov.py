@@ -347,7 +347,10 @@ def test_tc_req_30_the_judge_prompt_invariants_survive_the_wire_and_no_verdict_i
         store.close()
 
     def split(fields):
-        index = next(i for i, (name, _v) in enumerate(fields) if "submission" in name)
+        # `judge-prompt/7` names the student's block `student_answer`; earlier prompts named it
+        # `submission`. Either way it is where the per-paper suffix begins.
+        index = next(i for i, (name, _v) in enumerate(fields)
+                     if name == "student_answer" or "submission" in name)
         return fields[:index], fields[index:]
 
     problems = []
@@ -359,7 +362,8 @@ def test_tc_req_30_the_judge_prompt_invariants_survive_the_wire_and_no_verdict_i
             problems.append(f"judge {judge}: the dispatched prefix differs across submissions")
         for fields in dispatched:
             tail_names = [name for name, _v in split(fields)[1]]
-            if any("submission" not in name and "evidence" not in name for name in tail_names):
+            if any("submission" not in name and "evidence" not in name
+                   and name != "student_answer" for name in tail_names):
                 problems.append(f"judge {judge}: a non-submission field follows the submission: {tail_names}")
     if not any(len(d) > 1 for d in by_judge.values()):
         problems.append("fixture: no judge scored two submissions, so the prefix was never compared")

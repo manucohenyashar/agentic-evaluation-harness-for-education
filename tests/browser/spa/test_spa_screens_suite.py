@@ -991,9 +991,9 @@ def test_tc_ui_11_the_review_walk_answers_survives_and_names_the_carry_over(
                 problems.append("arm (c): the edit-instead path is missing")
             main.get_by_role("button", name="Re-draft from my documents").click()
             spa.wait_for_screen(page)
-            if "What we understood" not in page.locator("main").inner_text():
-                problems.append("arm (c): the re-draft handover does not land on the authoring "
-                                f"screen's report view (at {page.url!r})")
+            _wait_for(problems, "arm (c)", page,
+                      lambda: "What we understood" in page.locator("main").inner_text(),
+                      "the re-draft handover to land on the authoring screen's report view")
             problems += _health(page, log, "arm (c)")
             problems += _egress_problems(log, "arm (c)")
             _fail_with(problems)
@@ -1389,8 +1389,10 @@ def test_tc_ui_13_every_failure_renders_its_template_and_every_success_a_toast(
                                 f"read's own safe reason")
             _goto(page, served.origin, "/jobs")
             failed_row = page.locator("tr.job-row", has_text="Failed").first
-            failed_row.get_by_role("button", name="What went wrong").click()
-            detail_row = page.locator("tr.job-detail-row")
+            # The reason is behind the row's "More options" menu, as its Details (FR-UI-98).
+            spa.open_menu(failed_row.get_by_role("button", name="More options"))
+            page.get_by_role("menuitem", name="Details", exact=True).click()
+            detail_row = page.locator(".job-detail")
             # The detail row opens at once but reads its own job read async ("Reading."
             # first) — wait for the line, not the row.
             if not _wait_for(problems, "arm (i)", page,
@@ -1615,13 +1617,18 @@ def test_tc_ui_14_results_render_the_distribution_drilldown_and_the_amendment(
                 if expected_note not in row.inner_text():
                     problems.append(f"arm (a): {stat['label']}'s note reads against the "
                                     f"read's own counts ({expected_note!r})")
-            links = page.locator("ul.flagged-list a").all_inner_texts() if \
-                page.locator("ul.flagged-list").count() else []
+            # The Overview counts the flagged answers; "Show them" lists their students.
+            tile = page.locator(".stat-tile", has_text="Flagged")
+            if str(len(flagged)) not in tile.inner_text().split():
+                problems.append(f"arm (a): the Flagged tile reads {tile.inner_text()!r}, not the "
+                                f"read's {len(flagged)}")
+            tile.get_by_role("button", name="Show them").click()
+            page.locator("tr.result-student").first.wait_for(state="visible")
+            links = page.locator("tr.result-student a").all_inner_texts()
             hrefs = [link.get_attribute("href") or ""
-                     for link in page.locator("ul.flagged-list a").all()]
-            if len(hrefs) != len(flagged):
-                problems.append(f"arm (a): {len(hrefs)} flagged links render, not the read's "
-                                f"{len(flagged)}")
+                     for link in page.locator("tr.result-student a").all()]
+            if len(links) != len({submission for submission, _, _ in flagged}):
+                problems.append(f"arm (a): {len(links)} students are listed as flagged")
             for submission_id, student_ref, criterion in flagged:
                 if f"#/results/students/{submission_id}" not in hrefs:
                     problems.append(f"arm (a): the flagged cell {submission_id}/"
@@ -1858,7 +1865,7 @@ def test_tc_ui_15_the_issues_render_as_cards_with_working_steps_and_the_logs_lis
             grading_card = page.locator("li.issue-card",
                                         has=page.locator("span.issue-source",
                                                          has_text="grading step")).first
-            grading_card.get_by_role("button", name="Open Monitor").click()
+            grading_card.get_by_role("link", name="Open Monitor").click()
             _wait_for(problems, "issues", page,
                       lambda: page.locator("main h1").inner_text() == "Monitor run",
                       "the issue's next step to open the same run's Monitor")
@@ -1867,7 +1874,7 @@ def test_tc_ui_15_the_issues_render_as_cards_with_working_steps_and_the_logs_lis
             parked_card = page.locator("li.issue-card",
                                        has=page.locator("span.issue-source",
                                                         has_text="parked paper")).first
-            parked_card.get_by_role("button", name="Open the parked page").click()
+            parked_card.get_by_role("link", name="Open the parked page").click()
             if not _wait_for(problems, "issues", page,
                              lambda: page.locator("main h1").inner_text() == "Parked",
                              "the parked-page button to navigate"):
@@ -1877,13 +1884,13 @@ def test_tc_ui_15_the_issues_render_as_cards_with_working_steps_and_the_logs_lis
             point_card = page.locator("li.issue-card",
                                       has=page.locator("span.issue-source",
                                                        has_text="grading point")).first
-            point_card.get_by_role("button", name="Review the results").click()
+            point_card.get_by_role("link", name="Review the results").click()
             if not _wait_for(problems, "issues", page,
                              lambda: page.locator("main h1").inner_text() == "Results",
                              "the review-the-results button to navigate"):
                 pass
 
-            _goto(page, served.origin, f"/logs?run={run_id}")
+            _goto(page, served.origin, f"/logs?tab=steps&run={run_id}")
             rows_ = page.locator("ol.logs-list li.log-row")
             if not _wait_for(problems, "logs", page,
                              lambda: rows_.count() == len(records),
@@ -2079,7 +2086,8 @@ def test_tc_ui_16_the_parked_cards_and_the_jobs_table_render_the_reads_own_figur
                 zero_row = page.locator("tr.job-row").filter(has_text="Double-check:")
                 assert zero_row.locator(".badge").inner_text() == "Done"
                 assert warning in zero_row.inner_text().lower()
-                zero_row.get_by_role("button", name="Review results").click()
+                spa.open_menu(zero_row.get_by_role("button", name="More options"))
+                page.get_by_role("menuitem", name="Review results").click()
                 _wait_for(problems, "arm (d)", page,
                           lambda: warning in page.locator("main").inner_text().lower(),
                           "the zero-award warning to appear on Results")
@@ -2289,6 +2297,43 @@ def test_tc_ui_18_the_help_panel_opens_everywhere_and_the_ask_carries_the_screen
 # --- TC-UI-19 — no confirm-free posts ---------------------------------------------------------------------
 
 
+def _switch(page: Any, select: str, value: str) -> None:
+    """Choose in a top-bar switcher: its list opens from the segment that shows the current
+    value (FR-UI-71)."""
+    page.locator(".crumb-segment, .crumb", has=page.locator(select)).last \
+        .locator("button[aria-expanded]").click()
+    page.select_option(select, value)
+
+
+def test_tc_ui_116_a_link_keeps_the_class_and_run_being_read(
+        tmp_data_dir, network_guard, monkeypatch):
+    """`TC-UI-116` / FR-UI-72 (P0) — two classes, and the one being read is not the console's
+    newest run. Opening a student from Results, then the logo, keeps that class and run: the
+    student's marks are this run's. A bare link used to drop the choice, and the student page
+    then read the newest run and said the paper had no grading points."""
+    _require_bundle()
+    with _console(tmp_data_dir, network_guard, monkeypatch,
+                  seed=lambda store: _two_run_world(store)[1].run_id) as served:
+        finished_class, finished_run, _class, _run = _two_ids(served)
+        with spa.spa_page(served.origin) as (page, log):
+            problems: list[str] = []
+            _goto(page, served.origin,
+                  f"/results?tab=students&class={finished_class}&run={finished_run}")
+            page.locator("tr.result-student a").first.click()
+            page.wait_for_url("**/results/students/**")
+            spa.wait_for_screen(page)
+            if page.locator("details.override").count() == 0:
+                problems.append("the student page shows none of this run's grading points")
+            if f"run={finished_run}" not in page.url or "tab=" in page.url:
+                problems.append(f"the student page's address is {page.url!r}")
+            page.locator("a.context-home").click()
+            page.wait_for_url(lambda url: "/results" not in url)
+            if f"run={finished_run}" not in page.url or f"class={finished_class}" not in page.url:
+                problems.append(f"the logo dropped the choice: {page.url!r}")
+            problems += _health(page, log, "kept selection")
+            _fail_with(problems)
+
+
 def test_tc_ui_19_no_select_or_toggle_posts_until_an_explicit_confirm(
         tmp_data_dir, network_guard, monkeypatch):
     """`TC-UI-19` / CT-UI-09, RS-11 (P0) — the blind-sample defect's generalized regression:
@@ -2317,39 +2362,40 @@ def test_tc_ui_19_no_select_or_toggle_posts_until_an_explicit_confirm(
         with spa.spa_page(served.origin) as (page, log):
             problems: list[str] = []
 
-            # The header switchers: the run switcher first (it re-derives stage 7 to the
-            # mid-run's own counts), then the class switcher under the kept run.
+            # The header switchers: the class switcher first (it takes the class's newest run,
+            # FR-UI-72, so stage 7 shows the mid-run's own counts), then the run switcher, which
+            # lists that class's runs.
             _goto(page, served.origin, f"/?class={finished_class}&run={finished_run}")
-            page.select_option("#switcher-run", running_run)
-            _wait_for(problems, "the run switcher", page,
-                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
-                      == midrun_detail,
-                      "the run switch to re-derive stage 7 with the mid-run's own counts")
-            page.select_option("#switcher-class", running_class)
+            _switch(page, "#switcher-class", running_class)
             _wait_for(problems, "the class switcher", page,
                       lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
                       == midrun_detail,
-                      "the class switch to keep the run and leave stage 7 in progress")
+                      "the class switch to show stage 7 with the mid-run's own counts")
+            _switch(page, "#switcher-run", running_run)
+            _wait_for(problems, "the run switcher", page,
+                      lambda: _stage(page, 7).locator("span.stage-detail").inner_text()
+                      == midrun_detail,
+                      "the run switch to keep the run and leave stage 7 in progress")
 
-            # The results screen's override band select first — the level and flag filters
-            # below legitimately empty the student list (no student carries that band or
-            # flag), and an emptied list renders no band select to change.
+            # The override's band select is on the student's own page, one click from Results.
             _goto(page, served.origin, f"/results?class={finished_class}&run={finished_run}")
+            page.get_by_role("tab", name="Students").click()
+            page.locator("tr.result-student a").first.click()
+            page.locator("details.override summary").first.click()
             _wait_for(problems, "results", page,
                       lambda: page.locator("select[name^='criterion-band-']").count() > 0,
                       "the override's band selects to render")
-            override = page.locator("details.override").first
-            if override.count():
-                override.locator("summary").first.click()
             # Every student's override carries its own band selects, so the change targets
             # the opened override's first one.
             _change_select(page, problems, "results",
                            "details.override select[name^='criterion-band-'] >> nth=0")
 
-            # Then the filters, sort and search.
+            # Then the filters, sort and search, in the Students tab.
+            _goto(page, served.origin, f"/results?class={finished_class}&run={finished_run}")
+            page.get_by_role("tab", name="Students").click()
             _change_select(page, problems, "results", "select[name='level-filter']")
             _change_select(page, problems, "results", "select[name='flag-filter']")
-            _change_select(page, problems, "results", "select[name='student-sort']")
+            page.locator("th .sort-button").first.click()
             page.locator("input[name='student-search']").fill("ref")
             # FR-UI-33: the finalize control lives in the not-final banner, and only when
             # answers stand to approve — the settled world reads "All grades are final."
@@ -2622,3 +2668,42 @@ def test_tc_ui_21_the_new_bundle_meets_the_load_and_transition_budgets(
             problems += _health(page, log, "budgets")
             problems += _egress_problems(log, "budgets")
             _fail_with(problems)
+
+
+def test_tc_ui_115_the_read_back_names_each_page_once(
+        tmp_path, tmp_data_dir, network_guard, monkeypatch):
+    """`TC-UI-115` (P1) — the read-back of an uploaded PDF says "Page 1" once, on its own line
+    above that page's text, and "Page 2" where the second page starts; no line of the document
+    carries a page number of its own (FR-UI-102)."""
+    import importlib.util
+
+    _require_bundle()
+    samples = Path(__file__).resolve().parents[3] / "docs/live-tests/sample-materials"
+    spec = importlib.util.spec_from_file_location("sm", samples / "build_sample_materials.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    doc = module.Doc()
+    for line in ("Question 1. Name a force.", "Question 2. Name a unit."):
+        doc.line(line)
+    doc.new_page()
+    for line in ("Question 3. Name a planet.", "Question 4. Name a star."):
+        doc.line(line)
+    source = tmp_path / "two-pages.pdf"
+    source.write_bytes(doc.render())
+    with _console(tmp_data_dir, network_guard, monkeypatch, authoring=True,
+                  cfg=crw.recorded_authoring_config()) as served, \
+            spa.spa_page(served.origin) as (page, _log):
+        _goto(page, served.origin, "/package/author")
+        page.locator('input[aria-label="Choose files to upload"]').set_input_files([source])
+        page.get_by_role("button", name="Show what we understood").click()
+        understood = page.locator("section[aria-label='What we understood']")
+        understood.get_by_text("Show all the text").click()
+        blocks = understood.locator(".preview-raw .preview-blocks")
+        blocks.wait_for()
+        assert blocks.locator(".preview-page").all_inner_texts() == ["Page 1", "Page 2"]
+        shown = [line for line in blocks.inner_text().splitlines() if line.strip()]
+        assert shown[0] == "Page 1" and "Question 1" in shown[1], shown
+        assert "Question 3" in shown[shown.index("Page 2") + 1], shown
+        # The sheet prints its own footer ("Page 1 of 2"), so only the bare lines are ours.
+        assert [line for line in shown if re.match(r"Page \d+(?! of)", line)] == [
+            "Page 1", "Page 2"], shown

@@ -1,7 +1,7 @@
 """`TC-LIVE-UI-03` / FR-UI-58, FR-UI-59, FR-UI-60 — the browser renders the served truth
 (test plan §4.8.1.3, issue #984).
 
-The plan's row: *"Open J/D + R: multiline and Copy JSON, late source response, image-only
+The plan's row: *"Open J/D + R: multiline and Copy the full record, late source response, image-only
 and omitted content; compare Jobs/Monitor at same revision, Interrupted/Blocked/unavailable
 and Cancel/Delete confirmation."* Oracle: *"DOM semantics preserve layout and warn of actual
 omissions; separate JSON clipboard round-trips; confidence check not verdict use; stale
@@ -14,7 +14,7 @@ surfaces land on different stories:
 
 * **J — the log projection (FR-UI-58).** #1005 landed as `22dcbd78`; the AI-calls view
   renders the served display's named sections, literal multiline text, the explicitly
-  labelled **Copy JSON** with its student-work warning, the absent-reply fallback and the
+  labelled **Copy the full record** with its student-work warning, the absent-reply fallback and the
   confidence-check wording without a verdict claim. This arm is green and unmarked.
 * **D — the source read-back (FR-UI-59).** #1006 is merged. The preview renders semantic
   blocks *and* the separate source-layout view, warns of an image-only page's real fallback
@@ -141,12 +141,12 @@ def _served_eng7(root: Path, monkeypatch: Any, *, draft_job: bool = False):
     return clarity_browser.serve_eng7_world(root, None, monkeypatch, draft_job=draft_job)
 
 
-# --- J: the log projection's named sections, literal layout and Copy JSON --------------------
+# --- J: the log projection's named sections, literal layout and Copy the full record --------------------
 
 
 def test_tc_live_ui_03_j_logs_render_literal_layout_and_copy_json(tmp_path, monkeypatch):
     """FR-UI-58 / CT-CONSOLE-60/61: the J view's sections, literal newlines, the separate
-    **Copy JSON** round-trip, and the confidence-check wording without a verdict claim."""
+    **Copy the full record** round-trip, and the confidence-check wording without a verdict claim."""
     root = tmp_path / "ts186-j"
     with _served_eng7(root, monkeypatch) as box:
         origin = box["origin"]
@@ -163,9 +163,9 @@ def test_tc_live_ui_03_j_logs_render_literal_layout_and_copy_json(tmp_path, monk
             for phrase, what in (
                 ("Question sent to Jev", "the Jev request panel"),
                 ("Jev's answer", "the Jev answer panel"),
-                ("Copy JSON", "the explicitly labelled JSON copy"),
-                ("Copy JSON takes the complete recorded call, which may contain the "
-                 "student's work.", "the Copy JSON student-work warning"),
+                ("Copy the full record", "the explicitly labelled JSON copy"),
+                ("The full record is everything in this call, which may contain the "
+                 "student's work.", "the Copy the full record student-work warning"),
                 ("(not recorded)", "the absent-reply fallback"),
                 ("first line\nsecond line", "the multiline body's literal line layout"),
             ):
@@ -195,10 +195,10 @@ def test_tc_live_ui_03_j_logs_render_literal_layout_and_copy_json(tmp_path, monk
                 has=page.get_by_role("heading", name="Jev's answer"))
             assert request_panel.count() == 1 and response_panel.count() == 1, (
                 "TC-LIVE-UI-03: the J panels are not separately addressable")
-            request_panel.get_by_role("button", name="Copy JSON").click()
-            response_panel.get_by_role("button", name="Copy JSON").click()
+            request_panel.get_by_role("button", name="Copy the full record").click()
+            response_panel.get_by_role("button", name="Copy the full record").click()
             _wait(page, lambda: len(page.evaluate("() => window.__ts186Copied || []")) == 2,
-                  "both Copy JSON actions")
+                  "both Copy the full record actions")
             copied = page.evaluate("() => window.__ts186Copied")
             assert json.loads(copied[0]) == JEV_REQUEST, (
                 "TC-LIVE-UI-03: the copied request JSON is not the complete logical request")
@@ -374,15 +374,17 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             row_text = run_row.first.inner_text()
             assert "Running" not in row_text, (
                 "TC-LIVE-UI-03: R the interrupted run's Jobs row still reads Running")
-            buttons = run_row.first.get_by_role("button")
-            names = [buttons.nth(i).inner_text().strip() for i in range(buttons.count())]
-            assert "Cancel" in names and "Delete" in names, (
-                "TC-LIVE-UI-03: R the interrupted run's row offers no Cancel and Delete "
-                f"controls with their differing consequences; its buttons are {names!r}")
+            # The row keeps its one next step; the other commands are in its ⋯ menu.
+            spa.open_menu(run_row.first.locator("[aria-haspopup=menu]"))
+            menu = page.get_by_role("menu")
+            names = [name.strip() for name in menu.get_by_role("menuitem").all_inner_texts()]
+            assert "Cancel the run" in names and "Delete the run" not in names, (
+                "TC-LIVE-UI-03: R the interrupted run's row must offer Cancel and not yet "
+                f"Delete; its commands are {names!r}")
 
             # Cancel and Delete confirm differently, and a dismissal sends no mutation.
             before = list(log.api_requests())
-            run_row.first.get_by_role("button", name="Cancel").click()
+            menu.get_by_role("menuitem", name="Cancel").click()
             cancel_dialog = page.get_by_role("dialog")
             cancel_dialog.wait_for(state="visible")
             cancel_text = cancel_dialog.inner_text()
@@ -396,7 +398,16 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
                     and url not in before] == [], (
                 "TC-LIVE-UI-03: R dismissing the Cancel confirmation sent a mutation")
 
-            run_row.first.get_by_role("button", name="Delete").click()
+            # Delete is offered only once the run is stopped (FR-UI-87), with its own warning.
+            with store.cohort(seed.cohort_id).transaction() as tx:
+                tx.execute("UPDATE run_lifecycle SET state = 'stopped', revision = 4 "
+                           "WHERE run_id = :r", r=seed.run_id)
+            page.reload()
+            spa.wait_for_screen(page)
+            run_row = page.locator("tr.job-row").filter(has_text="Stopped")
+            run_row.first.wait_for()
+            spa.open_menu(run_row.first.locator("[aria-haspopup=menu]"))
+            menu.get_by_role("menuitem", name="Delete").click()
             delete_dialog = page.get_by_role("dialog")
             delete_dialog.wait_for(state="visible")
             delete_text = delete_dialog.inner_text()
@@ -415,8 +426,8 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             # Blocked on both surfaces at the store's current revision, never Running.
             with store.cohort(seed.cohort_id).transaction() as tx:
                 tx.execute(
-                    "UPDATE run_lifecycle SET state = 'blocked', revision = 4, "
-                    "reason = 'results_not_committed' WHERE run_id = :r", r=seed.run_id)
+                    "UPDATE run_lifecycle SET state = 'blocked', revision = 5, "
+                    "phase = 'finishing', reason = 'results_not_committed' WHERE run_id = :r", r=seed.run_id)
                 tx.execute("UPDATE run SET started_at = :at WHERE run_id = :r", r=seed.run_id,
                            at="2026-12-05T14:07:03+00:00")
             page.goto(origin + f"/#/monitor?run={seed.run_id}")
@@ -434,8 +445,13 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             assert "Running" not in jobs_blocked, (
                 "TC-LIVE-UI-03: R Jobs still shows Running for the blocked run")
             blocked_row = page.locator("tr.job-row").filter(has_text="Blocked")
-            assert "results were prepared" in blocked_row.inner_text()
-            assert "finishing steps" in blocked_row.inner_text()
+            # The reason and the next step are in the row's details (FR-UI-87, TC-UI-84).
+            spa.open_menu(blocked_row.locator("[aria-haspopup=menu]"))
+            page.get_by_role("menuitem", name="Details").click()
+            detail = page.locator(".job-detail")
+            detail.wait_for()
+            assert "results were prepared" in detail.inner_text(), detail.inner_text()
+            assert "finishing steps" in detail.inner_text(), detail.inner_text()
             stamp = blocked_row.locator("time.job-started")
             assert stamp.get_attribute("datetime") == "2026-12-05T14:07:03+00:00"
             assert re.search(r"\d{2}:\d{2}:03", stamp.inner_text())
@@ -449,7 +465,8 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             assert not [url for url in log.api_requests()
                         if "/api/v1/actions/" in url and url not in before]
 
-            blocked_row.get_by_role("button", name="Open run log").click()
+            spa.open_menu(blocked_row.locator("[aria-haspopup=menu]"))
+            page.get_by_role("menuitem", name="Open run log").click()
             log_stamp = page.locator('time.log-at[datetime="2026-12-05T14:07:03+00:00"]')
             log_stamp.wait_for(state="visible")
             assert re.search(r"\d{2}:\d{2}:03", log_stamp.inner_text())
@@ -471,7 +488,7 @@ def test_tc_live_ui_03_r_run_state_and_cancel_delete_controls(tmp_path, monkeypa
             response = posted.value
             command = response.request.post_data_json
             assert command["cohort_id"] == seed.cohort_id and command["run_id"] == seed.run_id
-            assert command["expected_revision"] == 4 and command["command_id"]
+            assert command["expected_revision"] == 5 and command["command_id"]
             assert response.status == 202, response.text()
 
             # An unavailable read is named as unavailable, never as a running run.

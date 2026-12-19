@@ -40,7 +40,7 @@ from .model_ref import ModelRef
 from .agg_knobs import resolve_agg_knob_sources
 from .ui_knobs import resolve_ui_confidence_low_below
 from .orch_knobs import BUDGET_LABEL, SAMPLE_LABEL, resolve_orch_knobs
-from .panel_profile import ESCALATION_JUDGES_KEY, _judge_refs
+from .panel_profile import ESCALATION_JUDGES_KEY, _judge_refs, backup_reader_refs
 from .qa_model import resolve_qa_model
 from .resolution import (
     _resolve_confidence_threshold,
@@ -63,6 +63,8 @@ from .vocabulary import BACKEND_PROFILES
 EDITABLE_SETTINGS: tuple[str, ...] = (
     "grading_model",
     "page_reader_model",
+    "page_reader_backup_1",
+    "page_reader_backup_2",
     "qa_assistant_model",
     "decision_engine_model",
     "decision_engine",
@@ -205,6 +207,19 @@ def _judge_seat_views(panel: tuple[ModelRef, ...],
     return tuple(seats + extras)
 
 
+def _backup_reader_views(backups: tuple[ModelRef, ...]) -> tuple[SettingView, ...]:
+    """The backup page readers, in the order they are tried (FR-CONF-43): always the two the
+    form can change, empty when not set, and any further one the file names, read-only."""
+    ordinals = ("First", "Second", "Third", "Fourth", "Fifth")
+    return tuple(
+        SettingView(f"page_reader_backup_{index}",
+                    (f"{ordinals[index - 1]} backup page reader" if index <= len(ordinals)
+                     else f"Backup page reader {index}"),
+                    _ref_text(backups[index - 1]) if index <= len(backups) else "", "text",
+                    f"page_reader_backup_{index}" in _EDITABLE)
+        for index in range(1, max(2, len(backups)) + 1))
+
+
 def configuration_projection(
     cfg: Mapping[str, Any], *, secrets_configured: Mapping[str, bool] | None = None
 ) -> tuple[SettingView, ...]:
@@ -255,6 +270,7 @@ def configuration_projection(
         *_judge_seat_views(panel, escalation),
         SettingView("page_reader_model", "Page reader model", _ref_text(transcriber), "text",
                     "page_reader_model" in _EDITABLE),
+        *_backup_reader_views(backup_reader_refs(cfg)),
         SettingView("qa_assistant_model", "Q&A assistant model",
                     _ref_text(resolve_qa_model(cfg, backend_profile, panel)), "text",
                     "qa_assistant_model" in _EDITABLE),

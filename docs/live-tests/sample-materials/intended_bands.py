@@ -6,7 +6,8 @@ intended bands).
 in for a teacher. They are the author's intent, not a teacher's marks, and the check says so.
 
 Read off the sheets in `build_sample_materials.py` against the band descriptors in
-`../config/eng7-read-01.package.toml` and `../config/ps9-forces-01.package.toml`. Each sheet's
+`../config/eng7-read-01.package.toml`, `../config/ps9-forces-01.package.toml`,
+`../config/sci8-plants-01.package.toml` and `../config/his8-civil-war-01.package.toml`. Each sheet's
 points under these bands, plus its multiple-choice keys, equal its `reference_points`;
 `check_intended_bands()` asserts that, so a sample edited without this table fails loudly.
 The keys are the full names the sheets and the class list carry (the system matches by name);
@@ -33,13 +34,31 @@ INTENDED_BANDS: dict[str, dict[str, str]] = {
     "Daniel Kim": {"C4": "adequate", "C6": "adequate"},
     "Mateo Rossi": {"C4": "limited", "C6": "limited"},
     "Dalia Haddad": {"C4": "none", "C6": "full"},
+    "Noa Peretz": {"C_Q2_aspect1": "present", "C_Q2_aspect2": "present",
+                   "C_Q2_aspect3": "present", "C_Q3_1": "Full", "C_Q3_2": "Full",
+                   "C_Q4_aspect1": "present", "C_Q4_aspect2": "present"},
+    "Ravi Menon": {"C_Q2_aspect1": "present", "C_Q2_aspect2": "present",
+                   "C_Q2_aspect3": "absent", "C_Q3_1": "Clear", "C_Q3_2": "Partial",
+                   "C_Q4_aspect1": "absent", "C_Q4_aspect2": "absent"},
+    "Lena Brandt": {"C_Q2_aspect1": "present", "C_Q2_aspect2": "present",
+                    "C_Q2_aspect3": "present", "C_Q3_1": "Clear", "C_Q3_2": "None",
+                    "C_Q4_aspect1": "present", "C_Q4_aspect2": "absent"},
+    "Jonah Ellis": {"C_Q2_aspect1": "absent", "C_Q2_aspect2": "absent",
+                    "C_Q2_aspect3": "absent", "C_Q3_1": "None", "C_Q3_2": "None",
+                    "C_Q4_aspect1": "absent", "C_Q4_aspect2": "absent"},
+    "Maya Lindqvist": {"C_Q1_1": "Full", "C_Q1_2": "Full", "C_Q1_3": "Full"},
+    "Owen Castellano": {"C_Q1_1": "Full", "C_Q1_2": "Started", "C_Q1_3": "Clear"},
+    "Priya Raman": {"C_Q1_1": "Some facts", "C_Q1_2": "Full", "C_Q1_3": "Full"},
+    "Caleb Whitfield": {"C_Q1_1": "Some facts", "C_Q1_2": "Started", "C_Q1_3": "Basic"},
 }
 
 #: Which package spec each sheet is marked against, by the sheet stem's prefix. The stem —
 #: not the page's `Assessment:` line — decides the cohort: S9-005 is in the physics class even
 #: though its page carries the English test's answers.
 SPECS = {"E7": CONFIG_DIR / "eng7-read-01.package.toml",
-         "S9": CONFIG_DIR / "ps9-forces-01.package.toml"}
+         "S9": CONFIG_DIR / "ps9-forces-01.package.toml",
+         "S8": CONFIG_DIR / "sci8-plants-01.package.toml",
+         "H8": CONFIG_DIR / "his8-civil-war-01.package.toml"}
 
 
 def _points_for(spec_path: Path) -> tuple[dict[str, int], dict[str, dict[str, int]],
@@ -49,7 +68,8 @@ def _points_for(spec_path: Path) -> tuple[dict[str, int], dict[str, dict[str, in
     points = {question["id"]: question.get("points", 0) for question in spec["question"]}
     band_points = {c["id"]: {b["name"]: b["points"] for b in c["bands"]}
                    for c in spec["criterion"] if "bands" in c}
-    keys = {c["question"]: c["key"] for c in spec["criterion"] if "key" in c}
+    keys = {c["question"]: c["key"][0] if isinstance(c["key"], list) else c["key"]
+            for c in spec["criterion"] if "key" in c}
     return points, band_points, keys
 
 
@@ -61,7 +81,8 @@ def mismatches() -> list[str]:
     finally:
         sys.path.remove(str(HERE))
     sheets = {sheet["name"]: sheet
-              for sheet in samples.PHYSICS_SHEETS + samples.ENGLISH_SHEETS}
+              for sheet in samples.PHYSICS_SHEETS + samples.ENGLISH_SHEETS
+              + samples.SCIENCE_SHEETS + samples.HISTORY_SHEETS}
     by_prefix = {prefix: _points_for(path) for prefix, path in SPECS.items()}
     found = []
     for student, intended in INTENDED_BANDS.items():

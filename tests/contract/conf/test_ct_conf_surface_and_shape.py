@@ -75,6 +75,9 @@ DESIGN_RUN_CONFIG_FIELDS = (
     # a resumed run seats the models it started with rather than the serving process's current
     # profile. The 17th field.
     "escalation_judges",
+    # FR-CONF-43 (owner request, 2026-12-18): the backup page readers, in the order they are
+    # tried. The 18th field.
+    "escalation_transcribers",
 )
 
 

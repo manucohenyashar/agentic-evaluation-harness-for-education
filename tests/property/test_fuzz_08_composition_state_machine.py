@@ -85,7 +85,14 @@ class CompositionMachine(RuleBasedStateMachine):
                                  package_id=handle.package_id)
         gate = IntegrityGate(handle.cohort, self.world.store.blobs(), StoreExtractionView(
             handle.cohort, catalog, handle.package_version_id, self.world.run_id))
-        gate.verify(self.world.run_id, cell["submission_id"], cell["criterion_id"])
+        # The call repeated is the pass's own: before the panel has been aggregated the hook
+        # verifies with `pre_judgment=True` (`pipeline/hooks.py`), and a plain verify there is
+        # the panel's first reading, not a repeat of anything.
+        judged = self._rows("SELECT 1 FROM cell_phase WHERE run_id = ? AND submission_id = ? "
+                            "AND criterion_id = ? AND phase = 'aggregated'", self.world.run_id,
+                            cell["submission_id"], cell["criterion_id"])
+        gate.verify(self.world.run_id, cell["submission_id"], cell["criterion_id"],
+                    pre_judgment=not judged)
         assert self._attempts() == before, (
             f"a spurious verify of {tuple(cell)} changed extract attempts (CT-INTEG-16)")
 

@@ -80,6 +80,10 @@ ID_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("a UUID", re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")),
     ("a store-file path", re.compile(r"\S+[\\/]\S*\.(?:sqlite|toml)\b")),
     ("a template placeholder", re.compile(r"\[\[")),
+    # FR-UI-102 (TC-UI-115): codes and acronyms no teacher was taught. "CSV" is allowed where
+    # the screen says what it means.
+    ("an acronym", re.compile(r"\b(?:mcqs?|MCQs?|QWK|LLMs?|OCR|JSON|TOML|API|PII|SHA|ICC|HLD|UUID)\b")),
+    ("an unexplained CSV", re.compile(r"\ACSV\b|(?s:\A(?!.*comma-separated).*\bCSV\b)")),
 )
 
 #: The engineering words Results and Review must never show (FR-UI-23's word list).
@@ -185,6 +189,14 @@ def test_tc_ui_25_every_action_shows_its_outcome_inside_the_viewport(
         # subject is the draft's own package (the seed's is published, with no draft).
         draft_package = world_box["draft"]["package_id"]
 
+        # The local console answers within the click's own round trip, so a pending state is
+        # over before it can be read: each action's request leaves a moment late.
+        slow_actions = """(() => { const send = window.fetch.bind(window);
+            window.fetch = async (input, init) => {
+              if (String(input.url || input).includes('/api/v1/actions/'))
+                await new Promise((done) => setTimeout(done, 300));
+              return send(input, init); }; })()"""
+
         def goto_for_actions(route: str) -> str:
             package = draft_package if route in ("/package/review", "/package/edit") \
                 else seed.package_id
@@ -194,6 +206,8 @@ def test_tc_ui_25_every_action_shows_its_outcome_inside_the_viewport(
                          submission_id)
 
         with spa.spa_page(origin, viewport=VIEWPORT) as (page, log):
+            page.add_init_script(slow_actions)
+            page.goto("about:blank")
             problems: list[str] = []
             pressed: list[str] = []
             pressed_slugs: set[str] = set()

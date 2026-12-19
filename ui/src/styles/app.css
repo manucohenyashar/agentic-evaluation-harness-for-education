@@ -390,9 +390,26 @@ textarea:focus-visible {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   color: var(--color-ink);
+  /* 40 px tall, the kit's middle height (FR-UI-67). */
+  display: inline-block;
   font-family: var(--font-family-body);
   font-size: var(--font-size-md);
-  padding: var(--space-sm) var(--space-md);
+  min-height: var(--space-10);
+  padding: var(--space-xs) var(--space-md);
+}
+
+/* A link is an inline box, which takes no height and does not centre its words; a real button
+ * does both by itself. */
+a.button {
+  align-items: center;
+  column-gap: var(--space-xs);
+  display: inline-flex;
+  justify-content: center;
+}
+
+/* The kit's small height. It sits here, above the phone rule, so a phone still gets 44 px. */
+.button-small {
+  min-height: var(--space-8);
 }
 
 .button-primary {
@@ -420,10 +437,15 @@ textarea:focus-visible {
  * The outcome banner (FR-UI-24): the first thing in the content area, sticky at the top of
  * the viewport, so the answer to a click is visible from wherever the click was made.
  */
+/* The reader's unresolved-word markup, as a token with a tooltip (VI-131). */
+.unclear {
+  border-bottom: var(--border-width-strong) dotted var(--color-warning);
+  cursor: help;
+  font-style: inherit;
+}
+
+/* It scrolls with its screen: held at the top it covered the top bar and the rows under it. */
 .outcome-banner {
-  position: sticky;
-  top: 0;
-  z-index: 15;
   display: flex;
   align-items: flex-start;
   column-gap: var(--space-sm);
@@ -1730,9 +1752,17 @@ html {
   padding-left: var(--space-md);
 }
 
+/* The page's name, once, on its own line above the page's text. */
 .preview-page {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  margin: var(--space-sm) 0 var(--space-xs);
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.preview-blocks > li:first-child > .preview-page {
+  margin-top: 0;
 }
 
 /* The typed read-back (FR-UI-59): every block its own element, the text as returned —

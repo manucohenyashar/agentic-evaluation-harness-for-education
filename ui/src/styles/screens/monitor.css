@@ -11,7 +11,7 @@
 .monitor-status {
   align-items: flex-start;
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   column-gap: var(--space-md);
@@ -32,9 +32,9 @@
 .monitor-ring {
   display: inline-flex;
   flex: none;
-  height: 104px;
+  height: var(--size-progress-ring);
   position: relative;
-  width: 104px;
+  width: var(--size-progress-ring);
 }
 
 .monitor-ring svg {
@@ -152,7 +152,7 @@
 
 .monitor-stage {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   color: var(--color-ink);
   display: flex;
@@ -268,7 +268,7 @@
 
 .monitor-progress-facts > div {
   align-items: baseline;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: var(--border-width-hairline) solid var(--color-line);
   column-gap: var(--space-md);
   display: flex;
   justify-content: space-between;
@@ -300,7 +300,7 @@
 
 .monitor-diagnostic {
   background-color: var(--color-warning-bg);
-  border: 1px solid var(--color-warning);
+  border: var(--border-width-hairline) solid var(--color-warning);
   border-radius: var(--radius-md);
   color: var(--color-ink);
   margin: 0 0 var(--space-md);

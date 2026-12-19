@@ -336,10 +336,27 @@ def seed_scored_submission(
                     )
             with handle.transaction() as tx:
                 tx.execute(
-                    "INSERT INTO evidence (evidence_id, work_id, document_id) "
-                    "VALUES (:e, :w, :d)",
+                    "INSERT INTO evidence (evidence_id, work_id, document_id, payload) "
+                    "VALUES (:e, :w, :d, :p)",
                     e=f"ev-{work_id}",
                     w=work_id,
                     d=document_id,
+                    p=_evidence_payload(markdown, question),
                 )
     return seeded
+
+
+def _evidence_payload(markdown: str, question: str) -> "bytes | None":
+    """The question's evidence as M-EXTRACT stores it: a span over the line carrying the
+    question's marker, with byte offsets into the document. Under `judge-prompt/7` synthesis is
+    question-scoped and never substitutes the whole paper for a row with no span payload ("no
+    verified quote: never substitute a paper", `synth/worker.py`), so the evidence an L1 request
+    reads is the payload's. None when the document carries no such line (a caller's own
+    `markdown`), which leaves the row payload-less, as before."""
+    marker = evidence_marker(question)
+    line = next((line for line in markdown.splitlines() if line.startswith(f"{marker}:")), None)
+    if line is None:
+        return None
+    start = len(markdown[:markdown.index(line)].encode("utf-8"))
+    span = {"start": start, "end": start + len(line.encode("utf-8")), "text": line}
+    return json.dumps({"spans": [span]}).encode("utf-8")

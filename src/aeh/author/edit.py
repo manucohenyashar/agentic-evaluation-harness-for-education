@@ -474,7 +474,7 @@ def _option_change(operation: str, spec: dict[str, Any],
     if qtype == "open":
         raise AuthoringInputError(
             f"question {item_id!r} is an open question, and only multiple-choice "
-            f"questions carry options. Set its type to \"mcq\" first, then add the "
+            f"questions carry options. Set its type to multiple choice first, then add the "
             "options. Nothing was saved.")
     options = entry.get("options")
     if not isinstance(options, dict):

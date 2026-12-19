@@ -11,7 +11,7 @@
 /* The rail stays in view below the sticky top bar, so Approve is always reachable. */
 .review-rail {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--border-width-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   max-height: calc(100vh - var(--space-16) - var(--space-8));
@@ -54,7 +54,7 @@
 .review-rail .approve-section {
   background-color: var(--color-surface);
   border: none;
-  border-top: 1px solid var(--color-line);
+  border-top: var(--border-width-hairline) solid var(--color-line);
   border-radius: 0;
   box-shadow: none;
   bottom: calc(var(--space-4) * -1);
@@ -94,7 +94,7 @@
 
 .review-point {
   border: none;
-  border-top: 1px solid var(--color-line);
+  border-top: var(--border-width-hairline) solid var(--color-line);
   border-radius: 0;
   margin: 0;
   padding: var(--space-3) 0 0;
@@ -105,7 +105,7 @@
 }
 
 .answer-line {
-  border: 1px solid var(--color-line-strong);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   box-sizing: border-box;
   min-height: 2.75rem;
@@ -113,7 +113,7 @@
   width: 100%;
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 63.99rem) {
   .review-layout {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-6);

@@ -11,13 +11,13 @@ seeded:
 - an empty run (0 cells) reports counts of 0 and min/median/max as absent with a reason, never
   0.0.
 
-**The seeded relocation.** F-DEV-PIPE replayed from its committed recordings, with one judge
-reply altered on its way back from the recording (the RES-20 wrapper pattern, not a new
-recording): its first cited span keeps its quoted words, and its offsets are shifted by
-`SHIFT` bytes. The quote no longer verifies at those offsets, so M-JUDGE re-anchors it to the
-words' unique occurrence (FR-JUDGE-40, FR-INTEG-13) and stores the verdict `reanchored = 1`.
-Because the relocation lands on the original offsets, nothing downstream of the stored spans
-changes, and the rest of the replay still hits its recordings.
+**The seeded relocation.** F-DEV-PIPE replayed from its committed recordings. Under
+`judge-prompt/7` the judge quotes and never gives offsets, and this corpus's judge-visible answer
+is its canonical answer, so no reply can be relocated on its way back from a recording (the
+relocation itself is FR-INTEG-13's, tested in M-INTEG and M-JUDGE). The seed is taken where the
+worker reports one (`ScoringWorker._locate_quotes`): the first verdict that cites is stored
+`reanchored = 1` with its verified spans unchanged, so nothing downstream changes and the rest
+of the replay still hits its recordings.
 
 **The oracle** is the stored rows, read independently here (`criterion_score`, `verdict`), and a
 reference replay with no seeding: the seeded run's uncited count equals the reference's (the
@@ -35,7 +35,6 @@ Markers. `integration`.
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import statistics
 from typing import Any
@@ -48,48 +47,47 @@ from tests.support import pipe_world
 
 pytestmark = pytest.mark.integration
 
-#: How far the seeded span's offsets are moved off its words.
-SHIFT = 3
 CAPS = ("spans_verified", "evidence_present", "sufficiency_flag", "ocr_overlap_risk",
         "described_evidence", "extractor_disagreement")
 ROUTINGS = ("auto", "queued", "provisional", "triage", "reviewed")
 
 
 class _RelocateOneCitation:
-    """Shifts the offsets of the first cited span in the first citing judge reply."""
+    """Reports the first located citation as re-anchored (CT-JUDGE-32).
 
-    def __init__(self, inner: Any) -> None:
-        self._inner = inner
-        self.seeded: dict[str, Any] | None = None
+    Before `judge-prompt/7` this shifted the offsets of a judge reply's first cited span, and the
+    citation gate re-anchored it to its words. A `/7` judge gives quotes and never offsets: every
+    quote is located by its words, and on F-DEV-PIPE the judge-visible answer is the canonical
+    answer, so no judge reply can produce a relocation here (the relocation itself is M-INTEG's
+    and M-JUDGE's to test, FR-INTEG-13). What this case owns is the count M-AGG reports, so the
+    seed is taken where the worker reports a relocation: the first verdict that cites is stored
+    `reanchored`, with its located (verified) spans unchanged."""
 
-    def complete(self, prompt: Any, model_ref: Any, params: Any) -> Any:
-        completion = self._inner.complete(prompt, model_ref, params)
-        if self.seeded is not None or getattr(model_ref, "role", None) != "judge":
-            return completion
-        try:
-            reply = json.loads(completion.text)
-        except ValueError:
-            return completion
-        spans = reply.get("cited_spans") if isinstance(reply, dict) else None
-        if not spans or not spans[0].get("text"):
-            return completion
-        original = dict(spans[0])
-        spans[0] = {**original, "start": original["start"] + SHIFT,
-                    "end": original["end"] + SHIFT}
-        self.seeded = original
-        return dataclasses.replace(completion, text=json.dumps(reply))
+    def __init__(self, monkeypatch: Any) -> None:
+        from aeh.judge.worker import ScoringWorker
 
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._inner, name)
+        self.seeded: Any = None
+        real = ScoringWorker._locate_quotes
+
+        def locate(worker: Any, request: Any, quotes: tuple) -> Any:
+            spans, moved, missing = real(worker, request, quotes)
+            if self.seeded is None and spans:
+                self.seeded = spans[0]
+                return spans, True, missing
+            return spans, moved, missing
+
+        monkeypatch.setattr(ScoringWorker, "_locate_quotes", locate)
+
+
+def _field(span: Any, name: str) -> Any:
+    return span.get(name) if isinstance(span, dict) else getattr(span, name, None)
 
 
 def _drive(root: Any, monkeypatch: Any, *, seed: bool):
     world = pipe_world.replay_world(root, monkeypatch=monkeypatch)
     world.build_run()
     world.start_run()
-    wrapper = _RelocateOneCitation(world.provider) if seed else None
-    if wrapper is not None:
-        world.provider = wrapper
+    wrapper = _RelocateOneCitation(monkeypatch) if seed else None
     result = pipe_world.drive_composed(world)
     assert result.status == "complete", (result.status, result.pause_reason)
     return world, result, wrapper
@@ -152,7 +150,8 @@ def test_tc_agg_34_the_stage_report_on_a_replay_with_one_relocated_citation(
     assert (ref_reanchored, reanchored) == (0, 1), (ref_reanchored, reanchored)
     assert len(relocated) == 1 and int(relocated[0]["uncited"]) == 0, relocated
     stored = json.loads(relocated[0]["cited_spans"] or "[]")
-    assert any(span.get("start") == wrapper.seeded["start"] for span in stored), (
+    assert any(span.get("start") == _field(wrapper.seeded, "start")
+               and span.get("text") == _field(wrapper.seeded, "text") for span in stored), (
         f"the relocated span was not stored at its words' offsets: {stored} vs {wrapper.seeded}")
     assert uncited == ref_uncited, (
         f"a relocated span counted as uncited: {uncited} uncited vs {ref_uncited} unseeded")

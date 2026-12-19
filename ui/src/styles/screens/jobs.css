@@ -91,3 +91,10 @@
 .job-detail-line {
   margin: 0 0 var(--space-xs);
 }
+
+/* Under a finished run's state, when it graded nothing. */
+.job-warning {
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0 0;
+  white-space: normal;
+}

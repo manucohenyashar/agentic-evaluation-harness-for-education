@@ -47,6 +47,14 @@ class IngestSanitizeError(IngestError):
     failure ends in refusal."""
 
 
+class IngestMarkupError(IngestError):
+    """A reading's region marks are broken, so its page cannot be stored."""
+
+
+class IngestJudgingWordsError(IngestError):
+    """A drawing's description still judges the work after every re-request (FR-INGEST-11)."""
+
+
 class IngestTranscriptionError(IngestError):
     """A page's transcription failed on every allowed attempt (NFR-INGEST-02), so the page has no
     transcript. The submission is quarantined, never the run, and the rest of the cohort continues.

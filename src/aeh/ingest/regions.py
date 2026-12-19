@@ -16,7 +16,7 @@ from .markup import (
     UNTRUSTED_CLOSE,
     UNTRUSTED_OPEN,
 )
-from .errors import IngestError
+from .errors import IngestMarkupError
 
 
 def _evaluative_offences(description: str,
@@ -170,7 +170,7 @@ def _parse_regions(transcript: str, source_hash: str, page_no: int,
     matches = list(pattern.finditer(transcript))
     if not matches:
         if REGION_OPEN in transcript:
-            raise IngestError(
+            raise IngestMarkupError(
                 f"page {page_no}'s transcript carries an unterminated region marker "
                 "— malformed model output (design §3.5's failure taxonomy); the "
                 "page refuses rather than storing protocol comments as student text."
@@ -206,7 +206,7 @@ def _parse_regions(transcript: str, source_hash: str, page_no: int,
         attributes = _parse_region_attributes(match.group("header"))
         kind = attributes.get("kind", "transcribed_text")
         if kind not in REGION_KINDS:
-            raise IngestError(
+            raise IngestMarkupError(
                 f"page {page_no}'s region declares kind {kind!r}, which is not one "
                 f"of {REGION_KINDS} — malformed model output."
             )
@@ -220,12 +220,12 @@ def _parse_regions(transcript: str, source_hash: str, page_no: int,
             ocr_conf = (float(attributes["conf"])
                         if attributes.get("conf") else None)
         except ValueError as error:
-            raise IngestError(
+            raise IngestMarkupError(
                 f"page {page_no}'s region declares conf "
                 f"{attributes['conf']!r}, which is not a number — malformed "
                 "model output.") from error
         if ocr_conf is not None and not math.isfinite(ocr_conf):
-            raise IngestError(
+            raise IngestMarkupError(
                 f"page {page_no}'s region declares conf "
                 f"{attributes['conf']!r}, which is not a finite number — "
                 "malformed model output.")
@@ -233,7 +233,7 @@ def _parse_regions(transcript: str, source_hash: str, page_no: int,
         # present by definition.
         content_state = attributes.get("state", "present")
         if content_state not in ("present", "blank", "absent"):
-            raise IngestError(
+            raise IngestMarkupError(
                 f"page {page_no}'s region declares content_state "
                 f"{content_state!r}, which is not one of present/blank/absent — "
                 "malformed model output."
@@ -258,13 +258,13 @@ def _parse_regions(transcript: str, source_hash: str, page_no: int,
         if "crop" in attributes:
             parts = attributes["crop"].split(",")
             if len(parts) != 4:
-                raise IngestError(
+                raise IngestMarkupError(
                     f"page {page_no}'s crop attribute {attributes['crop']!r} is not "
                     "x,y,w,h.")
             try:
                 crop_box = tuple(int(part) for part in parts)
             except ValueError as error:
-                raise IngestError(
+                raise IngestMarkupError(
                     f"page {page_no}'s crop attribute "
                     f"{attributes['crop']!r} is not x,y,w,h.") from error
         # FR-INGEST-17 / CT-INGEST-05: the stored mark state is HONEST. The

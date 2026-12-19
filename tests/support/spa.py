@@ -384,7 +384,20 @@ def wait_for_screen(page: Any) -> str:
     heading = screen_heading(page).first
     heading.wait_for(state="visible")
     page.wait_for_load_state("networkidle")
+    settle_reads(page)
     return heading.inner_text()
+
+
+def settle_reads(page: Any, timeout: int = 3000) -> None:
+    """Wait for the screen's own "Reading." lines to go: "networkidle" can pass between two
+    reads, and a page then judged would be judged half drawn. A read a case holds open on
+    purpose outlasts the bound and is left to that case."""
+    try:
+        page.wait_for_function(
+            "() => !(document.querySelector('main')?.innerText || '').split('\\n')"
+            ".some((line) => line.trim() === 'Reading.')", timeout=timeout)
+    except Exception:  # noqa: BLE001 — see above
+        pass
 
 
 def screen_route(url: str) -> str:
@@ -401,6 +414,15 @@ def go_to(page: Any, origin: str, destination: str) -> str:
         open_hub(page, origin)
     hub_card(page, destination).first.click()
     return wait_for_screen(page)
+
+
+def open_menu(trigger: Any) -> None:
+    """Open an overflow menu. Scrolling closes an open menu, so its trigger is brought into view
+    first and the scroll is allowed to settle; `click` alone would scroll and close it at once."""
+    trigger.scroll_into_view_if_needed()
+    trigger.evaluate(
+        "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    trigger.click()
 
 
 def main_text(page: Any) -> str:

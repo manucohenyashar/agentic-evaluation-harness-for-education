@@ -157,6 +157,7 @@ from .promotion import (
     _record_noninferiority_verdicts,
 )
 from .package_record import (
+    consecutive_skips,
     LabelPair,
     PackageRecord,
     RecordAdministration,
@@ -271,6 +272,7 @@ __all__ = [
     "administration_pairs",
     "administration_figure_views",
     "record_figure_views",
+    "consecutive_skips",
     "package_record",
     "LabelPair",
     "PackageRecord",

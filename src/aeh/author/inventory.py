@@ -180,9 +180,17 @@ def _key_points_complaint(qid: str, qtype: str, points: Any, key_points: Any) ->
 def fallback_package_id(documents: list[tuple[str, str]]) -> str:
     """The package id when the model proposes none the validator accepts: the first
     document's stem, slugified to `plan_package`'s rule. Deterministic, so a re-run over the
-    same documents proposes the same id (FR-AUTHOR-15) even where the model stayed silent."""
-    stem = documents[0][0] if documents else "package"
-    return slugify_package_id(stem)
+    same documents proposes the same id (FR-AUTHOR-15) even where the model stayed silent.
+
+    The stem drops the document's format (`.pdf`, `.docx`, `.txt`): the same paper saved in
+    another format is the same package, so its re-draft finds the earlier draft's answers
+    (FR-AUTHOR-23). Any other dot in the name stays, as in `unit-1.2`."""
+    name = documents[0][0] if documents else "package"
+    return slugify_package_id(_DOCUMENT_SUFFIX.sub("", name))
+
+
+#: The formats the intake reads (FR-AUTHOR-26), as a file name ends with them.
+_DOCUMENT_SUFFIX = re.compile(r"\.(pdf|docx|txt)\Z", re.IGNORECASE)
 
 
 def slugify_package_id(text: str) -> str:

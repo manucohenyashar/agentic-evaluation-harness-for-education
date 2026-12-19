@@ -231,7 +231,15 @@ _BANNER_OVERLAP_PROBE = """() => {
       if (other === el || el.contains(other) || other.contains(el)) return false;
       if (!visible(other)) return false;
       const o = other.getBoundingClientRect();
-      return o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top;
+      if (!(o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top)) return false;
+      // A banner scrolled under the sticky top bar is covered by it, like any content; the
+      // fault is a banner drawn over the bar.
+      const bar = other.closest('.context-header');
+      if (!bar) return true;
+      const b = bar.getBoundingClientRect();
+      const top = document.elementFromPoint((Math.max(r.left, b.left) + Math.min(r.right, b.right)) / 2,
+        Math.max(0, (Math.max(r.top, b.top) + Math.min(r.bottom, b.bottom)) / 2));
+      return !!top && el.contains(top);
     }).slice(0, 5).map((other) => other.tagName.toLowerCase() + '.' +
       String(other.className).trim().replace(/\\s+/g, '.'));
     return {text: el.innerText.trim(), role: el.getAttribute('role'),

@@ -192,8 +192,9 @@ def _recording_provider(live: Any, recorder: Any) -> Any:
 
 def _model_refs(run_config: Any) -> list[Any]:
     """Every model the run dispatches to on this profile: the transcriber (which also stands in
-    for the extractor and the synthesizer) and the panel."""
+    for the extractor and the synthesizer), its backups and the panel."""
     refs = [run_config.transcriber] if getattr(run_config, "transcriber", None) else []
+    refs += getattr(run_config, "escalation_transcribers", ())
     return refs + list(run_config.panel)
 
 
@@ -326,11 +327,9 @@ def _pin_manifest(store: Any, cohort_id: str, run_id: str) -> None:
     reports no grades. There are no units yet, so this is the `frozen` manifest a Start
     writes, not the `legacy` one a run planned under an older build gets.
     """
-    from aeh.orch.run_manifest import freeze_manifest
+    from aeh.orch.run_manifest import pin_new_run
 
-    with store.cohort(cohort_id).transaction() as tx:
-        freeze_manifest(tx.execute, run_id,
-                        datetime.now(timezone.utc).isoformat(timespec="microseconds"))
+    pin_new_run(store.cohort(cohort_id), run_id)
 
 
 def _grade(store: Any, config: Mapping[str, Any], run_config: Any, cohort_id: str,

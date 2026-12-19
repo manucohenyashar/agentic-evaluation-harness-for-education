@@ -189,11 +189,12 @@ Negative and boundary cases are marked. Every case names its oracle.
   made** (assert via a provider call-count double at rung 1) + **no draft artefacts on disk**
   (temp dir listing empty). **RS-01/RS-12 adjacent.**
 - **TC-AUTHOR-38** (FR-AUTHOR-23 across formats / RS-03) — *carry-over survives a format
-  change.* Journey at rung 2: draft from AF-14 (`.docx`), answer two placeholders via
-  `review(draft, answers=[…])`, re-draft from AF-21's `.txt` twin. Expected: both answers
-  carry with `provisional` flags awaiting re-confirm; the report names them as kept. Boundary
-  arm: a re-draft from *edited* content (one question reworded) carries only the matching
-  item.
+  change.* Journey at rung 2, over AF-01's recorded replies with the proposed package id left
+  out: draft from AF-14 (`.docx`), answer the approver via `review(draft, answers=[…])`,
+  re-draft from AF-21's `.txt` twin. Expected: both drafts are one package, because an id made
+  from the document's name drops its format (`.pdf`, `.docx`, `.txt`); the answer carries with a
+  provisional flag awaiting re-confirm; the report names it as kept. Boundary arm: a record
+  whose fingerprint no longer matches is dropped and named in the report.
 - **TC-AUTHOR-39** (FR-AUTHOR-29) — *from-scratch skeleton.* Expected: empty draft (zero
   questions/criteria), report marked created-empty with the editor next-step sentence, no
   placeholders.

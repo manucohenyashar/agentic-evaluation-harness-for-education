@@ -223,6 +223,20 @@ _V4_STOPWORDS: frozenset[str] = frozenset(
     "between during before after s t don now".split())
 
 
+#: FR-INGEST-25: an answer at least this many times as long as its question is an essay, and its
+#: word overlap with the question is not evidence. Counted in words written, not distinct words:
+#: a weak writer repeats a small vocabulary, and must not be the one parked for it.
+V4_ESSAY_LENGTH_RATIO = 6
+
+
+def _v4_too_long_to_compare(question: str, answer: str) -> bool:
+    """Whether `answer` is so much longer than `question` that their word overlap says nothing
+    (FR-INGEST-25). The overlap divides by every distinct word of both texts, so an essay's own
+    vocabulary swamps the prompt's and a low figure measures the length, not the subject."""
+    asked = len(question.split())
+    return bool(asked) and len(answer.split()) >= V4_ESSAY_LENGTH_RATIO * asked
+
+
 def _v4_lexical_affinity(a: str, b: str) -> float:
     """Word overlap (Jaccard) between two texts' content words: the shared-vocabulary part of V4's
     semantic measure."""

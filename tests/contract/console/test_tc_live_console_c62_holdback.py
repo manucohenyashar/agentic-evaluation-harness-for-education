@@ -80,7 +80,7 @@ def held_world(served_console, tmp_data_dir):
     with cohort.transaction() as tx:
         tx.execute("UPDATE run SET status='complete' WHERE run_id=:r", r=world.run_id)
         tx.execute(
-            "UPDATE criterion_score SET routing='provisional', "
+            "UPDATE criterion_score SET judge_count=1, routing='provisional', "
             "state='provisional_unreviewed' WHERE run_id=:r", r=world.run_id)
     service, state = settle_draw(server.app, world.run_id, open_if_complete=True)
     assert service is not None and state == "open", (

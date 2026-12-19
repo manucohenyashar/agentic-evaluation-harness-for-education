@@ -212,7 +212,6 @@ def test_tc_live_pipe_02_an_all_blank_paper_makes_no_grading_or_feedback_call(
     assert all(float(row["points"]) == 0.0 for row in scores[:2]), scores
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -222,11 +221,17 @@ def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
     """
     world, blank_sid = _blank_run(tmp_path, monkeypatch)
 
-    # Force the score write, which follows `mark_done` inside the worker's transaction, to
-    # fail. The transaction must roll the completion back with it.
-    monkeypatch.setitem(
-        DET_STATEMENTS, "upsert_det_criterion_score",
-        Statement("INSERT INTO table_that_does_not_exist (x) VALUES (1)"))
+    # Force the nonresponse worker's score write, which follows `mark_done` inside its
+    # transaction, to fail. The transaction must roll the completion back with it. Only the
+    # worker's copy of the statement table is broken: the deterministic MCQ evaluator writes
+    # through the same statement, and failing it would pause the run before any nonresponse
+    # unit exists, which tests nothing about this commit.
+    import aeh.det.worker as nonresponse_worker
+
+    monkeypatch.setattr(nonresponse_worker, "DET_STATEMENTS", {
+        **DET_STATEMENTS,
+        "upsert_det_criterion_score": Statement(
+            "INSERT INTO table_that_does_not_exist (x) VALUES (1)")})
 
     _drive(world, tmp_path)
 
@@ -242,7 +247,6 @@ def test_tc_live_pipe_02_score_and_unit_completion_commit_together(
         "a score survived although its unit's completion rolled back")
 
 
-@pytest.mark.writtenahead
 def test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete(
     tmp_path: Path, monkeypatch: Any,
 ) -> None:
@@ -268,12 +272,24 @@ def test_tc_live_pipe_02_all_parked_papers_yield_a_named_incomplete(
     assert not world.handle.query(
         "SELECT 1 FROM criterion_score WHERE run_id = :r", r=world.run_id), (
         "a parked cohort was given scores")
-    grades = world.handle.query(
-        "SELECT submission_id, state, grade, total FROM submission_grade "
-        "WHERE run_id = :r AND is_current = 1 ORDER BY submission_id", r=world.run_id)
-    assert len(grades) == len(world.cohort), grades
-    assert {row["state"] for row in grades} == {"incomplete"}, grades
-    assert all(row["grade"] is None and row["total"] is None for row in grades), (
+    # The named outcome is the results revision's (FR-GRADE-24, CT-GRADE-23): every expected
+    # paper keeps its place with the run's hold reason as `not_marked`, never a fabricated
+    # ledger grade. (This arm first asked for `incomplete` grade rows; #996 shipped the
+    # results revision, where a paper held back from the run reads "Not marked", and the
+    # ledger stays empty for papers nothing graded.)
+    assert not world.handle.query(
+        "SELECT 1 FROM submission_grade WHERE run_id = :r", r=world.run_id), (
+        "a parked cohort was given grade rows")
+    from aeh.grade import open_grade
+
+    revision = open_grade(world.store).results_revision(
+        world.run_id, world.orchestrator.run_manifest(world.run_id))
+    assert len(revision.students) == len(world.cohort), revision.students
+    assert {student.status for student in revision.students} == {"not_marked"}, revision
+    assert all(student.reason for student in revision.students), (
+        "a parked paper's outcome carries no named reason")
+    assert all(student.grade is None and student.total is None
+               for student in revision.students), (
         "a parked paper was given a school-facing total or grade")
 
 

@@ -36,7 +36,13 @@ itself, over the console's own door (`POST /api/v1/actions/start-run`, CT-PIPE-1
   set and `review_queue` membership; this world has no extract units, so evidence/verdicts are
   empty on both sides.
 
-The restarted console resumes the run with `resume_runs_in_background` against the run's own
+* *The teacher presses Resume.* A run the console started is continued only by its own durable
+  intent (FR-ORCH-48, FR-PIPE-23): after the dead owner's lease runs out the run reads
+  `interrupted` with Resume offered, and it stays there until someone asks for it. The case
+  first required an automatic restart, which those requirements replaced; it now waits for the
+  offer and posts `resume-run`, as the Jobs page does.
+
+The restarted console resumes the run against the run's own
 frozen configuration (`compose_restart_config`, FR-CONF-15) re-resolved through the `--config`
 TOML the child is started with.
 """
@@ -178,6 +184,24 @@ def _post_start_run(port: int) -> dict:
         return json.loads(response.read())
 
 
+def _resume_offer(port: int) -> dict | None:
+    """The run's monitor read once it offers Resume, else None."""
+    with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}/api/v1/monitor?run_id={RUN_ID}", timeout=30) as response:
+        view = json.loads(response.read())
+    return view if "resume-run" in (view.get("available_actions") or ()) else None
+
+
+def _post_resume(port: int, revision: int) -> tuple[int, dict]:
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/api/v1/actions/resume-run",
+        data=json.dumps({"cohort_id": COHORT_ID, "run_id": RUN_ID,
+                         "command_id": "res19-resume", "expected_revision": revision}).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.status, json.loads(response.read())
+
+
 def _wait_for(predicate, timeout: float, message: str, poll_s: float = 0.5):
     deadline = time.monotonic() + timeout
     last = None
@@ -265,10 +289,17 @@ def test_res_19_console_sigkill_then_recover_rpo(tmp_path, monkeypatch, network_
     # death — exactly the ones an RPO bound cares about most — sit inside the zero-loss set.
     pre_kill_ids = _done_ids(killed_dir)
 
-    # The restart: recover runs before the socket accepts (FR-PIPE-09), the queued resume
-    # picks the run up against its own frozen configuration, and it drives to complete.
+    # The restart: recover runs before the socket accepts (FR-PIPE-09). The dead owner's lease
+    # runs out, the run reads interrupted and offers Resume, and the teacher's Resume drives it
+    # to complete against its own frozen configuration.
     process, port = _spawn_console(killed_dir, toml_path, child_env, "second")
     try:
+        with loopback_census(network_guard):
+            offer = _wait_for(lambda: _resume_offer(port), 90.0,
+                              "the restarted console never offered Resume for the killed run")
+            assert offer["status"] == "interrupted", offer["status"]
+            accepted, receipt = _post_resume(port, offer["revision"])
+        assert accepted == 202, (accepted, receipt)
         _wait_for(
             lambda: _snapshot(killed_dir)[2] == "complete" and _grades_settled(killed_dir),
             RESTART_WAIT_S, "the restarted console never drove the run to a settled complete")
