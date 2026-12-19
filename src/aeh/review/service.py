@@ -108,6 +108,9 @@ class ReviewService(ActionsMixin, BlindSamplingMixin, ObservabilityMixin):
         self._administration_id = administration_id
         self._previous_administration = previous_administration
         self._store = store
+        #: A store-backed service's judged cells, `(submission, criterion) -> (routing, band)`:
+        #: what the blind sample draws from (`blind.py`, `_blind_population`).
+        self._judged_cells: dict[tuple[str, str], tuple[str, str]] = {}
         self._cohort_ids: tuple[str, ...] = ()
         self._labels: list[LabelRecord] = []
         self._labels_by_id: dict[str, LabelRecord] = {}

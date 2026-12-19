@@ -43,6 +43,7 @@ from .records import (
     SubmissionGrade,
     WriteRecord,
 )
+from .ranking import _ADVISORY_ROUTINGS, _EXCLUDED_ORIGINS, _JUDGED_MODE
 from .stored_rows import _newest_run_id, _row_mapping
 
 
@@ -107,8 +108,8 @@ class BlindSamplingMixin:
 
     def blind_sample(self, run_id: str = "run-1", n: int | None = None) -> BlindSession:
         """Draw the blind sample (FR-REVIEW-12): 15 to 25 judged references, chosen uniformly at
-        random from the eligible judged population, reproducible from the service's seed, never
-        simply the first N (CT-REVIEW-11). A smaller pool gives a smaller draw; a size outside
+        random from every judged cell, auto-accepted or flagged, reproducible from the service's
+        seed, never simply the first N (CT-REVIEW-11). A smaller pool gives a smaller draw; a size outside
         `BLIND_SAMPLE_RANGE` is refused, naming the range.
 
         The first draw opens the run's draw (FR-REVIEW-30). Over a store the draw is stored, and
@@ -150,23 +151,13 @@ class BlindSamplingMixin:
         if draw is not None and (self._store is not None or draw.drafts):
             self._blind_drawn.setdefault(run_id, len(draw.seats))
             return self._session_for(run_id, draw)
-        pool: list[BlindItem] = []
-        seen: set[tuple[str, str]] = set()
-        for row in self._admitted_rows():
-            ref = BlindItem(
-                submission_id=str(getattr(row, "submission_id", "") or ""),
-                criterion_id=str(getattr(row, "criterion_id", "") or ""),
-                evaluation_mode=str(getattr(row, "evaluation_mode", "") or ""),
-            )
-            if _cell(ref) in seen:
-                continue
-            seen.add(_cell(ref))
-            pool.append(ref)
+        population = self._blind_population()
+        pool = list(population)
         drawn = tuple(
             self._rng(len(self._blind_sessions)).sample(pool, min(count, len(pool)))
         )
         if not drawn and self._store is not None:
-            # Nothing to mark yet (no judged cell is flagged): no draw is stored, so a later
+            # Nothing to mark yet (no cell has been judged): no draw is stored, so a later
             # call can still draw once there is something to draw from.
             return BlindSession(session_id=f"blind-{key}", run_id=run_id, items=())
         fresh = _Draw(
@@ -177,7 +168,7 @@ class BlindSamplingMixin:
             seats=drawn,
             # The routing each drawn cell had at draw time (FR-REVIEW-29), stored beside the
             # draw rather than in the session, so the session still carries identity only.
-            routing={_cell(ref): self._routing_now(ref) for ref in drawn},
+            routing={_cell(ref): population[ref] for ref in drawn},
         )
         stored = self._store_new_draw(fresh)
         if stored is not fresh:
@@ -186,6 +177,38 @@ class BlindSamplingMixin:
             return self._session_for(run_id, stored)
         self._blind_drawn[run_id] = self._blind_drawn.get(run_id, 0) + len(drawn)
         return self._session_for(run_id, fresh)
+
+    def _blind_population(self) -> dict[BlindItem, str]:
+        """The cells a draw picks from, each with its routing now: every judged cell of the run,
+        auto-accepted or flagged (FR-REVIEW-12, CT-REVIEW-11). Drawing only from the flagged ones
+        left a class the system was sure about with no validation evidence at all, and M-STATS
+        with no blind label for the auto-accepted side of its comparison (CT-STATS-11).
+
+        Over a store the cells were read when the service was built, with its other score rows:
+        the draw itself never reads `criterion_score` (CT-REVIEW-09)."""
+        if self._store is not None:
+            return {
+                BlindItem(submission_id=submission_id, criterion_id=criterion_id,
+                          evaluation_mode=_JUDGED_MODE): routing
+                for (submission_id, criterion_id), (routing, _band) in self._judged_cells.items()
+            }
+        population: dict[BlindItem, str] = {}
+        for row in self._rows:
+            routing = str(getattr(row, "routing", None) or "")
+            if (
+                routing not in (*_ADVISORY_ROUTINGS, "auto")
+                or getattr(row, "evaluation_mode", None) != _JUDGED_MODE
+                or getattr(row, "origin", None) in _EXCLUDED_ORIGINS
+                or str(getattr(row, "score_id", "")) in self._acted
+            ):
+                continue
+            ref = BlindItem(
+                submission_id=str(getattr(row, "submission_id", "") or ""),
+                criterion_id=str(getattr(row, "criterion_id", "") or ""),
+                evaluation_mode=_JUDGED_MODE,
+            )
+            population.setdefault(ref, routing)
+        return population
 
     def draw_state(self, run_id: str = "run-1") -> str:
         """The run's draw state (FR-REVIEW-30): `not_drawn`, `open`, `finished`, `skipped` or
@@ -1146,9 +1169,14 @@ class BlindSamplingMixin:
         for stored in pending:
             # Keyed on the label's score id (FR-REVIEW-25); a label written before #867 has
             # none, and its `student_ref` held the submission id, which rebuilds the old key.
-            row = self._rows_by_id.get(
-                stored["score_id"] or f"{stored['student_ref']}:{stored['criterion_id']}")
+            score_id = stored["score_id"] or f"{stored['student_ref']}:{stored['criterion_id']}"
+            row = self._rows_by_id.get(score_id)
             band = getattr(row, "proposed_band", None) if row is not None else None
+            if band is None:
+                # An auto-accepted cell is no queue row; its band is in the judged cells.
+                submission_id = score_id.removesuffix(f":{stored['criterion_id']}")
+                _routing, band = self._judged_cells.get(
+                    (submission_id, stored["criterion_id"]), (None, None))
             if band is None:
                 continue
             probe = SimpleNamespace(system_band=band, teacher_band=stored["teacher_band"],
